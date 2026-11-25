@@ -116,6 +116,14 @@ final class Trade339 {
             rows.add("合成炼油厂 " + built + " 座" + (queued > 0 ? "（在建 " + queued + "）" : "")
                     + " · 每座每回合产石油 " + Res340.OIL_PER + "、橡胶 " + Res340.RUBBER_PER + " ›");
             acts.add(new Runnable() { public void run() { refinery(d); } });
+            final int law = Law341.trade(d.civ);
+            rows.add("贸易法：" + Law341.TRADE[law] + " · 出口上限 " + Math.round(Law341.SHARE[law] * 100) + "% · 工厂产出 +"
+                    + Math.round(Law341.FACTORY[law] * 100) + "% ›");
+            acts.add(new Runnable() {
+                public void run() {
+                    Law341.tradeMenu(d.civ, new Runnable() { public void run() { invalidate(d); main(d); } });
+                }
+            });
             rows.add("按国家浏览 · 谁有原料可卖 ›");
             acts.add(new Runnable() { public void run() { countries(d); } });
             rows.add("高级：港口、海陆路线与工单 ›");

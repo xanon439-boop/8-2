@@ -15,6 +15,7 @@ final class World340 {
                 if (mark.occTurn340 == turn + 1) return;
                 mark.occTurn340 = turn + 1;
             }
+            try { Law341.ai(g); } catch (RuntimeException ex) { /* 跳过 */ }
             try { Occ340.advance(g); } catch (RuntimeException ex) { /* 跳过 */ }
             for (int civ = 1; civ < g.getCivsSize(); civ++) {
                 try {

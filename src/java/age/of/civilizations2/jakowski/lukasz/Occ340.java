@@ -2,25 +2,64 @@ package age.of.civilizations2.jakowski.lukasz;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Random;
 
 /**
- * v340：占领区抵抗与顺从（钢铁雄心4）。
- *  占领区 = 控制者不是法理拥有者的省份。
- *  - 抵抗度目标：基础 30；原拥有国还存在 +20；双方仍在交战 +15；每个驻军师 −22（最多 −45）；每回合向目标靠近 20%。
- *  - 顺从度：抵抗 < 25 时每回合 +1；抵抗 > 50 时每回合 −0.5。
- *  - 产出系数 = 0.2 + 0.7×顺从 − 0.3×抵抗（限 0.05–0.9），作用于占领区的工厂和资源点
- *    （原来工厂一律 0.4、资源点不打折）。
+ * 占领区抵抗与顺从（钢铁雄心4）。
+ *
+ * v340：
+ *  - 占领区 = 控制者不是法理拥有者的省份；抵抗度每回合向目标靠近 20%；抵抗 < 25 时顺从 +1，> 50 时 −0.5。
+ *  - 产出系数 = 0.2 + 0.7×顺从 − 0.3×抵抗，作用于工厂和资源点。
+ *
+ * v341：
+ *  - 本国拥有、但没有核心的省份也算“非核心领土”，同样有抵抗和顺从（基础抵抗较低）；顺从 ≥ 80 时获得核心。
+ *  - 占领法（宽松 / 标准 / 严厉）：影响抵抗目标、顺从增长、驻军需求和产出。
+ *  - 自动驻军：每个占领省按占领法需要一定人力和装备（按本国第一个师的编制折算装备），
+ *    从人力池和装备库存里扣，驻军满员时抵抗目标 −40；离开占领区时退回。
+ *  - 抵抗后果：抵抗 > 50 袭击驻军（驻军和省内的师掉人）；> 60 有几率破坏（5 回合产出减半）；
+ *    ≥ 90 且驻军不足 1/4、原拥有国仍在交战、省内无占领方部队，连续 3 回合后起义，省份回到原拥有国。
+ *  - 顺从带来人力：非核心省份按 人口 × 50% × 顺从 × 占领法系数 计入可动员人口。
+ *  - 贸易法加成在这里一起乘到工厂产出上（见 Law341）。
  */
+@SuppressWarnings({"unchecked", "rawtypes"})
 final class Occ340 {
     private Occ340() {}
 
     static int version;
+    private static final Random RNG = new Random();
 
-    static boolean occupied(Province p) {
+    // ------------------------------------------------------------------ 判定
+
+    /** 是否本国核心（读不到核心数据时按核心处理）。 */
+    static boolean core(Province p, int civ) {
+        try {
+            Province_Core c = p.getCore();
+            return c == null || c.getHaveACore(civ);
+        } catch (RuntimeException ex) {
+            return true;
+        }
+    }
+
+    /** 战时占领（控制者 ≠ 法理拥有者）。 */
+    static boolean warOccupied(Province p) {
         if (p == null || p.getSeaProvince()) return false;
         int civ = p.getCivID();
         int owner = p.getTrueOwnerOfProvince();
         return civ > 0 && owner > 0 && civ != owner;
+    }
+
+    /** 占领区：战时占领，或本国拥有但没有核心。 */
+    static boolean occupied(Province p) {
+        if (p == null || p.getSeaProvince()) return false;
+        int civ = p.getCivID();
+        if (civ <= 0) return false;
+        if (warOccupied(p)) return true;
+        try {
+            if (p.getWasteland() >= 0) return false;
+        } catch (RuntimeException ex) {
+            return false;
+        }
+        return !core(p, civ);
     }
 
     static double factor(Province p, int civ) {
@@ -28,17 +67,19 @@ final class Occ340 {
         Save_Provinces_GameData s = p.saveProvinceData;
         if (s == null || s.occOwner340 != civ) return 0.2;
         double f = 0.2 + 0.7 * s.occComply340 / 100.0 - 0.3 * s.occResist340 / 100.0;
-        return Math.max(0.05, Math.min(0.9, f));
+        f *= Law341.occOutput(civ);
+        if (s.occSabotage341 > 0) f *= 0.5;
+        return Math.max(0.05, Math.min(1.0, f));
     }
 
-    /** IndustryRules.occupation 的替代：占领区工厂产出系数。 */
+    /** IndustryRules.occupation 的替代：占领区工厂产出系数 × 贸易法加成。 */
     static double factory(IndustryRules$Site site, int civ) {
+        double trade = Law341.factoryBonus(civ);
         try {
             Province p = CFG.game.getProvince(site.province);
-            if (p == null) return 1.0;
-            if (p.getTrueOwnerOfProvince() == civ) return 1.0;
-            if (!occupied(p)) return 0.4;
-            return factor(p, civ);
+            if (p == null) return trade;
+            if (!occupied(p)) return (p.getTrueOwnerOfProvince() == civ || p.getCivID() == civ ? 1.0 : 0.4) * trade;
+            return factor(p, civ) * trade;
         } catch (RuntimeException ex) {
             return 0.4;
         }
@@ -52,65 +93,332 @@ final class Occ340 {
         return p == null || p.saveProvinceData == null ? 0f : p.saveProvinceData.occComply340;
     }
 
+    static int garrison(Province p) {
+        return p == null || p.saveProvinceData == null ? 0 : p.saveProvinceData.occGarrison341;
+    }
+
+    static int sabotage(Province p) {
+        return p == null || p.saveProvinceData == null ? 0 : p.saveProvinceData.occSabotage341;
+    }
+
+    private static int pop(Province p) {
+        try {
+            Province_Population pd = p.getPopulationData();
+            return pd == null ? 0 : Math.max(0, pd.getPopulation());
+        } catch (RuntimeException ex) {
+            return 0;
+        }
+    }
+
+    /** 该省需要的驻军人数。 */
+    static int need(Province p, int civ) {
+        double base = 500 + pop(p) / 2000.0;
+        return (int) Math.min(3000 * Law341.occGarrison(civ), base * Law341.occGarrison(civ));
+    }
+
+    static double fill(Province p, int civ) {
+        int n = need(p, civ);
+        return n <= 0 ? 1.0 : Math.min(1.0, garrison(p) / (double) n);
+    }
+
+    // ------------------------------------------------------------------ 驻军的人力与装备
+
+    /** 每个驻军士兵对应的装备（按本国第一个师的编制）；没有师时为空。 */
+    private static double[] perMan(int civ) {
+        try {
+            if (!DivisionRuntime.active(civ)) return null;
+            for (Object o : DivisionRuntime.state(civ).divisions) {
+                DivisionModel$Division d = (DivisionModel$Division) o;
+                if (d == null || d.template == null) continue;
+                int men = d.template.manpower();
+                if (men <= 0) continue;
+                double[] r = Equipment.mainRecipe(d.template, d.template.equipment() / men);
+                return r;
+            }
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        return null;
+    }
+
+    /** 尽量补充 want 名驻军，返回实际补到的人数。 */
+    private static int take(int civ, int want, double[] per) {
+        if (want <= 0) return 0;
+        try {
+            Civilization c = CFG.game.getCiv(civ);
+            int avail = ManpowerSupport.available(c);
+            int n = Math.min(want, Math.max(0, avail / 10));
+            if (n <= 0) return 0;
+            IndustryRules$Country k = per == null ? null : Equipment.ensure(civ);
+            if (k != null && k.equipmentStock != null) {
+                synchronized (k) {
+                    double ratio = 1.0;
+                    for (int i = 0; i < per.length && i < k.equipmentStock.length && i < Equipment.SUPPLY; i++) {
+                        double needI = per[i] * n;
+                        if (needI > 1e-9) ratio = Math.min(ratio, Math.max(0, k.equipmentStock[i]) / needI);
+                    }
+                    n = (int) Math.floor(n * ratio);
+                    if (n <= 0) return 0;
+                    for (int i = 0; i < per.length && i < k.equipmentStock.length && i < Equipment.SUPPLY; i++) {
+                        k.equipmentStock[i] = Math.max(0, k.equipmentStock[i] - per[i] * n);
+                    }
+                }
+            }
+            ManpowerSupport.change(c, n);
+            return n;
+        } catch (RuntimeException ex) {
+            return 0;
+        }
+    }
+
+    /** 退回 n 名驻军（人力与装备）。 */
+    private static void refund(int civ, int n, double[] per) {
+        if (n <= 0 || civ <= 0) return;
+        try {
+            Civilization c = CFG.game.getCiv(civ);
+            if (c == null) return;
+            ManpowerSupport.change(c, -n);
+            if (per != null) {
+                for (int i = 0; i < per.length && i < Equipment.SUPPLY; i++) {
+                    if (per[i] > 0) Equipment.add(civ, i, per[i] * n);
+                }
+            }
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+    }
+
+    // ------------------------------------------------------------------ 人力
+
+    private static final Map<Integer, long[]> MANPOWER = new HashMap<Integer, long[]>();
+
+    /** ManpowerSupport.core 的附加：非核心省份按顺从计入可动员人口。 */
+    static long core(Civilization c, long base) {
+        if (c == null) return base;
+        try {
+            int civ = c.getCivID();
+            int turn = Game_Calendar.TURN_ID;
+            long[] cache = MANPOWER.get(civ);
+            if (cache != null && cache[0] == turn && cache[2] == version) return base + cache[1];
+            long add = 0;
+            Game g = CFG.game;
+            double law = Law341.occManpower(civ);
+            for (int i = 0; i < c.getNumOfProvinces(); i++) {
+                Province p = g.getProvince(c.getProvinceID(i));
+                if (p == null || p.getCivID() != civ || !occupied(p)) continue;
+                Save_Provinces_GameData s = p.saveProvinceData;
+                if (s == null || s.occOwner340 != civ) continue;
+                add += (long) (pop(p) * 0.5 * s.occComply340 / 100.0 * law);
+            }
+            MANPOWER.put(civ, new long[] {turn, add, version});
+            return base + add;
+        } catch (RuntimeException ex) {
+            return base;
+        }
+    }
+
+    // ------------------------------------------------------------------ 每回合
+
     /** 每回合推进（World340.tick 调用）。 */
     static void advance(Game g) {
         int size = g.getProvincesSize();
         Map<Integer, Map<Integer, Integer>> garrison = new HashMap<Integer, Map<Integer, Integer>>();
+        Map<Integer, double[]> per = new HashMap<Integer, double[]>();
+        Map<Integer, Boolean> perDone = new HashMap<Integer, Boolean>();
         for (int id = 0; id < size; id++) {
             Province p = g.getProvince(id);
             if (p == null || p.getSeaProvince()) continue;
             Save_Provinces_GameData s = p.saveProvinceData;
             if (s == null) continue;
+            int civ = p.getCivID();
             if (!occupied(p)) {
                 if (s.occOwner340 != 0) {
+                    // 同一国家获得核心或收复：驻军退回；被别人夺走：驻军损失
+                    if (s.occOwner340 == civ) refund(civ, s.occGarrison341, perOf(per, perDone, civ));
                     s.occOwner340 = 0;
                     s.occResist340 = 0f;
                     s.occComply340 = 0f;
+                    s.occGarrison341 = 0;
+                    s.occSabotage341 = 0;
+                    s.occHigh341 = 0;
                 }
                 continue;
             }
-            int civ = p.getCivID();
             int owner = p.getTrueOwnerOfProvince();
+            boolean war = civ != owner;
             if (s.occOwner340 != civ) {
+                // 换了占领者：旧驻军损失
                 s.occOwner340 = civ;
-                s.occResist340 = 40f;
-                s.occComply340 = 0f;
+                s.occGarrison341 = 0;
+                s.occSabotage341 = 0;
+                s.occHigh341 = 0;
+                if (war) {
+                    s.occResist340 = 40f;
+                    s.occComply340 = 0f;
+                } else {
+                    s.occResist340 = 10f;
+                    s.occComply340 = Game_Calendar.TURN_ID <= 2 ? 75f : 50f;
+                }
             }
-            double target = 30;
-            try {
-                Civilization oc = g.getCiv(owner);
-                if (oc != null && oc.getNumOfProvinces() > 0) target += 20;
-                if (g.getCivsAtWar(civ, owner)) target += 15;
-            } catch (RuntimeException ex) {
-                // 忽略
+            double[] pm = perOf(per, perDone, civ);
+
+            // 自动驻军
+            int needN = need(p, civ);
+            if (s.occGarrison341 < needN) {
+                s.occGarrison341 += take(civ, needN - s.occGarrison341, pm);
+            } else if (s.occGarrison341 > needN) {
+                refund(civ, s.occGarrison341 - needN, pm);
+                s.occGarrison341 = needN;
             }
-            Map<Integer, Integer> gm = garrison.get(civ);
-            if (gm == null) {
-                gm = new HashMap<Integer, Integer>();
+            double fill = needN <= 0 ? 1.0 : Math.min(1.0, s.occGarrison341 / (double) needN);
+
+            // 抵抗目标
+            double target;
+            boolean ownerAlive = false;
+            boolean atWar = false;
+            if (war) {
+                target = 30;
                 try {
-                    if (DivisionRuntime.active(civ)) {
-                        for (Object o : DivisionRuntime.state(civ).divisions) {
-                            DivisionModel$Division d = (DivisionModel$Division) o;
-                            if (d == null || d.men <= 0) continue;
-                            Integer c = gm.get(d.province);
-                            gm.put(d.province, c == null ? 1 : c + 1);
+                    Civilization oc = g.getCiv(owner);
+                    ownerAlive = oc != null && oc.getNumOfProvinces() > 0;
+                    if (ownerAlive) target += 20;
+                    atWar = g.getCivsAtWar(civ, owner);
+                    if (atWar) target += 15;
+                } catch (RuntimeException ex) {
+                    // 忽略
+                }
+            } else {
+                target = 10;
+                try {
+                    Province_Core pc = p.getCore();
+                    for (int k = 0; pc != null && k < pc.getCivsSize(); k++) {
+                        int other = pc.getCivID(k);
+                        if (other == civ || other <= 0) continue;
+                        Civilization oc = g.getCiv(other);
+                        if (oc != null && oc.getNumOfProvinces() > 0) {
+                            target += 15;
+                            break;
                         }
                     }
                 } catch (RuntimeException ex) {
                     // 忽略
                 }
+            }
+            target += Law341.occResist(civ);
+            Map<Integer, Integer> gm = garrison.get(civ);
+            if (gm == null) {
+                gm = divisionsByProvince(civ);
                 garrison.put(civ, gm);
             }
             Integer here = gm.get(id);
-            target -= Math.min(45, 22 * (here == null ? 0 : here));
+            int divs = here == null ? 0 : here;
+            target -= Math.min(60, 40 * fill + Math.min(45, 22 * divs));
             target = Math.max(0, Math.min(100, target));
             float r = s.occResist340 + (float) ((target - s.occResist340) * 0.2);
             float c = s.occComply340;
-            if (r < 25) c += 1f;
+            if (r < 25) c += (float) Law341.occComply(civ);
             else if (r > 50) c -= 0.5f;
             s.occResist340 = Math.max(0f, Math.min(100f, r));
             s.occComply340 = Math.max(0f, Math.min(100f, c));
+            r = s.occResist340;
+
+            // 抵抗后果
+            if (s.occSabotage341 > 0) s.occSabotage341--;
+            if (r > 50) {
+                int lost = (int) Math.ceil(s.occGarrison341 * (r - 50) / 100.0 * 0.2);
+                s.occGarrison341 = Math.max(0, s.occGarrison341 - lost);
+                if (fill < 0.5 && divs > 0) hitDivisions(civ, id, (r - 50) / 100.0 * 0.03);
+            }
+            if (r > 60 && s.occSabotage341 == 0 && RNG.nextDouble() < (r - 60) / 100.0) s.occSabotage341 = 5;
+            if (r >= 90 && war && ownerAlive && atWar && fill < 0.25 && divs == 0 && armyOf(p, civ) == 0) {
+                s.occHigh341++;
+                if (s.occHigh341 >= 3) {
+                    revolt(p, owner);
+                    s.occOwner340 = 0;
+                    s.occResist340 = 0f;
+                    s.occComply340 = 0f;
+                    s.occGarrison341 = 0;
+                    s.occSabotage341 = 0;
+                    s.occHigh341 = 0;
+                    continue;
+                }
+            } else {
+                s.occHigh341 = 0;
+            }
+
+            // 非核心领土顺从 ≥ 80：获得核心
+            if (!war && s.occComply340 >= 80f) {
+                try {
+                    Province_Core pc = p.getCore();
+                    if (pc != null) {
+                        pc.addNewCore(civ, Game_Calendar.TURN_ID);
+                        refund(civ, s.occGarrison341, pm);
+                        s.occOwner340 = 0;
+                        s.occResist340 = 0f;
+                        s.occComply340 = 0f;
+                        s.occGarrison341 = 0;
+                        s.occSabotage341 = 0;
+                        s.occHigh341 = 0;
+                    }
+                } catch (RuntimeException ex) {
+                    // 忽略
+                }
+            }
         }
         version++;
+    }
+
+    private static double[] perOf(Map<Integer, double[]> per, Map<Integer, Boolean> done, int civ) {
+        if (!done.containsKey(civ)) {
+            per.put(civ, perMan(civ));
+            done.put(civ, Boolean.TRUE);
+        }
+        return per.get(civ);
+    }
+
+    private static Map<Integer, Integer> divisionsByProvince(int civ) {
+        Map<Integer, Integer> gm = new HashMap<Integer, Integer>();
+        try {
+            if (DivisionRuntime.active(civ)) {
+                for (Object o : DivisionRuntime.state(civ).divisions) {
+                    DivisionModel$Division d = (DivisionModel$Division) o;
+                    if (d == null || d.men <= 0) continue;
+                    Integer c = gm.get(d.province);
+                    gm.put(d.province, c == null ? 1 : c + 1);
+                }
+            }
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        return gm;
+    }
+
+    private static void hitDivisions(int civ, int province, double share) {
+        try {
+            for (Object o : DivisionRuntime.state(civ).divisions) {
+                DivisionModel$Division d = (DivisionModel$Division) o;
+                if (d == null || d.men <= 1 || d.province != province) continue;
+                int lost = (int) Math.ceil(d.men * share);
+                d.men = Math.max(1, d.men - lost);
+            }
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+    }
+
+    private static int armyOf(Province p, int civ) {
+        try {
+            return p.getArmyCivID(civ);
+        } catch (RuntimeException ex) {
+            return 1;
+        }
+    }
+
+    private static void revolt(Province p, int owner) {
+        try {
+            p.setCivID(owner, false);
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
     }
 }

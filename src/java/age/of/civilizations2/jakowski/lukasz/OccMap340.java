@@ -141,11 +141,16 @@ final class OccMap340 extends View_Type {
                 } catch (RuntimeException ex) {
                     garrison = 0;
                 }
-                sb.append("\n占领者 ").append(civ(occ)).append(" · 法理属于 ").append(civ(p.getTrueOwnerOfProvince()));
+                sb.append("\n").append(Occ340.warOccupied(p) ? "占领者 " : "拥有者 ").append(civ(occ))
+                        .append(" · 法理属于 ").append(civ(p.getTrueOwnerOfProvince()));
                 sb.append("\n抵抗 ").append(Math.round(Occ340.resist(p))).append("% · 顺从 ")
                         .append(Math.round(Occ340.comply(p))).append("% · 产出 ")
                         .append(Math.round(Occ340.factor(p, occ) * 100)).append("%");
-                sb.append("\n驻军 ").append(garrison).append(" 个师（每个 −22 抵抗，最多 −45）");
+                sb.append("\n自动驻军 ").append(Occ340.garrison(p)).append(" / ").append(Occ340.need(p, occ))
+                        .append(" 人 · 省内 ").append(garrison).append(" 个师 · ").append(Law341.OCC[Law341.occ(occ)]);
+                if (Occ340.sabotage(p) > 0) sb.append("\n遭到破坏：产出减半，还剩 ").append(Occ340.sabotage(p)).append(" 回合");
+                if (!Occ340.warOccupied(p)) sb.append("\n非核心领土 · 顺从达到 80% 时获得核心");
+                else if (Occ340.resist(p) >= 90) sb.append("\n抵抗极高：驻军不足时可能起义");
             }
             return SupplyView.wrap(sb.toString());
         } catch (RuntimeException ex) {

@@ -1,0 +1,221 @@
+package age.of.civilizations2.jakowski.lukasz;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * v341：贸易法与占领法（钢铁雄心4）。
+ *
+ * 贸易法（存档值 0 = 出口导向，与旧版 50% 出口上限一致）：
+ *   出口导向  出口上限 50%，工厂产出 +10%，科研 +5%
+ *   自由贸易  出口上限 80%，工厂产出 +15%，科研 +10%
+ *   有限出口  出口上限 25%，工厂产出 +5%，科研 +1%
+ *   封闭经济  不出口，没有加成；只有战争中才能选
+ *   本地图的民用工厂就是建造力，所以“建造速度”加成并入工厂产出。换法后 10 回合内不能再换（代替政治点数）。
+ *
+ * 占领法（存档值 0 = 标准）：
+ *   标准  抵抗 ±0，顺从增长 ×1，驻军 ×1，产出 ×1，人力 ×0.7
+ *   宽松  抵抗 +10，顺从增长 ×1.5，驻军 ×0.5，产出 ×0.85，人力 ×1
+ *   严厉  抵抗 −15，顺从增长 ×0.5，驻军 ×2，产出 ×1.15，人力 ×0.4
+ *
+ * 电脑：和平时出口导向，战争中有限出口；占领法默认标准，人力不够时宽松，抵抗高且人力充足时严厉。
+ */
+@SuppressWarnings({"unchecked", "rawtypes"})
+final class Law341 {
+    private Law341() {}
+
+    static final String[] TRADE = {"出口导向", "自由贸易", "有限出口", "封闭经济"};
+    static final double[] SHARE = {0.5, 0.8, 0.25, 0.0};
+    static final double[] FACTORY = {0.10, 0.15, 0.05, 0.0};
+    static final double[] RESEARCH = {0.05, 0.10, 0.01, 0.0};
+    static final int COOLDOWN = 10;
+
+    static final String[] OCC = {"标准占领", "宽松占领", "严厉镇压"};
+    static final double[] O_RESIST = {0, 10, -15};
+    static final double[] O_COMPLY = {1.0, 1.5, 0.5};
+    static final double[] O_GARRISON = {1.0, 0.5, 2.0};
+    static final double[] O_OUTPUT = {1.0, 0.85, 1.15};
+    static final double[] O_MANPOWER = {0.7, 1.0, 0.4};
+
+    private static IndustryRules$Country country(int civ) {
+        try {
+            return civ > 0 ? Equipment.ensure(civ) : null;
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    static int trade(int civ) {
+        IndustryRules$Country c = country(civ);
+        int v = c == null ? 0 : c.tradeLaw341;
+        return v < 0 || v >= TRADE.length ? 0 : v;
+    }
+
+    static int occ(int civ) {
+        IndustryRules$Country c = country(civ);
+        int v = c == null ? 0 : c.occLaw341;
+        return v < 0 || v >= OCC.length ? 0 : v;
+    }
+
+    static double exportShare(int civ) { return SHARE[trade(civ)]; }
+
+    static double factoryBonus(int civ) { return 1.0 + FACTORY[trade(civ)]; }
+
+    static double research(int civ) { return RESEARCH[trade(civ)]; }
+
+    static double occResist(int civ) { return O_RESIST[occ(civ)]; }
+
+    static double occComply(int civ) { return O_COMPLY[occ(civ)]; }
+
+    static double occGarrison(int civ) { return O_GARRISON[occ(civ)]; }
+
+    static double occOutput(int civ) { return O_OUTPUT[occ(civ)]; }
+
+    static double occManpower(int civ) { return O_MANPOWER[occ(civ)]; }
+
+    /** Research.speed 的包装。 */
+    static double researchSpeed(int civ, double base) {
+        return base * (1.0 + research(civ));
+    }
+
+    static boolean atWar(int civ) {
+        try {
+            return CFG.game.getCiv(civ).isAtWar();
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
+    static int cooldown(int civ) {
+        IndustryRules$Country c = country(civ);
+        if (c == null || c.tradeLawTurn341 <= 0) return 0;
+        return Math.max(0, c.tradeLawTurn341 + COOLDOWN - Game_Calendar.TURN_ID);
+    }
+
+    static void setTrade(int civ, int law) {
+        IndustryRules$Country c = country(civ);
+        if (c == null || law < 0 || law >= TRADE.length || c.tradeLaw341 == law) return;
+        if (law == 3 && !atWar(civ)) return;
+        c.tradeLaw341 = law;
+        c.tradeLawTurn341 = Game_Calendar.TURN_ID;
+        Occ340.version++;
+    }
+
+    static void setOcc(int civ, int law) {
+        IndustryRules$Country c = country(civ);
+        if (c == null || law < 0 || law >= OCC.length) return;
+        c.occLaw341 = law;
+        Occ340.version++;
+    }
+
+    /** 电脑每回合（World340.tick）调整法律。 */
+    static void ai(Game g) {
+        int size = g.getCivsSize();
+        int turn = Game_Calendar.TURN_ID;
+        for (int civ = 1; civ < size; civ++) {
+            try {
+                if (CountryControl.player(civ) >= 0) {
+                    // 玩家：战争结束后封闭经济自动改回出口导向
+                    if (trade(civ) == 3 && !atWar(civ)) {
+                        IndustryRules$Country c = country(civ);
+                        if (c != null) c.tradeLaw341 = 0;
+                    }
+                    continue;
+                }
+                Civilization c = g.getCiv(civ);
+                if (c == null || c.getNumOfProvinces() <= 0) continue;
+                if ((turn + civ) % 5 != 0) continue;
+                IndustryRules$Country k = country(civ);
+                if (k == null) continue;
+                int want = c.isAtWar() ? 2 : 0;
+                if (k.tradeLaw341 != want && cooldown(civ) == 0) {
+                    k.tradeLaw341 = want;
+                    k.tradeLawTurn341 = turn;
+                }
+                // 占领法
+                int n = 0;
+                double rs = 0, fill = 0;
+                for (int i = 0; i < c.getNumOfProvinces(); i++) {
+                    Province p = g.getProvince(c.getProvinceID(i));
+                    if (p == null || !Occ340.occupied(p)) continue;
+                    n++;
+                    rs += Occ340.resist(p);
+                    fill += Occ340.fill(p, civ);
+                }
+                int law = 0;
+                if (n > 0) {
+                    rs /= n;
+                    fill /= n;
+                    int avail = ManpowerSupport.available(c);
+                    if (fill < 0.5) law = 1;
+                    else if (rs > 60 && avail > 50000) law = 2;
+                }
+                k.occLaw341 = law;
+            } catch (RuntimeException ex) {
+                // 跳过这个国家
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ 界面
+
+    static void tradeMenu(final int civ, final Runnable back) {
+        List<String> rows = new ArrayList<String>();
+        final int cur = trade(civ);
+        final int cd = cooldown(civ);
+        rows.add("当前：" + TRADE[cur] + (cd > 0 ? " · " + cd + " 回合后才能再换" : ""));
+        for (int i = 0; i < TRADE.length; i++) {
+            StringBuilder sb = new StringBuilder(i == cur ? "✓ " : "").append(TRADE[i]);
+            sb.append("\n出口上限 ").append(Math.round(SHARE[i] * 100)).append("% · 工厂产出 +")
+                    .append(Math.round(FACTORY[i] * 100)).append("% · 科研 +").append(Math.round(RESEARCH[i] * 100)).append("%");
+            if (i == 3) sb.append(" · 仅战争中可选");
+            rows.add(sb.toString());
+        }
+        OrderMenu.show("贸易法", rows, new OrderMenu$Pick() {
+            public void choose(int i) {
+                int law = i - 1;
+                if (law < 0 || law >= TRADE.length || law == cur) return;
+                if (cd > 0) {
+                    toast("还要 " + cd + " 回合才能再换贸易法");
+                    return;
+                }
+                if (law == 3 && !atWar(civ)) {
+                    toast("封闭经济只能在战争中选择");
+                    return;
+                }
+                setTrade(civ, law);
+                try { CampaignTrade.invalidateCountryPreview(civ); } catch (RuntimeException ex) { /* 下回合重算 */ }
+                if (back != null) back.run();
+            }
+        }, back);
+    }
+
+    static void occMenu(final int civ, final Runnable back) {
+        List<String> rows = new ArrayList<String>();
+        final int cur = occ(civ);
+        rows.add("占领法决定驻军多少、抵抗与顺从，以及从占领区拿多少东西");
+        for (int i = 0; i < OCC.length; i++) {
+            StringBuilder sb = new StringBuilder(i == cur ? "✓ " : "").append(OCC[i]);
+            sb.append("\n抵抗 ").append(O_RESIST[i] > 0 ? "+" : "").append(Math.round(O_RESIST[i]))
+                    .append(" · 顺从增长 ×").append(O_COMPLY[i]).append(" · 驻军 ×").append(O_GARRISON[i])
+                    .append(" · 产出 ×").append(O_OUTPUT[i]).append(" · 人力 ×").append(O_MANPOWER[i]);
+            rows.add(sb.toString());
+        }
+        OrderMenu.show("占领法", rows, new OrderMenu$Pick() {
+            public void choose(int i) {
+                int law = i - 1;
+                if (law < 0 || law >= OCC.length) return;
+                setOcc(civ, law);
+                if (back != null) back.run();
+            }
+        }, back);
+    }
+
+    static void toast(String s) {
+        try {
+            CFG.toast.setInView(s);
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+    }
+}

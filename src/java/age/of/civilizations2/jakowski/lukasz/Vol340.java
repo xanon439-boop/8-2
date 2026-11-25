@@ -10,7 +10,8 @@ import java.util.Set;
  * v340：志愿军（钢铁雄心4）。
  *  - 可以给正在打仗、而本国没参与那场战争的国家派志愿军（v341 起按钢铁雄心4：本国至少 30 个师，每 20 个师可派 1 个；
  *    对方每 7 个省份可接收 1 个）。
- *  - 派出的师交给受援国指挥，出现在受援国首都，名字前加“志愿·”，由受援国补给；
+ *  - 派出的师交给受援国指挥，出现在受援国首都，名字前加“志愿·”；
+ *    v341 起按钢铁雄心4：补充兵员和装备由派出国承担，志愿军的人数也算在派出国的已部署人力里。
  *  - 受援国停战、亡国，或本国与受援国开战时，志愿军自动回国（回到本国首都）；也可手动召回。
  *  - 电脑：和平时期、世界紧张度 ≥ 25%、意识形态相同的国家在打仗时，派志愿军。
  */
@@ -136,6 +137,7 @@ final class Vol340 {
 
     /** 派出 n 个空闲的师，返回实际派出数。 */
     static int send(int civ, int target, int n) {
+        dirty();
         n = Math.min(n, room(civ, target));
         if (n <= 0 || involved(civ, target)) return 0;
         int to = home(target);
@@ -178,6 +180,7 @@ final class Vol340 {
 
     /** 召回本国在 target 的志愿军。 */
     static int recall(int civ, int target) {
+        dirty();
         int back = home(civ);
         int n = 0;
         if (!DivisionRuntime.active(target)) return 0;
@@ -201,6 +204,7 @@ final class Vol340 {
 
     /** 每回合：该回国的回国；电脑派志愿军。 */
     static void advance(Game g) {
+        dirty();
         int size = g.getCivsSize();
         for (int t = 1; t < size; t++) {
             if (!DivisionRuntime.active(t)) continue;
@@ -326,5 +330,114 @@ final class Vol340 {
                 diplomacy(civ);
             }
         }, new Runnable() { public void run() { pickTarget(civ); } });
+    }
+
+    // ------------------------------------------------------------------ v341 派出国负责补充
+
+    /** 有本国志愿军驻扎的国家（null = 需要重算）。 */
+    private static Set<Integer> hosts;
+
+    static void dirty() {
+        hosts = null;
+    }
+
+    private static Set<Integer> hosts() {
+        Set<Integer> h = hosts;
+        if (h != null) return h;
+        h = new HashSet<Integer>();
+        try {
+            int size = CFG.game.getCivsSize();
+            for (int t = 1; t < size; t++) {
+                if (!DivisionRuntime.active(t)) continue;
+                for (Object o : DivisionRuntime.state(t).divisions) {
+                    DivisionModel$Division d = (DivisionModel$Division) o;
+                    if (d != null && d.volunteerFrom340 > 0) {
+                        h.add(t);
+                        break;
+                    }
+                }
+            }
+        } catch (RuntimeException ex) {
+            return h;
+        }
+        hosts = h;
+        return h;
+    }
+
+    /** ManpowerSupport.deployed 的修正：去掉驻在本国的外国志愿军，加上本国派出的志愿军。 */
+    static long deployed(Civilization c, long base) {
+        if (c == null) return base;
+        try {
+            int civ = c.getCivID();
+            long v = base;
+            if (DivisionRuntime.active(civ)) {
+                for (Object o : DivisionRuntime.state(civ).divisions) {
+                    DivisionModel$Division d = (DivisionModel$Division) o;
+                    if (d != null && d.volunteerFrom340 > 0 && d.volunteerFrom340 != civ) v -= Math.max(0, d.men);
+                }
+            }
+            for (int t : hosts()) {
+                if (t == civ || !DivisionRuntime.active(t)) continue;
+                for (Object o : DivisionRuntime.state(t).divisions) {
+                    DivisionModel$Division d = (DivisionModel$Division) o;
+                    if (d != null && d.volunteerFrom340 == civ) v += Math.max(0, d.men);
+                }
+            }
+            return Math.max(0, v);
+        } catch (RuntimeException ex) {
+            return base;
+        }
+    }
+
+    /** 取代 DivisionModel.replenish 里对 Equipment.replenish 的调用：志愿军的兵员和装备从派出国扣。 */
+    static void replenish(DivisionModel$Division d, DivisionModel$Resources res) {
+        int s = d == null ? 0 : d.volunteerFrom340;
+        if (s <= 0 || !(res instanceof DivisionRuntime$World)) {
+            Equipment.replenish(d, res);
+            return;
+        }
+        int r = ((DivisionRuntime$World) res).c;
+        Civilization sc, rc;
+        try {
+            sc = CFG.game.getCiv(s);
+            rc = CFG.game.getCiv(r);
+        } catch (RuntimeException ex) {
+            sc = null;
+            rc = null;
+        }
+        if (sc == null || rc == null || sc.getNumOfProvinces() <= 0 || rc.civGameData == null) {
+            Equipment.replenish(d, res);
+            return;
+        }
+        Save_Civ_GameData rd = rc.civGameData;
+        long spent0 = rd.mpEventSpent, adj0 = rd.mpEventAdjustment;
+        IndustryRules$Country rk = Equipment.ensure(r);
+        double[] st0 = rk.equipmentStock == null ? null : rk.equipmentStock.clone();
+        Equipment.replenish(d, res);
+        try {
+            long charged = (rd.mpEventSpent - spent0) + (adj0 - rd.mpEventAdjustment);
+            if (charged > 0) {
+                long take = Math.min(charged, Math.max(0, ManpowerSupport.available(sc)));
+                if (take > 0) {
+                    ManpowerSupport.change(rc, -take);
+                    ManpowerSupport.change(sc, take);
+                }
+            }
+            if (st0 != null && rk.equipmentStock != null) {
+                IndustryRules$Country sk = Equipment.ensure(s);
+                for (int k = 0; k < Equipment.SUPPLY && k < st0.length && k < rk.equipmentStock.length; k++) {
+                    double used = st0[k] - rk.equipmentStock[k];
+                    if (used <= 1e-9 || sk.equipmentStock == null || k >= sk.equipmentStock.length) continue;
+                    double take;
+                    synchronized (sk) {
+                        take = Math.min(used, Math.max(0, sk.equipmentStock[k]));
+                        sk.equipmentStock[k] -= take;
+                    }
+                    if (take > 0) Equipment.add(r, k, take);
+                }
+            }
+        } catch (RuntimeException ex) {
+            // 结算失败时由受援国承担
+        }
     }
 }

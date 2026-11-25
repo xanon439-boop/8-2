@@ -132,11 +132,19 @@ final class Outline340 {
         });
         List<String> rows = new ArrayList<String>();
         rows.add(OccMap340.active() ? "关闭占领区地图模式" : "在地图上显示（占领区地图模式）›");
-        rows.add("驻军能压低抵抗：每个师 −22（最多 −45）；抵抗 < 25 时顺从每回合 +1");
+        rows.add("占领法：" + Law341.OCC[Law341.occ(civ)] + " ›");
+        int men = 0, need = 0;
+        for (int id : list) {
+            Province p = CFG.game.getProvince(id);
+            men += Occ340.garrison(p);
+            need += Occ340.need(p, civ);
+        }
+        rows.add("自动驻军 " + men + " / " + need + " 人 · 满员时抵抗 −40；顺从 ≥ 80 的非核心领土获得核心");
         for (int k = 0; k < list.size() && k < 30; k++) {
             Province p = CFG.game.getProvince(list.get(k));
-            rows.add(p.getName() + " · 抵抗 " + Math.round(Occ340.resist(p)) + "% · 顺从 " + Math.round(Occ340.comply(p))
-                    + "% · 产出 " + Math.round(Occ340.factor(p, civ) * 100) + "%");
+            rows.add(p.getName() + (Occ340.warOccupied(p) ? "" : "（非核心）") + " · 抵抗 " + Math.round(Occ340.resist(p))
+                    + "% · 顺从 " + Math.round(Occ340.comply(p)) + "% · 产出 " + Math.round(Occ340.factor(p, civ) * 100) + "%"
+                    + " · 驻军 " + Math.round(Occ340.fill(p, civ) * 100) + "%" + (Occ340.sabotage(p) > 0 ? " · 遭破坏" : ""));
         }
         OrderMenu.show("占领区", rows, new OrderMenu$Pick() {
             public void choose(int i) {
@@ -144,7 +152,11 @@ final class Outline340 {
                     OccMap340.toggle();
                     return;
                 }
-                int k = i - 2;
+                if (i == 1) {
+                    Law341.occMenu(civ, new Runnable() { public void run() { occupation(civ, list); } });
+                    return;
+                }
+                int k = i - 3;
                 if (k < 0 || k >= list.size()) return;
                 try {
                     CFG.map.getMapCoordinates().centerToProvinceID(list.get(k));
