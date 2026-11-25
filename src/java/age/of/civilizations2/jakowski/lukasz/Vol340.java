@@ -1,0 +1,290 @@
+package age.of.civilizations2.jakowski.lukasz;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * v340：志愿军（钢铁雄心4）。
+ *  - 可以给正在打仗、而本国没参与那场战争的国家派志愿军；最多派本国师数的 1/10（至少 1 个）。
+ *  - 派出的师交给受援国指挥，出现在受援国首都，名字前加“志愿·”，由受援国补给；
+ *  - 受援国停战、亡国，或本国与受援国开战时，志愿军自动回国（回到本国首都）；也可手动召回。
+ *  - 电脑：和平时期、世界紧张度 ≥ 25%、意识形态相同的国家在打仗时，派志愿军。
+ */
+@SuppressWarnings({"unchecked", "rawtypes"})
+final class Vol340 {
+    private Vol340() {}
+
+    static int limit(int civ) {
+        try {
+            int n = DivisionRuntime.state(civ).divisions.size();
+            return Math.max(1, n / 10);
+        } catch (RuntimeException ex) {
+            return 0;
+        }
+    }
+
+    /** 本国在外的志愿军师数。 */
+    static int abroad(int civ) {
+        int n = 0;
+        Game g = CFG.game;
+        for (int c = 1; c < g.getCivsSize(); c++) {
+            if (c == civ || !DivisionRuntime.active(c)) continue;
+            for (Object o : DivisionRuntime.state(c).divisions) {
+                DivisionModel$Division d = (DivisionModel$Division) o;
+                if (d != null && d.volunteerFrom340 == civ) n++;
+            }
+        }
+        return n;
+    }
+
+    /** 本国是否已经在这场战争里（与受援国的任一敌国交战）。 */
+    static boolean involved(int civ, int target) {
+        Game g = CFG.game;
+        if (g.getCivsAtWar(civ, target)) return true;
+        for (int e = 1; e < g.getCivsSize(); e++) {
+            if (e == civ || e == target) continue;
+            if (g.getCivsAtWar(target, e) && g.getCivsAtWar(civ, e)) return true;
+        }
+        return false;
+    }
+
+    static List<Integer> candidates(int civ) {
+        List<Integer> out = new ArrayList<Integer>();
+        Game g = CFG.game;
+        for (int t = 1; t < g.getCivsSize(); t++) {
+            if (t == civ) continue;
+            Civilization c = g.getCiv(t);
+            if (c == null || c.getNumOfProvinces() <= 0 || !c.isAtWar()) continue;
+            if (!DivisionRuntime.active(t)) continue;
+            if (involved(civ, t)) continue;
+            out.add(t);
+        }
+        return out;
+    }
+
+    private static int home(int civ) {
+        Civilization c = CFG.game.getCiv(civ);
+        if (c == null || c.getNumOfProvinces() <= 0) return -1;
+        int cap = c.getCapitalProvinceID();
+        Province p = CFG.game.getProvince(cap);
+        if (p != null && p.getCivID() == civ && !p.getSeaProvince()) return cap;
+        return c.getProvinceID(0);
+    }
+
+    private static void move(DivisionModel$Division d, int from, int to, int province) {
+        DivisionModel$State a = DivisionRuntime.state(from);
+        DivisionModel$State b = DivisionRuntime.state(to);
+        b.ensureLists();
+        a.divisions.remove(d);
+        d.id = b.next();
+        d.province = province;
+        d.moving = false;
+        d.marchTarget = 0L;
+        d.entrenchment = 0.0;
+        b.divisions.add(d);
+        try {
+            DivisionIndex280.identitiesChanged();
+            DivisionRuntime.project(from);
+            DivisionRuntime.project(to);
+        } catch (RuntimeException ex) {
+            // 地图标记下回合刷新
+        }
+    }
+
+    /** 派出 n 个空闲的师，返回实际派出数。 */
+    static int send(int civ, int target, int n) {
+        int room = limit(civ) - abroad(civ);
+        n = Math.min(n, room);
+        if (n <= 0 || involved(civ, target)) return 0;
+        int to = home(target);
+        if (to < 0) return 0;
+        DivisionModel$State st = DivisionRuntime.state(civ);
+        Set<Long> busy = new HashSet<Long>();
+        try {
+            Set s = LandingPlan.committed(st, true);
+            if (s != null) for (Object o : s) busy.add((Long) o);
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        if (st.orders != null) {
+            for (Object o : st.orders) {
+                DivisionModel$Order od = (DivisionModel$Order) o;
+                if (od != null && od.divisions != null) for (Object id : od.divisions) busy.add((Long) id);
+            }
+        }
+        List<DivisionModel$Division> pick = new ArrayList<DivisionModel$Division>();
+        for (Object o : st.divisions) {
+            DivisionModel$Division d = (DivisionModel$Division) o;
+            if (d == null || d.men <= 0 || d.volunteerFrom340 > 0 || busy.contains(Long.valueOf(d.id)) || d.marchTarget != 0L) continue;
+            if (!BattlePlans.ready(civ, d, false)) continue;
+            pick.add(d);
+        }
+        Collections.sort(pick, new java.util.Comparator<DivisionModel$Division>() {
+            public int compare(DivisionModel$Division a, DivisionModel$Division b) { return b.men - a.men; }
+        });
+        int sent = 0;
+        String flag = CFG.game.getCiv(civ).getCivName();
+        for (DivisionModel$Division d : pick) {
+            if (sent >= n) break;
+            move(d, civ, target, to);
+            d.volunteerFrom340 = civ;
+            if (d.name != null && !d.name.startsWith("志愿")) d.name = "志愿·" + flag + "·" + d.name;
+            sent++;
+        }
+        return sent;
+    }
+
+    /** 召回本国在 target 的志愿军。 */
+    static int recall(int civ, int target) {
+        int back = home(civ);
+        int n = 0;
+        if (!DivisionRuntime.active(target)) return 0;
+        for (Object o : new ArrayList(DivisionRuntime.state(target).divisions)) {
+            DivisionModel$Division d = (DivisionModel$Division) o;
+            if (d == null || d.volunteerFrom340 != civ) continue;
+            if (back < 0) {
+                d.volunteerFrom340 = 0;
+                continue;
+            }
+            move(d, target, civ, back);
+            d.volunteerFrom340 = 0;
+            if (d.name != null && d.name.startsWith("志愿·")) {
+                int k = d.name.indexOf('·', 3);
+                if (k > 0 && k + 1 < d.name.length()) d.name = d.name.substring(k + 1);
+            }
+            n++;
+        }
+        return n;
+    }
+
+    /** 每回合：该回国的回国；电脑派志愿军。 */
+    static void advance(Game g) {
+        int size = g.getCivsSize();
+        for (int t = 1; t < size; t++) {
+            if (!DivisionRuntime.active(t)) continue;
+            Civilization tc = g.getCiv(t);
+            Set<Integer> senders = new HashSet<Integer>();
+            for (Object o : DivisionRuntime.state(t).divisions) {
+                DivisionModel$Division d = (DivisionModel$Division) o;
+                if (d != null && d.volunteerFrom340 > 0) senders.add(d.volunteerFrom340);
+            }
+            for (int s : senders) {
+                boolean end = tc == null || tc.getNumOfProvinces() <= 0 || !tc.isAtWar() || g.getCivsAtWar(s, t);
+                if (end) recall(s, t);
+            }
+        }
+        if (WorldTension.get() < 25f) return;
+        int turn = Game_Calendar.TURN_ID;
+        for (int civ = 1; civ < size; civ++) {
+            if ((turn + civ) % 10 != 0) continue;
+            try {
+                if (CountryControl.player(civ) >= 0 || !DivisionRuntime.active(civ)) continue;
+                Civilization c = g.getCiv(civ);
+                if (c == null || c.getNumOfProvinces() <= 0 || c.isAtWar()) continue;
+                if (DivisionRuntime.state(civ).divisions.size() < 10) continue;
+                if (abroad(civ) >= limit(civ)) continue;
+                for (int t : candidates(civ)) {
+                    Civilization tc = g.getCiv(t);
+                    if (tc.getIdeologyID() != c.getIdeologyID()) continue;
+                    if (send(civ, t, limit(civ) - abroad(civ)) > 0) break;
+                }
+            } catch (RuntimeException ex) {
+                // 跳过这个国家
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ 外交页
+
+    /** 取代 Dept314.diplomacy：原有内容 + 志愿军。 */
+    static void diplomacy(final int civ) {
+        final List<String> rows = new ArrayList<String>();
+        final List<Runnable> acts = new ArrayList<Runnable>();
+        try {
+            rows.add("世界紧张度 " + Math.round(WorldTension.get()) + "% · " + WorldTension.shortLabel() + " ›");
+            acts.add(new Runnable() { public void run() { WorldTension.open(); } });
+        } catch (RuntimeException ex) {
+            // 跳过
+        }
+        try {
+            for (Object o : Dept314.claimTargets(civ)) {
+                final int t = ((Integer) o).intValue();
+                rows.add("宣称就绪 · 对 " + Dept314.name(t) + " 宣战 ›");
+                acts.add(new Runnable() { public void run() { Dept314.declare(t); } });
+            }
+        } catch (RuntimeException ex) {
+            // 跳过
+        }
+        Civilization c = CFG.game.getCiv(civ);
+        if (c != null && c.isAtWar()) {
+            rows.add("当前处于战争中 · 点敌国查看战况与议和");
+            acts.add(null);
+        }
+        int out = abroad(civ);
+        rows.add("派遣志愿军 · 已派 " + out + " / 上限 " + limit(civ) + " 个师 ›");
+        acts.add(new Runnable() { public void run() { pickTarget(civ); } });
+        final List<int[]> mine = new ArrayList<int[]>();
+        for (int t = 1; t < CFG.game.getCivsSize(); t++) {
+            if (t == civ || !DivisionRuntime.active(t)) continue;
+            int n = 0;
+            for (Object o : DivisionRuntime.state(t).divisions) {
+                DivisionModel$Division d = (DivisionModel$Division) o;
+                if (d != null && d.volunteerFrom340 == civ) n++;
+            }
+            if (n > 0) mine.add(new int[] {t, n});
+        }
+        for (final int[] m : mine) {
+            rows.add("召回在 " + Dept314.name(m[0]) + " 的志愿军 · " + m[1] + " 个师");
+            acts.add(new Runnable() {
+                public void run() {
+                    int n = recall(civ, m[0]);
+                    FieldTouch.note("已召回 " + n + " 个师");
+                    diplomacy(civ);
+                }
+            });
+        }
+        rows.add("对某国的外交行动：在地图上点该国领土");
+        acts.add(null);
+        OrderMenu.show("外交", rows, new OrderMenu$Pick() {
+            public void choose(int i) {
+                if (i < 0 || i >= acts.size()) return;
+                Runnable r = acts.get(i);
+                if (r != null) r.run();
+                else FieldTouch.note("在地图上点一个国家，再选“外交行动”");
+            }
+        }, null);
+    }
+
+    static void pickTarget(final int civ) {
+        final List<Integer> list = candidates(civ);
+        List<String> rows = new ArrayList<String>();
+        if (list.isEmpty()) rows.add("目前没有可以支援的交战国（本国已参战的战争除外）");
+        for (int t : list) rows.add(Dept314.name(t) + " · 交战中 ›");
+        OrderMenu.show("派遣志愿军 · 选择受援国", rows, new OrderMenu$Pick() {
+            public void choose(int i) {
+                if (i < 0 || i >= list.size()) return;
+                pickCount(civ, list.get(i));
+            }
+        }, new Runnable() { public void run() { diplomacy(civ); } });
+    }
+
+    static void pickCount(final int civ, final int target) {
+        final int room = Math.max(0, limit(civ) - abroad(civ));
+        final List<Integer> counts = new ArrayList<Integer>();
+        for (int n : new int[] {1, 2, 3, 5, room}) if (n > 0 && n <= room && !counts.contains(n)) counts.add(n);
+        List<String> rows = new ArrayList<String>();
+        if (counts.isEmpty()) rows.add("志愿军已达上限（本国师数的 1/10）");
+        for (int n : counts) rows.add("派 " + n + " 个师");
+        OrderMenu.show("向 " + Dept314.name(target) + " 派遣志愿军", rows, new OrderMenu$Pick() {
+            public void choose(int i) {
+                if (i < 0 || i >= counts.size()) return;
+                int sent = send(civ, target, counts.get(i));
+                FieldTouch.note(sent > 0 ? "已派出 " + sent + " 个师，出现在受援国首都" : "没有空闲的师可派");
+                diplomacy(civ);
+            }
+        }, new Runnable() { public void run() { pickTarget(civ); } });
+    }
+}

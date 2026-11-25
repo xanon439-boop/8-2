@@ -174,6 +174,7 @@ final class Army333 {
         }
         Province p = FrontlineRules.province(id);
         if (p != null) v += 3.0 * Math.max(0, p.getLevelOfPort());
+        if (p != null && p.getCivID() == civ && Occ340.occupied(p)) v += 0.3 * Occ340.resist(p); // v340：抵抗高的占领区要驻军
         for (int k = 0; k < 6; k++) {
             try {
                 v += 0.5 * Math.max(0, ResourceDeposits.amount(CFG.game, id, k));
