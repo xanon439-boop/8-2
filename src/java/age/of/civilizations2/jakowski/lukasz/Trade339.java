@@ -117,8 +117,8 @@ final class Trade339 {
                     + " · 每座每回合产石油 " + Res340.OIL_PER + "、橡胶 " + Res340.RUBBER_PER + " ›");
             acts.add(new Runnable() { public void run() { refinery(d); } });
             final int law = Law341.trade(d.civ);
-            rows.add("贸易法：" + Law341.TRADE[law] + " · 出口上限 " + Math.round(Law341.SHARE[law] * 100) + "% · 工厂产出 +"
-                    + Math.round(Law341.FACTORY[law] * 100) + "% ›");
+            rows.add("贸易法：" + Law341.TRADE[law] + " · 出口上限 " + Math.round(Law341.SHARE[law] * 100) + "% · 工厂产出 "
+                    + Law341.pct(Law341.FACTORY[law]) + " ›");
             acts.add(new Runnable() {
                 public void run() {
                     Law341.tradeMenu(d.civ, new Runnable() { public void run() { invalidate(d); main(d); } });

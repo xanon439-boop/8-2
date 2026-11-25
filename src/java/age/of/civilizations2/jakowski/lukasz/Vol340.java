@@ -19,8 +19,9 @@ import java.util.Set;
 final class Vol340 {
     private Vol340() {}
 
-    /** 钢铁雄心4：至少 30 个师才能派；每 20 个师可派 1 个。 */
-    static final int REQUIRED = 30;
+    /** 至少 REQUIRED 个师才能派；每 20 个师可派 1 个（钢铁雄心4）。 */
+    /** 钢铁雄心4 是 30；本剧本开局只有 5 国超过 30 个师（英法约 20），按师的规模折算为 20。 */
+    static final int REQUIRED = 20;
 
     static int divisions(int civ) {
         try {

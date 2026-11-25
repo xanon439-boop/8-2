@@ -150,7 +150,7 @@ final class OccMap340 extends View_Type {
                         .append(" 人 · 省内 ").append(garrison).append(" 个师 · ").append(Law341.OCC[Law341.occ(occ)]);
                 if (Occ340.sabotage(p) > 0) sb.append("\n遭到破坏：产出减半，还剩 ").append(Occ340.sabotage(p)).append(" 回合");
                 if (!Occ340.warOccupied(p)) sb.append("\n非核心领土 · 顺从达到 80% 时获得核心");
-                else if (Occ340.resist(p) >= 90) sb.append("\n抵抗极高：驻军不足时可能起义");
+                else if (Occ340.resist(p) >= 60) sb.append("\n抵抗很高：驻军不足 1/4 且没有部队时会起义");
             }
             return SupplyView.wrap(sb.toString());
         } catch (RuntimeException ex) {

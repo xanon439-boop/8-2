@@ -14,10 +14,12 @@ import java.util.Random;
  * v341：
  *  - 本国拥有、但没有核心的省份也算“非核心领土”，同样有抵抗和顺从（基础抵抗较低）；顺从 ≥ 80 时获得核心。
  *  - 占领法（宽松 / 标准 / 严厉）：影响抵抗目标、顺从增长、驻军需求和产出。
- *  - 自动驻军：每个占领省按占领法需要一定人力和装备（按本国第一个师的编制折算装备），
- *    从人力池和装备库存里扣，驻军满员时抵抗目标 −40；离开占领区时退回。
- *  - 抵抗后果：抵抗 > 50 袭击驻军（驻军和省内的师掉人）；> 60 有几率破坏（5 回合产出减半）；
- *    ≥ 90 且驻军不足 1/4、原拥有国仍在交战、省内无占领方部队，连续 3 回合后起义，省份回到原拥有国。
+ *  - 自动驻军：每个占领省按占领法需要一定人力和步兵装备（每人 0.1 件），从人力池和库存里扣；
+ *    每回合全国最多抽 5% 的可用人力、10% 的步兵装备库存，免得掏空前线补充。满员时抵抗目标 −40；离开占领区时退回。
+ *  - 平衡（v341b）：顺从每回合变化 = (1 − 抵抗/40) × 占领法系数（下降时最多 −0.5）；产出 = 0.25 + 0.65×顺从 − 0.25×抵抗。
+ *  - 抵抗后果（v341b 调整门槛：有驻军时抵抗一般压在 50 以下，这些后果主要惩罚不驻军）：
+ *    抵抗 > 50 袭击驻军（驻军和省内的师掉人），并有 (抵抗−50)% 几率破坏（5 回合产出减半）；
+ *    ≥ 60 且驻军不足 1/4、原拥有国仍在交战、省内无占领方部队，连续 3 回合后起义，省份回到原拥有国。
  *  - 顺从带来人力：非核心省份按 人口 × 50% × 顺从 × 占领法系数 计入可动员人口。
  *  - 贸易法加成在这里一起乘到工厂产出上（见 Law341）。
  */
@@ -66,7 +68,7 @@ final class Occ340 {
         if (!occupied(p) || p.getCivID() != civ) return 1.0;
         Save_Provinces_GameData s = p.saveProvinceData;
         if (s == null || s.occOwner340 != civ) return 0.2;
-        double f = 0.2 + 0.7 * s.occComply340 / 100.0 - 0.3 * s.occResist340 / 100.0;
+        double f = 0.25 + 0.65 * s.occComply340 / 100.0 - 0.25 * s.occResist340 / 100.0;
         f *= Law341.occOutput(civ);
         if (s.occSabotage341 > 0) f *= 0.5;
         return Math.max(0.05, Math.min(1.0, f));
@@ -123,48 +125,50 @@ final class Occ340 {
 
     // ------------------------------------------------------------------ 驻军的人力与装备
 
-    /** 每个驻军士兵对应的装备（按本国第一个师的编制）；没有师时为空。 */
+    /** 驻军按纯步兵算：每人 0.1 件步兵装备（步兵营 1000 人 / 100 件）。 */
+    private static final double[] PER_MAN = {0.1, 0, 0, 0, 0};
+
     private static double[] perMan(int civ) {
+        return PER_MAN;
+    }
+
+    /** 每个国家本回合驻军还能抽的人力和步兵装备（人力 5%、装备库存 10%）。 */
+    private static final Map<Integer, double[]> BUDGET = new HashMap<Integer, double[]>();
+
+    private static double[] budget(int civ) {
+        double[] b = BUDGET.get(civ);
+        if (b != null) return b;
+        b = new double[2];
         try {
-            if (!DivisionRuntime.active(civ)) return null;
-            for (Object o : DivisionRuntime.state(civ).divisions) {
-                DivisionModel$Division d = (DivisionModel$Division) o;
-                if (d == null || d.template == null) continue;
-                int men = d.template.manpower();
-                if (men <= 0) continue;
-                double[] r = Equipment.mainRecipe(d.template, d.template.equipment() / men);
-                return r;
-            }
+            b[0] = ManpowerSupport.available(CFG.game.getCiv(civ)) * 0.05;
+            IndustryRules$Country k = Equipment.ensure(civ);
+            b[1] = k.equipmentStock == null ? 0 : Math.max(0, k.equipmentStock[0]) * 0.1;
         } catch (RuntimeException ex) {
-            // 忽略
+            // 抽不到
         }
-        return null;
+        BUDGET.put(civ, b);
+        return b;
     }
 
     /** 尽量补充 want 名驻军，返回实际补到的人数。 */
     private static int take(int civ, int want, double[] per) {
         if (want <= 0) return 0;
         try {
-            Civilization c = CFG.game.getCiv(civ);
-            int avail = ManpowerSupport.available(c);
-            int n = Math.min(want, Math.max(0, avail / 10));
+            double[] b = budget(civ);
+            int n = (int) Math.min(want, Math.floor(b[0]));
+            if (per != null && per[0] > 0) n = (int) Math.min(n, Math.floor(b[1] / per[0]));
             if (n <= 0) return 0;
-            IndustryRules$Country k = per == null ? null : Equipment.ensure(civ);
-            if (k != null && k.equipmentStock != null) {
+            IndustryRules$Country k = Equipment.ensure(civ);
+            if (per != null && k.equipmentStock != null) {
                 synchronized (k) {
-                    double ratio = 1.0;
-                    for (int i = 0; i < per.length && i < k.equipmentStock.length && i < Equipment.SUPPLY; i++) {
-                        double needI = per[i] * n;
-                        if (needI > 1e-9) ratio = Math.min(ratio, Math.max(0, k.equipmentStock[i]) / needI);
-                    }
-                    n = (int) Math.floor(n * ratio);
+                    n = (int) Math.min(n, Math.floor(Math.max(0, k.equipmentStock[0]) / per[0]));
                     if (n <= 0) return 0;
-                    for (int i = 0; i < per.length && i < k.equipmentStock.length && i < Equipment.SUPPLY; i++) {
-                        k.equipmentStock[i] = Math.max(0, k.equipmentStock[i] - per[i] * n);
-                    }
+                    k.equipmentStock[0] = Math.max(0, k.equipmentStock[0] - per[0] * n);
                 }
             }
-            ManpowerSupport.change(c, n);
+            ManpowerSupport.change(CFG.game.getCiv(civ), n);
+            b[0] -= n;
+            if (per != null) b[1] -= per[0] * n;
             return n;
         } catch (RuntimeException ex) {
             return 0;
@@ -221,6 +225,7 @@ final class Occ340 {
 
     /** 每回合推进（World340.tick 调用）。 */
     static void advance(Game g) {
+        BUDGET.clear();
         int size = g.getProvincesSize();
         Map<Integer, Map<Integer, Integer>> garrison = new HashMap<Integer, Map<Integer, Integer>>();
         Map<Integer, double[]> per = new HashMap<Integer, double[]>();
@@ -316,8 +321,9 @@ final class Occ340 {
             target = Math.max(0, Math.min(100, target));
             float r = s.occResist340 + (float) ((target - s.occResist340) * 0.2);
             float c = s.occComply340;
-            if (r < 25) c += (float) Law341.occComply(civ);
-            else if (r > 50) c -= 0.5f;
+            // 抵抗 0 时每回合 +1（乘占领法系数），抵抗 40 时不变，更高时下降（最多 −0.5）
+            double dc = 1.0 - r / 40.0;
+            c += (float) (dc > 0 ? dc * Law341.occComply(civ) : Math.max(-0.5, dc * 0.5));
             s.occResist340 = Math.max(0f, Math.min(100f, r));
             s.occComply340 = Math.max(0f, Math.min(100f, c));
             r = s.occResist340;
@@ -329,8 +335,8 @@ final class Occ340 {
                 s.occGarrison341 = Math.max(0, s.occGarrison341 - lost);
                 if (fill < 0.5 && divs > 0) hitDivisions(civ, id, (r - 50) / 100.0 * 0.03);
             }
-            if (r > 60 && s.occSabotage341 == 0 && RNG.nextDouble() < (r - 60) / 100.0) s.occSabotage341 = 5;
-            if (r >= 90 && war && ownerAlive && atWar && fill < 0.25 && divs == 0 && armyOf(p, civ) == 0) {
+            if (r > 50 && s.occSabotage341 == 0 && RNG.nextDouble() < (r - 50) / 100.0) s.occSabotage341 = 5;
+            if (r >= 60 && war && ownerAlive && atWar && fill < 0.25 && divs == 0 && armyOf(p, civ) == 0) {
                 s.occHigh341++;
                 if (s.occHigh341 >= 3) {
                     revolt(p, owner);

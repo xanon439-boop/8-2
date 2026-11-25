@@ -7,10 +7,12 @@ import java.util.List;
  * v341：贸易法与占领法（钢铁雄心4）。
  *
  * 贸易法（存档值 0 = 出口导向，与旧版 50% 出口上限一致）：
- *   出口导向  出口上限 50%，工厂产出 +10%，科研 +5%
- *   自由贸易  出口上限 80%，工厂产出 +15%，科研 +10%
- *   有限出口  出口上限 25%，工厂产出 +5%，科研 +1%
- *   封闭经济  不出口，没有加成；只有战争中才能选
+ *   钢铁雄心4 原值：出口导向 +10%/+5%，自由贸易 +15%/+10%，有限出口 +5%/+1%，封闭经济 0。
+ *   本模组的工厂产出和科研是按“大家都在出口导向”校准的，所以换算成相对出口导向：
+ *   出口导向  出口上限 50%，±0
+ *   自由贸易  出口上限 80%，工厂产出 +5%，科研 +5%
+ *   有限出口  出口上限 25%，工厂产出 −5%，科研 −4%
+ *   封闭经济  不出口，工厂产出 −10%，科研 −5%；只有战争中才能选
  *   本地图的民用工厂就是建造力，所以“建造速度”加成并入工厂产出。换法后 10 回合内不能再换（代替政治点数）。
  *
  * 占领法（存档值 0 = 标准）：
@@ -26,8 +28,9 @@ final class Law341 {
 
     static final String[] TRADE = {"出口导向", "自由贸易", "有限出口", "封闭经济"};
     static final double[] SHARE = {0.5, 0.8, 0.25, 0.0};
-    static final double[] FACTORY = {0.10, 0.15, 0.05, 0.0};
-    static final double[] RESEARCH = {0.05, 0.10, 0.01, 0.0};
+    /** 相对出口导向（原版平衡就是按出口导向的产出校准的，所以出口导向记作 0）。 */
+    static final double[] FACTORY = {0.0, 0.05, -0.05, -0.10};
+    static final double[] RESEARCH = {0.0, 0.05, -0.04, -0.05};
     static final int COOLDOWN = 10;
 
     static final String[] OCC = {"标准占领", "宽松占领", "严厉镇压"};
@@ -148,7 +151,7 @@ final class Law341 {
                     fill /= n;
                     int avail = ManpowerSupport.available(c);
                     if (fill < 0.5) law = 1;
-                    else if (rs > 60 && avail > 50000) law = 2;
+                    else if (rs > 60 && avail > 20L * need(c, civ)) law = 2;
                 }
                 k.occLaw341 = law;
             } catch (RuntimeException ex) {
@@ -157,17 +160,27 @@ final class Law341 {
         }
     }
 
+    /** 本国全部占领区的驻军需求（人）。 */
+    static long need(Civilization c, int civ) {
+        long n = 0;
+        for (int i = 0; i < c.getNumOfProvinces(); i++) {
+            Province p = CFG.game.getProvince(c.getProvinceID(i));
+            if (p != null && Occ340.occupied(p)) n += Occ340.need(p, civ);
+        }
+        return n;
+    }
+
     // ------------------------------------------------------------------ 界面
 
     static void tradeMenu(final int civ, final Runnable back) {
         List<String> rows = new ArrayList<String>();
         final int cur = trade(civ);
         final int cd = cooldown(civ);
-        rows.add("当前：" + TRADE[cur] + (cd > 0 ? " · " + cd + " 回合后才能再换" : ""));
+        rows.add("当前：" + TRADE[cur] + (cd > 0 ? " · " + cd + " 回合后才能再换" : "") + "\n加成都是相对出口导向而言");
         for (int i = 0; i < TRADE.length; i++) {
             StringBuilder sb = new StringBuilder(i == cur ? "✓ " : "").append(TRADE[i]);
-            sb.append("\n出口上限 ").append(Math.round(SHARE[i] * 100)).append("% · 工厂产出 +")
-                    .append(Math.round(FACTORY[i] * 100)).append("% · 科研 +").append(Math.round(RESEARCH[i] * 100)).append("%");
+            sb.append("\n出口上限 ").append(Math.round(SHARE[i] * 100)).append("% · 工厂产出 ").append(pct(FACTORY[i]))
+                    .append(" · 科研 ").append(pct(RESEARCH[i]));
             if (i == 3) sb.append(" · 仅战争中可选");
             rows.add(sb.toString());
         }
@@ -209,6 +222,11 @@ final class Law341 {
                 if (back != null) back.run();
             }
         }, back);
+    }
+
+    static String pct(double v) {
+        long n = Math.round(v * 100);
+        return n == 0 ? "±0" : (n > 0 ? "+" + n + "%" : n + "%");
     }
 
     static void toast(String s) {
