@@ -144,7 +144,8 @@ final class Outline340 {
         });
         List<String> rows = new ArrayList<String>();
         rows.add(OccMap340.active() ? "关闭占领区地图模式" : "在地图上显示（占领区地图模式）›");
-        rows.add(Hi341.key("占领法：" + Law341.OCC[Law341.occ(civ)] + " ›"));
+        double ramp = Law341.progress(civ);
+        rows.add(Hi341.key("占领法：" + Law341.OCC[Law341.occ(civ)] + (ramp < 1.0 ? "（过渡中 " + Math.round(ramp * 100) + "%）" : "") + " ›"));
         int men = 0, need = 0;
         for (int id : list) {
             Province p = CFG.game.getProvince(id);

@@ -16,7 +16,7 @@ import java.util.List;
  *   封闭经济  不出口，工厂产出 −10%，科研 −5%；只有战争中才能选
  *   本地图的民用工厂就是建造力，所以“建造速度”加成并入工厂产出。换法后 10 回合内不能再换（代替政治点数）。
  *
- * 占领法（存档值 0 = 标准）：
+ * 占领法（存档值 0 = 标准）：换法后所有效果在 10 回合内从旧法线性过渡到新法。
  *   标准  抵抗 ±0，顺从增长 ×1，驻军 ×1，产出 ×1，人力 ×0.7
  *   宽松  抵抗 +10，顺从增长 ×1.5，驻军 ×0.5，产出 ×0.85，人力 ×1
  *   严厉  抵抗 −15，顺从增长 ×0.5，驻军 ×2，产出 ×1.15，人力 ×0.4
@@ -67,15 +67,36 @@ final class Law341 {
 
     static double research(int civ) { return RESEARCH[trade(civ)]; }
 
-    static double occResist(int civ) { return O_RESIST[occ(civ)]; }
+    /** 换占领法后，各项效果在 RAMP 回合内从旧法线性过渡到新法（来回切换得不到好处）。 */
+    static final int RAMP = 10;
 
-    static double occComply(int civ) { return O_COMPLY[occ(civ)]; }
+    /** 新法生效进度 0~1。 */
+    static double progress(int civ) {
+        IndustryRules$Country c = country(civ);
+        if (c == null || c.occLawTurn341 <= 0) return 1.0;
+        return Math.max(0, Math.min(1.0, (Game_Calendar.TURN_ID - c.occLawTurn341) / (double) RAMP));
+    }
 
-    static double occGarrison(int civ) { return O_GARRISON[occ(civ)]; }
+    static int occPrev(int civ) {
+        IndustryRules$Country c = country(civ);
+        int v = c == null ? 0 : c.occLawPrev341;
+        return v < 0 || v >= OCC.length ? 0 : v;
+    }
 
-    static double occOutput(int civ) { return O_OUTPUT[occ(civ)]; }
+    private static double eff(double[] a, int civ) {
+        double k = progress(civ);
+        return a[occPrev(civ)] + (a[occ(civ)] - a[occPrev(civ)]) * k;
+    }
 
-    static double occManpower(int civ) { return O_MANPOWER[occ(civ)]; }
+    static double occResist(int civ) { return eff(O_RESIST, civ); }
+
+    static double occComply(int civ) { return eff(O_COMPLY, civ); }
+
+    static double occGarrison(int civ) { return eff(O_GARRISON, civ); }
+
+    static double occOutput(int civ) { return eff(O_OUTPUT, civ); }
+
+    static double occManpower(int civ) { return eff(O_MANPOWER, civ); }
 
     /** Research.speed 的包装。 */
     static double researchSpeed(int civ, double base) {
@@ -107,8 +128,12 @@ final class Law341 {
 
     static void setOcc(int civ, int law) {
         IndustryRules$Country c = country(civ);
-        if (c == null || law < 0 || law >= OCC.length) return;
+        if (c == null || law < 0 || law >= OCC.length || law == occ(civ)) return;
+        // 过渡途中再换：从更接近的那一档开始（最多跳半程）
+        int from = progress(civ) >= 0.5 ? occ(civ) : occPrev(civ);
+        c.occLawPrev341 = from;
         c.occLaw341 = law;
+        c.occLawTurn341 = Game_Calendar.TURN_ID;
         Occ340.version++;
     }
 
@@ -146,15 +171,19 @@ final class Law341 {
                     rs += Occ340.resist(p);
                     fill += Occ340.fill(p, civ);
                 }
-                int law = 0;
+                int law = occ(civ);
                 if (n > 0) {
                     rs /= n;
-                    fill /= n;
+                    // 换算成“按标准占领需求”的驻军满员度，免得宽松（需求减半）后满员度翻倍又换回去
+                    double std = fill / n * occGarrison(civ);
                     int avail = ManpowerSupport.available(c);
-                    if (fill < 0.5) law = 1;
-                    else if (rs > 60 && avail > 20L * need(c, civ)) law = 2;
+                    if (std < 0.4) law = 1;
+                    else if (rs > 60 && std > 0.9 && avail > 40L * need(c, civ)) law = 2;
+                    else if (std > 0.7 && (law == 1 || rs < 45)) law = 0;
+                } else {
+                    law = 0;
                 }
-                k.occLaw341 = law;
+                setOcc(civ, law);
             } catch (RuntimeException ex) {
                 // 跳过这个国家
             }
@@ -213,7 +242,10 @@ final class Law341 {
     static void occMenu(final int civ, final Runnable back) {
         List<String> rows = new ArrayList<String>();
         final int cur = occ(civ);
-        rows.add("占领法决定驻军多少、抵抗与顺从，以及从占领区拿多少东西");
+        double k = progress(civ);
+        rows.add(k < 1.0 ? Hi341.warn("正在从" + OCC[occPrev(civ)] + "过渡到" + OCC[cur] + " · " + Math.round(k * 100)
+                + "%（每回合 +" + (100 / RAMP) + "%）")
+                : Hi341.key("占领法决定驻军多少、抵抗与顺从，以及从占领区拿多少东西；换法后效果在 " + RAMP + " 回合内逐步生效"));
         for (int i = 0; i < OCC.length; i++) {
             StringBuilder sb = new StringBuilder(i == cur ? Hi341.KEY + "✓ " : "").append(OCC[i]);
             sb.append("\n抵抗 ").append(O_RESIST[i] > 0 ? "+" : "").append(Math.round(O_RESIST[i]))

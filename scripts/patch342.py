@@ -44,3 +44,6 @@ for name in ['mobilized','total']:
             '    move-result v0\n'
             '    return v0') % (P, name, C, P, name, C)
     wrap('ManpowerSupport.smali', '.method static %s(%s)I' % (name, C), name + '0', body)
+# 6 占领法线性过渡（v342c）
+t=rd('IndustryRules$Country.smali'); k=t.index('# instance fields\n')+len('# instance fields\n')
+t=t[:k]+'.field occLawPrev341:I\n\n.field occLawTurn341:I\n\n'+t[k:]; wr('IndustryRules$Country.smali',t); print('ok fields occ ramp')
