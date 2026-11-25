@@ -19,7 +19,7 @@ import java.util.Set;
  * 只作用于电脑国家；调动数量不设上限（v334），只动空闲的师（没有命令、没在行军、没编入登陆）。
  * v335：
  *  - 高价值省份（首都、工厂多、港口、资源多）先留驻军：首都 2 个师，其他每省 1 个，总数不超过全军两成，驻军不参与其他调动；
- *  - 防止来回调兵：到岗的师锁定一段时间（和平 8 回合、战时 3 回合）；省内只多 1 个师不算多余；
+ *  - 防止来回调兵：和平时期到岗的师锁定 8 回合（v336 起战时不锁）；省内只多 1 个师不算多余；
  *    派兵时优先去最近的缺额省份。
  */
 final class Army333 {
@@ -136,7 +136,7 @@ final class Army333 {
         POSTS.put(Long.valueOf(d.id), new int[] {d.province, Game_Calendar.TURN_ID, turns});
     }
 
-    /** 到岗后锁定：和平 8 回合，战时 3 回合；驻军按指定回合数。 */
+    /** 到岗后锁定：和平 8 回合，驻军按指定回合数；战时一律不锁。 */
     private static boolean locked(int civ, DivisionModel$Division d) {
         if (postGame != CFG.game) { POSTS.clear(); postGame = CFG.game; return false; }
         int[] p = POSTS.get(Long.valueOf(d.id));
@@ -147,7 +147,8 @@ final class Army333 {
         }
         int now = Game_Calendar.TURN_ID;
         if (p[1] < 0) p[1] = now;
-        int span = p[2] > 0 ? p[2] : (CFG.game.getCiv(civ).isAtWar() ? 3 : 8);
+        if (CFG.game.getCiv(civ).isAtWar()) return false; // v336：战时不锁
+        int span = p[2] > 0 ? p[2] : 8;
         if (now - p[1] < span) return true;
         POSTS.remove(Long.valueOf(d.id));
         return false;
