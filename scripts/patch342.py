@@ -30,3 +30,17 @@ t+='''
     return-object v0
 .end method
 '''%(H,P,P); wr(f,t); print('ok research')
+# 5 人力：占领区折算人口只加到可动员 / 目标人力（v342b，取代 v341 对 core 的包装）
+C=P+'Civilization;'
+def wrap(f, head, newname, body):
+    t=rd(f); assert t.count(head)==1,(f,head)
+    t=t.replace(head, head.replace(head.split('(')[0].split()[-1]+'(', newname+'(',1))
+    t+= '\n'+head+'\n'+body+'\n.end method\n'; wr(f,t); print('ok wrap',f,newname)
+for name in ['mobilized','total']:
+    body = ('    .registers 2\n'
+            '    invoke-static {p0}, %sManpowerSupport;->%s0(%s)I\n'
+            '    move-result v0\n'
+            '    invoke-static {p0, v0}, %sOcc340;->%s(%sI)I\n'
+            '    move-result v0\n'
+            '    return v0') % (P, name, C, P, name, C)
+    wrap('ManpowerSupport.smali', '.method static %s(%s)I' % (name, C), name + '0', body)

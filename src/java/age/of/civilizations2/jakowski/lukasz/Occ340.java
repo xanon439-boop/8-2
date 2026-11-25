@@ -20,7 +20,8 @@ import java.util.Random;
  *  - 抵抗后果（v341b 调整门槛：有驻军时抵抗一般压在 50 以下，这些后果主要惩罚不驻军）：
  *    抵抗 > 50 袭击驻军（驻军和省内的师掉人），并有 (抵抗−50)% 几率破坏（5 回合产出减半）；
  *    ≥ 60 且驻军不足 1/4、原拥有国仍在交战、省内无占领方部队，连续 3 回合后起义，省份回到原拥有国。
- *  - 顺从带来人力：非核心省份按 人口 × 50% × 顺从 × 占领法系数 计入可动员人口。
+ *  - 顺从带来人力：非核心省份按 人口 × 50% × 顺从 × 占领法系数 折算，乘动员比例后加到可动员人力
+ *    （v342b 起不再算进“有核心地区人口”，免得影响国策、决议的人口条件）。
  *  - 贸易法加成在这里一起乘到工厂产出上（见 Law341）。
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
@@ -132,6 +133,28 @@ final class Occ340 {
         return PER_MAN;
     }
 
+    /** 本回合累计的人力变动（正 = 征用，负 = 退回），回合末一次结算。 */
+    private static final Map<Integer, long[]> PENDING = new HashMap<Integer, long[]>();
+
+    private static void charge(int civ, long n) {
+        long[] a = PENDING.get(civ);
+        if (a == null) PENDING.put(civ, a = new long[1]);
+        a[0] += n;
+    }
+
+    private static void settle() {
+        for (Map.Entry<Integer, long[]> e : PENDING.entrySet()) {
+            if (e.getValue()[0] == 0) continue;
+            try {
+                Civilization c = CFG.game.getCiv(e.getKey());
+                if (c != null) ManpowerSupport.change(c, e.getValue()[0]);
+            } catch (RuntimeException ex) {
+                // 忽略
+            }
+        }
+        PENDING.clear();
+    }
+
     /** 每个国家本回合驻军还能抽的人力和步兵装备（人力 5%、装备库存 10%）。 */
     private static final Map<Integer, double[]> BUDGET = new HashMap<Integer, double[]>();
 
@@ -166,7 +189,7 @@ final class Occ340 {
                     k.equipmentStock[0] = Math.max(0, k.equipmentStock[0] - per[0] * n);
                 }
             }
-            ManpowerSupport.change(CFG.game.getCiv(civ), n);
+            charge(civ, n);
             b[0] -= n;
             if (per != null) b[1] -= per[0] * n;
             return n;
@@ -179,9 +202,7 @@ final class Occ340 {
     private static void refund(int civ, int n, double[] per) {
         if (n <= 0 || civ <= 0) return;
         try {
-            Civilization c = CFG.game.getCiv(civ);
-            if (c == null) return;
-            ManpowerSupport.change(c, -n);
+            charge(civ, -n);
             if (per != null) {
                 for (int i = 0; i < per.length && i < Equipment.SUPPLY; i++) {
                     if (per[i] > 0) Equipment.add(civ, i, per[i] * n);
@@ -196,7 +217,27 @@ final class Occ340 {
 
     private static final Map<Integer, long[]> MANPOWER = new HashMap<Integer, long[]>();
 
-    /** ManpowerSupport.core 的附加：非核心省份按顺从计入可动员人口。 */
+    /** ManpowerSupport.mobilized 的附加：占领区人口 × 当前动员比例。 */
+    static int mobilized(Civilization c, int base) {
+        try {
+            long add = (long) Math.floor(core(c, 0L) * c.civGameData.mpMobilizedRate);
+            return (int) Math.min(Integer.MAX_VALUE, Math.max(0, base + add));
+        } catch (RuntimeException ex) {
+            return base;
+        }
+    }
+
+    /** ManpowerSupport.total 的附加：占领区人口 × 征兵法案比例。 */
+    static int total(Civilization c, int base) {
+        try {
+            long add = (long) Math.floor(core(c, 0L) * ManpowerSupport.RATES[ManpowerSupport.law(c)]);
+            return (int) Math.min(Integer.MAX_VALUE, Math.max(0, base + add));
+        } catch (RuntimeException ex) {
+            return base;
+        }
+    }
+
+    /** 非核心省份按顺从折算的人口（只计入可动员人力，不算作“有核心地区人口”）。 */
     static long core(Civilization c, long base) {
         if (c == null) return base;
         try {
@@ -226,6 +267,15 @@ final class Occ340 {
     /** 每回合推进（World340.tick 调用）。 */
     static void advance(Game g) {
         BUDGET.clear();
+        PENDING.clear();
+        try {
+            advance0(g);
+        } finally {
+            settle();
+        }
+    }
+
+    private static void advance0(Game g) {
         int size = g.getProvincesSize();
         Map<Integer, Map<Integer, Integer>> garrison = new HashMap<Integer, Map<Integer, Integer>>();
         Map<Integer, double[]> per = new HashMap<Integer, double[]>();
@@ -238,8 +288,15 @@ final class Occ340 {
             int civ = p.getCivID();
             if (!occupied(p)) {
                 if (s.occOwner340 != 0) {
-                    // 同一国家获得核心或收复：驻军退回；被别人夺走：驻军损失
-                    if (s.occOwner340 == civ) refund(civ, s.occGarrison341, perOf(per, perDone, civ));
+                    // 同一国家获得核心、或和平移交（新控制者与原驻军国不在交战）：驻军退回；被敌人夺走：驻军损失
+                    int was = s.occOwner340;
+                    boolean captured = false;
+                    try {
+                        captured = was != civ && civ > 0 && g.getCivsAtWar(was, civ);
+                    } catch (RuntimeException ex) {
+                        captured = false;
+                    }
+                    if (!captured) refund(was, s.occGarrison341, perOf(per, perDone, was));
                     s.occOwner340 = 0;
                     s.occResist340 = 0f;
                     s.occComply340 = 0f;

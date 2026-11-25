@@ -93,6 +93,8 @@ final class Hi341 {
             IndustryUi$StockCard.rect(b, x, y, bar, h, BAR[lv]);
         } catch (RuntimeException ex) {
             // 不画
+        } finally {
+            b.setColor(Color.WHITE);
         }
     }
 
@@ -114,8 +116,9 @@ final class Hi341 {
                 need += Occ340.need(p, civ);
             }
             if (n > 0) {
-                sb.append("\n").append(c(GOLD, "占领区与非核心领土提供人口：" + ManpowerSupport.fmt(occPop)
-                        + "（按顺从 × " + Law341.OCC[Law341.occ(civ)] + "）"));
+                long occMp = (long) Math.floor(occPop * c.civGameData.mpMobilizedRate);
+                sb.append("\n").append(c(GOLD, "占领区与非核心领土：折算人口 " + ManpowerSupport.fmt(occPop) + " · 已计入可动员 "
+                        + ManpowerSupport.fmt(occMp) + "（按顺从 × " + Law341.OCC[Law341.occ(civ)] + "）"));
                 String g = "自动驻军：" + ManpowerSupport.fmt(men) + " / 需要 " + ManpowerSupport.fmt(need) + " 人";
                 sb.append("\n").append(men < need / 2 ? c(RED, g + " · 驻军不足，抵抗会上升") : g);
             }

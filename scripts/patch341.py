@@ -24,12 +24,6 @@ wrap('ManpowerSupport.smali','.method static deployed(%s)J'%C,'deployed0','''   
     invoke-static {p0, v0, v1}, %sVol340;->deployed(%sJ)J
     move-result-wide v0
     return-wide v0'''%(P,C,P,C))
-wrap('ManpowerSupport.smali','.method static core(%s)J'%C,'core0','''    .registers 3
-    invoke-static {p0}, %sManpowerSupport;->core0(%s)J
-    move-result-wide v0
-    invoke-static {p0, v0, v1}, %sOcc340;->core(%sJ)J
-    move-result-wide v0
-    return-wide v0'''%(P,C,P,C))
 RS='I%sResearch$State;%sResearch$Project;'%(P,P)
 wrap('Research.smali','.method static speed(%s)D'%RS,'speed0','''    .registers 6
     invoke-static {p0, p1, p2}, %sResearch;->speed0(%s)D

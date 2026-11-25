@@ -37,7 +37,7 @@ final class Vol340 {
     }
 
     static int limit(int civ) {
-        int n = divisions(civ);
+        int n = divisions(civ) + abroad(civ);
         return n < REQUIRED ? 0 : n / 20;
     }
 
@@ -477,12 +477,14 @@ final class Vol340 {
             return;
         }
         Save_Civ_GameData rd = rc.civGameData;
-        long spent0 = rd.mpEventSpent, adj0 = rd.mpEventAdjustment;
+        long committed0 = rd.mpCommitted;
+        int men0 = d.men;
         IndustryRules$Country rk = Equipment.ensure(r);
         double[] st0 = rk.equipmentStock == null ? null : rk.equipmentStock.clone();
         Equipment.replenish(d, res);
         try {
-            long charged = (rd.mpEventSpent - spent0) + (adj0 - rd.mpEventAdjustment);
+            // 受援国为这次补兵记的账 = 已投入人力的增量，且不超过这个师实际补上的人数
+            long charged = Math.min(rd.mpCommitted - committed0, (long) Math.max(0, d.men - men0));
             if (charged > 0) {
                 long take = Math.min(charged, Math.max(0, ManpowerSupport.available(sc)));
                 if (take > 0) {
