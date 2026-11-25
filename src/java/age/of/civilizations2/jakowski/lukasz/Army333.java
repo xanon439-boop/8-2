@@ -2,6 +2,7 @@ package age.of.civilizations2.jakowski.lukasz;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -16,6 +17,10 @@ import java.util.Set;
  *  2. 战前部署：正在对别国制造宣称、或被别国制造宣称时，提前把部队压到与对方接壤的边境；
  *  3. 支援盟友：开战后本国与敌国没有陆地接壤、而盟国有时，派约四成野战部队到盟国与敌国接壤的省份。
  * 只作用于电脑国家；调动数量不设上限（v334），只动空闲的师（没有命令、没在行军、没编入登陆）。
+ * v335：
+ *  - 高价值省份（首都、工厂多、港口、资源多）先留驻军：首都 2 个师，其他每省 1 个，总数不超过全军两成，驻军不参与其他调动；
+ *  - 防止来回调兵：到岗的师锁定一段时间（和平 8 回合、战时 3 回合）；省内只多 1 个师不算多余；
+ *    派兵时优先去最近的缺额省份。
  */
 final class Army333 {
     private Army333() {}
@@ -33,6 +38,10 @@ final class Army333 {
             DivisionModel$State st = DivisionRuntime.state(civ);
             Ctx x = new Ctx(civ, st, units);
             Set<Integer> home = island(civ, c);
+            List<Integer> area = new ArrayList<Integer>();
+            if (home != null) area.addAll(home);
+            else for (int i = 0; i < c.getNumOfProvinces(); i++) area.add(c.getProvinceID(i));
+            garrison(x, area);
             if (home != null) {
                 coast(x, home);
             } else if (!c.isAtWar()) {
@@ -53,6 +62,7 @@ final class Army333 {
         final List<DivisionModel$Division> idle = new ArrayList<DivisionModel$Division>();
         final List<DivisionModel$Division> all = new ArrayList<DivisionModel$Division>();
         final Map<Integer, LandMarch$Paths> paths = new HashMap<Integer, LandMarch$Paths>();
+        final Set<Long> held = new HashSet<Long>();
         DivisionRuntime$World world;
         int moves;
 
@@ -78,6 +88,7 @@ final class Army333 {
                 all.add(d);
                 if (busy.contains(Long.valueOf(d.id)) || d.marchTarget != 0L) continue;
                 if (!BattlePlans.ready(civ, d, false)) continue;
+                if (locked(civ, d)) continue;
                 idle.add(d);
             }
         }
@@ -99,12 +110,132 @@ final class Army333 {
                 ids.add(Long.valueOf(d.id));
                 if (LandMarch.issue(st, civ, d.province, hop, dest, ids)) {
                     moves++;
+                    post(d, dest);
                     return true;
                 }
             } catch (RuntimeException ex) {
                 // 这一师走不通就跳过
             }
             return false;
+        }
+    }
+
+
+    // ------------------------------------------------------------------ 防止来回调兵
+
+    private static final Map<Long, int[]> POSTS = new HashMap<Long, int[]>();
+    private static Object postGame;
+
+    private static void post(DivisionModel$Division d, int dest) {
+        if (postGame != CFG.game) { POSTS.clear(); postGame = CFG.game; }
+        POSTS.put(Long.valueOf(d.id), new int[] {dest, -1, 0});
+    }
+
+    private static void hold(DivisionModel$Division d, int turns) {
+        if (postGame != CFG.game) { POSTS.clear(); postGame = CFG.game; }
+        POSTS.put(Long.valueOf(d.id), new int[] {d.province, Game_Calendar.TURN_ID, turns});
+    }
+
+    /** 到岗后锁定：和平 8 回合，战时 3 回合；驻军按指定回合数。 */
+    private static boolean locked(int civ, DivisionModel$Division d) {
+        if (postGame != CFG.game) { POSTS.clear(); postGame = CFG.game; return false; }
+        int[] p = POSTS.get(Long.valueOf(d.id));
+        if (p == null) return false;
+        if (d.province != p[0]) {
+            if (p[1] >= 0) POSTS.remove(Long.valueOf(d.id)); // 已被别的逻辑调走
+            return false;
+        }
+        int now = Game_Calendar.TURN_ID;
+        if (p[1] < 0) p[1] = now;
+        int span = p[2] > 0 ? p[2] : (CFG.game.getCiv(civ).isAtWar() ? 3 : 8);
+        if (now - p[1] < span) return true;
+        POSTS.remove(Long.valueOf(d.id));
+        return false;
+    }
+
+    private static long dist2(int a, int b) {
+        Province pa = FrontlineRules.province(a), pb = FrontlineRules.province(b);
+        if (pa == null || pb == null) return Long.MAX_VALUE / 4;
+        long dx = pa.getCenterX() - pb.getCenterX(), dy = pa.getCenterY() - pb.getCenterY();
+        return dx * dx + dy * dy;
+    }
+
+    // ------------------------------------------------------------------ 高价值驻军
+
+    static double value(int civ, int id, int capital) {
+        double v = 0;
+        if (id == capital) v += 100;
+        try {
+            IndustryRules$Site s = IndustryRules.site(id);
+            if (s != null && s.factories != null) v += 6.0 * s.factories.size();
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        Province p = FrontlineRules.province(id);
+        if (p != null) v += 3.0 * Math.max(0, p.getLevelOfPort());
+        for (int k = 0; k < 6; k++) {
+            try {
+                v += 0.5 * Math.max(0, ResourceDeposits.amount(CFG.game, id, k));
+            } catch (RuntimeException ex) {
+                break;
+            }
+        }
+        return v;
+    }
+
+    /** 首都 2 个师、其他高价值省各 1 个师；总数不超过全军两成。驻军之后不参与调动。 */
+    private static void garrison(Ctx x, Collection<Integer> area) {
+        Civilization c = CFG.game.getCiv(x.civ);
+        int capital = c.getCapitalProvinceID();
+        int budget = Math.max(1, x.all.size() / 5);
+        final Map<Integer, Double> val = new HashMap<Integer, Double>();
+        for (int id : area) {
+            Province p = FrontlineRules.province(id);
+            if (!land(p) || p.getCivID() != x.civ) continue;
+            double v = value(x.civ, id, capital);
+            if (v >= 6.0) val.put(id, v);
+        }
+        List<Integer> order = new ArrayList<Integer>(val.keySet());
+        Collections.sort(order, new java.util.Comparator<Integer>() {
+            public int compare(Integer a, Integer b) { return Double.compare(val.get(b), val.get(a)); }
+        });
+        Map<Integer, Integer> need = new LinkedHashMap<Integer, Integer>();
+        int sum = 0;
+        for (int id : order) {
+            int q = id == capital ? 2 : 1;
+            if (sum + q > budget) q = budget - sum;
+            if (q <= 0) break;
+            need.put(id, q);
+            sum += q;
+        }
+        if (need.isEmpty()) return;
+        // 已在当地的师就地留守
+        for (DivisionModel$Division d : x.all) {
+            Integer q = need.get(d.province);
+            if (q != null && q > 0) {
+                need.put(d.province, q - 1);
+                x.held.add(Long.valueOf(d.id));
+                hold(d, 30);
+            }
+        }
+        x.idle.removeIf(d -> x.held.contains(Long.valueOf(d.id)));
+        // 缺的从最近的空闲师里补
+        for (Map.Entry<Integer, Integer> e : need.entrySet()) {
+            for (int k = 0; k < e.getValue(); k++) {
+                DivisionModel$Division best = null;
+                long bd = Long.MAX_VALUE;
+                for (DivisionModel$Division d : x.idle) {
+                    if (val.containsKey(d.province)) continue;
+                    long dd = dist2(d.province, e.getKey());
+                    if (dd < bd) { bd = dd; best = d; }
+                }
+                if (best == null) return;
+                x.idle.remove(best);
+                if (x.march(best, e.getKey())) {
+                    x.held.add(Long.valueOf(best.id));
+                    POSTS.get(Long.valueOf(best.id))[2] = 30;
+                }
+            }
         }
     }
 
@@ -124,7 +255,7 @@ final class Army333 {
         List<DivisionModel$Division> movable = new ArrayList<DivisionModel$Division>();
         Map<Integer, Integer> spare = new HashMap<Integer, Integer>();
         for (Map.Entry<Integer, Integer> e : have.entrySet()) {
-            int extra = e.getValue() - quota.get(e.getKey());
+            int extra = e.getValue() - quota.get(e.getKey()) - 1; // 多 1 个不算多余
             if (extra > 0) spare.put(e.getKey(), extra);
         }
         for (DivisionModel$Division d : x.idle) {
@@ -141,12 +272,14 @@ final class Army333 {
         for (DivisionModel$Division d : movable) {
             if (x.moves >= MAX_MOVES) return;
             int best = -1;
-            int gap = 0;
+            long bd = Long.MAX_VALUE;
             for (Map.Entry<Integer, Integer> e : quota.entrySet()) {
                 Integer h = have.get(e.getKey());
                 int g = e.getValue() - (h == null ? 0 : h);
-                if (g > gap) {
-                    gap = g;
+                if (g <= 0) continue;
+                long dd = dist2(d.province, e.getKey());
+                if (dd < bd) {
+                    bd = dd;
                     best = e.getKey();
                 }
             }
