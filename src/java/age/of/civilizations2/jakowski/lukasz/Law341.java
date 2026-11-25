@@ -8,6 +8,7 @@ import java.util.List;
  *
  * 贸易法（存档值 0 = 出口导向，与旧版 50% 出口上限一致）：
  *   钢铁雄心4 原值：出口导向 +10%/+5%，自由贸易 +15%/+10%，有限出口 +5%/+1%，封闭经济 0。
+ *   v342c 起出口份额完全照钢铁雄心4：产量 × 份额 摆上市场，别国能买走，不管自己够不够用。
  *   本模组的工厂产出和科研是按“大家都在出口导向”校准的，所以换算成相对出口导向：
  *   出口导向  出口上限 50%，±0
  *   自由贸易  出口上限 80%，工厂产出 +5%，科研 +5%
@@ -178,6 +179,7 @@ final class Law341 {
         final int cd = cooldown(civ);
         String head = "当前：" + TRADE[cur] + (cd > 0 ? " · " + cd + " 回合后才能再换" : "") + "\n加成都是相对出口导向而言";
         rows.add(cd > 0 ? Hi341.warn(head) : head);
+        rows.add(Hi341.key("出口份额 = 本国原料产量摆上市场的比例，别国可以买走，即使本国自己也需要；卖出能换来民工"));
         for (int i = 0; i < TRADE.length; i++) {
             StringBuilder sb = new StringBuilder(i == cur ? Hi341.KEY + "✓ " : "").append(TRADE[i]);
             sb.append("\n出口上限 ").append(Math.round(SHARE[i] * 100)).append("% · 工厂产出 ").append(pct(FACTORY[i]))
@@ -191,7 +193,7 @@ final class Law341 {
         }
         OrderMenu.show("贸易法", rows, new OrderMenu$Pick() {
             public void choose(int i) {
-                int law = i - 1;
+                int law = i - 2;
                 if (law < 0 || law >= TRADE.length || law == cur) return;
                 if (cd > 0) {
                     toast("还要 " + cd + " 回合才能再换贸易法");
