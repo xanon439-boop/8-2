@@ -2,19 +2,19 @@ package age.of.civilizations2.jakowski.lukasz;
 
 /**
  * v330：操作整理。
- *  1. 顶部部门栏补上“外交”“海军”，“军队”改名“征兵”（它打开的就是征兵）。
+ *  1. 顶部部门栏补上“外交”“海军”；v331 去掉“军队/征兵”按钮。
  *  2. 舰队名称从随机编码（舰队 d783d09c）改成“第 N 舰队”。
  */
 final class Ops330 {
     private Ops330() {}
 
     static String[] labels() {
-        return new String[] {"政治", "外交", "国策", "科研", "建设", "生产", "贸易", "征兵", "海军", "框选"};
+        return new String[] {"政治", "外交", "国策", "科研", "建设", "生产", "贸易", "海军", "框选"};
     }
 
     /** 对应 MapRail.apply / Dept314.open 的编号。 */
     static int[] actions() {
-        return new int[] {10, 12, 16, 11, 13, 1, 17, 15, 2, 0};
+        return new int[] {10, 12, 16, 11, 13, 1, 17, 2, 0};
     }
 
     static int icon(String s) {
