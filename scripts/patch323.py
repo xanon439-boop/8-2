@@ -125,3 +125,11 @@ old = '    :cond_174\n    const/16 v21, 0x0\n\n    move v8, v4\n'
 assert s.count(old) == 1
 s = s.replace(old, '    :cond_174\n    const/16 v21, 0x0\n\n    invoke-static {}, %sEndTurn325;->railHeight()I\n\n    move-result v8\n' % P)
 open(path('MapRail'), 'w', encoding='utf-8').write(s); print('MapRail: tab style + height')
+
+# ================= v327：船坞不再按“港口数×4+4”截断运转数（KR 船坞全部可用） =================
+s = open(path('NavalIndustry'), encoding='utf-8').read()
+for reg in ('p2', 'p1'):
+    old = '    mul-int/lit8 %s, %s, 0x4\n\n    add-int/lit8 %s, %s, 0x4\n' % (reg, reg, reg, reg)
+    assert s.count(old) == 1, reg
+    s = s.replace(old, '    const %s, 0x7fffffff\n' % reg)
+open(path('NavalIndustry'), 'w', encoding='utf-8').write(s); print('NavalIndustry.operationalDocks: no port cap')
