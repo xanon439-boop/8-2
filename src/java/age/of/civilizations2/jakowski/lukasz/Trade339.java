@@ -114,7 +114,7 @@ final class Trade339 {
             }
             final int built = Res340.built(d.civ), queued = Res340.queued(d.civ);
             rows.add("合成炼油厂 " + built + " 座" + (queued > 0 ? "（在建 " + queued + "）" : "")
-                    + " · 每座每回合产石油 " + Res340.OIL_PER + "、橡胶 " + Res340.RUBBER_PER + "，占 1 名民工 ›");
+                    + " · 每座每回合产石油 " + Res340.OIL_PER + "、橡胶 " + Res340.RUBBER_PER + " ›");
             acts.add(new Runnable() { public void run() { refinery(d); } });
             rows.add("按国家浏览 · 谁有原料可卖 ›");
             acts.add(new Runnable() { public void run() { countries(d); } });
@@ -281,7 +281,7 @@ final class Trade339 {
         rows.add("已建 " + Res340.built(civ) + " 座 · 在建 " + Res340.queued(civ) + " 座 · 上限 " + Res340.cap(civ)
                 + " 座（民用工厂数的 1/4）");
         acts.add(null);
-        rows.add("建造 1 座（" + Res340.BUILD_TURNS + " 回合建成，在建期间也占 1 名民工）");
+        rows.add("建造 1 座（" + Res340.BUILD_TURNS + " 回合建成，建造期间占 1 名民工，建成后不占）");
         acts.add(new Runnable() {
             public void run() {
                 FieldTouch.note(Res340.queue(civ) ? "已开工" : "已达上限");
@@ -294,7 +294,7 @@ final class Trade339 {
             acts.add(new Runnable() { public void run() { Res340.cancel(civ); invalidate(d); refinery(d); } });
         }
         if (Res340.built(civ) > 0) {
-            rows.add("拆除 1 座（立即释放 1 名民工）");
+            rows.add("拆除 1 座");
             acts.add(new Runnable() { public void run() { Res340.demolish(civ); invalidate(d); refinery(d); } });
         }
         show("合成炼油厂", rows, acts, new Runnable() { public void run() { main(d); } });

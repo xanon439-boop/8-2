@@ -8,7 +8,8 @@ import java.util.Set;
 
 /**
  * v340：志愿军（钢铁雄心4）。
- *  - 可以给正在打仗、而本国没参与那场战争的国家派志愿军；最多派本国师数的 1/10（至少 1 个）。
+ *  - 可以给正在打仗、而本国没参与那场战争的国家派志愿军（v341 起按钢铁雄心4：本国至少 30 个师，每 20 个师可派 1 个；
+ *    对方每 7 个省份可接收 1 个）。
  *  - 派出的师交给受援国指挥，出现在受援国首都，名字前加“志愿·”，由受援国补给；
  *  - 受援国停战、亡国，或本国与受援国开战时，志愿军自动回国（回到本国首都）；也可手动召回。
  *  - 电脑：和平时期、世界紧张度 ≥ 25%、意识形态相同的国家在打仗时，派志愿军。
@@ -17,13 +18,52 @@ import java.util.Set;
 final class Vol340 {
     private Vol340() {}
 
-    static int limit(int civ) {
+    /** 钢铁雄心4：至少 30 个师才能派；每 20 个师可派 1 个。 */
+    static final int REQUIRED = 30;
+
+    static int divisions(int civ) {
         try {
-            int n = DivisionRuntime.state(civ).divisions.size();
-            return Math.max(1, n / 10);
+            int n = 0;
+            for (Object o : DivisionRuntime.state(civ).divisions) {
+                DivisionModel$Division d = (DivisionModel$Division) o;
+                if (d != null && d.men > 0 && d.volunteerFrom340 == 0) n++;
+            }
+            return n;
         } catch (RuntimeException ex) {
             return 0;
         }
+    }
+
+    static int limit(int civ) {
+        int n = divisions(civ);
+        return n < REQUIRED ? 0 : n / 20;
+    }
+
+    /** 受援国容量：对方每 7 个省份可接收 1 个（本地图的省份约为钢铁雄心4 的 3 倍大，对应其“每 20 省 1 个”）。 */
+    static int capacity(int target) {
+        try {
+            return Math.max(1, CFG.game.getCiv(target).getNumOfProvinces() / 7);
+        } catch (RuntimeException ex) {
+            return 1;
+        }
+    }
+
+    /** 本国已在 target 的志愿军师数。 */
+    static int at(int civ, int target) {
+        int n = 0;
+        try {
+            for (Object o : DivisionRuntime.state(target).divisions) {
+                DivisionModel$Division d = (DivisionModel$Division) o;
+                if (d != null && d.volunteerFrom340 == civ) n++;
+            }
+        } catch (RuntimeException ex) {
+            n = 0;
+        }
+        return n;
+    }
+
+    static int room(int civ, int target) {
+        return Math.max(0, Math.min(limit(civ) - abroad(civ), capacity(target) - at(civ, target)));
     }
 
     /** 本国在外的志愿军师数。 */
@@ -96,8 +136,7 @@ final class Vol340 {
 
     /** 派出 n 个空闲的师，返回实际派出数。 */
     static int send(int civ, int target, int n) {
-        int room = limit(civ) - abroad(civ);
-        n = Math.min(n, room);
+        n = Math.min(n, room(civ, target));
         if (n <= 0 || involved(civ, target)) return 0;
         int to = home(target);
         if (to < 0) return 0;
@@ -184,12 +223,11 @@ final class Vol340 {
                 if (CountryControl.player(civ) >= 0 || !DivisionRuntime.active(civ)) continue;
                 Civilization c = g.getCiv(civ);
                 if (c == null || c.getNumOfProvinces() <= 0 || c.isAtWar()) continue;
-                if (DivisionRuntime.state(civ).divisions.size() < 10) continue;
                 if (abroad(civ) >= limit(civ)) continue;
                 for (int t : candidates(civ)) {
                     Civilization tc = g.getCiv(t);
                     if (tc.getIdeologyID() != c.getIdeologyID()) continue;
-                    if (send(civ, t, limit(civ) - abroad(civ)) > 0) break;
+                    if (send(civ, t, room(civ, t)) > 0) break;
                 }
             } catch (RuntimeException ex) {
                 // 跳过这个国家
@@ -224,7 +262,8 @@ final class Vol340 {
             acts.add(null);
         }
         int out = abroad(civ);
-        rows.add("派遣志愿军 · 已派 " + out + " / 上限 " + limit(civ) + " 个师 ›");
+        rows.add(limit(civ) == 0 ? "派遣志愿军 · 需要至少 " + REQUIRED + " 个师（现有 " + divisions(civ) + "）"
+                : "派遣志愿军 · 已派 " + out + " / 上限 " + limit(civ) + " 个师（每 20 个师可派 1 个）›");
         acts.add(new Runnable() { public void run() { pickTarget(civ); } });
         final List<int[]> mine = new ArrayList<int[]>();
         for (int t = 1; t < CFG.game.getCivsSize(); t++) {
@@ -262,7 +301,7 @@ final class Vol340 {
         final List<Integer> list = candidates(civ);
         List<String> rows = new ArrayList<String>();
         if (list.isEmpty()) rows.add("目前没有可以支援的交战国（本国已参战的战争除外）");
-        for (int t : list) rows.add(Dept314.name(t) + " · 交战中 ›");
+        for (int t : list) rows.add(Dept314.name(t) + " · 可接收 " + room(civ, t) + " 个师 ›");
         OrderMenu.show("派遣志愿军 · 选择受援国", rows, new OrderMenu$Pick() {
             public void choose(int i) {
                 if (i < 0 || i >= list.size()) return;
@@ -272,11 +311,12 @@ final class Vol340 {
     }
 
     static void pickCount(final int civ, final int target) {
-        final int room = Math.max(0, limit(civ) - abroad(civ));
+        final int room = room(civ, target);
         final List<Integer> counts = new ArrayList<Integer>();
         for (int n : new int[] {1, 2, 3, 5, room}) if (n > 0 && n <= room && !counts.contains(n)) counts.add(n);
         List<String> rows = new ArrayList<String>();
-        if (counts.isEmpty()) rows.add("志愿军已达上限（本国师数的 1/10）");
+        if (counts.isEmpty()) rows.add(limit(civ) == 0 ? "本国不足 " + REQUIRED + " 个师，不能派志愿军"
+                : "已达上限：本国每 20 个师可派 1 个，对方每 7 个省可接收 1 个");
         for (int n : counts) rows.add("派 " + n + " 个师");
         OrderMenu.show("向 " + Dept314.name(target) + " 派遣志愿军", rows, new OrderMenu$Pick() {
             public void choose(int i) {

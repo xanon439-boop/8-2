@@ -131,6 +131,7 @@ final class Outline340 {
             }
         });
         List<String> rows = new ArrayList<String>();
+        rows.add(OccMap340.active() ? "关闭占领区地图模式" : "在地图上显示（占领区地图模式）›");
         rows.add("驻军能压低抵抗：每个师 −22（最多 −45）；抵抗 < 25 时顺从每回合 +1");
         for (int k = 0; k < list.size() && k < 30; k++) {
             Province p = CFG.game.getProvince(list.get(k));
@@ -139,7 +140,11 @@ final class Outline340 {
         }
         OrderMenu.show("占领区", rows, new OrderMenu$Pick() {
             public void choose(int i) {
-                int k = i - 1;
+                if (i == 0) {
+                    OccMap340.toggle();
+                    return;
+                }
+                int k = i - 2;
                 if (k < 0 || k >= list.size()) return;
                 try {
                     CFG.map.getMapCoordinates().centerToProvinceID(list.get(k));
