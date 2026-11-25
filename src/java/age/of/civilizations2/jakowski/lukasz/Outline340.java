@@ -93,7 +93,9 @@ final class Outline340 {
             CampaignTrade$Result r = CampaignTrade.current323(civ);
             int short_ = 0;
             if (r != null) for (int m = 0; m < Res322.N; m++) if (r.balance(m) < 0) short_++;
-            rows.add("贸易 · " + (short_ > 0 ? short_ + " 种原料不足" : "原料够用") + " · 炼油厂 " + Res340.built(civ) + " ›");
+            String ts = "贸易 · " + (short_ > 0 ? short_ + " 种原料不足" : "原料够用") + " · " + Law341.TRADE[Law341.trade(civ)]
+                    + " · 炼油厂 " + Res340.built(civ) + " ›";
+            rows.add(short_ > 0 ? Hi341.warn(ts) : ts);
         } catch (RuntimeException ex) {
             rows.add("贸易 ›");
         }
@@ -109,12 +111,22 @@ final class Outline340 {
             }
         }
         if (!occ.isEmpty()) {
-            rows.add("占领区 · " + occ.size() + " 省 · 平均抵抗 " + Math.round(rs / occ.size()) + "% · 顺从 "
-                    + Math.round(cs / occ.size()) + "% ›");
-            acts.add(new Runnable() { public void run() { occupation(civ, occ); } });
+            long ar = Math.round(rs / occ.size());
+            int risk = 0;
+            for (int id : occ) {
+                Province p = CFG.game.getProvince(id);
+                if (Occ340.resist(p) >= 60 || Occ340.sabotage(p) > 0) risk++;
+            }
+            String s = "占领区 · " + occ.size() + " 省 · 平均抵抗 " + ar + "% · 顺从 " + Math.round(cs / occ.size()) + "%"
+                    + (risk > 0 ? " · " + risk + " 省危险" : "") + " · " + Law341.OCC[Law341.occ(civ)] + " ›";
+            rows.add(risk > 0 || ar >= 50 ? Hi341.warn(s) : Hi341.key(s));
+        } else {
+            rows.add("占领区 · 无 · 占领法：" + Law341.OCC[Law341.occ(civ)] + "（可提前设定）›");
         }
+        acts.add(new Runnable() { public void run() { occupation(civ, occ); } });
         int out = Vol340.abroad(civ);
-        rows.add("志愿军 · 在外 " + out + " 个师 ›");
+        String vs = "志愿军 · 在外 " + out + " 个师" + (out > 0 ? "（由本国补充）" : "") + " ›";
+        rows.add(out > 0 ? Hi341.key(vs) : vs);
         acts.add(new Runnable() { public void run() { Vol340.diplomacy(civ); } });
         OrderMenu.show("大纲", rows, new OrderMenu$Pick() {
             public void choose(int i) {
@@ -132,19 +144,23 @@ final class Outline340 {
         });
         List<String> rows = new ArrayList<String>();
         rows.add(OccMap340.active() ? "关闭占领区地图模式" : "在地图上显示（占领区地图模式）›");
-        rows.add("占领法：" + Law341.OCC[Law341.occ(civ)] + " ›");
+        rows.add(Hi341.key("占领法：" + Law341.OCC[Law341.occ(civ)] + " ›"));
         int men = 0, need = 0;
         for (int id : list) {
             Province p = CFG.game.getProvince(id);
             men += Occ340.garrison(p);
             need += Occ340.need(p, civ);
         }
-        rows.add("自动驻军 " + men + " / " + need + " 人 · 满员时抵抗 −40；顺从 ≥ 80 的非核心领土获得核心");
+        String gs = "自动驻军 " + men + " / " + need + " 人 · 满员时抵抗 −40；顺从 ≥ 80 的非核心领土获得核心";
+        rows.add(list.isEmpty() ? "目前没有占领区 · 占领法会在占领后生效" : (men < need / 2 ? Hi341.warn(gs + " · 驻军不足") : gs));
         for (int k = 0; k < list.size() && k < 30; k++) {
             Province p = CFG.game.getProvince(list.get(k));
-            rows.add(p.getName() + (Occ340.warOccupied(p) ? "" : "（非核心）") + " · 抵抗 " + Math.round(Occ340.resist(p))
+            String s = p.getName() + (Occ340.warOccupied(p) ? "" : "（非核心）") + " · 抵抗 " + Math.round(Occ340.resist(p))
                     + "% · 顺从 " + Math.round(Occ340.comply(p)) + "% · 产出 " + Math.round(Occ340.factor(p, civ) * 100) + "%"
-                    + " · 驻军 " + Math.round(Occ340.fill(p, civ) * 100) + "%" + (Occ340.sabotage(p) > 0 ? " · 遭破坏" : ""));
+                    + " · 驻军 " + Math.round(Occ340.fill(p, civ) * 100) + "%" + (Occ340.sabotage(p) > 0 ? " · 遭破坏" : "");
+            boolean danger = Occ340.resist(p) >= 60 || Occ340.sabotage(p) > 0 || Occ340.fill(p, civ) < 0.25;
+            boolean nearCore = !Occ340.warOccupied(p) && Occ340.comply(p) >= 70;
+            rows.add(danger ? Hi341.warn(s) : nearCore ? Hi341.good(s + " · 即将成为核心") : s);
         }
         OrderMenu.show("占领区", rows, new OrderMenu$Pick() {
             public void choose(int i) {

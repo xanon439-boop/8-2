@@ -109,7 +109,8 @@ final class Trade339 {
                             .append(" · 进 ").append(at(r.imports, i)).append(" · 出 ").append(at(r.exports, i));
                 }
                 if (on && !Trade323.autoRes(c, i)) sb.append(" · 此项不自动");
-                rows.add(ResourceUi.row(i, sb.toString()));
+                String row = ResourceUi.row(i, sb.toString());
+                rows.add(r != null && r.balance(i) < 0 ? Hi341.warn(row) : row);
                 acts.add(new Runnable() { public void run() { resource(d, m); } });
             }
             final int built = Res340.built(d.civ), queued = Res340.queued(d.civ);
@@ -117,7 +118,7 @@ final class Trade339 {
                     + " · 每座每回合产石油 " + Res340.OIL_PER + "、橡胶 " + Res340.RUBBER_PER + " ›");
             acts.add(new Runnable() { public void run() { refinery(d); } });
             final int law = Law341.trade(d.civ);
-            rows.add("贸易法：" + Law341.TRADE[law] + " · 出口上限 " + Math.round(Law341.SHARE[law] * 100) + "% · 工厂产出 "
+            rows.add(Hi341.KEY + "贸易法：" + Law341.TRADE[law] + " · 出口上限 " + Math.round(Law341.SHARE[law] * 100) + "% · 工厂产出 "
                     + Law341.pct(Law341.FACTORY[law]) + " ›");
             acts.add(new Runnable() {
                 public void run() {

@@ -206,6 +206,8 @@ final class Vol340 {
     /** 每回合：该回国的回国；电脑派志愿军。 */
     static void advance(Game g) {
         dirty();
+        supplyLast = supplyNow;
+        supplyNow = new java.util.HashMap<Integer, double[]>();
         int size = g.getCivsSize();
         for (int t = 1; t < size; t++) {
             if (!DivisionRuntime.active(t)) continue;
@@ -268,7 +270,7 @@ final class Vol340 {
         }
         int out = abroad(civ);
         rows.add(limit(civ) == 0 ? "派遣志愿军 · 需要至少 " + REQUIRED + " 个师（现有 " + divisions(civ) + "）"
-                : "派遣志愿军 · 已派 " + out + " / 上限 " + limit(civ) + " 个师（每 20 个师可派 1 个）›");
+                : Hi341.key("派遣志愿军 · 已派 " + out + " / 上限 " + limit(civ) + " 个师（每 20 个师可派 1 个）›"));
         acts.add(new Runnable() { public void run() { pickTarget(civ); } });
         final List<int[]> mine = new ArrayList<int[]>();
         for (int t = 1; t < CFG.game.getCivsSize(); t++) {
@@ -279,6 +281,12 @@ final class Vol340 {
                 if (d != null && d.volunteerFrom340 == civ) n++;
             }
             if (n > 0) mine.add(new int[] {t, n});
+        }
+        double[] last = lastSupply(civ);
+        if (!mine.isEmpty()) {
+            rows.add(Hi341.key("志愿军由本国补充 · 上回合补充人力 " + (last == null ? 0 : Math.round(last[0]))
+                    + " · 装备 " + (last == null ? 0 : Math.round(last[1]))));
+            acts.add(null);
         }
         for (final int[] m : mine) {
             rows.add("召回在 " + Dept314.name(m[0]) + " 的志愿军 · " + m[1] + " 个师");
@@ -306,7 +314,10 @@ final class Vol340 {
         final List<Integer> list = candidates(civ);
         List<String> rows = new ArrayList<String>();
         if (list.isEmpty()) rows.add("目前没有可以支援的交战国（本国已参战的战争除外）");
-        for (int t : list) rows.add(Dept314.name(t) + " · 可接收 " + room(civ, t) + " 个师 ›");
+        for (int t : list) {
+            int r = room(civ, t);
+            rows.add(r > 0 ? Hi341.good(Dept314.name(t) + " · 可接收 " + r + " 个师 ›") : Dept314.name(t) + " · 已满 ›");
+        }
         OrderMenu.show("派遣志愿军 · 选择受援国", rows, new OrderMenu$Pick() {
             public void choose(int i) {
                 if (i < 0 || i >= list.size()) return;
@@ -334,6 +345,61 @@ final class Vol340 {
     }
 
     // ------------------------------------------------------------------ v341 派出国负责补充
+
+    /** 本回合 / 上回合派出国为志愿军补充的 {人力, 装备}。 */
+    private static java.util.Map<Integer, double[]> supplyNow = new java.util.HashMap<Integer, double[]>();
+    private static java.util.Map<Integer, double[]> supplyLast = new java.util.HashMap<Integer, double[]>();
+
+    static double[] lastSupply(int civ) {
+        double[] a = supplyLast.get(civ);
+        double[] b = supplyNow.get(civ);
+        if (a == null) return b;
+        if (b == null) return a;
+        return new double[] {Math.max(a[0], b[0]), Math.max(a[1], b[1])};
+    }
+
+    private static void count(int civ, double men, double gear) {
+        double[] a = supplyNow.get(civ);
+        if (a == null) supplyNow.put(civ, a = new double[2]);
+        a[0] += men;
+        a[1] += gear;
+    }
+
+    /** 本国在外的志愿军 {师数, 人数}。 */
+    static int[] outgoing(int civ) {
+        int[] r = new int[2];
+        try {
+            for (int t : hosts()) {
+                if (t == civ || !DivisionRuntime.active(t)) continue;
+                for (Object o : DivisionRuntime.state(t).divisions) {
+                    DivisionModel$Division d = (DivisionModel$Division) o;
+                    if (d != null && d.volunteerFrom340 == civ) {
+                        r[0]++;
+                        r[1] += Math.max(0, d.men);
+                    }
+                }
+            }
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        return r;
+    }
+
+    /** 驻在本国的外国志愿军 {师数}。 */
+    static int[] incoming(int civ) {
+        int[] r = new int[1];
+        try {
+            if (DivisionRuntime.active(civ)) {
+                for (Object o : DivisionRuntime.state(civ).divisions) {
+                    DivisionModel$Division d = (DivisionModel$Division) o;
+                    if (d != null && d.volunteerFrom340 > 0 && d.volunteerFrom340 != civ) r[0]++;
+                }
+            }
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        return r;
+    }
 
     /** 有本国志愿军驻扎的国家（null = 需要重算）。 */
     private static Set<Integer> hosts;
@@ -422,6 +488,7 @@ final class Vol340 {
                 if (take > 0) {
                     ManpowerSupport.change(rc, -take);
                     ManpowerSupport.change(sc, take);
+                    count(s, take, 0);
                 }
             }
             if (st0 != null && rk.equipmentStock != null) {
@@ -434,7 +501,10 @@ final class Vol340 {
                         take = Math.min(used, Math.max(0, sk.equipmentStock[k]));
                         sk.equipmentStock[k] -= take;
                     }
-                    if (take > 0) Equipment.add(r, k, take);
+                    if (take > 0) {
+                        Equipment.add(r, k, take);
+                        count(s, 0, take);
+                    }
                 }
             }
         } catch (RuntimeException ex) {

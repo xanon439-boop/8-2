@@ -176,12 +176,17 @@ final class Law341 {
         List<String> rows = new ArrayList<String>();
         final int cur = trade(civ);
         final int cd = cooldown(civ);
-        rows.add("当前：" + TRADE[cur] + (cd > 0 ? " · " + cd + " 回合后才能再换" : "") + "\n加成都是相对出口导向而言");
+        String head = "当前：" + TRADE[cur] + (cd > 0 ? " · " + cd + " 回合后才能再换" : "") + "\n加成都是相对出口导向而言";
+        rows.add(cd > 0 ? Hi341.warn(head) : head);
         for (int i = 0; i < TRADE.length; i++) {
-            StringBuilder sb = new StringBuilder(i == cur ? "✓ " : "").append(TRADE[i]);
+            StringBuilder sb = new StringBuilder(i == cur ? Hi341.KEY + "✓ " : "").append(TRADE[i]);
             sb.append("\n出口上限 ").append(Math.round(SHARE[i] * 100)).append("% · 工厂产出 ").append(pct(FACTORY[i]))
                     .append(" · 科研 ").append(pct(RESEARCH[i]));
             if (i == 3) sb.append(" · 仅战争中可选");
+            if (i == 3 && !atWar(civ) && i != cur) {
+                rows.add(Hi341.WARN + sb.toString());
+                continue;
+            }
             rows.add(sb.toString());
         }
         OrderMenu.show("贸易法", rows, new OrderMenu$Pick() {
@@ -208,7 +213,7 @@ final class Law341 {
         final int cur = occ(civ);
         rows.add("占领法决定驻军多少、抵抗与顺从，以及从占领区拿多少东西");
         for (int i = 0; i < OCC.length; i++) {
-            StringBuilder sb = new StringBuilder(i == cur ? "✓ " : "").append(OCC[i]);
+            StringBuilder sb = new StringBuilder(i == cur ? Hi341.KEY + "✓ " : "").append(OCC[i]);
             sb.append("\n抵抗 ").append(O_RESIST[i] > 0 ? "+" : "").append(Math.round(O_RESIST[i]))
                     .append(" · 顺从增长 ×").append(O_COMPLY[i]).append(" · 驻军 ×").append(O_GARRISON[i])
                     .append(" · 产出 ×").append(O_OUTPUT[i]).append(" · 人力 ×").append(O_MANPOWER[i]);

@@ -143,14 +143,17 @@ final class OccMap340 extends View_Type {
                 }
                 sb.append("\n").append(Occ340.warOccupied(p) ? "占领者 " : "拥有者 ").append(civ(occ))
                         .append(" · 法理属于 ").append(civ(p.getTrueOwnerOfProvince()));
-                sb.append("\n抵抗 ").append(Math.round(Occ340.resist(p))).append("% · 顺从 ")
-                        .append(Math.round(Occ340.comply(p))).append("% · 产出 ")
-                        .append(Math.round(Occ340.factor(p, occ) * 100)).append("%");
-                sb.append("\n自动驻军 ").append(Occ340.garrison(p)).append(" / ").append(Occ340.need(p, occ))
-                        .append(" 人 · 省内 ").append(garrison).append(" 个师 · ").append(Law341.OCC[Law341.occ(occ)]);
-                if (Occ340.sabotage(p) > 0) sb.append("\n遭到破坏：产出减半，还剩 ").append(Occ340.sabotage(p)).append(" 回合");
-                if (!Occ340.warOccupied(p)) sb.append("\n非核心领土 · 顺从达到 80% 时获得核心");
-                else if (Occ340.resist(p) >= 60) sb.append("\n抵抗很高：驻军不足 1/4 且没有部队时会起义");
+                float rs = Occ340.resist(p);
+                String rt = "抵抗 " + Math.round(rs) + "%";
+                sb.append("\n").append(rs >= 50 ? Hi341.c(Hi341.RED, rt) : rs < 25 ? Hi341.c(Hi341.GREEN, rt) : rt)
+                        .append(" · 顺从 ").append(Math.round(Occ340.comply(p))).append("% · ")
+                        .append(Hi341.c(Hi341.GOLD, "产出 " + Math.round(Occ340.factor(p, occ) * 100) + "%"));
+                String gt = "自动驻军 " + Occ340.garrison(p) + " / " + Occ340.need(p, occ) + " 人";
+                sb.append("\n").append(Occ340.fill(p, occ) < 0.5 ? Hi341.c(Hi341.RED, gt + "（不足）") : gt)
+                        .append(" · 省内 ").append(garrison).append(" 个师 · ").append(Hi341.c(Hi341.GOLD, Law341.OCC[Law341.occ(occ)]));
+                if (Occ340.sabotage(p) > 0) sb.append("\n").append(Hi341.c(Hi341.RED, "遭到破坏：产出减半，还剩 " + Occ340.sabotage(p) + " 回合"));
+                if (!Occ340.warOccupied(p)) sb.append("\n").append(Hi341.c(Hi341.GREEN, "非核心领土 · 顺从达到 80% 时获得核心"));
+                else if (Occ340.resist(p) >= 60) sb.append("\n").append(Hi341.c(Hi341.RED, "抵抗很高：驻军不足 1/4 且没有部队时会起义"));
             }
             return SupplyView.wrap(sb.toString());
         } catch (RuntimeException ex) {
