@@ -10,7 +10,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** v320：按国家标签配置新开局海军，旧存档和没有配置的国家沿用原逻辑。 */
+/** v321b：KR 剧本开局船坞和舰船与 KR 一致。v320：按国家标签配置新开局海军，旧存档和没有配置的国家沿用原逻辑。 */
 final class Navy320 {
     private Navy320() {}
 
@@ -52,6 +52,14 @@ final class Navy320 {
         }
     }
 
+    private static boolean kaiserreich() {
+        try {
+            return "kaissreich".equals(CFG.game.getGameScenarios().getScenarioTag(CFG.game.getScenarioID()));
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
     static void opening(int civ, NavalRules$SavedState s) {
         try {
             load();
@@ -61,9 +69,18 @@ final class Navy320 {
             if (suffix >= 0) tag = tag.substring(0, suffix);
             tag = tag.toUpperCase(Locale.ROOT);
             JsonValue c = COUNTRIES.get(tag);
-            if (c == null) return;
-            int dockyards = Math.min(Math.max(0, Math.min(60, c.getInt("dockyards", 0))),
-                    Math.max(0, NavalRules.countPorts(civ)) * 4);
+            if (s.reserve == null || s.reserve.length < 4 || s.lines == null || s.lines.length < 4) return;
+            if (c == null) {
+                // v321b：KR 剧本里表中没有的国家，KR 原版就没有海军和船坞，清零默认海军。
+                if (kaiserreich()) {
+                    Arrays.fill(s.reserve, 0);
+                    Arrays.fill(s.lines, 0);
+                    s.dockyards = 0;
+                }
+                return;
+            }
+            // v321b：开局船坞完全按 KR 数值，不再按港口数×4 截断；无港口国家仍为 0。
+            int dockyards = NavalRules.countPorts(civ) > 0 ? Math.max(0, Math.min(60, c.getInt("dockyards", 0))) : 0;
             if (s.reserve == null || s.reserve.length < 4 || s.lines == null || s.lines.length < 4) return;
             JsonValue ships = c.get("ships");
             if (ships == null || !ships.isArray() || ships.size != 4) return;
