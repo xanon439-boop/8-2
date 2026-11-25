@@ -15,12 +15,13 @@ import java.util.Set;
  *  1. 岛国（首都所在陆块上没有别国领土）：除了参加登陆的部队，本土部队常年分散驻在沿海省份，港口加倍；
  *  2. 战前部署：正在对别国制造宣称、或被别国制造宣称时，提前把部队压到与对方接壤的边境；
  *  3. 支援盟友：开战后本国与敌国没有陆地接壤、而盟国有时，派约四成野战部队到盟国与敌国接壤的省份。
- * 只作用于电脑国家；每回合每国最多调动 8 个师，只动空闲的师（没有命令、没在行军、没编入登陆）。
+ * 只作用于电脑国家；调动数量不设上限（v334），只动空闲的师（没有命令、没在行军、没编入登陆）。
  */
 final class Army333 {
     private Army333() {}
 
-    private static final int MAX_MOVES = 8;
+    /** v334：不设调动上限。 */
+    private static final int MAX_MOVES = Integer.MAX_VALUE;
 
     /** BattlePlans.aiCore 开头调用。 */
     static void turn(int civ, List units) {
