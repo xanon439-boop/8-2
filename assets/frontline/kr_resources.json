@@ -1,0 +1,6156 @@
+{
+ "_comment": "v322：KR 1.7.1 各州资源（不含煤），按州位置换算到文明时代2地图坐标。新开 KR 剧本时，每条放到坐标附近、属于 owner 的最近陆地省份；找不到则放最近陆地省份。",
+ "_fields": {
+  "state": "KR 州编号",
+  "name": "KR 州名",
+  "owner": "文明时代2 国家标签（去掉政体后缀）",
+  "x": "地图横坐标",
+  "y": "地图纵坐标",
+  "amounts": "资源量，顺序：0钢铁 1石油 2橡胶 3铝 4钨 5铬"
+ },
+ "resources": [
+  "steel",
+  "oil",
+  "rubber",
+  "aluminium",
+  "tungsten",
+  "chromium"
+ ],
+ "deposits": [
+  {
+   "state": 3,
+   "name": "Swiss Plateau",
+   "owner": "SWI",
+   "x": 2176,
+   "y": 966,
+   "amounts": [
+    0,
+    0,
+    0,
+    22,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 4,
+   "name": "Lower Austria",
+   "owner": "AUS",
+   "x": 2280,
+   "y": 945,
+   "amounts": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 7,
+   "name": "Holland",
+   "owner": "HOL",
+   "x": 2143,
+   "y": 871,
+   "amounts": [
+    6,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 8,
+   "name": "Luxembourg",
+   "owner": "GER",
+   "x": 2159,
+   "y": 921,
+   "amounts": [
+    63,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 9,
+   "name": "Prague",
+   "owner": "CZEHAB",
+   "x": 2261,
+   "y": 911,
+   "amounts": [
+    17,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 12,
+   "name": "Livonia",
+   "owner": "BAT",
+   "x": 2391,
+   "y": 779,
+   "amounts": [
+    2,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 13,
+   "name": "Estonia",
+   "owner": "BAT",
+   "x": 2397,
+   "y": 742,
+   "amounts": [
+    2,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 15,
+   "name": "Normandy",
+   "owner": "FRA",
+   "x": 2084,
+   "y": 928,
+   "amounts": [
+    27,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 17,
+   "name": "Pas-de-Calais",
+   "owner": "FRA",
+   "x": 2115,
+   "y": 904,
+   "amounts": [
+    36,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 19,
+   "name": "Aquitaine",
+   "owner": "FRA",
+   "x": 2078,
+   "y": 1009,
+   "amounts": [
+    14,
+    0,
+    0,
+    13,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 20,
+   "name": "Lyonnais",
+   "owner": "FRA",
+   "x": 2143,
+   "y": 987,
+   "amounts": [
+    32,
+    0,
+    0,
+    51,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 21,
+   "name": "Provence",
+   "owner": "FRA",
+   "x": 2158,
+   "y": 1024,
+   "amounts": [
+    0,
+    0,
+    0,
+    89,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 22,
+   "name": "Languedoc",
+   "owner": "FRA",
+   "x": 2121,
+   "y": 1024,
+   "amounts": [
+    27,
+    0,
+    0,
+    74,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 23,
+   "name": "Poitou",
+   "owner": "FRA",
+   "x": 2088,
+   "y": 975,
+   "amounts": [
+    12,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 24,
+   "name": "Picardy",
+   "owner": "FRA",
+   "x": 2115,
+   "y": 917,
+   "amounts": [
+    32,
+    0,
+    0,
+    17,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 26,
+   "name": "Auvergne",
+   "owner": "FRA",
+   "x": 2121,
+   "y": 992,
+   "amounts": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 27,
+   "name": "Burgundy",
+   "owner": "FRA",
+   "x": 2143,
+   "y": 963,
+   "amounts": [
+    0,
+    1,
+    0,
+    14,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 28,
+   "name": "Alsace-Lorraine",
+   "owner": "GER",
+   "x": 2170,
+   "y": 938,
+   "amounts": [
+    133,
+    1,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 32,
+   "name": "Rhone",
+   "owner": "FRA",
+   "x": 2152,
+   "y": 1001,
+   "amounts": [
+    0,
+    0,
+    0,
+    43,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 34,
+   "name": "Hainaut",
+   "owner": "BEL",
+   "x": 2133,
+   "y": 906,
+   "amounts": [
+    41,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 38,
+   "name": "Norrland",
+   "owner": "SWE",
+   "x": 2305,
+   "y": 628,
+   "amounts": [
+    18,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 39,
+   "name": "South Tyrol",
+   "owner": "AUS",
+   "x": 2223,
+   "y": 973,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    6,
+    0
+   ]
+  },
+  {
+   "state": 41,
+   "name": "Madrid",
+   "owner": "SPA",
+   "x": 2039,
+   "y": 1076,
+   "amounts": [
+    0,
+    0,
+    0,
+    2,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 42,
+   "name": "Palatinate",
+   "owner": "GER",
+   "x": 2182,
+   "y": 924,
+   "amounts": [
+    74,
+    0,
+    0,
+    18,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 43,
+   "name": "Central Hungary",
+   "owner": "HUN",
+   "x": 2323,
+   "y": 961,
+   "amounts": [
+    10,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 44,
+   "name": "Toskeria",
+   "owner": "ALB",
+   "x": 2328,
+   "y": 1072,
+   "amounts": [
+    0,
+    0,
+    0,
+    3,
+    0,
+    3
+   ]
+  },
+  {
+   "state": 46,
+   "name": "Muntenia",
+   "owner": "ROM",
+   "x": 2397,
+   "y": 1007,
+   "amounts": [
+    0,
+    57,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 47,
+   "name": "Central Greece",
+   "owner": "GRE",
+   "x": 2364,
+   "y": 1106,
+   "amounts": [
+    3,
+    0,
+    0,
+    0,
+    16,
+    18
+   ]
+  },
+  {
+   "state": 48,
+   "name": "Sofia",
+   "owner": "BUL",
+   "x": 2370,
+   "y": 1039,
+   "amounts": [
+    0,
+    0,
+    0,
+    2,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 51,
+   "name": "Eastern Rhineland",
+   "owner": "GER",
+   "x": 2176,
+   "y": 895,
+   "amounts": [
+    29,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 52,
+   "name": "Upper Bavaria",
+   "owner": "GER",
+   "x": 2229,
+   "y": 949,
+   "amounts": [
+    0,
+    0,
+    0,
+    22,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 59,
+   "name": "Hanover",
+   "owner": "GER",
+   "x": 2203,
+   "y": 869,
+   "amounts": [
+    0,
+    3,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 60,
+   "name": "Thuringia",
+   "owner": "GER",
+   "x": 2219,
+   "y": 897,
+   "amounts": [
+    15,
+    0,
+    0,
+    0,
+    3,
+    3
+   ]
+  },
+  {
+   "state": 63,
+   "name": "Farther Pomerania",
+   "owner": "GER",
+   "x": 2287,
+   "y": 839,
+   "amounts": [
+    28,
+    0,
+    0,
+    9,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 65,
+   "name": "Saxony",
+   "owner": "GER",
+   "x": 2246,
+   "y": 895,
+   "amounts": [
+    67,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 66,
+   "name": "Lower Silesia",
+   "owner": "GER",
+   "x": 2280,
+   "y": 893,
+   "amounts": [
+    85,
+    0,
+    0,
+    29,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 67,
+   "name": "Upper Silesia",
+   "owner": "GER",
+   "x": 2311,
+   "y": 906,
+   "amounts": [
+    47,
+    0,
+    0,
+    15,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 68,
+   "name": "Neumark",
+   "owner": "GER",
+   "x": 2268,
+   "y": 863,
+   "amounts": [
+    0,
+    0,
+    0,
+    18,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 69,
+   "name": "Liberec",
+   "owner": "CZEHAB",
+   "x": 2268,
+   "y": 899,
+   "amounts": [
+    3,
+    0,
+    0,
+    0,
+    4,
+    0
+   ]
+  },
+  {
+   "state": 70,
+   "name": "Slovakia",
+   "owner": "HUN",
+   "x": 2323,
+   "y": 937,
+   "amounts": [
+    9,
+    0,
+    0,
+    0,
+    2,
+    0
+   ]
+  },
+  {
+   "state": 72,
+   "name": "Upper Shan",
+   "owner": "BRM",
+   "x": 3281,
+   "y": 1355,
+   "amounts": [
+    9,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 74,
+   "name": "Czech Silesia",
+   "owner": "CZEHAB",
+   "x": 2305,
+   "y": 917,
+   "amounts": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 75,
+   "name": "Moravia",
+   "owner": "CZEHAB",
+   "x": 2293,
+   "y": 926,
+   "amounts": [
+    30,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 76,
+   "name": "Cluj",
+   "owner": "HUN",
+   "x": 2374,
+   "y": 970,
+   "amounts": [
+    0,
+    0,
+    0,
+    50,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 82,
+   "name": "Banat",
+   "owner": "HUN",
+   "x": 2348,
+   "y": 991,
+   "amounts": [
+    12,
+    0,
+    0,
+    5,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 83,
+   "name": "Partium",
+   "owner": "HUN",
+   "x": 2354,
+   "y": 963,
+   "amounts": [
+    4,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 84,
+   "name": "Brasov",
+   "owner": "HUN",
+   "x": 2398,
+   "y": 989,
+   "amounts": [
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 88,
+   "name": "Krakow",
+   "owner": "GAL",
+   "x": 2330,
+   "y": 913,
+   "amounts": [
+    3,
+    1,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 90,
+   "name": "Kielce",
+   "owner": "POL",
+   "x": 2337,
+   "y": 897,
+   "amounts": [
+    9,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 91,
+   "name": "Lwow",
+   "owner": "GAL",
+   "x": 2379,
+   "y": 917,
+   "amounts": [
+    0,
+    5,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 97,
+   "name": "Bialystok",
+   "owner": "LIT",
+   "x": 2369,
+   "y": 856,
+   "amounts": [
+    2,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 99,
+   "name": "Jutland",
+   "owner": "DEN",
+   "x": 2197,
+   "y": 799,
+   "amounts": [
+    0,
+    0,
+    0,
+    8,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 101,
+   "name": "Greenland",
+   "owner": "DEN",
+   "x": 1569,
+   "y": 427,
+   "amounts": [
+    0,
+    0,
+    0,
+    10,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 104,
+   "name": "Bosnia",
+   "owner": "ILL",
+   "x": 2304,
+   "y": 1014,
+   "amounts": [
+    5,
+    0,
+    0,
+    8,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 105,
+   "name": "Montenegro",
+   "owner": "SER",
+   "x": 2321,
+   "y": 1041,
+   "amounts": [
+    0,
+    0,
+    0,
+    97,
+    0,
+    31
+   ]
+  },
+  {
+   "state": 106,
+   "name": "Macedonia",
+   "owner": "BUL",
+   "x": 2350,
+   "y": 1057,
+   "amounts": [
+    0,
+    0,
+    0,
+    27,
+    0,
+    20
+   ]
+  },
+  {
+   "state": 108,
+   "name": "Kraljevo",
+   "owner": "SER",
+   "x": 2338,
+   "y": 1023,
+   "amounts": [
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 109,
+   "name": "Central Croatia",
+   "owner": "ILL",
+   "x": 2280,
+   "y": 987,
+   "amounts": [
+    2,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 110,
+   "name": "Ostlandet",
+   "owner": "NOR",
+   "x": 2213,
+   "y": 706,
+   "amounts": [
+    0,
+    0,
+    0,
+    6,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 112,
+   "name": "Lisbon",
+   "owner": "POR",
+   "x": 1974,
+   "y": 1100,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    20,
+    0
+   ]
+  },
+  {
+   "state": 113,
+   "name": "Leinster",
+   "owner": "IRE",
+   "x": 1999,
+   "y": 854,
+   "amounts": [
+    2,
+    0,
+    0,
+    2,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 117,
+   "name": "Campania",
+   "owner": "SIC",
+   "x": 2265,
+   "y": 1068,
+   "amounts": [
+    18,
+    0,
+    0,
+    12,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 120,
+   "name": "Scottish Highlands",
+   "owner": "ENG",
+   "x": 2025,
+   "y": 769,
+   "amounts": [
+    0,
+    0,
+    0,
+    10,
+    18,
+    2
+   ]
+  },
+  {
+   "state": 121,
+   "name": "Lothian",
+   "owner": "ENG",
+   "x": 2045,
+   "y": 801,
+   "amounts": [
+    0,
+    7,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 122,
+   "name": "South Wales",
+   "owner": "ENG",
+   "x": 2041,
+   "y": 884,
+   "amounts": [
+    13,
+    0,
+    0,
+    3,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 127,
+   "name": "Home Provinces",
+   "owner": "ENG",
+   "x": 2080,
+   "y": 888,
+   "amounts": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 128,
+   "name": "West Midlands",
+   "owner": "ENG",
+   "x": 2060,
+   "y": 867,
+   "amounts": [
+    34,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 129,
+   "name": "East Midlands",
+   "owner": "ENG",
+   "x": 2069,
+   "y": 860,
+   "amounts": [
+    14,
+    13,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 130,
+   "name": "Yorkshire",
+   "owner": "ENG",
+   "x": 2067,
+   "y": 842,
+   "amounts": [
+    89,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 131,
+   "name": "Northumbria",
+   "owner": "ENG",
+   "x": 2062,
+   "y": 819,
+   "amounts": [
+    20,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 132,
+   "name": "Salfordshire",
+   "owner": "ENG",
+   "x": 2055,
+   "y": 848,
+   "amounts": [
+    40,
+    0,
+    0,
+    3,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 133,
+   "name": "Strathclyde",
+   "owner": "ENG",
+   "x": 2030,
+   "y": 803,
+   "amounts": [
+    27,
+    6,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 136,
+   "name": "Grampian",
+   "owner": "ENG",
+   "x": 2053,
+   "y": 775,
+   "amounts": [
+    0,
+    0,
+    0,
+    3,
+    5,
+    0
+   ]
+  },
+  {
+   "state": 141,
+   "name": "Svealand",
+   "owner": "SWE",
+   "x": 2280,
+   "y": 727,
+   "amounts": [
+    17,
+    0,
+    0,
+    3,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 142,
+   "name": "Vestlandet",
+   "owner": "NOR",
+   "x": 2158,
+   "y": 708,
+   "amounts": [
+    1,
+    0,
+    0,
+    18,
+    0,
+    2
+   ]
+  },
+  {
+   "state": 143,
+   "name": "Trondelag",
+   "owner": "NOR",
+   "x": 2219,
+   "y": 639,
+   "amounts": [
+    2,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 144,
+   "name": "Nordland & Troms",
+   "owner": "NOR",
+   "x": 2287,
+   "y": 531,
+   "amounts": [
+    2,
+    0,
+    0,
+    0,
+    17,
+    0
+   ]
+  },
+  {
+   "state": 148,
+   "name": "Tornio",
+   "owner": "FIN",
+   "x": 2385,
+   "y": 569,
+   "amounts": [
+    7,
+    0,
+    0,
+    0,
+    0,
+    2
+   ]
+  },
+  {
+   "state": 151,
+   "name": "Eastern Switzerland",
+   "owner": "SWI",
+   "x": 2201,
+   "y": 963,
+   "amounts": [
+    0,
+    0,
+    0,
+    18,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 155,
+   "name": "Transdanubia",
+   "owner": "HUN",
+   "x": 2299,
+   "y": 966,
+   "amounts": [
+    2,
+    1,
+    0,
+    36,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 158,
+   "name": "Piedmont",
+   "owner": "SRI",
+   "x": 2179,
+   "y": 999,
+   "amounts": [
+    29,
+    0,
+    0,
+    20,
+    1,
+    3
+   ]
+  },
+  {
+   "state": 160,
+   "name": "Venetia",
+   "owner": "ITA",
+   "x": 2231,
+   "y": 992,
+   "amounts": [
+    25,
+    0,
+    0,
+    14,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 163,
+   "name": "Dalmatia",
+   "owner": "ILL",
+   "x": 2285,
+   "y": 1026,
+   "amounts": [
+    0,
+    0,
+    0,
+    18,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 166,
+   "name": "Upper Aragon",
+   "owner": "SPA",
+   "x": 2079,
+   "y": 1049,
+   "amounts": [
+    18,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 170,
+   "name": "Extremadura",
+   "owner": "SPA",
+   "x": 2008,
+   "y": 1095,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    5,
+    0
+   ]
+  },
+  {
+   "state": 173,
+   "name": "Malaga",
+   "owner": "SPA",
+   "x": 2028,
+   "y": 1133,
+   "amounts": [
+    9,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 180,
+   "name": "Porto",
+   "owner": "POR",
+   "x": 1981,
+   "y": 1064,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    8
+   ]
+  },
+  {
+   "state": 181,
+   "name": "Guarda",
+   "owner": "POR",
+   "x": 1995,
+   "y": 1075,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    53,
+    0
+   ]
+  },
+  {
+   "state": 183,
+   "name": "Cyprus",
+   "owner": "OTT",
+   "x": 2492,
+   "y": 1159,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    3
+   ]
+  },
+  {
+   "state": 185,
+   "name": "Epirus",
+   "owner": "GRE",
+   "x": 2339,
+   "y": 1089,
+   "amounts": [
+    17,
+    0,
+    0,
+    0,
+    0,
+    17
+   ]
+  },
+  {
+   "state": 196,
+   "name": "Taurida",
+   "owner": "UKR",
+   "x": 2501,
+   "y": 997,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    18
+   ]
+  },
+  {
+   "state": 202,
+   "name": "Kyiv",
+   "owner": "UKR",
+   "x": 2458,
+   "y": 906,
+   "amounts": [
+    0,
+    12,
+    0,
+    9,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 213,
+   "name": "Murmansk",
+   "owner": "RUS1",
+   "x": 2495,
+   "y": 519,
+   "amounts": [
+    13,
+    0,
+    0,
+    0,
+    0,
+    11
+   ]
+  },
+  {
+   "state": 215,
+   "name": "White Karelia",
+   "owner": "RUS1",
+   "x": 2477,
+   "y": 616,
+   "amounts": [
+    45,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 219,
+   "name": "Moscow",
+   "owner": "RUS1",
+   "x": 2546,
+   "y": 803,
+   "amounts": [
+    21,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 221,
+   "name": "Kharkiv",
+   "owner": "UKR",
+   "x": 2528,
+   "y": 913,
+   "amounts": [
+    45,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 222,
+   "name": "Orel",
+   "owner": "RUS1",
+   "x": 2527,
+   "y": 860,
+   "amounts": [
+    18,
+    0,
+    0,
+    0,
+    0,
+    10
+   ]
+  },
+  {
+   "state": 223,
+   "name": "Tula",
+   "owner": "RUS1",
+   "x": 2546,
+   "y": 835,
+   "amounts": [
+    12,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 226,
+   "name": "Katerinoslav",
+   "owner": "UKR",
+   "x": 2514,
+   "y": 940,
+   "amounts": [
+    0,
+    6,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 229,
+   "name": "Azerbaijan",
+   "owner": "AZR",
+   "x": 2685,
+   "y": 1076,
+   "amounts": [
+    0,
+    128,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 232,
+   "name": "Dagestan",
+   "owner": "RUS1",
+   "x": 2667,
+   "y": 1036,
+   "amounts": [
+    0,
+    2,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 233,
+   "name": "Vladikavkaz",
+   "owner": "RUS1",
+   "x": 2633,
+   "y": 1034,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    40
+   ]
+  },
+  {
+   "state": 234,
+   "name": "Ekaterinodar",
+   "owner": "RUS1",
+   "x": 2563,
+   "y": 1001,
+   "amounts": [
+    0,
+    4,
+    0,
+    0,
+    21,
+    0
+   ]
+  },
+  {
+   "state": 235,
+   "name": "Stavropol",
+   "owner": "RUS1",
+   "x": 2600,
+   "y": 1001,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    17
+   ]
+  },
+  {
+   "state": 246,
+   "name": "Rzhev",
+   "owner": "RUS1",
+   "x": 2505,
+   "y": 793,
+   "amounts": [
+    10,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 249,
+   "name": "Kazan",
+   "owner": "RUS1",
+   "x": 2687,
+   "y": 803,
+   "amounts": [
+    33,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 250,
+   "name": "Simbirsk",
+   "owner": "RUS1",
+   "x": 2678,
+   "y": 833,
+   "amounts": [
+    17,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 255,
+   "name": "Penza",
+   "owner": "RUS1",
+   "x": 2636,
+   "y": 854,
+   "amounts": [
+    8,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 257,
+   "name": "Tambov",
+   "owner": "RUS1",
+   "x": 2592,
+   "y": 863,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    8
+   ]
+  },
+  {
+   "state": 261,
+   "name": "Ohio",
+   "owner": "USA",
+   "x": 1068,
+   "y": 1078,
+   "amounts": [
+    36,
+    3,
+    0,
+    12,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 262,
+   "name": "Pechora",
+   "owner": "RUS1",
+   "x": 2784,
+   "y": 604,
+   "amounts": [
+    0,
+    8,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 264,
+   "name": "Tikhvin",
+   "owner": "RUS1",
+   "x": 2495,
+   "y": 725,
+   "amounts": [
+    0,
+    0,
+    0,
+    15,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 267,
+   "name": "Kabul",
+   "owner": "AFG",
+   "x": 2933,
+   "y": 1168,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    3,
+    0
+   ]
+  },
+  {
+   "state": 271,
+   "name": "Shewa",
+   "owner": "ETH",
+   "x": 2559,
+   "y": 1524,
+   "amounts": [
+    0,
+    0,
+    2,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 272,
+   "name": "Senegal",
+   "owner": "NFA",
+   "x": 1900,
+   "y": 1448,
+   "amounts": [
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 274,
+   "name": "Gold Coast",
+   "owner": "MAF",
+   "x": 2072,
+   "y": 1557,
+   "amounts": [
+    0,
+    0,
+    0,
+    2,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 275,
+   "name": "Transvaal",
+   "owner": "SAF",
+   "x": 2434,
+   "y": 1999,
+   "amounts": [
+    6,
+    0,
+    0,
+    0,
+    0,
+    36
+   ]
+  },
+  {
+   "state": 277,
+   "name": "Mexico",
+   "owner": "MEX",
+   "x": 868,
+   "y": 1384,
+   "amounts": [
+    7,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 279,
+   "name": "Santiago",
+   "owner": "CHL",
+   "x": 1218,
+   "y": 2111,
+   "amounts": [
+    19,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 282,
+   "name": "Tokyo",
+   "owner": "JAP",
+   "x": 3798,
+   "y": 1150,
+   "amounts": [
+    19,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 283,
+   "name": "Lanzhou",
+   "owner": "XSM",
+   "x": 3358,
+   "y": 1144,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    3,
+    0
+   ]
+  },
+  {
+   "state": 286,
+   "name": "Cochinchina",
+   "owner": "GEA",
+   "x": 3392,
+   "y": 1500,
+   "amounts": [
+    0,
+    0,
+    38,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 287,
+   "name": "Qiemo",
+   "owner": "SIK",
+   "x": 3133,
+   "y": 1113,
+   "amounts": [
+    0,
+    0,
+    0,
+    2,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 288,
+   "name": "Rangoon",
+   "owner": "BRM",
+   "x": 3262,
+   "y": 1417,
+   "amounts": [
+    0,
+    3,
+    9,
+    0,
+    226,
+    0
+   ]
+  },
+  {
+   "state": 289,
+   "name": "Siam",
+   "owner": "SIA",
+   "x": 3317,
+   "y": 1460,
+   "amounts": [
+    10,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 290,
+   "name": "The Rif",
+   "owner": "SPA",
+   "x": 2035,
+   "y": 1160,
+   "amounts": [
+    17,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 293,
+   "name": "Yemen",
+   "owner": "YEM",
+   "x": 2627,
+   "y": 1438,
+   "amounts": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 294,
+   "name": "Muscat",
+   "owner": "OMA",
+   "x": 2802,
+   "y": 1326,
+   "amounts": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 295,
+   "name": "Leopoldville",
+   "owner": "MAF",
+   "x": 2272,
+   "y": 1700,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    2,
+    0
+   ]
+  },
+  {
+   "state": 298,
+   "name": "Liberia",
+   "owner": "LIB",
+   "x": 1968,
+   "y": 1560,
+   "amounts": [
+    0,
+    0,
+    7,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 300,
+   "name": "Uruguay",
+   "owner": "URG",
+   "x": 1397,
+   "y": 2105,
+   "amounts": [
+    2,
+    2,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 302,
+   "name": "La Paz",
+   "owner": "BOL",
+   "x": 1248,
+   "y": 1865,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    21,
+    0
+   ]
+  },
+  {
+   "state": 305,
+   "name": "Quito",
+   "owner": "ECU",
+   "x": 1121,
+   "y": 1646,
+   "amounts": [
+    0,
+    2,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 306,
+   "name": "Cundinamarca",
+   "owner": "COL",
+   "x": 1175,
+   "y": 1583,
+   "amounts": [
+    0,
+    15,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 307,
+   "name": "Llanos",
+   "owner": "VEN",
+   "x": 1250,
+   "y": 1537,
+   "amounts": [
+    0,
+    6,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 309,
+   "name": "Paramaribo",
+   "owner": "HOL",
+   "x": 1403,
+   "y": 1584,
+   "amounts": [
+    0,
+    0,
+    0,
+    20,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 310,
+   "name": "Cayenne",
+   "owner": "CAF",
+   "x": 1436,
+   "y": 1584,
+   "amounts": [
+    0,
+    0,
+    0,
+    90,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 312,
+   "name": "Honduras",
+   "owner": "HON",
+   "x": 1019,
+   "y": 1447,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "state": 313,
+   "name": "Guatemala",
+   "owner": "GUA",
+   "x": 974,
+   "y": 1444,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    5
+   ]
+  },
+  {
+   "state": 314,
+   "name": "El Salvador",
+   "owner": "ELS",
+   "x": 992,
+   "y": 1461,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "state": 315,
+   "name": "Havana",
+   "owner": "CUB",
+   "x": 1078,
+   "y": 1337,
+   "amounts": [
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 316,
+   "name": "Costa Rica",
+   "owner": "COS",
+   "x": 1053,
+   "y": 1511,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "state": 317,
+   "name": "Managua",
+   "owner": "NIC",
+   "x": 1035,
+   "y": 1477,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "state": 318,
+   "name": "Haiti",
+   "owner": "HAI",
+   "x": 1194,
+   "y": 1390,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    3
+   ]
+  },
+  {
+   "state": 319,
+   "name": "Santo Domingo",
+   "owner": "DOM",
+   "x": 1223,
+   "y": 1392,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "state": 320,
+   "name": "Madras",
+   "owner": "PRF",
+   "x": 3068,
+   "y": 1471,
+   "amounts": [
+    8,
+    0,
+    10,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 322,
+   "name": "Lhasa",
+   "owner": "TIB",
+   "x": 3202,
+   "y": 1239,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    2,
+    0
+   ]
+  },
+  {
+   "state": 323,
+   "name": "Nepal",
+   "owner": "NEP",
+   "x": 3115,
+   "y": 1264,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    2
+   ]
+  },
+  {
+   "state": 324,
+   "name": "Bhutan",
+   "owner": "BHU",
+   "x": 3193,
+   "y": 1272,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "state": 325,
+   "name": "Kunming",
+   "owner": "YUN",
+   "x": 3344,
+   "y": 1306,
+   "amounts": [
+    0,
+    0,
+    0,
+    30,
+    19,
+    0
+   ]
+  },
+  {
+   "state": 329,
+   "name": "Tuva",
+   "owner": "RUS1",
+   "x": 3243,
+   "y": 882,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    2
+   ]
+  },
+  {
+   "state": 330,
+   "name": "Urga",
+   "owner": "MON",
+   "x": 3396,
+   "y": 951,
+   "amounts": [
+    2,
+    0,
+    0,
+    0,
+    0,
+    3
+   ]
+  },
+  {
+   "state": 332,
+   "name": "Ungava",
+   "owner": "CANGV",
+   "x": 1201,
+   "y": 789,
+   "amounts": [
+    0,
+    0,
+    0,
+    8,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 333,
+   "name": "North Borneo",
+   "owner": "GEA",
+   "x": 3483,
+   "y": 1630,
+   "amounts": [
+    0,
+    9,
+    41,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 335,
+   "name": "West & Central Java",
+   "owner": "DEI",
+   "x": 3403,
+   "y": 1735,
+   "amounts": [
+    0,
+    13,
+    107,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 338,
+   "name": "Avon",
+   "owner": "ENG",
+   "x": 2052,
+   "y": 888,
+   "amounts": [
+    12,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 340,
+   "name": "Bursa",
+   "owner": "OTT",
+   "x": 2441,
+   "y": 1080,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    58
+   ]
+  },
+  {
+   "state": 342,
+   "name": "Mugla",
+   "owner": "OTT",
+   "x": 2433,
+   "y": 1127,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    63
+   ]
+  },
+  {
+   "state": 343,
+   "name": "Afyon",
+   "owner": "OTT",
+   "x": 2458,
+   "y": 1102,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    107
+   ]
+  },
+  {
+   "state": 349,
+   "name": "Kirkuk",
+   "owner": "OTT",
+   "x": 2629,
+   "y": 1153,
+   "amounts": [
+    0,
+    40,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 356,
+   "name": "Kastamonu",
+   "owner": "OTT",
+   "x": 2499,
+   "y": 1060,
+   "amounts": [
+    5,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 357,
+   "name": "Maine",
+   "owner": "USA",
+   "x": 1235,
+   "y": 996,
+   "amounts": [
+    16,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 358,
+   "name": "New York City",
+   "owner": "USA",
+   "x": 1176,
+   "y": 1072,
+   "amounts": [
+    0,
+    3,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 360,
+   "name": "Philadelphia",
+   "owner": "USA",
+   "x": 1161,
+   "y": 1083,
+   "amounts": [
+    43,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 368,
+   "name": "Tennessee",
+   "owner": "USA",
+   "x": 1024,
+   "y": 1148,
+   "amounts": [
+    90,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 369,
+   "name": "Kentucky",
+   "owner": "USA",
+   "x": 1037,
+   "y": 1122,
+   "amounts": [
+    0,
+    4,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 371,
+   "name": "New Orleans",
+   "owner": "USA",
+   "x": 979,
+   "y": 1235,
+   "amounts": [
+    0,
+    65,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 372,
+   "name": "Arkansas",
+   "owner": "USA",
+   "x": 952,
+   "y": 1163,
+   "amounts": [
+    0,
+    8,
+    0,
+    17,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 373,
+   "name": "Missouri",
+   "owner": "USA",
+   "x": 949,
+   "y": 1106,
+   "amounts": [
+    0,
+    0,
+    0,
+    14,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 374,
+   "name": "Oklahoma",
+   "owner": "USA",
+   "x": 888,
+   "y": 1153,
+   "amounts": [
+    0,
+    173,
+    0,
+    27,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 375,
+   "name": "Northern Texas",
+   "owner": "USA",
+   "x": 894,
+   "y": 1191,
+   "amounts": [
+    0,
+    152,
+    0,
+    74,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 376,
+   "name": "New Mexico",
+   "owner": "USA",
+   "x": 783,
+   "y": 1168,
+   "amounts": [
+    0,
+    23,
+    0,
+    43,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 377,
+   "name": "Arizona",
+   "owner": "USA",
+   "x": 713,
+   "y": 1173,
+   "amounts": [
+    33,
+    0,
+    0,
+    13,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 378,
+   "name": "Northern California",
+   "owner": "USA",
+   "x": 593,
+   "y": 1091,
+   "amounts": [
+    0,
+    0,
+    0,
+    11,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 379,
+   "name": "Nevada",
+   "owner": "USA",
+   "x": 653,
+   "y": 1094,
+   "amounts": [
+    113,
+    0,
+    0,
+    37,
+    52,
+    0
+   ]
+  },
+  {
+   "state": 380,
+   "name": "Utah",
+   "owner": "USA",
+   "x": 713,
+   "y": 1094,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    88,
+    0
+   ]
+  },
+  {
+   "state": 381,
+   "name": "Wyoming",
+   "owner": "USA",
+   "x": 765,
+   "y": 1034,
+   "amounts": [
+    0,
+    13,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 382,
+   "name": "Colorado",
+   "owner": "USA",
+   "x": 790,
+   "y": 1099,
+   "amounts": [
+    0,
+    2,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 383,
+   "name": "Kansas",
+   "owner": "USA",
+   "x": 882,
+   "y": 1106,
+   "amounts": [
+    0,
+    51,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 387,
+   "name": "Idaho",
+   "owner": "USA",
+   "x": 677,
+   "y": 1016,
+   "amounts": [
+    27,
+    0,
+    0,
+    0,
+    28,
+    2
+   ]
+  },
+  {
+   "state": 388,
+   "name": "Montana",
+   "owner": "USA",
+   "x": 739,
+   "y": 966,
+   "amounts": [
+    0,
+    5,
+    0,
+    0,
+    13,
+    0
+   ]
+  },
+  {
+   "state": 389,
+   "name": "North Dakota",
+   "owner": "USA",
+   "x": 851,
+   "y": 958,
+   "amounts": [
+    20,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 391,
+   "name": "Minnesota",
+   "owner": "USA",
+   "x": 927,
+   "y": 979,
+   "amounts": [
+    160,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 393,
+   "name": "Michigan",
+   "owner": "USA",
+   "x": 1047,
+   "y": 1026,
+   "amounts": [
+    86,
+    9,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 394,
+   "name": "Wisconsin",
+   "owner": "USA",
+   "x": 981,
+   "y": 1007,
+   "amounts": [
+    62,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 395,
+   "name": "Illinois",
+   "owner": "USA",
+   "x": 990,
+   "y": 1083,
+   "amounts": [
+    0,
+    4,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 396,
+   "name": "Indiana",
+   "owner": "USA",
+   "x": 1028,
+   "y": 1083,
+   "amounts": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 397,
+   "name": "Ust-Sysolsk",
+   "owner": "RUS1",
+   "x": 2708,
+   "y": 680,
+   "amounts": [
+    0,
+    8,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 398,
+   "name": "Perm",
+   "owner": "RUS1",
+   "x": 2774,
+   "y": 759,
+   "amounts": [
+    0,
+    0,
+    0,
+    8,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 399,
+   "name": "Izhevsk",
+   "owner": "RUS1",
+   "x": 2737,
+   "y": 783,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    21
+   ]
+  },
+  {
+   "state": 400,
+   "name": "Vyatka",
+   "owner": "RUS1",
+   "x": 2694,
+   "y": 746,
+   "amounts": [
+    0,
+    0,
+    0,
+    17,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 401,
+   "name": "Pokrovsk",
+   "owner": "RUS1",
+   "x": 2650,
+   "y": 886,
+   "amounts": [
+    33,
+    0,
+    0,
+    0,
+    28,
+    0
+   ]
+  },
+  {
+   "state": 402,
+   "name": "Turgay",
+   "owner": "RUS1",
+   "x": 2863,
+   "y": 921,
+   "amounts": [
+    0,
+    3,
+    0,
+    0,
+    0,
+    17
+   ]
+  },
+  {
+   "state": 404,
+   "name": "Karaganda",
+   "owner": "RUS1",
+   "x": 2981,
+   "y": 917,
+   "amounts": [
+    10,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 406,
+   "name": "Guryev",
+   "owner": "RUS1",
+   "x": 2721,
+   "y": 965,
+   "amounts": [
+    0,
+    4,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 407,
+   "name": "Tashkent",
+   "owner": "TRK",
+   "x": 2935,
+   "y": 1062,
+   "amounts": [
+    12,
+    0,
+    0,
+    3,
+    5,
+    0
+   ]
+  },
+  {
+   "state": 408,
+   "name": "Vladivostok",
+   "owner": "RUS1",
+   "x": 3703,
+   "y": 1032,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    23
+   ]
+  },
+  {
+   "state": 409,
+   "name": "Khabarovsk",
+   "owner": "RUS1",
+   "x": 3742,
+   "y": 940,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    10
+   ]
+  },
+  {
+   "state": 411,
+   "name": "Isfahan",
+   "owner": "PER",
+   "x": 2719,
+   "y": 1195,
+   "amounts": [
+    0,
+    11,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 412,
+   "name": "Fars",
+   "owner": "PER",
+   "x": 2728,
+   "y": 1241,
+   "amounts": [
+    0,
+    11,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 413,
+   "name": "Khuzestan",
+   "owner": "PER",
+   "x": 2682,
+   "y": 1216,
+   "amounts": [
+    0,
+    34,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 422,
+   "name": "Colombo",
+   "owner": "GER",
+   "x": 3065,
+   "y": 1552,
+   "amounts": [
+    0,
+    0,
+    80,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 423,
+   "name": "Madura",
+   "owner": "PRF",
+   "x": 3043,
+   "y": 1512,
+   "amounts": [
+    0,
+    0,
+    9,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 425,
+   "name": "Mysore",
+   "owner": "PRF",
+   "x": 3024,
+   "y": 1480,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    70,
+    13
+   ]
+  },
+  {
+   "state": 426,
+   "name": "Orissa",
+   "owner": "BHC",
+   "x": 3137,
+   "y": 1372,
+   "amounts": [
+    37,
+    0,
+    0,
+    2,
+    0,
+    17
+   ]
+  },
+  {
+   "state": 427,
+   "name": "Hyderabad",
+   "owner": "PRF",
+   "x": 3047,
+   "y": 1411,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    7
+   ]
+  },
+  {
+   "state": 428,
+   "name": "Gujarat",
+   "owner": "BHC",
+   "x": 2962,
+   "y": 1344,
+   "amounts": [
+    0,
+    3,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 429,
+   "name": "Bombay",
+   "owner": "PRF",
+   "x": 2979,
+   "y": 1388,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    22,
+    0
+   ]
+  },
+  {
+   "state": 431,
+   "name": "West Bengal",
+   "owner": "BHC",
+   "x": 3169,
+   "y": 1340,
+   "amounts": [
+    16,
+    0,
+    0,
+    0,
+    13,
+    0
+   ]
+  },
+  {
+   "state": 432,
+   "name": "Assam",
+   "owner": "BHC",
+   "x": 3224,
+   "y": 1289,
+   "amounts": [
+    0,
+    3,
+    0,
+    0,
+    30,
+    0
+   ]
+  },
+  {
+   "state": 433,
+   "name": "Rajputana",
+   "owner": "DEHGV",
+   "x": 2986,
+   "y": 1279,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    37,
+    0
+   ]
+  },
+  {
+   "state": 434,
+   "name": "Manipur",
+   "owner": "BHC",
+   "x": 3236,
+   "y": 1309,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    19,
+    0
+   ]
+  },
+  {
+   "state": 436,
+   "name": "Raipur",
+   "owner": "BHC",
+   "x": 3085,
+   "y": 1358,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    5
+   ]
+  },
+  {
+   "state": 447,
+   "name": "Alexandria",
+   "owner": "EGY1",
+   "x": 2451,
+   "y": 1217,
+   "amounts": [
+    0,
+    2,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 456,
+   "name": "Aswan",
+   "owner": "EGY1",
+   "x": 2488,
+   "y": 1319,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    4,
+    0
+   ]
+  },
+  {
+   "state": 458,
+   "name": "Tunis",
+   "owner": "NFA",
+   "x": 2209,
+   "y": 1133,
+   "amounts": [
+    6,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 459,
+   "name": "Algiers",
+   "owner": "NFA",
+   "x": 2122,
+   "y": 1134,
+   "amounts": [
+    29,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 461,
+   "name": "Central Morocco",
+   "owner": "MOR",
+   "x": 2011,
+   "y": 1191,
+   "amounts": [
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 462,
+   "name": "Southwestern Morocco",
+   "owner": "MOR",
+   "x": 1974,
+   "y": 1229,
+   "amounts": [
+    4,
+    0,
+    0,
+    2,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 468,
+   "name": "Saint Lawrence",
+   "owner": "CANGV",
+   "x": 1210,
+   "y": 970,
+   "amounts": [
+    0,
+    0,
+    0,
+    3,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 473,
+   "name": "British Columbia",
+   "owner": "CANGV",
+   "x": 550,
+   "y": 844,
+   "amounts": [
+    0,
+    3,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 476,
+   "name": "Oaxaca",
+   "owner": "MEX",
+   "x": 898,
+   "y": 1415,
+   "amounts": [
+    0,
+    13,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 477,
+   "name": "Veracruz",
+   "owner": "MEX",
+   "x": 905,
+   "y": 1387,
+   "amounts": [
+    0,
+    14,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 478,
+   "name": "Jalisco",
+   "owner": "MEX",
+   "x": 817,
+   "y": 1366,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    9,
+    0
+   ]
+  },
+  {
+   "state": 479,
+   "name": "Tamaulipas",
+   "owner": "MEX",
+   "x": 872,
+   "y": 1316,
+   "amounts": [
+    0,
+    14,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 480,
+   "name": "Coahuila",
+   "owner": "MEX",
+   "x": 832,
+   "y": 1278,
+   "amounts": [
+    0,
+    13,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 481,
+   "name": "Durango",
+   "owner": "MEX",
+   "x": 799,
+   "y": 1320,
+   "amounts": [
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 485,
+   "name": "Guerrero",
+   "owner": "MEX",
+   "x": 863,
+   "y": 1410,
+   "amounts": [
+    4,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 489,
+   "name": "Zulia",
+   "owner": "VEN",
+   "x": 1206,
+   "y": 1503,
+   "amounts": [
+    0,
+    55,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 492,
+   "name": "Arequipa",
+   "owner": "PRU",
+   "x": 1207,
+   "y": 1863,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    2,
+    0
+   ]
+  },
+  {
+   "state": 495,
+   "name": "Amazonas",
+   "owner": "BRA",
+   "x": 1348,
+   "y": 1684,
+   "amounts": [
+    0,
+    0,
+    0,
+    4,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 496,
+   "name": "Minas Gerais",
+   "owner": "BRA",
+   "x": 1545,
+   "y": 1912,
+   "amounts": [
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 497,
+   "name": "Piaui",
+   "owner": "BRA",
+   "x": 1563,
+   "y": 1736,
+   "amounts": [
+    0,
+    0,
+    26,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 509,
+   "name": "Santiago del Estero",
+   "owner": "ARG",
+   "x": 1295,
+   "y": 2026,
+   "amounts": [
+    7,
+    0,
+    0,
+    0,
+    40,
+    0
+   ]
+  },
+  {
+   "state": 510,
+   "name": "La Mesopotamia",
+   "owner": "ARG",
+   "x": 1366,
+   "y": 2051,
+   "amounts": [
+    0,
+    10,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 517,
+   "name": "Victoria",
+   "owner": "AST",
+   "x": 3862,
+   "y": 2182,
+   "amounts": [
+    9,
+    0,
+    0,
+    0,
+    0,
+    5
+   ]
+  },
+  {
+   "state": 520,
+   "name": "Northern Territory",
+   "owner": "AST",
+   "x": 3716,
+   "y": 1906,
+   "amounts": [
+    24,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 521,
+   "name": "South Queensland",
+   "owner": "AST",
+   "x": 3937,
+   "y": 2014,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    29,
+    0
+   ]
+  },
+  {
+   "state": 523,
+   "name": "SE. New Guinea",
+   "owner": "AST",
+   "x": 3890,
+   "y": 1768,
+   "amounts": [
+    0,
+    0,
+    3,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 524,
+   "name": "Taiwan",
+   "owner": "JAP",
+   "x": 3569,
+   "y": 1325,
+   "amounts": [
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 527,
+   "name": "Yangso",
+   "owner": "JAP",
+   "x": 3643,
+   "y": 1122,
+   "amounts": [
+    26,
+    0,
+    0,
+    0,
+    45,
+    0
+   ]
+  },
+  {
+   "state": 528,
+   "name": "North Kyushu",
+   "owner": "JAP",
+   "x": 3684,
+   "y": 1182,
+   "amounts": [
+    32,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 531,
+   "name": "Kansai",
+   "owner": "JAP",
+   "x": 3747,
+   "y": 1165,
+   "amounts": [
+    30,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 534,
+   "name": "Niigata",
+   "owner": "JAP",
+   "x": 3790,
+   "y": 1116,
+   "amounts": [
+    0,
+    3,
+    0,
+    0,
+    9,
+    0
+   ]
+  },
+  {
+   "state": 536,
+   "name": "Hokkaido",
+   "owner": "JAP",
+   "x": 3834,
+   "y": 1032,
+   "amounts": [
+    13,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 538,
+   "name": "Tshuapa",
+   "owner": "MAF",
+   "x": 2354,
+   "y": 1650,
+   "amounts": [
+    0,
+    0,
+    10,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 545,
+   "name": "Rhodesia",
+   "owner": "SAF",
+   "x": 2452,
+   "y": 1885,
+   "amounts": [
+    2,
+    0,
+    0,
+    0,
+    14,
+    160
+   ]
+  },
+  {
+   "state": 548,
+   "name": "Uganda",
+   "owner": "MAF",
+   "x": 2481,
+   "y": 1625,
+   "amounts": [
+    0,
+    0,
+    5,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 560,
+   "name": "Nikolayevsk",
+   "owner": "RUS1",
+   "x": 3811,
+   "y": 856,
+   "amounts": [
+    21,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 563,
+   "name": "Chita",
+   "owner": "RUS1",
+   "x": 3477,
+   "y": 877,
+   "amounts": [
+    10,
+    0,
+    0,
+    0,
+    0,
+    9
+   ]
+  },
+  {
+   "state": 564,
+   "name": "Verkhneudinsk",
+   "owner": "RUS1",
+   "x": 3405,
+   "y": 880,
+   "amounts": [
+    17,
+    0,
+    0,
+    7,
+    23,
+    28
+   ]
+  },
+  {
+   "state": 565,
+   "name": "Bodaybo",
+   "owner": "RUS1",
+   "x": 3486,
+   "y": 763,
+   "amounts": [
+    30,
+    0,
+    0,
+    0,
+    0,
+    11
+   ]
+  },
+  {
+   "state": 566,
+   "name": "Irkutsk",
+   "owner": "RUS1",
+   "x": 3364,
+   "y": 871,
+   "amounts": [
+    23,
+    0,
+    0,
+    8,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 567,
+   "name": "Nizhneudinsk",
+   "owner": "RUS1",
+   "x": 3299,
+   "y": 821,
+   "amounts": [
+    0,
+    0,
+    0,
+    30,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 570,
+   "name": "Novonikolayevsk",
+   "owner": "RUS1",
+   "x": 3101,
+   "y": 819,
+   "amounts": [
+    13,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 573,
+   "name": "Zlatoust",
+   "owner": "RUS1",
+   "x": 2817,
+   "y": 815,
+   "amounts": [
+    0,
+    0,
+    0,
+    26,
+    0,
+    66
+   ]
+  },
+  {
+   "state": 577,
+   "name": "North Sakhalin",
+   "owner": "RUS1",
+   "x": 3839,
+   "y": 877,
+   "amounts": [
+    0,
+    6,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 579,
+   "name": "Neuquen",
+   "owner": "ARG",
+   "x": 1248,
+   "y": 2200,
+   "amounts": [
+    0,
+    4,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 582,
+   "name": "Orsk",
+   "owner": "RUS1",
+   "x": 2803,
+   "y": 891,
+   "amounts": [
+    60,
+    10,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 584,
+   "name": "Karakum",
+   "owner": "KHI",
+   "x": 2808,
+   "y": 1083,
+   "amounts": [
+    0,
+    8,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 586,
+   "name": "Kokand",
+   "owner": "TRK",
+   "x": 2954,
+   "y": 1075,
+   "amounts": [
+    12,
+    3,
+    0,
+    0,
+    0,
+    24
+   ]
+  },
+  {
+   "state": 588,
+   "name": "Pavlodar",
+   "owner": "RUS1",
+   "x": 3028,
+   "y": 871,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    18
+   ]
+  },
+  {
+   "state": 589,
+   "name": "Semireche",
+   "owner": "RUS1",
+   "x": 3028,
+   "y": 1029,
+   "amounts": [
+    6,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 591,
+   "name": "Qiongya",
+   "owner": "SHXKMT",
+   "x": 3432,
+   "y": 1383,
+   "amounts": [
+    5,
+    0,
+    0,
+    0,
+    6,
+    0
+   ]
+  },
+  {
+   "state": 592,
+   "name": "Guangzhou",
+   "owner": "SHXKMT",
+   "x": 3474,
+   "y": 1333,
+   "amounts": [
+    5,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 593,
+   "name": "Qingyuan",
+   "owner": "SHXKMT",
+   "x": 3471,
+   "y": 1325,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    30,
+    0
+   ]
+  },
+  {
+   "state": 594,
+   "name": "Nanning",
+   "owner": "SHXKMT",
+   "x": 3413,
+   "y": 1337,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    3
+   ]
+  },
+  {
+   "state": 595,
+   "name": "Nanping",
+   "owner": "MONKMT",
+   "x": 3535,
+   "y": 1284,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    12,
+    0
+   ]
+  },
+  {
+   "state": 597,
+   "name": "Jinan",
+   "owner": "SQI",
+   "x": 3520,
+   "y": 1134,
+   "amounts": [
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 599,
+   "name": "Guilin",
+   "owner": "SHXKMT",
+   "x": 3438,
+   "y": 1302,
+   "amounts": [
+    2,
+    0,
+    0,
+    0,
+    18,
+    0
+   ]
+  },
+  {
+   "state": 600,
+   "name": "Ganzhou",
+   "owner": "LEP1",
+   "x": 3494,
+   "y": 1295,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    96,
+    0
+   ]
+  },
+  {
+   "state": 601,
+   "name": "Xikang",
+   "owner": "SZC",
+   "x": 3330,
+   "y": 1235,
+   "amounts": [
+    5,
+    2,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 602,
+   "name": "Changsha",
+   "owner": "CHIRE",
+   "x": 3471,
+   "y": 1261,
+   "amounts": [
+    7,
+    0,
+    0,
+    0,
+    24,
+    7
+   ]
+  },
+  {
+   "state": 603,
+   "name": "Guiyang",
+   "owner": "YUN",
+   "x": 3393,
+   "y": 1284,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    9,
+    0
+   ]
+  },
+  {
+   "state": 608,
+   "name": "Beijing",
+   "owner": "QIE",
+   "x": 3513,
+   "y": 1084,
+   "amounts": [
+    8,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 610,
+   "name": "Rehe",
+   "owner": "FNG",
+   "x": 3532,
+   "y": 1067,
+   "amounts": [
+    7,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 613,
+   "name": "Nanjing",
+   "owner": "LEP1",
+   "x": 3542,
+   "y": 1204,
+   "amounts": [
+    6,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 614,
+   "name": "Tangshan",
+   "owner": "QIE",
+   "x": 3535,
+   "y": 1089,
+   "amounts": [
+    7,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 615,
+   "name": "Datong",
+   "owner": "QIE",
+   "x": 3474,
+   "y": 1081,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    3,
+    0
+   ]
+  },
+  {
+   "state": 617,
+   "name": "Dihua",
+   "owner": "SIK",
+   "x": 3159,
+   "y": 1021,
+   "amounts": [
+    25,
+    4,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 618,
+   "name": "Fuyun",
+   "owner": "SIK",
+   "x": 3182,
+   "y": 968,
+   "amounts": [
+    0,
+    2,
+    0,
+    3,
+    55,
+    15
+   ]
+  },
+  {
+   "state": 619,
+   "name": "Kashgar",
+   "owner": "SIK",
+   "x": 3017,
+   "y": 1091,
+   "amounts": [
+    0,
+    0,
+    0,
+    2,
+    0,
+    3
+   ]
+  },
+  {
+   "state": 621,
+   "name": "Guisui",
+   "owner": "XSM",
+   "x": 3455,
+   "y": 1070,
+   "amounts": [
+    2,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 622,
+   "name": "Yulin",
+   "owner": "SHX",
+   "x": 3430,
+   "y": 1110,
+   "amounts": [
+    3,
+    0,
+    0,
+    0,
+    3,
+    0
+   ]
+  },
+  {
+   "state": 625,
+   "name": "Eastern Visayas",
+   "owner": "PHI",
+   "x": 3618,
+   "y": 1495,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    66
+   ]
+  },
+  {
+   "state": 627,
+   "name": "Mindanao",
+   "owner": "PHI",
+   "x": 3618,
+   "y": 1544,
+   "amounts": [
+    0,
+    0,
+    2,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 635,
+   "name": "New Caledonia",
+   "owner": "GEA",
+   "x": 4115,
+   "y": 1935,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    66
+   ]
+  },
+  {
+   "state": 640,
+   "name": "Mandalay",
+   "owner": "BRM",
+   "x": 3263,
+   "y": 1349,
+   "amounts": [
+    0,
+    3,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 652,
+   "name": "Orenburg",
+   "owner": "RUS1",
+   "x": 2760,
+   "y": 880,
+   "amounts": [
+    23,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 654,
+   "name": "Ulala",
+   "owner": "RUS1",
+   "x": 3138,
+   "y": 878,
+   "amounts": [
+    17,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 657,
+   "name": "Blagoveshchensk",
+   "owner": "RUS1",
+   "x": 3649,
+   "y": 908,
+   "amounts": [
+    21,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 664,
+   "name": "Miskolc",
+   "owner": "HUN",
+   "x": 2339,
+   "y": 947,
+   "amounts": [
+    7,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 666,
+   "name": "West Bothnia",
+   "owner": "SWE",
+   "x": 2330,
+   "y": 609,
+   "amounts": [
+    46,
+    0,
+    0,
+    0,
+    4,
+    33
+   ]
+  },
+  {
+   "state": 667,
+   "name": "Bali & Sumbawa",
+   "owner": "DEI",
+   "x": 3514,
+   "y": 1758,
+   "amounts": [
+    0,
+    0,
+    14,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 669,
+   "name": "NW. New Guinea",
+   "owner": "DEI",
+   "x": 3716,
+   "y": 1657,
+   "amounts": [
+    0,
+    9,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 671,
+   "name": "Tonkin",
+   "owner": "GEA",
+   "x": 3382,
+   "y": 1362,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    32,
+    0
+   ]
+  },
+  {
+   "state": 672,
+   "name": "Sumatra's East Coast",
+   "owner": "DEI",
+   "x": 3295,
+   "y": 1596,
+   "amounts": [
+    0,
+    0,
+    75,
+    5,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 673,
+   "name": "Celebes",
+   "owner": "DEI",
+   "x": 3569,
+   "y": 1670,
+   "amounts": [
+    0,
+    0,
+    45,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 682,
+   "name": "Northern Ontario",
+   "owner": "CANGV",
+   "x": 1041,
+   "y": 913,
+   "amounts": [
+    10,
+    0,
+    0,
+    12,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 687,
+   "name": "Demerara",
+   "owner": "CAF",
+   "x": 1370,
+   "y": 1553,
+   "amounts": [
+    0,
+    0,
+    0,
+    97,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 688,
+   "name": "Northern Chaco",
+   "owner": "PAR",
+   "x": 1348,
+   "y": 1935,
+   "amounts": [
+    2,
+    0,
+    0,
+    0,
+    4,
+    0
+   ]
+  },
+  {
+   "state": 691,
+   "name": "Trinidad & Tobago",
+   "owner": "CAF",
+   "x": 1332,
+   "y": 1503,
+   "amounts": [
+    0,
+    14,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 693,
+   "name": "Chamdo",
+   "owner": "TIB",
+   "x": 3277,
+   "y": 1219,
+   "amounts": [
+    0,
+    2,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 695,
+   "name": "Curacao",
+   "owner": "HOL",
+   "x": 1237,
+   "y": 1481,
+   "amounts": [
+    0,
+    28,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 700,
+   "name": "Sierra Leone",
+   "owner": "NFA",
+   "x": 1922,
+   "y": 1531,
+   "amounts": [
+    7,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 701,
+   "name": "Kachin",
+   "owner": "BRM",
+   "x": 3279,
+   "y": 1301,
+   "amounts": [
+    4,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 716,
+   "name": "Liaoning",
+   "owner": "FNG",
+   "x": 3598,
+   "y": 1054,
+   "amounts": [
+    29,
+    0,
+    0,
+    0,
+    8,
+    0
+   ]
+  },
+  {
+   "state": 719,
+   "name": "Natal",
+   "owner": "SAF",
+   "x": 2458,
+   "y": 2044,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    61
+   ]
+  },
+  {
+   "state": 722,
+   "name": "Petsamo",
+   "owner": "RUS1",
+   "x": 2466,
+   "y": 496,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    9
+   ]
+  },
+  {
+   "state": 723,
+   "name": "South Island",
+   "owner": "AST",
+   "x": 4183,
+   "y": 2280,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    5,
+    0
+   ]
+  },
+  {
+   "state": 724,
+   "name": "Kra Isthmus",
+   "owner": "SIA",
+   "x": 3299,
+   "y": 1504,
+   "amounts": [
+    0,
+    0,
+    61,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 729,
+   "name": "Macao",
+   "owner": "POR",
+   "x": 3477,
+   "y": 1345,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    6,
+    0
+   ]
+  },
+  {
+   "state": 732,
+   "name": "Samarkand",
+   "owner": "BUK",
+   "x": 2906,
+   "y": 1088,
+   "amounts": [
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 750,
+   "name": "Phnom Penh",
+   "owner": "SIA",
+   "x": 3371,
+   "y": 1490,
+   "amounts": [
+    0,
+    0,
+    13,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 751,
+   "name": "Kelantan-Terengganu",
+   "owner": "SIA",
+   "x": 3342,
+   "y": 1571,
+   "amounts": [
+    3,
+    0,
+    97,
+    0,
+    50,
+    0
+   ]
+  },
+  {
+   "state": 755,
+   "name": "Vitebsk",
+   "owner": "RUS1",
+   "x": 2455,
+   "y": 815,
+   "amounts": [
+    10,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 759,
+   "name": "Friuli",
+   "owner": "ITA",
+   "x": 2246,
+   "y": 982,
+   "amounts": [
+    18,
+    0,
+    0,
+    6,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 765,
+   "name": "Kosovo",
+   "owner": "SER",
+   "x": 2342,
+   "y": 1039,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    7
+   ]
+  },
+  {
+   "state": 767,
+   "name": "Nish",
+   "owner": "BUL",
+   "x": 2353,
+   "y": 1029,
+   "amounts": [
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 768,
+   "name": "Thessaly",
+   "owner": "GRE",
+   "x": 2359,
+   "y": 1089,
+   "amounts": [
+    0,
+    0,
+    0,
+    46,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 774,
+   "name": "Hexi Corridor",
+   "owner": "XSM",
+   "x": 3293,
+   "y": 1091,
+   "amounts": [
+    0,
+    8,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 775,
+   "name": "Styria",
+   "owner": "AUS",
+   "x": 2273,
+   "y": 965,
+   "amounts": [
+    18,
+    0,
+    0,
+    6,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 780,
+   "name": "Baden",
+   "owner": "GER",
+   "x": 2187,
+   "y": 944,
+   "amounts": [
+    0,
+    0,
+    0,
+    7,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 781,
+   "name": "Western Rhineland",
+   "owner": "GER",
+   "x": 2168,
+   "y": 906,
+   "amounts": [
+    10,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 785,
+   "name": "Lorraine",
+   "owner": "FRA",
+   "x": 2160,
+   "y": 935,
+   "amounts": [
+    119,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 790,
+   "name": "Arakan",
+   "owner": "BRM",
+   "x": 3228,
+   "y": 1374,
+   "amounts": [
+    0,
+    0,
+    4,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 796,
+   "name": "Albany",
+   "owner": "USA",
+   "x": 1179,
+   "y": 1039,
+   "amounts": [
+    6,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 799,
+   "name": "Guanzhong",
+   "owner": "QIE",
+   "x": 3420,
+   "y": 1171,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    3,
+    0
+   ]
+  },
+  {
+   "state": 800,
+   "name": "Shaoguan",
+   "owner": "SHXKMT",
+   "x": 3478,
+   "y": 1309,
+   "amounts": [
+    2,
+    0,
+    0,
+    0,
+    36,
+    0
+   ]
+  },
+  {
+   "state": 801,
+   "name": "Shantou",
+   "owner": "LEC",
+   "x": 3516,
+   "y": 1329,
+   "amounts": [
+    2,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 804,
+   "name": "Pamir",
+   "owner": "BUK",
+   "x": 2980,
+   "y": 1106,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    3,
+    3
+   ]
+  },
+  {
+   "state": 810,
+   "name": "Alash-Kala",
+   "owner": "RUS1",
+   "x": 2915,
+   "y": 953,
+   "amounts": [
+    7,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 812,
+   "name": "Basra",
+   "owner": "OTT",
+   "x": 2671,
+   "y": 1227,
+   "amounts": [
+    0,
+    7,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 816,
+   "name": "Dali",
+   "owner": "YUN",
+   "x": 3315,
+   "y": 1298,
+   "amounts": [
+    7,
+    0,
+    0,
+    1,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 820,
+   "name": "Santiago de Cuba",
+   "owner": "CUB",
+   "x": 1154,
+   "y": 1376,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    63
+   ]
+  },
+  {
+   "state": 822,
+   "name": "Lan Na",
+   "owner": "SIA",
+   "x": 3299,
+   "y": 1392,
+   "amounts": [
+    5,
+    0,
+    0,
+    0,
+    13,
+    0
+   ]
+  },
+  {
+   "state": 823,
+   "name": "Isan",
+   "owner": "SIA",
+   "x": 3360,
+   "y": 1441,
+   "amounts": [
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 824,
+   "name": "Rayong",
+   "owner": "SIA",
+   "x": 3327,
+   "y": 1475,
+   "amounts": [
+    0,
+    0,
+    9,
+    0,
+    3,
+    0
+   ]
+  },
+  {
+   "state": 826,
+   "name": "Stung Treng",
+   "owner": "GEA",
+   "x": 3385,
+   "y": 1464,
+   "amounts": [
+    0,
+    0,
+    32,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 827,
+   "name": "Annam",
+   "owner": "GEA",
+   "x": 3405,
+   "y": 1424,
+   "amounts": [
+    0,
+    0,
+    10,
+    0,
+    0,
+    13
+   ]
+  },
+  {
+   "state": 828,
+   "name": "Sabah",
+   "owner": "GEA",
+   "x": 3520,
+   "y": 1571,
+   "amounts": [
+    0,
+    2,
+    23,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 829,
+   "name": "Southern California",
+   "owner": "USA",
+   "x": 642,
+   "y": 1176,
+   "amounts": [
+    0,
+    182,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 830,
+   "name": "Pattani",
+   "owner": "SIA",
+   "x": 3327,
+   "y": 1552,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    17,
+    0
+   ]
+  },
+  {
+   "state": 833,
+   "name": "Southern Texas",
+   "owner": "USA",
+   "x": 875,
+   "y": 1256,
+   "amounts": [
+    0,
+    220,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 835,
+   "name": "Carinthia",
+   "owner": "AUS",
+   "x": 2256,
+   "y": 972,
+   "amounts": [
+    9,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 843,
+   "name": "SW. New Guinea",
+   "owner": "DEI",
+   "x": 3784,
+   "y": 1703,
+   "amounts": [
+    0,
+    0,
+    0,
+    40,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 845,
+   "name": "Cajamarca",
+   "owner": "PRU",
+   "x": 1121,
+   "y": 1739,
+   "amounts": [
+    0,
+    17,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 846,
+   "name": "Johore",
+   "owner": "GEA",
+   "x": 3354,
+   "y": 1620,
+   "amounts": [
+    0,
+    0,
+    220,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 848,
+   "name": "Potosi",
+   "owner": "BOL",
+   "x": 1277,
+   "y": 1908,
+   "amounts": [
+    2,
+    6,
+    0,
+    0,
+    67,
+    0
+   ]
+  },
+  {
+   "state": 849,
+   "name": "Caracas",
+   "owner": "VEN",
+   "x": 1263,
+   "y": 1504,
+   "amounts": [
+    0,
+    35,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 850,
+   "name": "Sucre",
+   "owner": "VEN",
+   "x": 1305,
+   "y": 1506,
+   "amounts": [
+    0,
+    31,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 855,
+   "name": "Acre",
+   "owner": "BRA",
+   "x": 1219,
+   "y": 1763,
+   "amounts": [
+    0,
+    0,
+    67,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 864,
+   "name": "Savo",
+   "owner": "FIN",
+   "x": 2424,
+   "y": 653,
+   "amounts": [
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 867,
+   "name": "Travancore",
+   "owner": "PRF",
+   "x": 3028,
+   "y": 1531,
+   "amounts": [
+    0,
+    0,
+    14,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 868,
+   "name": "Kolhapur",
+   "owner": "PRF",
+   "x": 2995,
+   "y": 1421,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    37,
+    4
+   ]
+  },
+  {
+   "state": 879,
+   "name": "Katanga",
+   "owner": "MAF",
+   "x": 2415,
+   "y": 1790,
+   "amounts": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 889,
+   "name": "Vizagapatnam",
+   "owner": "BHC",
+   "x": 3105,
+   "y": 1407,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    14
+   ]
+  },
+  {
+   "state": 891,
+   "name": "West Punjab",
+   "owner": "DEHGV",
+   "x": 2980,
+   "y": 1213,
+   "amounts": [
+    5,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 893,
+   "name": "Berar",
+   "owner": "PRF",
+   "x": 3038,
+   "y": 1363,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    3
+   ]
+  },
+  {
+   "state": 907,
+   "name": "Bahrain",
+   "owner": "OTT",
+   "x": 2705,
+   "y": 1291,
+   "amounts": [
+    0,
+    3,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 919,
+   "name": "Sidamo",
+   "owner": "ETH",
+   "x": 2563,
+   "y": 1564,
+   "amounts": [
+    0,
+    0,
+    3,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 922,
+   "name": "Kaffa",
+   "owner": "ETH",
+   "x": 2528,
+   "y": 1547,
+   "amounts": [
+    0,
+    0,
+    2,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 924,
+   "name": "Tesin",
+   "owner": "CZEHAB",
+   "x": 2312,
+   "y": 918,
+   "amounts": [
+    13,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 925,
+   "name": "Brabant",
+   "owner": "BEL",
+   "x": 2141,
+   "y": 899,
+   "amounts": [
+    14,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 927,
+   "name": "Douala",
+   "owner": "MAF",
+   "x": 2203,
+   "y": 1590,
+   "amounts": [
+    0,
+    0,
+    10,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 929,
+   "name": "West Virginia",
+   "owner": "USA",
+   "x": 1095,
+   "y": 1105,
+   "amounts": [
+    0,
+    3,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 930,
+   "name": "Buffalo",
+   "owner": "USA",
+   "x": 1116,
+   "y": 1036,
+   "amounts": [
+    11,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 937,
+   "name": "Finnmark",
+   "owner": "NOR",
+   "x": 2391,
+   "y": 480,
+   "amounts": [
+    9,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 939,
+   "name": "Evora",
+   "owner": "POR",
+   "x": 1987,
+   "y": 1105,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    24
+   ]
+  },
+  {
+   "state": 946,
+   "name": "Eastern Cape",
+   "owner": "SAF",
+   "x": 2409,
+   "y": 2097,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    33
+   ]
+  },
+  {
+   "state": 947,
+   "name": "Orange Free State",
+   "owner": "SAF",
+   "x": 2409,
+   "y": 2036,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    29
+   ]
+  },
+  {
+   "state": 948,
+   "name": "Liege",
+   "owner": "BEL",
+   "x": 2153,
+   "y": 902,
+   "amounts": [
+    25,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 961,
+   "name": "Chechnya",
+   "owner": "RUS1",
+   "x": 2645,
+   "y": 1029,
+   "amounts": [
+    0,
+    28,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 963,
+   "name": "Perak-Selangor",
+   "owner": "GEA",
+   "x": 3327,
+   "y": 1593,
+   "amounts": [
+    0,
+    0,
+    420,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 975,
+   "name": "Pittsburgh",
+   "owner": "USA",
+   "x": 1102,
+   "y": 1076,
+   "amounts": [
+    14,
+    12,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 980,
+   "name": "Lille",
+   "owner": "FRA",
+   "x": 2122,
+   "y": 902,
+   "amounts": [
+    50,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1002,
+   "name": "Pahang",
+   "owner": "GEA",
+   "x": 3342,
+   "y": 1593,
+   "amounts": [
+    24,
+    0,
+    0,
+    0,
+    100,
+    0
+   ]
+  },
+  {
+   "state": 1004,
+   "name": "Emilia",
+   "owner": "SRI",
+   "x": 2219,
+   "y": 1007,
+   "amounts": [
+    0,
+    0,
+    0,
+    12,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1006,
+   "name": "Novorossiysk",
+   "owner": "RUS1",
+   "x": 2548,
+   "y": 1006,
+   "amounts": [
+    0,
+    12,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1008,
+   "name": "Asyut",
+   "owner": "EGY1",
+   "x": 2467,
+   "y": 1275,
+   "amounts": [
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1012,
+   "name": "Huiyang",
+   "owner": "SHXKMT",
+   "x": 3488,
+   "y": 1333,
+   "amounts": [
+    2,
+    0,
+    0,
+    0,
+    30,
+    0
+   ]
+  },
+  {
+   "state": 1013,
+   "name": "Changde",
+   "owner": "CHIRE",
+   "x": 3455,
+   "y": 1249,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    12,
+    0
+   ]
+  },
+  {
+   "state": 1014,
+   "name": "Wuhu",
+   "owner": "LEP1",
+   "x": 3537,
+   "y": 1216,
+   "amounts": [
+    9,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1016,
+   "name": "South Borneo",
+   "owner": "DEI",
+   "x": 3489,
+   "y": 1676,
+   "amounts": [
+    0,
+    24,
+    132,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1019,
+   "name": "East Java",
+   "owner": "DEI",
+   "x": 3465,
+   "y": 1743,
+   "amounts": [
+    0,
+    0,
+    85,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1021,
+   "name": "Palembang",
+   "owner": "DEI",
+   "x": 3370,
+   "y": 1683,
+   "amounts": [
+    0,
+    0,
+    31,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1022,
+   "name": "Sumatra's West Coast",
+   "owner": "DEI",
+   "x": 3316,
+   "y": 1655,
+   "amounts": [
+    0,
+    0,
+    77,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1023,
+   "name": "Aceh & Tapanuli",
+   "owner": "DEI",
+   "x": 3274,
+   "y": 1597,
+   "amounts": [
+    0,
+    22,
+    50,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1025,
+   "name": "Congo-Ubangi",
+   "owner": "MAF",
+   "x": 2317,
+   "y": 1597,
+   "amounts": [
+    0,
+    0,
+    5,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1027,
+   "name": "Upper Chaco",
+   "owner": "PAR",
+   "x": 1323,
+   "y": 1913,
+   "amounts": [
+    0,
+    2,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1044,
+   "name": "Nanchang",
+   "owner": "LEP1",
+   "x": 3506,
+   "y": 1254,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    6,
+    0
+   ]
+  },
+  {
+   "state": 1046,
+   "name": "Longyan",
+   "owner": "MONKMT",
+   "x": 3520,
+   "y": 1305,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    6,
+    0
+   ]
+  },
+  {
+   "state": 1048,
+   "name": "Wuhan",
+   "owner": "QIE",
+   "x": 3487,
+   "y": 1226,
+   "amounts": [
+    19,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1051,
+   "name": "Anshun",
+   "owner": "YUN",
+   "x": 3384,
+   "y": 1289,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    2,
+    4
+   ]
+  },
+  {
+   "state": 1052,
+   "name": "Kaili",
+   "owner": "CHIRE",
+   "x": 3408,
+   "y": 1284,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    2,
+    0
+   ]
+  },
+  {
+   "state": 1060,
+   "name": "Hebi",
+   "owner": "QIE",
+   "x": 3487,
+   "y": 1150,
+   "amounts": [
+    7,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1070,
+   "name": "Basque Country",
+   "owner": "SPA",
+   "x": 2052,
+   "y": 1034,
+   "amounts": [
+    9,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1072,
+   "name": "Taiyuan",
+   "owner": "SHX",
+   "x": 3465,
+   "y": 1116,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    3,
+    0
+   ]
+  },
+  {
+   "state": 1073,
+   "name": "Tarija",
+   "owner": "BOL",
+   "x": 1290,
+   "y": 1935,
+   "amounts": [
+    0,
+    3,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1083,
+   "name": "Kumul",
+   "owner": "KUM",
+   "x": 3232,
+   "y": 1037,
+   "amounts": [
+    8,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1087,
+   "name": "Mohilev",
+   "owner": "WHR",
+   "x": 2456,
+   "y": 841,
+   "amounts": [
+    2,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1101,
+   "name": "North Kanto",
+   "owner": "JAP",
+   "x": 3800,
+   "y": 1139,
+   "amounts": [
+    0,
+    0,
+    0,
+    2,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1102,
+   "name": "South Kyushu",
+   "owner": "JAP",
+   "x": 3687,
+   "y": 1211,
+   "amounts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    65
+   ]
+  },
+  {
+   "state": 1104,
+   "name": "Hyogo",
+   "owner": "JAP",
+   "x": 3737,
+   "y": 1165,
+   "amounts": [
+    0,
+    0,
+    0,
+    4,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1106,
+   "name": "North Tohoku",
+   "owner": "JAP",
+   "x": 3808,
+   "y": 1083,
+   "amounts": [
+    9,
+    1,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1108,
+   "name": "Cumbria",
+   "owner": "ENG",
+   "x": 2047,
+   "y": 827,
+   "amounts": [
+    26,
+    0,
+    0,
+    6,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1110,
+   "name": "Moroccan Frontier",
+   "owner": "MOR",
+   "x": 2060,
+   "y": 1176,
+   "amounts": [
+    2,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1119,
+   "name": "Trincomalee",
+   "owner": "GER",
+   "x": 3081,
+   "y": 1530,
+   "amounts": [
+    0,
+    0,
+    21,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "state": 1125,
+   "name": "Slavonia",
+   "owner": "ILL",
+   "x": 2311,
+   "y": 994,
+   "amounts": [
+    3,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ ]
+}
