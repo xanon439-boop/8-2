@@ -6,8 +6,9 @@ package age.of.civilizations2.jakowski.lukasz;
  *    同一同盟 / 宗主与傀儡 / 关系 ≥ 50：全额
  *    关系 20 ~ 50：八成
  *    关系 0 ~ 20：六成
- *    关系 −25 ~ 0：三成五
- *    关系 < −25：不卖
+ *    关系 −25 ~ 0：四成
+ *    关系 −50 ~ −25：两成
+ *    关系 < −50：不卖（v359d 放宽，原来 −25 就不卖）
  *  （战争、禁运仍按原规则直接不卖。）电脑之间的贸易也一样。
  *  卖家列表的国名后面标出关系档位，不卖的直接写“不卖”。
  */
@@ -26,7 +27,8 @@ final class Trade359 {
             if (r >= 50f) return 1f;
             if (r >= 20f) return 0.8f;
             if (r >= 0f) return 0.6f;
-            if (r >= -25f) return 0.35f;
+            if (r >= -25f) return 0.4f;
+            if (r >= -50f) return 0.2f;
             return 0f;
         } catch (RuntimeException ex) {
             return 1f;
@@ -52,7 +54,8 @@ final class Trade359 {
             if (f >= 0.999f) t = "友好·全额";
             else if (f >= 0.79f) t = "良好·八成";
             else if (f >= 0.59f) t = "中立·六成";
-            else if (f > 0f) t = "冷淡·三成";
+            else if (f >= 0.39f) t = "冷淡·四成";
+            else if (f > 0f) t = "敌对·两成";
             else t = "敌视·不卖";
             return name + "（" + t + "）";
         } catch (RuntimeException ex) {

@@ -7,7 +7,7 @@ import java.util.Set;
  * v359：制造战争宣称会被发现（参照钢铁雄心4的“正当化战争目标”）。
  *  - v359c：紧张度按钢铁雄心4，只在宣称完成时增加（见 Tension359.claimDone）；察觉只影响关系。
  *  - 被察觉：约七成宣称会在制造途中某一回合被目标国察觉（由宣称本身决定，存读档后结果不变）：
- *      目标国对宣称国关系 −15，宣称国对目标国 −5；
+ *      目标国对宣称国关系 −15，宣称国对目标国 −5；（v359d：之后每回合恢复 1 点 / 1/3 点，约 15 回合恢复完，随存档）
  *      目标国的盟友（同一同盟）对宣称国关系 −5。
  *    其余三成直到完成才被发现（原有的“已完成对我国的战争宣称”警告）。
  *  - 涉及玩家时写进“世界新闻”：目标是我国 → 提前预警；宣称国是我国 → 告知已被察觉。
@@ -34,7 +34,7 @@ final class Claim359 {
             WarDiplomacyRules$ClaimState c = (WarDiplomacyRules$ClaimState) o;
             if (c.validUntilTurn >= 0) DONE.add(id(c) + ":done");
             int at = foundAt(c);
-            if (at > 0 && c.progressTurns >= at) DONE.add(id(c) + ":found");
+            if (at > 0 && c.progressTurns > at) DONE.add(id(c) + ":found");
         }
     }
 
@@ -48,6 +48,7 @@ final class Claim359 {
                 seed();
             }
             lastTurn = turn;
+            recover(g);
             for (Object o : WarDiplomacyRules.CLAIMS.values()) {
                 if (!(o instanceof WarDiplomacyRules$ClaimState)) continue;
                 WarDiplomacyRules$ClaimState c = (WarDiplomacyRules$ClaimState) o;
@@ -80,10 +81,49 @@ final class Claim359 {
         return 1 + (h / 100) % span;
     }
 
+    /** 察觉造成的关系惩罚：记在紧张度存档里，每回合恢复一点。 */
+    private static java.util.HashMap penalties() {
+        TensionBalance$Snapshot s = TensionBalance.ledger();
+        if (s == null) return null;
+        if (s.rel359 == null) s.rel359 = new java.util.HashMap();
+        return s.rel359;
+    }
+
+    private static void recover(Game g) {
+        java.util.HashMap m = penalties();
+        if (m == null || m.isEmpty()) return;
+        java.util.Iterator it = m.entrySet().iterator();
+        while (it.hasNext()) {
+            java.util.Map.Entry e = (java.util.Map.Entry) it.next();
+            long key = ((Long) e.getKey()).longValue();
+            float left = ((Float) e.getValue()).floatValue();
+            int target = (int) (key >> 32), claimer = (int) key;
+            float step = Math.min(1f, left);
+            try {
+                if (!g.getCivsAtWar(target, claimer)) {
+                    rel(g, target, claimer, step);
+                    rel(g, claimer, target, step / 3f);
+                }
+            } catch (RuntimeException ex) {
+                // 忽略
+            }
+            left -= step;
+            if (left <= 1e-3f) it.remove();
+            else e.setValue(Float.valueOf(left));
+        }
+    }
+
     private static void found(WarDiplomacyRules$ClaimState c) {
         Game g = CFG.game;
         rel(g, c.target, c.claimer, -15f);
         rel(g, c.claimer, c.target, -5f);
+        java.util.HashMap m = penalties();
+        if (m != null) {
+            Long k = Long.valueOf(((long) c.target << 32) | (c.claimer & 0xffffffffL));
+            Object old = m.get(k);
+            m.put(k, Float.valueOf((old == null ? 0f : ((Float) old).floatValue()) + 15f));
+        }
+
         try {
             int ally = g.getCiv(c.target).getAllianceID();
             if (ally > 0) {

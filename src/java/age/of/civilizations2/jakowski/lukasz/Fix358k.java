@@ -38,6 +38,16 @@ final class Fix358k {
         }
     }
 
+    /** 国家视图打开时刷新顶行概况（v359d：原来只在进入游戏时算一次）。 */
+    static void refreshChat(SliderMenu m, boolean visible) {
+        if (!visible || m == null) return;
+        try {
+            if (m.getMenuElementsSize() > 1) m.getMenuElement(1).setText(summary());
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+    }
+
     static String summary() {
         StringBuilder b = new StringBuilder();
         b.append("第 ").append(Game_Calendar.TURN_ID).append(" 回合");
@@ -89,14 +99,14 @@ final class Fix358k {
 
     static void badge(Alert352 a, String s, SpriteBatch b, int ix, int iy) {
         if (s == null || s.isEmpty()) return;
-        int p = Math.max(2, CFG.PADDING);
-        float sc = 0.8f;
+        int p = Math.max(2, CFG.PADDING / 2);
+        float sc = 0.65f;
         int tw = Math.round(CFG.frontTextWidth(s) * sc);
         int th = Math.round(CFG.TEXT_HEIGHT * sc);
         int bw = tw + p * 2;
         int bh = th + p;
-        int x = a.getPosX() + ix + a.getWidth() - bw - Math.max(1, p / 2);
-        int y = a.getPosY() + iy + Math.max(1, p / 2);
+        int x = a.getPosX() + ix + a.getWidth() - bw - 1;
+        int y = a.getPosY() + iy + 1;
         IndustryUi$StockCard.rect(b, x, y, bw, bh, BADGE_BG);
         UiLayout.label(b, s, x + p, y + (bh - th) / 2, Color.WHITE, sc);
         b.setColor(Color.WHITE);

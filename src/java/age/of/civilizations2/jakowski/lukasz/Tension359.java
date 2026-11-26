@@ -10,7 +10,8 @@ import java.util.Map;
  *
  *  升高（记在造成它的国家名下）：
  *   - 宣战：有宣称 7 点、无宣称（剧本强制等）10 点，乘目标国规模系数（0.4～1.6，按省份数）；
- *   - 完成战争宣称：2 点 × 目标国规模系数；
+ *   - 完成战争宣称：1 点 × 目标国规模系数（v359d 由 2 调为 1）；
+ *   - 起义 / 叛军独立引起的宣战按内战 0.2 倍（v359d）；
  *   - 和约中吞并：每个省 0.5 点；扶植傀儡：傀儡每个省 0.3 点（约等于钢铁雄心4每州 2 / 1.25 点）；
  *   - 国策、事件、决议：按它们写的数值立即生效（不再每回合最多 2 点慢慢挪）。
  *  降低：
@@ -27,14 +28,52 @@ final class Tension359 {
 
     static final float DECAY_PER_DAY = 0.005f;
     static final float WAR_CB = 7f, WAR_NO_CB = 10f;
-    static final float CLAIM_DONE = 2f;
+    static final float CLAIM_DONE = 1f; // v359d：2 → 1，避免与电脑造宣称形成循环把紧张度过早推满
+    static final float CIVIL_WAR = 0.2f; // 钢铁雄心4 TENSION_CIVIL_WAR_IMPACT
+
+    /** 起义 / 叛军独立造成的宣战，按内战 0.2 倍计。 */
+    private static boolean civil;
     static final float PEACE = -2f;
     static final float ANNEX_PER_PROVINCE = 0.5f, PUPPET_PER_PROVINCE = 0.3f;
 
     private static Map<Integer, Float> gen(TensionBalance$Snapshot s) {
-        if (s.gen359 == null) s.gen359 = new HashMap();
+        if (s.gen359 == null) {
+            s.gen359 = new HashMap();
+            // 旧存档：已有紧张度没有来源记录，记为“全球”，按规则回落；新开局前几回合的剧本初始值不回落
+            if (Game_Calendar.TURN_ID > 3 && s.value > 0f) s.gen359.put(0, s.value);
+        }
         return s.gen359;
     }
+
+    /** 当前行动的国家（决议 / 国策由谁执行）；拿不到时记为全球。 */
+    private static int actor() {
+        try {
+            Civilization c = CFG.game.getCurrentCiv();
+            return c != null && c.getCivID() > 0 ? c.getCivID() : 0;
+        } catch (RuntimeException ex) {
+            return 0;
+        }
+    }
+
+    /** 起义里的宣战：代替 Game.declareWar，期间按内战计紧张度。 */
+    static void civilDeclare(Game g, int a, int b, boolean flag) {
+        boolean prev = civil;
+        civil = true;
+        try {
+            g.declareWar(a, b, flag);
+        } finally {
+            civil = prev;
+        }
+    }
+
+    /** 剧本目标结算（国策 / 事件）：把实际变化记到执行国名下，之后按规则回落。 */
+    static void script(TensionBalance$Snapshot s) {
+        if (s == null) return;
+        float before = s.value;
+        TensionBalance.applyScript(s);
+        credit(s, actor(), s.value - before);
+    }
+
 
     private static void credit(TensionBalance$Snapshot s, int civ, float applied) {
         if (applied == 0f) return;
@@ -67,7 +106,7 @@ final class Tension359 {
         s.activity += a;
         if (a > 0) s.positiveActivity += a;
         else s.negativeActivity -= a;
-        credit(s, 0, a);
+        credit(s, actor(), a);
     }
 
     /** 宣战（原 TensionBalance.war）：a 向 b 宣战。 */
@@ -84,6 +123,7 @@ final class Tension359 {
             noCb = false;
         }
         float amount = (noCb ? WAR_NO_CB : WAR_CB) * size(b);
+        if (civil) amount *= CIVIL_WAR;
         float applied = TensionBalance.apply(s, amount);
         s.wars += applied;
         credit(s, a, applied);
@@ -157,7 +197,7 @@ final class Tension359 {
             days = 6;
         }
         decay(s, DECAY_PER_DAY * days);
-        TensionBalance.applyScript(s);
+        script(s);
     }
 
     private static void decay(TensionBalance$Snapshot s, float step) {
