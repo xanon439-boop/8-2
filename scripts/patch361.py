@@ -30,9 +30,12 @@ f='FieldTouch.smali'; t=rd(f)
 a='    invoke-static/range {p0 .. p0}, %sDanger354;->draw(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;)V\n'%P
 t=one(t,a,'    invoke-static/range {p0 .. p0}, %sRail361;->draw(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;)V\n'%P+a); wr(f,t)
 print('ok rail')
-# 重新打开定期选举（玩家国家照常选举；电脑国家仍不选举）
+# 选举：所有国家（含电脑）都按 game/Governments.json 的 ALLOW_ELECTIONS 判断是否民选
 f='Party360.smali'; t=rd(f)
 h='.method static scheduled(%sCivilization;)Z'%P
 i,j=meth(t,h)
-t=t[:i]+h+'\n    .registers 2\n    invoke-static {p0}, %sParty360;->elections(%sCivilization;)Z\n    move-result v0\n    return v0\n'%(P,P)+t[j:]
+t=t[:i]+h+'\n    .registers 2\n    invoke-static {p0}, %sPartyElections;->allowed(%sCivilization;)Z\n    move-result v0\n    return v0\n'%(P,P)+t[j:]
+h='.method static elections(%sCivilization;)Z'%P
+i,j=meth(t,h)
+t=t[:i]+h+'\n    .registers 2\n    if-eqz p0, :cond_no\n    const/4 v0, 0x1\n    return v0\n    :cond_no\n    const/4 v0, 0x0\n    return v0\n'+t[j:]
 wr(f,t); print('ok elections')
