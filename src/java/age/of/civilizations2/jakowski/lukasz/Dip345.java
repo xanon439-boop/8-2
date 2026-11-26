@@ -43,9 +43,21 @@ final class Dip345 {
         return Dept314.name(civ);
     }
 
+    /** 写入时用：没有经济数据就建一份（只对存活的国家调用）。 */
     private static IndustryRules$Country country(int civ) {
         try {
             return civ > 0 ? Equipment.ensure(civ) : null;
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    /** 只读：不新建经济数据（避免给亡国或无关国家建空数据，存档变大）。 */
+    static IndustryRules$Country peek(int civ) {
+        try {
+            if (civ <= 0) return null;
+            Civilization c = CFG.game.getCiv(civ);
+            return c == null || c.civGameData == null ? null : c.civGameData.industry;
         } catch (RuntimeException ex) {
             return null;
         }
@@ -72,12 +84,12 @@ final class Dip345 {
     // ------------------------------------------------------------------ 武官 / 禁运 / 政党
 
     static boolean attache(int from, int to) {
-        IndustryRules$Country c = country(from);
+        IndustryRules$Country c = peek(from);
         return c != null && c.attache345 != null && c.attache345.contains(Integer.valueOf(to));
     }
 
     static boolean embargoed(int a, int b) {
-        IndustryRules$Country c = country(a);
+        IndustryRules$Country c = peek(a);
         return c != null && c.embargo345 != null && c.embargo345.contains(Integer.valueOf(b));
     }
 
@@ -106,24 +118,54 @@ final class Dip345 {
         }
     }
 
+    /** 取代 Equipment.canLendLease（钢铁雄心4）：任何没有和本国交战、仍然存在的国家都可以接受租借法案。 */
+    static boolean lend(int from, int to) {
+        try {
+            Game g = CFG.game;
+            if (g == null || from == to || !FrontlineRules.valid(from) || !FrontlineRules.valid(to)) return false;
+            if (g.getCiv(from).getNumOfProvinces() <= 0 || g.getCiv(to).getNumOfProvinces() <= 0) return false;
+            return !g.getCivsAtWar(from, to);
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
     /** DiplomaticIntel.exact 的附加：派了武官就能看到精确情报。 */
     static boolean exact(int viewer, int target) {
         return attache(viewer, target);
     }
 
     private static int partyReady(int me, int t) {
-        IndustryRules$Country c = country(me);
+        IndustryRules$Country c = peek(me);
         if (c == null || c.partyTurn345 == null) return 0;
         Object v = c.partyTurn345.get(Integer.valueOf(t));
         if (!(v instanceof Integer)) return 0;
         return Math.max(0, ((Integer) v).intValue() + PARTY_COOLDOWN - Game_Calendar.TURN_ID);
     }
 
+    /** v346：政党不给任何加成。旧存档里已经加上的“执政路线”国家精神每回合检查并移除。 */
+    static void partySpirits(Game g) {
+        for (int civ = 1; civ < g.getCivsSize(); civ++) {
+            try {
+                Civilization c = g.getCiv(civ);
+                if (c == null || c.civGameData == null || c.civGameData.lBonuses == null) continue;
+                for (Object o : new ArrayList(c.civGameData.lBonuses)) {
+                    if (o instanceof CivBonus_GameData && "party_government_190".equals(((CivBonus_GameData) o).sTag)) {
+                        SpiritRules.remove(c, (CivBonus_GameData) o);
+                    }
+                }
+            } catch (RuntimeException ex) {
+                // 跳过
+            }
+        }
+    }
+
     /** 每回合（World340.tick）：对方停战后武官回国；结盟后禁运自动解除。 */
     static void advance(Game g) {
+        partySpirits(g);
         try {
             for (int civ = 1; civ < g.getCivsSize(); civ++) {
-                IndustryRules$Country c = country(civ);
+                IndustryRules$Country c = peek(civ);
                 if (c == null || c.embargo345 == null || c.embargo345.isEmpty()) continue;
                 for (Object o : new ArrayList(c.embargo345)) {
                     if (g.isAlly(civ, ((Integer) o).intValue())) c.embargo345.remove(o);
@@ -134,7 +176,7 @@ final class Dip345 {
         }
         try {
             for (int civ = 1; civ < g.getCivsSize(); civ++) {
-                IndustryRules$Country c = country(civ);
+                IndustryRules$Country c = peek(civ);
                 if (c == null || c.attache345 == null || c.attache345.isEmpty()) continue;
                 for (Object o : new ArrayList(c.attache345)) {
                     int t = ((Integer) o).intValue();
@@ -312,12 +354,19 @@ final class Dip345 {
             } catch (RuntimeException ex) {
                 ok = true;
             }
-            if (!ok) lendWhy = "只能给盟友、附庸或与本国共同作战的国家";
+            if (!ok) lendWhy = "对方无效或已亡国";
         }
         b.add(Images.diplo_gift, lendWhy == null ? "租借法案 · 赠送装备" : "租借法案 · " + lendWhy, lendWhy == null,
                 new Runnable() { public void run() { legacy(LEND_LEASE); } },
-                "把本国库存的装备送给对方（租借法案）。\n条件：盟友、附庸，或与本国共同作战的国家。" + (lendWhy == null ? "" : "\n不能做：" + lendWhy));
-        b.add(Images.diplo_guarantee_gives, reason == null ? "保障独立" : "保障独立 · " + reason, reason == null,
+                "把本国库存的装备送给对方（钢铁雄心4的租借法案）：任何没有和本国交战的国家都可以。" + (lendWhy == null ? "" : "\n不能做：" + lendWhy));
+        int left = 0;
+        try {
+            left = CFG.game.getGuarantee(me, t);
+        } catch (RuntimeException ex) {
+            left = 0;
+        }
+        String gLabel = left > 0 ? "保障独立 · 保障中，剩 " + left + " 回合（可延长 / 撤销）" : "保障独立";
+        b.add(Images.diplo_guarantee_gives, reason == null ? gLabel : "保障独立 · " + reason, reason == null,
                 new Runnable() { public void run() { legacy(GUARANTEE); } }, "保障对方独立：对方被宣战时本国会被召唤参战。" + (reason == null ? "" : "\n" + reason));
         String tradeWhy = reason != null ? reason : blocked(me, t) ? "两国之间有禁运" : null;
         b.add(Images.diplo_trade, tradeWhy == null ? "原材料贸易" : "原材料贸易 · " + tradeWhy, tradeWhy == null,
@@ -410,11 +459,39 @@ final class Dip345 {
                         if (c.embargo345 == null) c.embargo345 = new HashSet();
                         c.embargo345.add(Integer.valueOf(t));
                         relation(me, t, -20f);
+                        int n = cancelContracts(me, t) + cancelContracts(t, me);
                         invalidate(me, t);
-                        FieldTouch.note("已对 " + name(t) + " 禁运");
+                        FieldTouch.note("已对 " + name(t) + " 禁运" + (n > 0 ? "，取消了 " + n + " 份原材料合同" : ""));
                         refresh();
                     }
                 }, hover);
+    }
+
+    /** 取消 buyer 向 seller 购买原材料的合同（合同按卖方的市场标识 / 国家标签记录）。 */
+    static int cancelContracts(int buyer, int seller) {
+        IndustryRules$Country b = peek(buyer);
+        if (b == null || b.materialOrders == null || b.materialOrders.isEmpty()) return 0;
+        HashSet keys = new HashSet();
+        try {
+            IndustryRules$Country s = peek(seller);
+            if (s != null && s.tradeIdentity != null) keys.add(s.tradeIdentity);
+            Civilization sc = CFG.game.getCiv(seller);
+            if (sc != null && sc.getCivTag() != null) keys.add(sc.getCivTag());
+            keys.add("预估/" + seller);
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        int n = 0;
+        synchronized (b) {
+            for (Object k : new ArrayList(b.materialOrders.keySet())) {
+                if (keys.contains(k)) {
+                    b.materialOrders.remove(k);
+                    if (b.materialOrderNames != null) b.materialOrderNames.remove(k);
+                    n++;
+                }
+            }
+        }
+        return n;
     }
 
     private static void invalidate(int a, int b) {

@@ -51,13 +51,13 @@ final class Law341 {
     }
 
     static int trade(int civ) {
-        IndustryRules$Country c = country(civ);
+        IndustryRules$Country c = Dip345.peek(civ);
         int v = c == null ? 0 : c.tradeLaw341;
         return v < 0 || v >= TRADE.length ? 0 : v;
     }
 
     static int occ(int civ) {
-        IndustryRules$Country c = country(civ);
+        IndustryRules$Country c = Dip345.peek(civ);
         int v = c == null ? 0 : c.occLaw341;
         return v < 0 || v >= OCC.length ? 0 : v;
     }
@@ -73,13 +73,13 @@ final class Law341 {
 
     /** 新法生效进度 0~1。 */
     static double progress(int civ) {
-        IndustryRules$Country c = country(civ);
+        IndustryRules$Country c = Dip345.peek(civ);
         if (c == null || c.occLawTurn341 <= 0) return 1.0;
         return Math.max(0, Math.min(1.0, (Game_Calendar.TURN_ID - c.occLawTurn341) / (double) RAMP));
     }
 
     static int occPrev(int civ) {
-        IndustryRules$Country c = country(civ);
+        IndustryRules$Country c = Dip345.peek(civ);
         int v = c == null ? 0 : c.occLawPrev341;
         return v < 0 || v >= OCC.length ? 0 : v;
     }
@@ -113,7 +113,7 @@ final class Law341 {
     }
 
     static int cooldown(int civ) {
-        IndustryRules$Country c = country(civ);
+        IndustryRules$Country c = Dip345.peek(civ);
         if (c == null || c.tradeLawTurn341 <= 0) return 0;
         return Math.max(0, c.tradeLawTurn341 + COOLDOWN - Game_Calendar.TURN_ID);
     }
