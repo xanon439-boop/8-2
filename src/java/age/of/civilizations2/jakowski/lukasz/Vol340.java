@@ -173,10 +173,38 @@ final class Vol340 {
             if (sent >= n) break;
             move(d, civ, target, to);
             d.volunteerFrom340 = civ;
+            d.volunteerSelf343 = CountryControl.player(civ) >= 0; // 玩家派出的默认自己指挥
             if (d.name != null && !d.name.startsWith("志愿")) d.name = "志愿·" + flag + "·" + d.name;
             sent++;
         }
         return sent;
+    }
+
+    /** 本国在 target 的志愿军改由谁指挥（v343）。 */
+    static void setSelf(int civ, int target, boolean self) {
+        try {
+            DivisionModel$State st = DivisionRuntime.state(target);
+            Set<Long> ids = new HashSet<Long>();
+            for (Object o : st.divisions) {
+                DivisionModel$Division d = (DivisionModel$Division) o;
+                if (d != null && d.volunteerFrom340 == civ) {
+                    d.volunteerSelf343 = self;
+                    ids.add(Long.valueOf(d.id));
+                }
+            }
+            // 换手时清掉对方之前给这些师下的命令，免得换手后还被旧命令拉走
+            if (st.orders != null && !ids.isEmpty()) {
+                for (Object o : new ArrayList(st.orders)) {
+                    DivisionModel$Order od = (DivisionModel$Order) o;
+                    if (od == null || od.divisions == null) continue;
+                    od.divisions.removeAll(ids);
+                    if (od.divisions.isEmpty()) st.orders.remove(od);
+                }
+            }
+            if (!self && Vol343.host == target) Vol343.exit();
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
     }
 
     /** 召回本国在 target 的志愿军。 */
@@ -194,6 +222,7 @@ final class Vol340 {
             }
             move(d, target, civ, back);
             d.volunteerFrom340 = 0;
+            d.volunteerSelf343 = false;
             if (d.name != null && d.name.startsWith("志愿·")) {
                 int k = d.name.indexOf('·', 3);
                 if (k > 0 && k + 1 < d.name.length()) d.name = d.name.substring(k + 1);
@@ -289,6 +318,19 @@ final class Vol340 {
             acts.add(null);
         }
         for (final int[] m : mine) {
+            final int self = Vol343.count(civ, m[0]);
+            if (self > 0) {
+                rows.add(Hi341.key("在地图上指挥在 " + Dept314.name(m[0]) + " 的志愿军 · " + self + " 个师 ›"));
+                acts.add(new Runnable() { public void run() { Vol343.enter(m[0]); } });
+            }
+            rows.add(self > 0 ? "交给 " + Dept314.name(m[0]) + " 指挥（对方电脑会调动他们）"
+                    : Hi341.good("收回指挥权（由本国在地图上指挥）"));
+            acts.add(new Runnable() {
+                public void run() {
+                    setSelf(civ, m[0], self == 0);
+                    diplomacy(civ);
+                }
+            });
             rows.add("召回在 " + Dept314.name(m[0]) + " 的志愿军 · " + m[1] + " 个师");
             acts.add(new Runnable() {
                 public void run() {
@@ -406,6 +448,7 @@ final class Vol340 {
 
     static void dirty() {
         hosts = null;
+        Vol343.dirty();
     }
 
     private static Set<Integer> hosts() {

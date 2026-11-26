@@ -30,12 +30,14 @@ final class Outline340 {
             y = CFG.GAME_HEIGHT * 2 / 5;
             CommandHud326.tab(b, x, y, w, h, IDLE, "大纲");
             shown = true;
+            Vol343.draw(b, x, y, w, h);
         } catch (RuntimeException ex) {
             shown = false;
         }
     }
 
     static boolean press(int px, int py) {
+        if (shown && Vol343.press(px, py)) return true;
         if (!shown || px < x || px > x + w || py < y || py > y + h) return false;
         open();
         return true;
