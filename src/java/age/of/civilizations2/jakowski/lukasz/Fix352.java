@@ -32,4 +32,36 @@ final class Fix352 {
         if (civ <= 0 || Dip345.peek(civ) == null) return "";
         return Rifles350.detail(civ, d);
     }
+
+    /**
+     * 占领省直接从占领国 A 转到 B（两国不在交战，如移交给盟友）时，先把 A 的驻军退还给 A；
+     * 交战中被夺走的仍按原规则损失。之后照常结算该省。
+     */
+    static void province(Game g, int id, java.util.Map a, java.util.Map b, java.util.Map c, int field) {
+        try {
+            handover(g, id);
+        } catch (RuntimeException ex) {
+            // 退还失败不影响正常结算
+        }
+        Rifles350.province(g, id, a, b, c, field);
+    }
+
+    private static void handover(Game g, int id) {
+        final Province p = g.getProvince(id);
+        if (p == null || p.getSeaProvince()) return;
+        final Save_Provinces_GameData d = p.saveProvinceData;
+        if (d == null) return;
+        final int from = d.occOwner340;
+        int to = p.getCivID();
+        if (from <= 0 || from == to || d.occGarrison341 <= 0 || !Occ340.occupied(p)) return;
+        Civilization old = g.getCiv(from);
+        if (old == null || old.getNumOfProvinces() <= 0) return;
+        if (to > 0 && g.getCivsAtWar(from, to)) return;
+        Rifles350.transaction(from, d, false, true, new Runnable() {
+            public void run() {
+                Occ340.refund(from, d.occGarrison341, Garrison348.stored(d));
+                d.occGarrison341 = 0;
+            }
+        });
+    }
 }

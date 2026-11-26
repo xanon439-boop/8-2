@@ -65,3 +65,25 @@ t=t.replace(head,head+'''
     return-void
 '''%(P,P,P))
 wr('Hoi4Hud.smali',t); print('ok alerts')
+# 6. 第二轮修复
+t=rd('Hoi4Hud.smali'); old='.field private static volatile alertsDirty:Z'; assert t.count(old)==1
+t=t.replace(old,'.field static volatile alertsDirty:Z'); wr('Hoi4Hud.smali',t)
+# 驻军 A→B 和平移交退还
+t=rd('GarrisonFix.smali')
+old='invoke-static/range {v0 .. v5}, %sRifles350;->province(%sGame;ILjava/util/Map;Ljava/util/Map;Ljava/util/Map;I)V'%(P,P)
+assert t.count(old)==1
+t=t.replace(old,old.replace('Rifles350;->province','Fix352;->province')); wr('GarrisonFix.smali',t)
+# 删除不再使用的旧提醒类与燃油消息栏代码
+import os
+os.remove(D+'DeskNotice.smali')
+os.remove(D+'FuelHud$Notice.smali')
+t=rd('FuelHud.smali')
+for name in ['addNotice(','updateNotice(']:
+    m=re.search(r'^\.method static %s.*?^\.end method\n'%re.escape(name),t,re.S|re.M); t=t[:m.start()]+t[m.end():]
+m=re.search(r'\n\s*instance-of p1, p0, %sFuelHud\$Notice;\n\s*if-nez p1, (:cond_\w+)\n'%re.escape(P),t)
+assert m
+t=t[:m.start()]+'\n'+t[m.end():]
+wr('FuelHud.smali',t); print('ok round2')
+t=rd('FuelHud.smali')
+old='        %sFuelHud$Top;,\n        %sFuelHud$Notice;\n'%(P,P); assert t.count(old)==1
+t=t.replace(old,'        %sFuelHud$Top;\n'%P); wr('FuelHud.smali',t); print('ok annotation')

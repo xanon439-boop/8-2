@@ -58,6 +58,19 @@ final class Alert352 extends Button_Message {
     private static int turn = -1;
     private static long sampled;
     private static List<Item> items = new ArrayList<Item>();
+    /** 旧提醒条的条目：每回合（或有变化时）只在下令阶段算一次，平时用缓存。 */
+    private static List<Item> legacyCache = new ArrayList<Item>();
+    private static Object legacyGame;
+    private static int legacyCiv = -1;
+    private static int legacyTurn = -1;
+
+    static boolean orders() {
+        try {
+            return CFG.gameAction != null && CFG.gameAction.getActiveTurnState() == Game_Action$TurnStates.INPUT_ORDERS;
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
 
     static void update(SliderMenu menu) {
         int n = menu.getMenuElementsSize();
@@ -77,11 +90,20 @@ final class Alert352 extends Button_Message {
                 items = collect(who);
             }
         }
+        Alert352 head = (Alert352) menu.getMenuElement(first);
+        int x = head.start;
+        int step = head.getWidth() + CFG.PADDING;
+        int room = Math.max(1, (menu.getWidth() - head.start + CFG.PADDING) / Math.max(1, step));
+        room = Math.min(room, SLOTS);
+        List<Item> shown = items;
+        if (items.size() > room) {
+            shown = new ArrayList<Item>(items.subList(0, room - 1));
+            shown.add(more(items.subList(room - 1, items.size())));
+        }
         boolean moved = false;
-        int x = ((Alert352) menu.getMenuElement(first)).start;
         for (int i = 0; i < SLOTS; i++) {
             Alert352 b = (Alert352) menu.getMenuElement(first + i);
-            Item it = i < items.size() ? items.get(i) : null;
+            Item it = i < shown.size() ? shown.get(i) : null;
             boolean show = it != null;
             if (b.getVisible() != show) {
                 b.setVisible(show);
@@ -91,10 +113,8 @@ final class Alert352 extends Button_Message {
                 b.item = null;
                 continue;
             }
-            if (b.item == null || !b.item.key.equals(it.key)) {
-                b.iImageID = it.image;
-                b.iBGImageID = it.bg;
-            }
+            b.iImageID = it.image;
+            b.iBGImageID = it.bg;
             b.item = it;
             b.iFromCivID = civ;
             b.badge = it.count > 1 ? String.valueOf(it.count) : "";
@@ -107,13 +127,41 @@ final class Alert352 extends Button_Message {
         if (moved) menu.updateMenuElements_IsInView_XY();
     }
 
+    /** 放不下时最后一格折成“更多 N 项”，点开列出剩下的提醒，逐条可点。 */
+    private static Item more(final List<Item> rest) {
+        final List<Item> copy = new ArrayList<Item>(rest);
+        Item m = new Item("更多提醒", Images.diplo_trade, Images.messages);
+        m.count = copy.size();
+        for (Item it : copy) m.lines.add(title(it));
+        m.action = new Runnable() {
+            public void run() {
+                List<String> rows = new ArrayList<String>();
+                for (Item it : copy) {
+                    String mark = it.bg == Images.messages_r ? Hi341.WARN : it.bg == Images.messages_g ? Hi341.GOOD : "";
+                    rows.add(mark + title(it) + (it.lines.isEmpty() ? "" : " · " + it.lines.get(0)) + (it.action != null ? " ›" : ""));
+                }
+                OrderMenu.show("更多提醒", rows, new OrderMenu$Pick() {
+                    public void choose(int i) {
+                        if (i < 0 || i >= copy.size() || copy.get(i).action == null) return;
+                        try {
+                            copy.get(i).action.run();
+                        } catch (RuntimeException ex) {
+                            FieldTouch.note("无法打开对应界面");
+                        }
+                    }
+                }, null);
+            }
+        };
+        return m;
+    }
+
     static boolean click(SliderMenu menu, int index) {
         if (index < 0 || index >= menu.getMenuElementsSize()) return false;
         MenuElement e = menu.getMenuElement(index);
         if (!(e instanceof Alert352)) return false;
         Alert352 b = (Alert352) e;
         if (!b.getVisible() || b.item == null || b.item.action == null) return true;
-        if (game != CFG.game || civ <= 0 || civ != FrontRoster.country()) return true;
+        if (game != CFG.game || civ <= 0 || civ != FrontRoster.country() || !orders()) return true;
         try {
             b.item.action.run();
         } catch (RuntimeException ex) {
@@ -146,6 +194,7 @@ final class Alert352 extends Button_Message {
         line.add(new MenuElement_Hover_v2_Element_Type_Text(title(item), CFG.COLOR_BUTTON_GAME_TEXT_ACTIVE));
         rows.add(new MenuElement_Hover_v2_Element2(line));
         for (String s : item.lines) {
+            if (s == null || s.isEmpty()) continue;
             List l = new ArrayList();
             l.add(new MenuElement_Hover_v2_Element_Type_Text(s));
             rows.add(new MenuElement_Hover_v2_Element2(l));
@@ -223,7 +272,18 @@ final class Alert352 extends Button_Message {
     }
 
     private static void research(Map<String, Item> map, int civ) {
-        int free = DeskNotice.research(civ);
+        int free = ResearchUi.free(civ);
+        if (free > 0) {
+            Research$State st = Research.state(civ);
+            boolean any = false;
+            for (Object p : Research.catalog.values()) {
+                if (Research.eligible(st, (Research$Project) p)) {
+                    any = true;
+                    break;
+                }
+            }
+            if (!any) free = 0;
+        }
         if (free <= 0) return;
         Item it = put(map, "科研空位", Images.research, Images.messages);
         it.count = free;
@@ -294,8 +354,9 @@ final class Alert352 extends Button_Message {
         if (missing <= 0) return;
         Civilization c = CFG.game.getCiv(civ);
         long have = ManpowerSupport.available(c);
-        if (have >= missing) return;
-        Item it = put(map, "人力不足", Images.population, Images.messages_r);
+        long floor = Math.max(100L, ManpowerSupport.mobilized(c) / 100L);
+        if (missing - Math.max(0L, have) < floor) return;
+        Item it = put(map, "人力不足", Images.diplo_popstability, Images.messages_r);
         it.lines.add("部队缺员 " + ManpowerSupport.fmt(missing) + "，可用人力只有 " + ManpowerSupport.fmt(Math.max(0, have)));
         it.lines.add("可以提高征兵法案，或减少新招部队");
         it.action = new Runnable() { public void run() { IndustryUi.open(false, null); } };
@@ -327,46 +388,66 @@ final class Alert352 extends Button_Message {
 
     /** 原来右下角文字提醒条的条目，按名称合并，图标对应原版消息图标。 */
     private static void legacy(Map<String, Item> map, int civ) {
-        List list = Hoi4Hud.collectAlerts(civ);
-        if (list == null) return;
-        for (Object o : list) {
-            Hoi4Hud$AlertItem a = (Hoi4Hud$AlertItem) o;
-            if (a == null || a.label == null) continue;
-            String key = a.label;
-            int bg = a.tone == IndustryUi$StockCard.DANGER ? Images.messages_r
-                    : a.tone == IndustryUi$StockCard.GOOD ? Images.messages_g : Images.messages;
-            Item it = put(map, key, icon(key), bg);
-            it.count++;
-            if (it.action == null) it.action = a.action;
-            if (it.lines.isEmpty()) it.lines.add(hint(key));
+        boolean stale = legacyGame != CFG.game || legacyCiv != civ || legacyTurn != Game_Calendar.TURN_ID || Hoi4Hud.alertsDirty;
+        if (stale && orders()) {
+            List<Item> fresh = new ArrayList<Item>();
+            Map<String, Item> m = new LinkedHashMap<String, Item>();
+            List list = Hoi4Hud.collectAlerts(civ);
+            if (list != null) for (Object o : list) {
+                Hoi4Hud$AlertItem a = (Hoi4Hud$AlertItem) o;
+                if (a == null || a.label == null) continue;
+                String key = a.label;
+                if (key.contains("科研")) continue; // 与“科研空位”重复，且那条要求真有可研究项目
+                int bg = a.tone == IndustryUi$StockCard.DANGER ? Images.messages_r
+                        : a.tone == IndustryUi$StockCard.GOOD ? Images.messages_g : Images.messages;
+                Item it = put(m, key, icon(key), bg);
+                it.count++;
+                if (it.action == null) it.action = a.action;
+                if (it.lines.isEmpty()) it.lines.add(hint(key));
+            }
+            fresh.addAll(m.values());
+            legacyCache = fresh;
+            legacyGame = CFG.game;
+            legacyCiv = civ;
+            legacyTurn = Game_Calendar.TURN_ID;
+            Hoi4Hud.alertsDirty = false;
+        } else if (legacyCiv != civ || legacyGame != CFG.game) {
+            legacyCache = new ArrayList<Item>();
         }
+        for (Item it : legacyCache) if (!map.containsKey(it.key)) map.put(it.key, it);
     }
 
+    /** 只用原版消息栏本来就在用的图标，尺寸和底框一致。 */
     private static int icon(String key) {
         if (key.contains("民工")) return Images.b_workshop;
-        if (key.contains("国策")) return Images.goal_unknown;
-        if (key.contains("缺装")) return Images.armoury_ico;
+        if (key.contains("军工")) return Images.b_armoury;
+        if (key.contains("国策")) return Images.top_diplomacy_points;
+        if (key.contains("缺装")) return Images.development_down;
         if (key.contains("断补")) return Images.difficulty_hell;
-        if (key.contains("超编")) return Images.diplo_army;
+        if (key.contains("超编")) return Images.diplo_war;
         if (key.contains("宣称")) return Images.diplo_war_preparations;
-        if (key.contains("封锁")) return Images.port_ico;
-        if (key.contains("决议")) return Images.diplo_message;
-        if (key.contains("顾问")) return Images.editor_leaders;
-        if (key.contains("舰船")) return Images.army_sea;
-        return Images.diplo_message;
+        if (key.contains("封锁")) return Images.diplo_rivals;
+        if (key.contains("决议")) return Images.diplo_guarantee_gives;
+        if (key.contains("顾问")) return Images.diplo_lord;
+        if (key.contains("舰船") || key.contains("舰队")) return Images.b_port;
+        if (key.contains("师团")) return Images.b_tower;
+        return Images.diplo_trade;
     }
 
     private static String hint(String key) {
-        if (key.contains("民工")) return "有民用工厂没有分配建设或贸易";
+        if (key.contains("民工")) return "有民用工厂产能没有用上（没有分配建设或贸易）";
+        if (key.contains("军工")) return "有军工厂没有分配生产线";
         if (key.contains("国策")) return "当前没有进行中的国策";
-        if (key.contains("缺装")) return "有部队的装备齐备率偏低";
-        if (key.contains("断补")) return "有部队补给不足，战力会下降";
-        if (key.contains("超编")) return "战线上的师数超过将领能指挥的上限";
-        if (key.contains("宣称")) return "宣称已经制造完成，可以据此宣战";
-        if (key.contains("封锁")) return "有沿海海域被敌方封锁或袭扰";
-        if (key.contains("决议")) return "有满足条件的决议可以执行";
+        if (key.contains("缺装")) return "有师的装备齐备率低于 85%";
+        if (key.contains("断补")) return "有师处于补给不足状态，战力会下降";
+        if (key.contains("超编")) return "有作战计划的师数超过将领可指挥上限（" + Generals.maxDivisions + " 个师）";
+        if (key.contains("宣称")) return "有已经制造完成的宣称，可以据此宣战";
+        if (key.contains("封锁")) return "有沿海海域敌方占优或袭扰压力过高";
+        if (key.contains("决议")) return "有满足条件、可以执行的决议";
         if (key.contains("顾问")) return "有可以任命的顾问";
-        if (key.contains("舰船")) return "有已建成但未编入舰队的舰船";
+        if (key.contains("舰船")) return "本土预备队里有舰船还没编入舰队";
+        if (key.contains("舰队")) return "有舰队停在港内或没有任务";
+        if (key.contains("师团")) return "有师既没有在移动，也没有编入作战计划";
         return "";
     }
 }
