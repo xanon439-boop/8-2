@@ -223,10 +223,12 @@ final class Dip345 {
         if (why == null) return "";
         if (why.startsWith("政治点数不足")) return "PP 不足";
         if (why.startsWith("不能对盟友")) return "对方是盟友";
+        if (why.startsWith("只能给盟友")) return "非盟友 / 共同作战";
         if (why.contains("盟友")) return "敌方有盟友";
         if (why.startsWith("本国不足")) return "师数不足";
         if (why.startsWith("已达上限")) return "已达上限";
         if (why.startsWith("对方没有在打仗")) return "对方未参战";
+        if (why.startsWith("尚未与该国接触")) return "尚未接触";
         if (why.contains("回合后才能再支持")) return why.replace("回合后才能再支持", " 回合后可用");
         return why.length() > 8 ? why.substring(0, 8) + "…" : why;
     }
@@ -294,9 +296,27 @@ final class Dip345 {
 
     private static void aid(Builder b, int me, final int t) {
         final boolean war = CFG.game.getCivsAtWar(me, t);
-        String reason = war ? "两国正在交战" : null;
-        b.add(Images.diplo_gift, reason == null ? "租借法案 · 赠送装备" : "租借法案 · " + reason, reason == null,
-                new Runnable() { public void run() { legacy(LEND_LEASE); } }, "把本国库存的装备送给对方（钢铁雄心4的租借法案）。" + (reason == null ? "" : "\n" + reason));
+        boolean known = true;
+        try {
+            known = DiplomaticIntel.known(me, t);
+        } catch (RuntimeException ex) {
+            known = true;
+        }
+        String reason = war ? "两国正在交战" : !known ? "尚未与该国接触" : null;
+        // 租借法案按游戏自己的规则（Equipment.canLendLease）：盟友 / 附庸，或与本国共同作战的国家
+        String lendWhy = reason;
+        if (lendWhy == null) {
+            boolean ok;
+            try {
+                ok = Equipment.canLendLease(me, t);
+            } catch (RuntimeException ex) {
+                ok = true;
+            }
+            if (!ok) lendWhy = "只能给盟友、附庸或与本国共同作战的国家";
+        }
+        b.add(Images.diplo_gift, lendWhy == null ? "租借法案 · 赠送装备" : "租借法案 · " + lendWhy, lendWhy == null,
+                new Runnable() { public void run() { legacy(LEND_LEASE); } },
+                "把本国库存的装备送给对方（租借法案）。\n条件：盟友、附庸，或与本国共同作战的国家。" + (lendWhy == null ? "" : "\n不能做：" + lendWhy));
         b.add(Images.diplo_guarantee_gives, reason == null ? "保障独立" : "保障独立 · " + reason, reason == null,
                 new Runnable() { public void run() { legacy(GUARANTEE); } }, "保障对方独立：对方被宣战时本国会被召唤参战。" + (reason == null ? "" : "\n" + reason));
         String tradeWhy = reason != null ? reason : blocked(me, t) ? "两国之间有禁运" : null;
