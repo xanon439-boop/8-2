@@ -28,6 +28,8 @@ import java.util.PriorityQueue;
  *    - 没有铁路连到首都的补给中心：自身或铁路沿线有港口 → 50%（海运），否则 20%；
  *    - 铁路经过的省被敌人占领就会断开，占领敌方铁路和补给中心后可为己方所用。
  *  地图上画出铁路，等级越高越粗越亮；补给中心说明里显示铁路连通情况。
+ *  v361c：补给地图模式下不论缩放都显示铁路，并按连通情况上色：
+ *    本国连通首都 = 绿（越高级越亮）；本国但与首都断开 = 红；他国铁路 = 灰。
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
 final class Rail361 {
@@ -304,6 +306,15 @@ final class Rail361 {
         new Color(0.88f, 0.76f, 0.44f, 0.95f),
         new Color(0.95f, 0.83f, 0.45f, 1f)};
     private static final Color SHADE = new Color(0.08f, 0.07f, 0.06f, 0.75f);
+    private static final Color CUT = new Color(0.90f, 0.25f, 0.20f, 0.95f);
+    private static final Color OTHER = new Color(0.55f, 0.55f, 0.55f, 0.75f);
+    private static final Color[] LINKED = {
+        new Color(0.30f, 0.60f, 0.30f, 0.95f),
+        new Color(0.35f, 0.68f, 0.33f, 0.95f),
+        new Color(0.40f, 0.76f, 0.36f, 0.95f),
+        new Color(0.46f, 0.84f, 0.40f, 0.95f),
+        new Color(0.54f, 0.92f, 0.45f, 0.95f),
+        new Color(0.64f, 1.00f, 0.52f, 1f)};
 
     /** FieldTouch.draw：在地图上画铁路。 */
     static void draw(SpriteBatch b) {
@@ -312,10 +323,18 @@ final class Rail361 {
             if (tex == null) tex = ImageManager.getImage(Images.pix255_255_255).getTexture();
             Game g = CFG.game;
             float scale = CFG.map.getMapScale().getCurrentScale();
-            if (scale < 0.35f) return;
+            boolean supplyMap = false;
+            try {
+                supplyMap = HubSupply.mode();
+            } catch (RuntimeException ex) {
+                supplyMap = false;
+            }
+            if (scale < 0.35f && !supplyMap) return;
+            int me = supplyMap ? FrontRoster.country() : -1;
+            float[] fl = me > 0 ? flows(me) : null;
             int W = CFG.GAME_WIDTH, H = CFG.GAME_HEIGHT;
             int n = g.getProvincesSize();
-            float base = Math.max(1f, scale * 1.2f);
+            float base = Math.max(supplyMap ? 1.5f : 1f, scale * (supplyMap ? 1.6f : 1.2f));
             for (int pass = 0; pass < 2; pass++) {
                 for (int i = 0; i < n; i++) {
                     Province p = g.getProvince(i);
@@ -331,8 +350,18 @@ final class Rail361 {
                         if (Math.max(x1, x2) < -20 || Math.min(x1, x2) > W + 20 || Math.max(y1, y2) < -20 || Math.min(y1, y2) > H + 20) continue;
                         int lv = Math.max(1, Math.min(5, e[k + 1]));
                         float t = base * (0.7f + lv * 0.35f);
-                        if (pass == 0) line(b, x1, y1, x2, y2, t + 2f, SHADE);
-                        else line(b, x1, y1, x2, y2, t, COL[lv]);
+                        if (pass == 0) {
+                            line(b, x1, y1, x2, y2, t + 2f, SHADE);
+                            continue;
+                        }
+                        Color c = COL[lv];
+                        if (fl != null) {
+                            boolean mine = p.getCivID() == me && q.getCivID() == me;
+                            if (!mine) c = OTHER;
+                            else if (fl[i] > 0f && fl[v] > 0f) c = LINKED[lv];
+                            else c = CUT;
+                        }
+                        line(b, x1, y1, x2, y2, t, c);
                     }
                 }
             }
