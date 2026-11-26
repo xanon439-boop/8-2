@@ -246,6 +246,11 @@ final class Alert352 extends Button_Message {
             // 跳过
         }
         try {
+            danger(map, civ);
+        } catch (RuntimeException ex) {
+            // 跳过
+        }
+        try {
             legacy(map, civ);
         } catch (RuntimeException ex) {
             // 跳过
@@ -384,6 +389,62 @@ final class Alert352 extends Button_Message {
                 if (!OccMap340.active()) OccMap340.toggle();
             }
         };
+    }
+
+    /** v354：包围 / 濒临包围 / 弱势战线（Danger354 每回合算一次）。 */
+    private static void danger(Map<String, Item> map, int civ) {
+        Danger354.refresh(civ);
+        List<Danger354.Spot> spots = Danger354.spots(civ);
+        if (spots.isEmpty()) return;
+        String[] keys = {"部队被包围", "濒临包围", "战线薄弱"};
+        int[] icons = {Images.skull, Images.provinces, Images.diplo_plunder};
+        for (int kind = 0; kind < 3; kind++) {
+            final List<Danger354.Spot> list = new ArrayList<Danger354.Spot>();
+            for (Danger354.Spot s : spots) if (s.kind == kind) list.add(s);
+            if (list.isEmpty()) continue;
+            Item it = put(map, keys[kind], icons[kind], Images.messages_r);
+            int div = 0;
+            for (Danger354.Spot s : list) div += s.divisions;
+            it.count = kind == 2 ? list.size() : div;
+            if (kind == 0) it.lines.add(div + " 个师在 " + list.size() + " 个省连不回首都，补给和补员会中断");
+            if (kind == 1) it.lines.add(div + " 个师所在的省只剩一条友方通路");
+            if (kind == 2) it.lines.add(list.size() + " 个边境省份的敌方进攻优势达到 1.3 以上");
+            for (int i = 0; i < list.size() && i < 5; i++) it.lines.add(row(list.get(i)));
+            if (list.size() > 5) it.lines.add("……共 " + list.size() + " 处");
+            final String title = keys[kind];
+            it.action = new Runnable() {
+                public void run() {
+                    if (list.size() == 1) {
+                        Danger354.focus(list.get(0).province);
+                        return;
+                    }
+                    List<String> rows = new ArrayList<String>();
+                    for (Danger354.Spot s : list) rows.add(row(s) + " ›");
+                    OrderMenu.show(title, rows, new OrderMenu$Pick() {
+                        public void choose(int i) {
+                            if (i >= 0 && i < list.size()) Danger354.focus(list.get(i).province);
+                        }
+                    }, null);
+                }
+            };
+        }
+    }
+
+    private static String row(Danger354.Spot s) {
+        StringBuilder sb = new StringBuilder(Danger354.name(s.province));
+        if (s.kind == 2) {
+            String e;
+            try {
+                e = CFG.game.getCiv(s.enemy).getCivName();
+            } catch (RuntimeException ex) {
+                e = "敌方";
+            }
+            sb.append(" · ").append(e).append(" 优势 ").append(String.format(java.util.Locale.ROOT, "%.1f", s.ratio));
+            sb.append(" · 我方 ").append(s.divisions).append(" 师");
+        } else {
+            sb.append(" · ").append(s.divisions).append(" 师");
+        }
+        return sb.toString();
     }
 
     /** 原来右下角文字提醒条的条目，按名称合并，图标对应原版消息图标。 */

@@ -189,6 +189,170 @@ final class Dip345 {
         } catch (RuntimeException ex) {
             // 忽略
         }
+        try {
+            ai(g);
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+    }
+
+    // ------------------------------------------------------------------ v354：电脑也会用新外交动作
+
+    /** 电脑每 5 回合（按国家错开）考虑一次；保留 100 PP 给法案等，每次最多做一件事。 */
+    static void ai(Game g) {
+        int turn = Game_Calendar.TURN_ID;
+        for (int civ = 1; civ < g.getCivsSize(); civ++) {
+            try {
+                if ((turn + civ) % 5 != 0) continue;
+                if (CountryControl.player(civ) >= 0) continue;
+                Civilization c = g.getCiv(civ);
+                if (c == null || c.getNumOfProvinces() <= 0) continue;
+                IndustryRules$Country k = peek(civ);
+                if (k == null) continue;
+                if (aiLiftEmbargo(g, civ, k)) continue;
+                if (aiEmbargo(g, civ, k)) continue;
+                if (aiAttache(g, civ, k)) continue;
+                aiParty(g, civ);
+            } catch (RuntimeException ex) {
+                // 跳过该国
+            }
+        }
+    }
+
+    private static java.util.Set<Integer> neighbors(Game g, int a) {
+        java.util.Set<Integer> out = new HashSet<Integer>();
+        Civilization c = g.getCiv(a);
+        for (int i = 0; i < c.getNumOfProvinces(); i++) {
+            Province p = g.getProvince(c.getProvinceID(i));
+            if (p == null) continue;
+            for (int k = 0; k < p.getNeighboringProvincesSize(); k++) {
+                Province q = g.getProvince(p.getNeighboringProvinces(k));
+                if (q != null && !q.getSeaProvince() && q.getCivID() > 0 && q.getCivID() != a) out.add(q.getCivID());
+            }
+        }
+        return out;
+    }
+
+    private static boolean spare(int civ, int cost) {
+        return PoliticalPower.get(civ) >= cost + 100 && PoliticalPower.canAfford(civ, cost);
+    }
+
+    private static boolean live(Game g, int t) {
+        Civilization c = g.getCiv(t);
+        return c != null && c.getNumOfProvinces() > 0;
+    }
+
+    /** 关系回到 −20 以上、对方也不再宣称本国时，免费解除禁运。 */
+    private static boolean aiLiftEmbargo(Game g, int civ, IndustryRules$Country k) {
+        if (k.embargo345 == null || k.embargo345.isEmpty()) return false;
+        for (Object o : new ArrayList(k.embargo345)) {
+            int t = ((Integer) o).intValue();
+            if (!live(g, t) || g.getCivRelation_OfCivB(civ, t) > -20 && !WarDiplomacyRules.claimThreatsOn(civ).contains(t)) {
+                k.embargo345.remove(o);
+                invalidate(civ, t);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 对关系 ≤ −60、或对本国有宣称且关系为负的非盟友国家禁运（不对交战国，交战时本来就不能贸易）。 */
+    private static boolean aiEmbargo(Game g, int civ, IndustryRules$Country k) {
+        if (!spare(civ, EMBARGO_PP)) return false;
+        int best = -1;
+        float worst = 0;
+        java.util.Set claims = WarDiplomacyRules.claimThreatsOn(civ);
+        for (int t = 1; t < g.getCivsSize(); t++) {
+            if (t == civ || !live(g, t) || g.isAlly(civ, t) || g.getCivsAtWar(civ, t) || embargoed(civ, t)) continue;
+            float r = g.getCivRelation_OfCivB(civ, t);
+            boolean claim = claims.contains(t) && r < 0;
+            if (r > -60 && !claim) continue;
+            float score = claim ? r - 40 : r;
+            if (best < 0 || score < worst) {
+                best = t;
+                worst = score;
+            }
+        }
+        if (best < 0 || !PoliticalPower.spend(civ, EMBARGO_PP)) return false;
+        if (k.embargo345 == null) k.embargo345 = new HashSet();
+        k.embargo345.add(Integer.valueOf(best));
+        relation(civ, best, -20f);
+        cancelContracts(civ, best);
+        cancelContracts(best, civ);
+        invalidate(civ, best);
+        return true;
+    }
+
+    /** 向关系 ≥ 25 或盟友、且正在打仗（不和本国打）的国家派武官，最多同时 2 个。 */
+    private static boolean aiAttache(Game g, int civ, IndustryRules$Country k) {
+        if (k.attache345 != null && k.attache345.size() >= 2) return false;
+        if (!spare(civ, ATTACHE_PP)) return false;
+        int best = -1;
+        float top = 0;
+        for (int t = 1; t < g.getCivsSize(); t++) {
+            if (t == civ || !live(g, t) || !g.getCiv(t).isAtWar() || g.getCivsAtWar(civ, t) || attache(civ, t)) continue;
+            float r = g.getCivRelation_OfCivB(civ, t) + (g.isAlly(civ, t) ? 50 : 0);
+            if (r < 25) continue;
+            if (best < 0 || r > top) {
+                best = t;
+                top = r;
+            }
+        }
+        if (best < 0 || !PoliticalPower.spend(civ, ATTACHE_PP)) return false;
+        if (k.attache345 == null) k.attache345 = new HashSet();
+        k.attache345.add(Integer.valueOf(best));
+        relation(civ, best, 10f);
+        return true;
+    }
+
+    /**
+     * 支持政党：在接壤或关系 ≥ 0 的国家里，挑一个执政党和本国执政党不同、但有同一路线政党的国家，
+     * 给那个同路线政党 +3%；优先选这个政党支持率最高（最接近上台）的国家。
+     */
+    private static boolean aiParty(Game g, int civ) {
+        if (!spare(civ, PARTY_PP)) return false;
+        PartyPolitics$State mine = PartyPolitics.existing(g.getCiv(civ));
+        if (mine == null) return false;
+        int mi = PartyPolitics.incumbent(mine);
+        if (mi < 0) return false;
+        PartyPolitics$Party mp = PartyPolitics.party(mine, mi);
+        if (mp == null) return false;
+        int slot = mp.slot;
+        int bestT = -1, bestI = -1, bestShare = -1;
+        PartyPolitics$State bestS = null;
+        java.util.Set<Integer> near = neighbors(g, civ);
+        for (int t = 1; t < g.getCivsSize(); t++) {
+            if (t == civ || !live(g, t) || g.getCivsAtWar(civ, t) || partyReady(civ, t) > 0) continue;
+            if (g.getCivRelation_OfCivB(civ, t) < 0 && !near.contains(t)) continue;
+            PartyPolitics$State st = PartyPolitics.existing(g.getCiv(t));
+            if (st == null || st.parties == null || st.shares == null) continue;
+            int inc = PartyPolitics.incumbent(st);
+            PartyPolitics$Party ip = inc >= 0 ? PartyPolitics.party(st, inc) : null;
+            if (ip != null && ip.slot == slot) continue;
+            for (int i = 0; i < st.parties.length && i < st.shares.length; i++) {
+                if (PartyPolitics.banned(st, i)) continue;
+                PartyPolitics$Party pp = PartyPolitics.party(st, i);
+                if (pp == null || pp.slot != slot) continue;
+                if (st.shares[i] > bestShare) {
+                    bestShare = st.shares[i];
+                    bestT = t;
+                    bestI = i;
+                    bestS = st;
+                }
+            }
+        }
+        if (bestT < 0 || !PoliticalPower.spend(civ, PARTY_PP)) return false;
+        int[] s = bestS.shares.clone();
+        s[bestI] += PARTY_SHARE;
+        int[] n = PartyPolitics.normalize(s);
+        for (int j = 0; j < bestS.shares.length && j < n.length; j++) bestS.shares[j] = n[j];
+        IndustryRules$Country c = country(civ);
+        if (c != null) {
+            if (c.partyTurn345 == null) c.partyTurn345 = new HashMap();
+            c.partyTurn345.put(Integer.valueOf(bestT), Integer.valueOf(Game_Calendar.TURN_ID));
+        }
+        relation(civ, bestT, -5f);
+        return true;
     }
 
     // ------------------------------------------------------------------ 行动列表
