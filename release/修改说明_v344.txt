@@ -1,0 +1,22 @@
+v344 修改说明（在 v343b 基础上）：全局检查清单第 1、2、3、4、5、6、7、8、14、18、23、25 项
+
+1. 贸易连锁缺货：电脑按缺口调整贸易法——和平时缺 2 种以上原料改有限出口（否则出口导向），
+   战时有限出口，缺 3 种以上改封闭经济。仍受 10 回合换法冷却限制。
+2. 志愿军不能帮别人打自己的盟友 / 附庸 / 宗主（受援国的敌人里有这些国家时不能派，电脑也不会派）。
+3. 起义归还省份按原版顺序刷新军队：先清控制者军队，换控制者，再处理旧控制者的军队。
+4. 进入志愿军指挥时清掉未完成的“战线调动返回”，不会再在模式里弹出本国军团面板。
+5. 招兵判断、招兵面板提示、招兵数量滑条、电脑囤装备，都改用“不含外国志愿军”的本国已部署人数。
+6. 受援国电脑改编时看不到任何志愿师（不能用受援国装备改编别国的兵）。
+7. 自动驻军按“招募训练”的装备优先级领取，不会占用现役补充优先拿的那部分库存。
+8. 志愿军落脚点：首都失守时，落在受援国本国部队最多的陆地省（主力所在），没有部队时选人口最多的省。
+14. 盟友 / 附庸判定每回合缓存（工厂产出计算里反复调用的占领判定变快）。
+18. 志愿军派出和召回都有 3 回合在途期：在途时谁也不能指挥、电脑也不调动，到达时组织度为 0。外交页显示在途数量（红色）。
+23. 陆军电脑调整部署时算了却不用的“进攻力量”去掉（省一次完整的战力估算）。
+25. 删除 12 个没有任何调用者的旧函数：CampaignTrade.settledFuel、ConstructionRules.turns、CountryControl.ai、
+    DiplomacyManager.runRelationsOutDated、LandMarch.advance、MaritimePlans.advance、NavalIndustry.settleAi / settleFleet、
+    NavalRules.advanceTurn、PBManager.runtimeSlot、VicotryManager.turnsLimit_TurnsLeft、WarDiplomacyRules.aiClaimChance。
+    保留：BattlePlans.aiBatch（扫描漏算，实际有调用）、X.runMyEvent（公开的事件脚本接口，可能被反射调用）。
+    全量引用检查：新增的缺失引用 0（剩下 35 条是原版就有的继承方法，与本次无关）。
+
+存档新增字段：DivisionModel$Division.volunteerTransit343
+改动文件：Vol343.java、Vol340.java、Occ340.java、Law341.java、patch344.py、build344.sh

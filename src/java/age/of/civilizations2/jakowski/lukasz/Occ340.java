@@ -44,7 +44,25 @@ final class Occ340 {
     }
 
     /** 控制者和法理拥有者是盟友或宗主/附庸：友军代管，不算占领。 */
+    private static final Map<Long, Boolean> FRIENDLY = new HashMap<Long, Boolean>();
+    private static int friendlyTurn = Integer.MIN_VALUE;
+
+    /** 每回合缓存（工厂产出计算会反复调用占领判定）。 */
     static boolean friendly(int civ, int owner) {
+        if (friendlyTurn != Game_Calendar.TURN_ID) {
+            FRIENDLY.clear();
+            friendlyTurn = Game_Calendar.TURN_ID;
+        }
+        Long key = Long.valueOf(((long) civ << 32) | (owner & 0xffffffffL));
+        Boolean v = FRIENDLY.get(key);
+        if (v == null) {
+            v = Boolean.valueOf(friendly0(civ, owner));
+            FRIENDLY.put(key, v);
+        }
+        return v.booleanValue();
+    }
+
+    private static boolean friendly0(int civ, int owner) {
         try {
             Game g = CFG.game;
             if (g.isAlly(civ, owner)) return true;
@@ -195,13 +213,17 @@ final class Occ340 {
             int n = (int) Math.min(want, Math.floor(b[0]));
             if (per != null && per[0] > 0) n = (int) Math.min(n, Math.floor(b[1] / per[0]));
             if (n <= 0) return 0;
-            IndustryRules$Country k = Equipment.ensure(civ);
-            if (per != null && k.equipmentStock != null) {
-                synchronized (k) {
-                    n = (int) Math.min(n, Math.floor(Math.max(0, k.equipmentStock[0]) / per[0]));
-                    if (n <= 0) return 0;
-                    k.equipmentStock[0] = Math.max(0, k.equipmentStock[0] - per[0] * n);
-                }
+            if (per != null && per[0] > 0) {
+                // 按“招募训练”的装备优先级领取：不会占用现役补充优先拿的那部分库存
+                double[] recipe = new double[Equipment.N];
+                recipe[0] = per[0] * n;
+                double[] got = Equipment.issue(new DivisionRuntime$World(civ), recipe, recipe[0], 1);
+                double have = got == null ? 0 : got[0];
+                int m = (int) Math.floor(have / per[0] + 1e-9);
+                double extra = have - m * per[0];
+                if (extra > 1e-9) Equipment.add(civ, 0, extra);
+                n = Math.min(n, m);
+                if (n <= 0) return 0;
             }
             charge(civ, n);
             b[0] -= n;
@@ -491,9 +513,14 @@ final class Occ340 {
         }
     }
 
+    /** 照原版 Turn_NewTurn 归还省份的顺序：先清控制者军队，换控制者，再把旧控制者的军队放回 / 移除。 */
     private static void revolt(Province p, int owner) {
         try {
+            int old = p.getCivID();
+            int oldArmy = p.getArmy(0);
+            p.updateArmy(0);
             p.setCivID(owner, false);
+            p.updateArmy(old, oldArmy);
         } catch (RuntimeException ex) {
             // 忽略
         }

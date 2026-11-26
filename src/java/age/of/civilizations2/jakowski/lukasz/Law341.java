@@ -21,7 +21,8 @@ import java.util.List;
  *   宽松  抵抗 +10，顺从增长 ×1.5，驻军 ×0.5，产出 ×0.85，人力 ×1
  *   严厉  抵抗 −15，顺从增长 ×0.5，驻军 ×2，产出 ×1.15，人力 ×0.4
  *
- * 电脑：和平时出口导向，战争中有限出口；占领法默认标准，人力不够时宽松，抵抗高且人力充足时严厉。
+ * 电脑：和平时出口导向（缺 2 种以上原料时有限出口），战争中有限出口（缺 3 种以上时封闭经济）；
+ *       占领法默认标准，人力不够时宽松，抵抗高且人力充足时严厉。
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
 final class Law341 {
@@ -156,7 +157,15 @@ final class Law341 {
                 if ((turn + civ) % 5 != 0) continue;
                 IndustryRules$Country k = country(civ);
                 if (k == null) continue;
-                int want = c.isAtWar() ? 2 : 0;
+                // 按缺口调整：和平时缺 2 种以上原料改有限出口；战时有限出口，缺 3 种以上改封闭经济
+                int shortN = 0;
+                try {
+                    CampaignTrade$Result r = CampaignTrade.current323(civ);
+                    if (r != null) for (int m = 0; m < Res322.N; m++) if (r.balance(m) < 0) shortN++;
+                } catch (RuntimeException ex) {
+                    shortN = 0;
+                }
+                int want = c.isAtWar() ? (shortN >= 3 ? 3 : 2) : (shortN >= 2 ? 2 : 0);
                 if (k.tradeLaw341 != want && cooldown(civ) == 0) {
                     k.tradeLaw341 = want;
                     k.tradeLawTurn341 = turn;

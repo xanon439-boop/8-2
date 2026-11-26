@@ -21,6 +21,7 @@ import java.util.Set;
  *  - 由派遣国指挥的志愿师：受援国电脑调兵时看不到它们（BattlePlans.ai 前后临时移出），
  *    受援国玩家也选不中它们。可在外交页改成“交给受援国指挥”。
  *  - 入口：右侧“大纲”下方的“志愿军”标签；外交页 → 志愿军；模式中屏幕顶部有横条，点一下结束。
+ *  - v343c：派出 / 召回有 3 回合在途期（不能指挥、电脑也不动），到达时组织度为 0；电脑改编看不到任何志愿师。
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
 final class Vol343 {
@@ -123,6 +124,7 @@ final class Vol343 {
         try {
             ArmyDesk.clearMode();
             ArmyDesk.cancelTouch();
+            FrontStatus.move = null; // 未完成的“战线调动返回”会在模式里打开本国军团面板
         } catch (RuntimeException ex) {
             // 忽略
         }
@@ -179,6 +181,7 @@ final class Vol343 {
         int civ = FieldTouch.civ;
         DivisionModel$Division d = find(civ, id);
         if (d == null) return !active(); // 指挥模式下只接受找得到的本国志愿师
+        if (d.volunteerTransit343 > 0) return false; // 在途：谁也不能指挥
         if (active()) return commanded(d) && d.volunteerFrom340 == owner;
         // 平时：别国指挥的志愿师不能被受援国选中
         return !(commanded(d) && d.volunteerFrom340 != civ);
@@ -259,12 +262,48 @@ final class Vol343 {
         run(civ, 0, 0);
     }
 
-    private static void call(int kind, int civ, int arg) {
-        if (kind == 0) BattlePlans.ai0(civ);
-        else ArmyAutomation.landingTurn0(civ, arg);
+    /** 取代 Ai318.refit：电脑改编时看不到任何志愿师（不能用受援国的装备改编别国的兵）。 */
+    static int refit(int civ) {
+        return run(civ, 2, 0);
     }
 
-    private static void run(int civ, int kind, int arg) {
+    /** 电脑看不到的师：由派遣国指挥的、在途的；改编时所有志愿师都看不到。 */
+    private static boolean hideFromAi(DivisionModel$Division d, int civ, int kind) {
+        if (d == null) return false;
+        if (d.volunteerTransit343 > 0) return true;
+        if (d.volunteerFrom340 <= 0 || d.volunteerFrom340 == civ) return false;
+        return kind == 2 || d.volunteerSelf343;
+    }
+
+    private static int call(int kind, int civ, int arg) {
+        if (kind == 0) {
+            BattlePlans.ai0(civ);
+            return 0;
+        }
+        if (kind == 1) {
+            ArmyAutomation.landingTurn0(civ, arg);
+            return 0;
+        }
+        return Ai318.refit0(civ);
+    }
+
+    /** 本国自己的已部署人数（不含驻在本国的外国志愿军）：用于招兵判断和电脑囤装备。 */
+    static long deployedOwn(DivisionModel$State st) {
+        long n = DivisionModel.deployed(st);
+        try {
+            if (st != null && st.divisions != null) {
+                for (Object o : st.divisions) {
+                    DivisionModel$Division d = (DivisionModel$Division) o;
+                    if (d != null && d.volunteerFrom340 > 0) n -= Math.max(0, d.men);
+                }
+            }
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        return Math.max(0, n);
+    }
+
+    private static int run(int civ, int kind, int arg) {
         List hidden = new ArrayList();
         List hiddenOrders = new ArrayList();
         DivisionModel$State st = null;
@@ -274,7 +313,7 @@ final class Vol343 {
                 Set<Long> ids = new HashSet<Long>();
                 for (Object o : st.divisions) {
                     DivisionModel$Division d = (DivisionModel$Division) o;
-                    if (commanded(d) && d.volunteerFrom340 != civ) {
+                    if (hideFromAi(d, civ, kind)) {
                         hidden.add(d);
                         ids.add(Long.valueOf(d.id));
                     }
@@ -301,8 +340,9 @@ final class Vol343 {
         } catch (RuntimeException ex) {
             // 移出失败：照常运行
         }
+        int result = 0;
         try {
-            call(kind, civ, arg);
+            result = call(kind, civ, arg);
         } finally {
             if (st != null) {
                 try {
@@ -321,6 +361,7 @@ final class Vol343 {
                 }
             }
         }
+        return result;
     }
 
     // ------------------------------------------------------------------ 战争迷雾：看得见自己的志愿军

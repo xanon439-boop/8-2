@@ -13,6 +13,8 @@ import java.util.Set;
  *  - 派出的师交给受援国指挥，出现在受援国首都，名字前加“志愿·”；
  *    v341 起按钢铁雄心4：补充兵员和装备由派出国承担，志愿军的人数也算在派出国的已部署人力里。
  *  - 受援国停战、亡国，或本国与受援国开战时，志愿军自动回国（回到本国首都）；也可手动召回。
+ *  - v343c：派出和召回都有 3 回合在途期，到达时组织度为 0；不能帮别人打自己的盟友 / 附庸 / 宗主；
+ *    首都失守时落脚在受援国主力所在的省。
  *  - 电脑：和平时期、世界紧张度 ≥ 25%、意识形态相同的国家在打仗时，派志愿军。
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
@@ -83,15 +85,20 @@ final class Vol340 {
     }
 
     /** 本国是否已经在这场战争里（与受援国的任一敌国交战）。 */
+    /** 不能派：本国与受援国交战、已参加同一场战争，或受援国的敌人是本国的盟友 / 附庸 / 宗主。 */
     static boolean involved(int civ, int target) {
         Game g = CFG.game;
         if (g.getCivsAtWar(civ, target)) return true;
         for (int e = 1; e < g.getCivsSize(); e++) {
             if (e == civ || e == target) continue;
-            if (g.getCivsAtWar(target, e) && g.getCivsAtWar(civ, e)) return true;
+            if (!g.getCivsAtWar(target, e)) continue;
+            if (g.getCivsAtWar(civ, e)) return true;
+            if (Occ340.friendly(civ, e)) return true; // 不能帮别人打自己的盟友
         }
         return false;
     }
+
+    static final int TRANSIT = 3;
 
     static List<Integer> candidates(int civ) {
         List<Integer> out = new ArrayList<Integer>();
@@ -107,13 +114,46 @@ final class Vol340 {
         return out;
     }
 
+    /** 志愿军落脚点：首都；首都不在手里时，选本国控制、本国部队最多的陆地省（主力所在），再不行选人口最多的省。 */
     private static int home(int civ) {
         Civilization c = CFG.game.getCiv(civ);
         if (c == null || c.getNumOfProvinces() <= 0) return -1;
         int cap = c.getCapitalProvinceID();
         Province p = CFG.game.getProvince(cap);
         if (p != null && p.getCivID() == civ && !p.getSeaProvince()) return cap;
-        return c.getProvinceID(0);
+        java.util.Map<Integer, Integer> troops = new java.util.HashMap<Integer, Integer>();
+        try {
+            if (DivisionRuntime.active(civ)) {
+                for (Object o : DivisionRuntime.state(civ).divisions) {
+                    DivisionModel$Division d = (DivisionModel$Division) o;
+                    if (d == null || d.men <= 0) continue;
+                    Integer n = troops.get(d.province);
+                    troops.put(d.province, n == null ? 1 : n + 1);
+                }
+            }
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        int best = -1, bestTroops = -1, bestPop = -1;
+        for (int i = 0; i < c.getNumOfProvinces(); i++) {
+            int id = c.getProvinceID(i);
+            Province q = CFG.game.getProvince(id);
+            if (q == null || q.getSeaProvince() || q.getCivID() != civ) continue;
+            Integer n = troops.get(id);
+            int tr = n == null ? 0 : n;
+            int pop = 0;
+            try {
+                pop = q.getPopulationData().getPopulation();
+            } catch (RuntimeException ex) {
+                pop = 0;
+            }
+            if (tr > bestTroops || tr == bestTroops && pop > bestPop) {
+                best = id;
+                bestTroops = tr;
+                bestPop = pop;
+            }
+        }
+        return best >= 0 ? best : c.getProvinceID(0);
     }
 
     private static void move(DivisionModel$Division d, int from, int to, int province) {
@@ -173,6 +213,8 @@ final class Vol340 {
             if (sent >= n) break;
             move(d, civ, target, to);
             d.volunteerFrom340 = civ;
+            d.volunteerTransit343 = TRANSIT; // 在途：3 回合内不能指挥，到达时组织度为 0
+            d.stability = 0.0;
             d.volunteerSelf343 = CountryControl.player(civ) >= 0; // 玩家派出的默认自己指挥
             if (d.name != null && !d.name.startsWith("志愿")) d.name = "志愿·" + flag + "·" + d.name;
             sent++;
@@ -223,6 +265,8 @@ final class Vol340 {
             }
             move(d, target, civ, back);
             d.volunteerFrom340 = 0;
+            d.volunteerTransit343 = TRANSIT;
+            d.stability = 0.0;
             d.volunteerSelf343 = false;
             if (d.name != null && d.name.startsWith("志愿·")) {
                 int k = d.name.indexOf('·', 3);
@@ -236,6 +280,18 @@ final class Vol340 {
     /** 每回合：该回国的回国；电脑派志愿军。 */
     static void advance(Game g) {
         dirty();
+        // 在途倒计时
+        try {
+            for (int t = 1; t < g.getCivsSize(); t++) {
+                if (!DivisionRuntime.active(t)) continue;
+                for (Object o : DivisionRuntime.state(t).divisions) {
+                    DivisionModel$Division d = (DivisionModel$Division) o;
+                    if (d != null && d.volunteerTransit343 > 0) d.volunteerTransit343--;
+                }
+            }
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
         supplyLast = supplyNow;
         supplyNow = new java.util.HashMap<Integer, double[]>();
         int size = g.getCivsSize();
@@ -319,6 +375,15 @@ final class Vol340 {
             acts.add(null);
         }
         for (final int[] m : mine) {
+            int moving = 0;
+            for (Object o : DivisionRuntime.state(m[0]).divisions) {
+                DivisionModel$Division d = (DivisionModel$Division) o;
+                if (d != null && d.volunteerFrom340 == civ && d.volunteerTransit343 > 0) moving++;
+            }
+            if (moving > 0) {
+                rows.add(Hi341.warn("在途：" + moving + " 个师正在前往 " + Dept314.name(m[0]) + "（派出后 " + TRANSIT + " 回合才能指挥）"));
+                acts.add(null);
+            }
             final int self = Vol343.count(civ, m[0]);
             if (self > 0) {
                 rows.add(Hi341.key("在地图上指挥在 " + Dept314.name(m[0]) + " 的志愿军 · " + self + " 个师 ›"));
