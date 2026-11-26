@@ -39,4 +39,10 @@ f='PartyDecisions$Action.smali'; t=rd(f)
 i,j=meth(t,'.method basePrice(%sCivilization;)I'%P); b=t[i:j]
 b=one(b,'    mul-int/lit8 p1, p1, 0xa\n','    mul-int/lit8 p1, p1, 0xa\n    invoke-static {p0, p1}, %sParty360;->price(%sPartyDecisions$Action;I)I\n    move-result p1\n'%(P,P))
 t=t[:i]+b+t[j:]; wr(f,t)
-print('ok v360')
+# 5. 不再定期选举（只能主动提前换届）
+f='PartyElections.smali'; t=rd(f)
+i,j=meth(t,'.method private static advanceCountry(%sGame;II)V'%P); b=t[i:j]
+a='    invoke-static {v3}, %sPartyElections;->allowed(%sCivilization;)Z\n\n    move-result v10\n\n    const/4 v11, 0x2\n'%(P,P)
+b=one(b,a,a.replace('%sPartyElections;->allowed('%P,'%sParty360;->scheduled('%P))
+t=t[:i]+b+t[j:]; wr(f,t)
+print('ok v360b')
