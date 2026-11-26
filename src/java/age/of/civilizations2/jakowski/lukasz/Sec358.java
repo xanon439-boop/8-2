@@ -12,6 +12,7 @@ import java.util.List;
  *   - 总标题：金色大字，左对齐，下方一条金线；
  *   - 分组标题：去掉破折号，金色字居中，两侧细线，没有按钮外框；
  *   - 提示行（如“决议只对本国可用”）：灰色字，无外框。
+ *  v358k：按钮换成 Btn358 并统一重排高度。
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
 final class Sec358 extends Text {
@@ -32,22 +33,32 @@ final class Sec358 extends Text {
         setClickable(false);
     }
 
-    /** 把列表里的标题行换掉（下标不变，点击处理只认 EventEditorUi$Row，所以标题不会被点）。 */
+    /**
+     * 把列表里的标题行换成不可点的标题；按钮换成 Btn358（无重复悬停框，不能执行的变暗）；
+     * 再按新高度重新排：标题矮一些，按钮约一行字加边距，一屏能看到更多项。
+     */
     static void mark(List list) {
-        if (list == null) return;
+        if (list == null || list.isEmpty()) return;
+        int p = Math.max(2, CFG.PADDING);
+        int y = ((MenuElement) list.get(0)).getPosY();
+        int btnH = CFG.TEXT_HEIGHT + p * 3;
+        int groupH = CFG.TEXT_HEIGHT + p * 3;
+        int titleH = Math.round(CFG.TEXT_HEIGHT * 1.1f) + p * 4;
+        int gap = Math.max(1, p / 2);
         for (int i = 0; i < list.size(); i++) {
             Object o = list.get(i);
             if (!(o instanceof EventEditorUi$Row)) continue;
-            MenuElement e = (MenuElement) o;
+            EventEditorUi$Row e = (EventEditorUi$Row) o;
             String raw;
             try {
-                raw = ((Button) e).getText();
+                raw = e.full;
+                if (raw == null) raw = ((Button) e).getText();
             } catch (RuntimeException ex) {
                 continue;
             }
-            if (raw == null) continue;
+            if (raw == null) raw = "";
             String s = clean(raw);
-            int kind;
+            int kind = -1;
             if (s.startsWith("——") && s.endsWith("——")) {
                 kind = GROUP;
                 s = s.replace("——", "").trim();
@@ -55,10 +66,19 @@ final class Sec358 extends Text {
                 kind = TITLE;
             } else if (s.startsWith("决议只对本国可用") || s.startsWith("决议 · 没有")) {
                 kind = NOTE;
-            } else {
-                continue;
             }
-            list.set(i, new Sec358(s, kind, e.getPosX(), e.getPosY(), e.getWidth(), e.getHeight()));
+            MenuElement out;
+            if (kind >= 0) {
+                int h = kind == TITLE ? titleH : groupH;
+                if (kind == GROUP && i > 0) y += p;
+                out = new Sec358(s, kind, e.getPosX(), y, e.getWidth(), h);
+                y += h + gap;
+            } else {
+                boolean ready = raw.indexOf(Hi341.GOOD) >= 0 || raw.indexOf(Hi341.KEY) >= 0 || s.endsWith("›");
+                out = new Btn358(raw, e.getPosX(), y, e.getWidth(), btnH, e.action, !ready);
+                y += btnH + gap;
+            }
+            list.set(i, out);
         }
     }
 

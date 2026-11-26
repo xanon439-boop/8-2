@@ -41,23 +41,22 @@ final class Tension358 {
                 b.setColor(Color.WHITE);
                 b.draw(tx, cx, -(cy + d), d, d, 0, 0, SIZE, SIZE, false, false);
             }
-            // 百分比：放大字号，带阴影
+            // 百分比：放大字号，带阴影；数字中心放在 42% 高度，“紧张度”放在数字下方留足间距
             String s = pct + "%";
-            float scale = Math.max(0.8f, Math.min(1.7f, d * 0.30f / Math.max(1, CFG.TEXT_HEIGHT)));
+            float scale = Math.max(0.8f, Math.min(1.5f, d * 0.24f / Math.max(1, CFG.TEXT_HEIGHT)));
             int tw = Math.round(CFG.frontTextWidth(s) * scale);
             int th = Math.round(CFG.TEXT_HEIGHT * scale);
             int tx0 = cx + (d - tw) / 2;
-            int ty0 = cy + (d - th) / 2 - d / 14;
+            int ty0 = cy + Math.round(d * 0.42f) - th / 2;
             Color c = tone(pct / 100f);
             UiLayout.label(b, s, tx0 + 1, ty0 + 1, SHADOW, scale);
             UiLayout.label(b, s, tx0, ty0, mix(Color.WHITE, c, 0.35f), scale);
-            // 小字说明
             String cap = "紧张度";
-            float cs = Math.max(0.55f, Math.min(0.85f, d * 0.15f / Math.max(1, CFG.TEXT_HEIGHT)));
+            float cs = Math.max(0.5f, Math.min(0.75f, d * 0.12f / Math.max(1, CFG.TEXT_HEIGHT)));
             int cw = Math.round(CFG.frontTextWidth(cap) * cs);
             int ch = Math.round(CFG.TEXT_HEIGHT * cs);
-            int capY = ty0 + th + Math.max(1, d / 40);
-            if (capY + ch < cy + d - d / 8) {
+            int capY = ty0 + Math.round(th * 1.35f);
+            if (capY + ch <= cy + Math.round(d * 0.80f)) {
                 UiLayout.label(b, cap, cx + (d - cw) / 2 + 1, capY + 1, SHADOW, cs);
                 UiLayout.label(b, cap, cx + (d - cw) / 2, capY, CAPTION, cs);
             }

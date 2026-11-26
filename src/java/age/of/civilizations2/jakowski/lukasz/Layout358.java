@@ -64,7 +64,7 @@ final class Layout358 {
             SystemHub$Entry music = new SystemHub$Entry("特殊音乐触发 ›", 0, col, new Runnable() {
                 public void run() {
                     try {
-                        Music358.editor();
+                        MusicPick358.open();
                     } catch (RuntimeException ex) {
                         FieldTouch.note("无法打开特殊音乐");
                     }
