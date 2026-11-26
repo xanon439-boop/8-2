@@ -1,5 +1,5 @@
-AoC2 模组 v362 修改说明
-基线：AoC2_v361e_performance_with_rail（GPT 改过性能的 dex），只改了下面这一处。
+AoC2 模组 v362b 修改说明
+基线：AoC2_v361e_performance_with_rail（GPT 改过性能的 dex），只改了下面两处。
 
 【修复】铁路线画到海上、拖动地图时铁路跟着屏幕走
   - 原因：铁路线的屏幕位置用的是省份的“平移坐标”，而游戏只在省份进入屏幕时才更新这个值；
@@ -9,3 +9,12 @@ AoC2 模组 v362 修改说明
     不在屏幕内时按地图当前位置自己算，并在地图左右循环的几个位置里选离屏幕最近的那个。
     铁路数据（kaissreich_RAIL.json）本身没有问题，每一段都是相邻的陆地省，没有改。
   - 涉及：Rail361.draw 里两处 SeaMap.x / SeaMap.y 换成 RailPos362.x / RailPos362.y。
+
+【修复】（v362b）资源视图等叠加层同样的问题
+  - 资源视图的资源图标、补给中心标记、前线/作战计划、师团标记、海图航线等，
+    也都用了同一个“只在屏幕内才更新”的横坐标，屏幕外省份的图标会画错位置、跟着屏幕走。
+  - 修复：SeaMap.x 改为走 RailPos362.x；
+    ResourceMarkers279、FrontlineRules、BattlePlans、DivisionCounters、DivisionMap、ArmyDesk$BorderPaint、
+    NavalPressureMap、NavalRules、SeaAreas、SeaFill348、CampaignFixes 里共 13 处
+    Province.getTranslateProvincePosX() 换成 RailPos362.tx()。
+    省份在屏幕内时结果和原来完全一样，只修正屏幕外省份。

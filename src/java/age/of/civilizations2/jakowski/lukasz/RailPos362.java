@@ -6,14 +6,30 @@ package age.of.civilizations2.jakowski.lukasz;
  * 屏幕外的省保留旧值，于是铁路线连到错误位置（画到海上）并且随着拖动屏幕一起走。
  * 现在：省份这帧在屏幕内就用游戏算好的值；否则按地图当前位置自己算，
  * 并在地图左右循环的几种位置里选离屏幕最近的一个。
+ * v362b：资源视图、补给中心标记、前线/海图等所有叠加层统一走这里（SeaMap.x 和 tx）。
  */
 final class RailPos362 {
     private RailPos362() {}
 
     static int x(Province p, float scale) {
+        return (int) ((p.getCenterX() + p.getShiftX() + tx(p, scale)) * scale);
+    }
+
+    /** 代替 Province.getTranslateProvincePosX()：屏幕外的省也给出当前正确的横向平移。 */
+    static int tx(Province p) {
+        float s = 1f;
+        try {
+            s = CFG.map.getMapScale().getCurrentScale();
+        } catch (RuntimeException ex) {
+            s = 1f;
+        }
+        return tx(p, s);
+    }
+
+    static int tx(Province p, float scale) {
+        if (p.getDrawProvince()) return p.getTranslateProvincePosX();
         int base = p.getCenterX() + p.getShiftX();
-        if (p.getDrawProvince()) return (int) ((base + p.getTranslateProvincePosX()) * scale);
-        int best = 0;
+        int best = p.getTranslateProvincePosX();
         float bestD = Float.MAX_VALUE;
         try {
             Map_Coordinates mc = CFG.map.getMapCoordinates();
@@ -31,12 +47,12 @@ final class RailPos362 {
                 float d = Math.abs(sx - mid);
                 if (d < bestD) {
                     bestD = d;
-                    best = (int) sx;
+                    best = t;
                 }
             }
             return best;
         } catch (RuntimeException ex) {
-            return (int) ((base + p.getTranslateProvincePosX()) * scale);
+            return p.getTranslateProvincePosX();
         }
     }
 
