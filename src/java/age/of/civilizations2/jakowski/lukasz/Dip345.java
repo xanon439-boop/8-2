@@ -194,6 +194,11 @@ final class Dip345 {
         } catch (RuntimeException ex) {
             // 忽略
         }
+        try {
+            Ai355.tick(g);
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
     }
 
     // ------------------------------------------------------------------ v354：电脑也会用新外交动作
