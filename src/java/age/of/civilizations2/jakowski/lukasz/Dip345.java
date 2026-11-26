@@ -190,6 +190,11 @@ final class Dip345 {
             // 忽略
         }
         try {
+            Core357.tick(g);
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        try {
             Politics356.tick(g);
         } catch (RuntimeException ex) {
             // 忽略

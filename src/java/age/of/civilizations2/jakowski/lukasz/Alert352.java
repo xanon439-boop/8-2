@@ -246,6 +246,18 @@ final class Alert352 extends Button_Message {
             // 跳过
         }
         try {
+            final int me = civ;
+            int n = Core357.list(civ, false).size();
+            if (n > 0) {
+                Item it = put(map, "可整合领土", Images.editor_city, Images.messages_g);
+                it.count = n;
+                it.lines.add(n + " 个非核心省份顺从度已达 80%，可花政治点数整合为核心（每省 " + Core357.COST + " PP，" + Core357.DAYS + " 天）");
+                it.action = new Runnable() { public void run() { Core357.open(me); } };
+            }
+        } catch (RuntimeException ex) {
+            // 跳过
+        }
+        try {
             news(map);
         } catch (RuntimeException ex) {
             // 跳过
