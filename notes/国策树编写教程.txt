@@ -1,0 +1,335 @@
+AoC2 模组 · 国策树编写教程
+适用版本：v363 及之后（按 AoC2_v363_cutoff_5turn 的 dex 核对）
+============================================================
+
+目录
+  一、文件放在哪里
+  二、文件整体结构
+  三、国家标签怎么对应
+  四、一个国策节点的全部字段
+  五、前置、任选前置、互斥
+  六、一次性奖励 effects
+  七、数值效果 statEffects
+  八、开始条件 statConditions
+  九、树的排版（col / row）
+  十、图标
+  十一、完整示例：一棵小国策树
+  十二、测试与排错
+  十三、常见错误清单
+
+
+一、文件放在哪里
+------------------------------------------------------------
+游戏按下面的顺序查找，用第一个找到的文件：
+
+  1. 手机存储根目录：AoC2_Frontline/focuses.json      ← 推荐，改了不用重打包 APK
+  2. 游戏本地目录：  frontline/focuses.json
+  3. APK 内置：      assets/frontline/focuses.json
+
+三处都找不到时，游戏会把内置的默认国策树写到第 1 个位置，
+所以也可以先进一次游戏、打开国策界面，再去手机里找这个文件来改。
+
+文件编码必须是 UTF-8。
+文件里可以写 // 注释（整行或行尾都行），方便自己备注。
+
+
+二、文件整体结构
+------------------------------------------------------------
+最外层是一个对象，里面只有一个 "trees"。
+"trees" 里每个键是一个国家标签，值是这个国家的国策列表（数组）。
+
+  {
+    "trees": {
+      "any": [ ... 通用国策树 ... ],
+      "fra": [ ... 某国专属国策树 ... ],
+      "ger": [ ... 另一国专属国策树 ... ]
+    }
+  }
+
+  - "any" 是通用树：没有专属树的国家都用它。不要删掉 "any"。
+  - 一个国家有了专属树，就整棵替换通用树，不会和通用树合并。
+  - 政党相关的国策（换执政党等）是游戏自动追加的，不用自己写。
+  - 电脑国家也会用这里的树，并且会自动选国策，不需要另写 AI 规则。
+
+
+三、国家标签怎么对应
+------------------------------------------------------------
+  - 键写国家标签的小写，例如剧本里标签是 FRA，就写 "fra"。
+  - 标签带下划线时，比如 "fra_c"：先找 "fra_c"，找不到就找前缀 "fra"，
+    还找不到才用 "any"。所以同一国家的不同政体变体可以共用一棵 "fra" 树。
+  - 国家的标签可以在剧本编辑器里查看。
+
+
+四、一个国策节点的全部字段
+------------------------------------------------------------
+  {
+    "id": "fra_rebuild",                    必填，全文件唯一的编号，只用英文、数字、下划线
+    "name": "重建工业",                     必填，显示的名字
+    "turns": 12,                            必填，完成需要的回合数
+    "col": 3,                               必填，第几列（从 0 开始）
+    "row": 1,                               必填，第几行（从 0 开始，越大越靠下）
+    "image": "focuses/ind_1.png",           可选，图标
+    "prereq": ["fra_start"],                可选，前置：全部完成才能开始
+    "prereqAny": [["fra_a", "fra_b"]],      可选，任选前置（见第五节）
+    "mutuallyExclusive": ["fra_other"],     可选，互斥国策
+    "statConditions": ["factories.civilian >= 4"],   可选，开始条件（见第八节）
+    "effects": { "civilFactories": 2 },     可选，一次性奖励（见第六节）
+    "statEffects": ["research.boost add 6"],         可选，数值效果（见第七节）
+    "resultText": "完成后弹窗里显示的说明文字"        可选
+  }
+
+注意 JSON 的格式要求：
+  - 字段名和文字都用英文双引号 " "，不能用中文引号。
+  - 两个字段之间用英文逗号，最后一个字段后面不能有逗号。
+  - 数组用 [ ]，对象用 { }。
+
+
+五、前置、任选前置、互斥
+------------------------------------------------------------
+1. prereq —— 全部满足
+   "prereq": ["a", "b"]
+   表示 a 和 b 都完成后才能开始。
+
+2. prereqAny —— 组内任选一个，各组都要满足
+   "prereqAny": [["a", "b"]]
+   表示完成 a 或 b 任意一个即可。
+
+   "prereqAny": [["a", "b"], ["c", "d"]]
+   表示（a 或 b）并且（c 或 d）。
+
+   prereq 和 prereqAny 可以同时写，两者都要满足。
+   prereqAny 里不能放空组 []，否则读取报错。
+
+3. mutuallyExclusive —— 互斥
+   "mutuallyExclusive": ["b"]
+   完成了 b，这个国策就锁定、不能再选。
+   互斥要两边都写：a 写 b，b 也写 a。
+
+
+六、一次性奖励 effects
+------------------------------------------------------------
+国策完成时发放一次。写成对象，键是奖励类型，值是数量：
+
+  "effects": { "pp": 100, "civilFactories": 1, "warSupport": 5 }
+
+可用的键：
+  pp                 政治点数（整数）
+  money              资金（整数）
+  civilFactories     民用工厂（整数）
+  militaryFactories  军用工厂（整数）
+  dockyards          船坞（整数）
+  destroyers         驱逐舰（整数）
+  happiness          幸福度（可带小数）
+  warSupport         战争支持度（可带小数）
+  tension            世界紧张度（可带小数）
+  manpowerPct        人力百分比，0.01 = +1%
+  supply             补给
+  infantryGear       步兵装备
+  artilleryGear      火炮
+  armorGear          装甲装备
+  claimTag           对某国获得宣称，值写对方标签，如 "claimTag": "ger"
+
+
+七、数值效果 statEffects
+------------------------------------------------------------
+写成文字数组，每条格式是：属性 操作 数值
+
+  "statEffects": [
+    "research.boost add 6",
+    "rate.recovery add 5",
+    "research.slots add 1"
+  ]
+
+操作有三种：
+  add      增加（填负数就是减少）
+  set      直接设为这个数
+  percent  按当前值的百分比增减，10 = 增加 10%，-10 = 减少 10%
+
+常用属性：
+
+  【科研】
+  research.slots              科研槽（1–5）
+  research.boost              通用科研加成
+  research.boost_rifle1       步兵武器科研加成
+  research.boost_support1     支援连科研加成
+  research.boost_motor1       摩托化科研加成
+  research.boost_armor1       装甲科研加成
+  research.boost_plan1        陆军学说科研加成
+  research.boost_industry1    工业科研加成
+  research.boost_dock1        海军科研加成
+
+  【倍率（百分点）】
+  rate.research               科研速度
+  rate.recovery               恢复速度
+  rate.breakthrough           突破
+  rate.sailing                航行
+  rate.navalOutput            海军产能
+  rate.navalWidth             海战宽度
+
+  【库存】
+  stock.infantry   步兵装备     stock.artillery  火炮
+  stock.armor      装甲         stock.fuel       燃油
+  stock.supply     补给         stock.support    支援装备
+  stock.trucks     卡车
+
+  【国家数值】
+  factories.civilian          民用工厂总数
+  factories.military          军用工厂总数
+  money                       资金
+  happiness                   稳定度 / 幸福度 %
+  manpower.available          可用人力（整数）
+  economy.law                 经济法案 0=民用 1=部分动员 2=战时经济 3=总动员
+  conscription.law            征兵法案 0–6（0=志愿兵役 … 6=榨干人力）
+  support.base                基础战争支持度 %
+  diplomacy.points            外交点数
+  technology.level            科技等级
+
+  【海军 / 其他】
+  reserve.submarine           潜艇预备
+  navy.commandSpirit          海军指挥精神（一般用 set 1）
+  politics.neighborRelations  与邻国关系
+  party.drift.current_incumbent   执政党支持度漂移（小数，如 add 0.04）
+
+
+八、开始条件 statConditions
+------------------------------------------------------------
+写成文字数组，每条格式是：属性 比较符 数值
+数组里的每一条都要满足，国策才能开始。
+
+  "statConditions": [
+    "factories.civilian >= 4",
+    "navy.portAccess >= 1"
+  ]
+
+比较符：>=  >  <=  <  ==  !=
+
+除了第七节的国家数值，下面这些常用来做条件：
+  navy.portAccess             有没有港口（>= 1 表示有）
+  navy.dockyards              船坞数量
+  navy.operationalDocks       可用船坞
+  navy.freeDockSites          空余船坞位置
+  world.tension               世界紧张度
+  country.mobilizationReadiness   动员准备度
+  research.slots              当前科研槽
+
+国策进行中条件变得不满足时，国策会暂停并保留进度，可以换选别的国策。
+
+
+九、树的排版（col / row）
+------------------------------------------------------------
+  - col 是列（横向），row 是行（纵向），都从 0 开始。
+  - 第一层国策放 row 0，往下依次 1、2、3……
+  - 一般把同一条分支放在同一列附近，互斥的两个国策并排放在同一行。
+  - 不同分支之间留 1～2 列空隙，连线不会挤在一起。
+  - 两个国策不要放在同一个 (col, row) 上，会重叠。
+
+  排版示意（数字是 col）：
+
+     row 0:        [1 工业]               [5 陆军]
+     row 1:   [0 民用] [2 军工]       [4 步兵]  [6 摩托]
+     row 2:        [1 研究所]             [5 学说]
+
+
+十、图标
+------------------------------------------------------------
+  "image": "focuses/ind_1.png"
+  路径以 focuses.json 所在的文件夹为起点。放在手机根目录时，
+  这张图就是 AoC2_Frontline/focuses/ind_1.png。
+
+  游戏自带可直接用的图标：
+  focuses/pol_1.png  pol_2.png  pol_order.png  pol_liberty.png  pol_youth.png
+          pol_welfare.png  pol_rearm.png  pol_prosper.png  pol_hegemon.png
+  focuses/ind_1.png  ind_2.png  ind_mass.png  ind_elite.png  ind_infra.png
+          ind_tech.png  ind_arsenal.png  ind_total.png
+  focuses/mil_1.png  mil_2.png  mil_cavalry.png  mil_motor.png  mil_doctrine.png
+          mil_armor.png  mil_final.png
+  focuses/gen_navy.png
+
+  自己画的图标用 PNG，正方形，建议 64×64 或 128×128。
+
+
+十一、完整示例：一棵小国策树
+------------------------------------------------------------
+把下面的 "abc" 换成你的国家标签（小写），放进 "trees" 里，
+和 "any" 并列（注意 "any" 那一项结尾要补逗号）。
+
+    "abc": [
+      // 第 0 行：起点
+      {
+        "id": "abc_start",
+        "name": "国家复兴计划",
+        "turns": 7,
+        "col": 2, "row": 0,
+        "image": "focuses/pol_1.png",
+        "effects": { "pp": 80 },
+        "resultText": "全国上下开始为复兴而努力。"
+      },
+      // 第 1 行：两个互斥路线
+      {
+        "id": "abc_industry",
+        "name": "工业优先",
+        "turns": 10,
+        "col": 1, "row": 1,
+        "image": "focuses/ind_1.png",
+        "prereq": ["abc_start"],
+        "mutuallyExclusive": ["abc_army"],
+        "effects": { "civilFactories": 2 }
+      },
+      {
+        "id": "abc_army",
+        "name": "军队优先",
+        "turns": 10,
+        "col": 3, "row": 1,
+        "image": "focuses/mil_1.png",
+        "prereq": ["abc_start"],
+        "mutuallyExclusive": ["abc_industry"],
+        "effects": { "militaryFactories": 1, "infantryGear": 150 },
+        "statEffects": ["research.boost_rifle1 add 10"]
+      },
+      // 第 2 行：任选一条路线都能接上，带开始条件
+      {
+        "id": "abc_research",
+        "name": "国立研究院",
+        "turns": 12,
+        "col": 2, "row": 2,
+        "image": "focuses/ind_tech.png",
+        "prereqAny": [["abc_industry", "abc_army"]],
+        "statConditions": ["factories.civilian >= 3"],
+        "statEffects": ["research.slots add 1", "rate.research add 5"]
+      },
+      // 第 3 行：宣称邻国
+      {
+        "id": "abc_claim",
+        "name": "收复失地",
+        "turns": 14,
+        "col": 2, "row": 3,
+        "image": "focuses/pol_hegemon.png",
+        "prereq": ["abc_research"],
+        "statConditions": ["world.tension >= 25"],
+        "effects": { "claimTag": "xyz", "warSupport": 8, "tension": 2 }
+      }
+    ]
+
+
+十二、测试与排错
+------------------------------------------------------------
+  1. 改完文件，进游戏打开国策界面，点“重载”，会重新读取 focuses.json。
+  2. 用你写的国家开一个新局，看国策树是否出现、排版是否正常。
+  3. 文件写坏时，游戏会读取失败、回到默认树或显示空树。
+     这时先检查引号、逗号、括号是否成对，可以用任意“JSON 校验”工具检查
+     （校验前把 // 注释删掉，标准 JSON 不认注释）。
+  4. 点开国策节点可以看到前置、互斥、条件和完整效果，核对是否和你写的一样。
+
+
+十三、常见错误清单
+------------------------------------------------------------
+  × 用了中文引号 “ ” 或中文逗号 ，        → 全部改成英文 " 和 ,
+  × 最后一项后面多了逗号                   → 删掉
+  × id 重复                                → 每个 id 必须唯一
+  × prereq / mutuallyExclusive 写错 id     → 这个国策永远开不了
+  × 互斥只写了一边                         → 两边都写
+  × 国家标签写成大写 "FRA"                 → 改成小写 "fra"
+  × 删掉了 "any"                           → 没有专属树的国家会没有国策
+  × 旧存档看不到新写的专属树               → 开新局。旧存档里已经在用通用树的国家会继续用通用树
+  × 两个国策 col、row 相同                 → 会叠在一起，改开
+  × statEffects 写成 "research.boost+6"    → 要有空格："research.boost add 6"
