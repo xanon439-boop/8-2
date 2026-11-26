@@ -30,6 +30,10 @@ import java.util.PriorityQueue;
  *  地图上画出铁路，等级越高越粗越亮；补给中心说明里显示铁路连通情况。
  *  v361c：补给地图模式下不论缩放都显示铁路，并按连通情况上色：
  *    本国连通首都 = 绿（越高级越亮）；本国但与首都断开 = 红；他国铁路 = 灰。
+ *  v361e：和钢铁雄心4一样靠占领铁路沿线的省来切断补给：
+ *    - 铁路路线经过的每个省都是铁路的一段；任何一段被敌人占领，后面的补给中心立刻断开首都（不用等下回合）。
+ *    - 自己的、盟友的、宗主/附庸的、给了军事通行权的省可以走铁路；交战国和其他国家的省不行。
+ *    - 点省份时显示：切断此省会让哪些补给中心与首都断开。
  *  v361d：像钢铁雄心4一样看出铁路经过哪些省：铁路经过的每个省中心画一个站点圆点
  *    （等级越高越大）；点省份时补给说明里写“铁路经过本省 · 几级 · 通往哪些省”。
  */
@@ -140,7 +144,43 @@ final class Rail361 {
 
     private static int version;
     private static Object cacheGame;
-    private static int cacheTurn = Integer.MIN_VALUE, cacheVersion = -1;
+    private static int cacheTurn = Integer.MIN_VALUE, cacheVersion = -1, cacheStamp;
+    private static int[] railProv;
+    private static Object railProvGame;
+    private static int railProvVersion = -1;
+
+    /** 所有铁路省的控制者指纹：有省份易手就重新计算。 */
+    private static int stamp(Game g) {
+        if (railProvGame != g || railProvVersion != version || railProv == null) {
+            int n = g.getProvincesSize(), c = 0;
+            int[] tmp = new int[n];
+            for (int i = 0; i < n; i++) if (rails(g.getProvince(i)) != null) tmp[c++] = i;
+            railProv = Arrays.copyOf(tmp, c);
+            railProvGame = g;
+            railProvVersion = version;
+        }
+        int h = 17;
+        for (int i : railProv) h = h * 31 + g.getProvince(i).getCivID();
+        return h;
+    }
+
+    /** 某国的铁路能不能走这个省（钢铁雄心4：本国、盟友、宗主/附庸、通行权）。 */
+    private static boolean passable(Game g, int civ, Province pv) {
+        int o = pv.getCivID();
+        if (o == civ) return true;
+        if (o <= 0) return false;
+        try {
+            if (g.getCivsAtWar(civ, o)) return false;
+            Civilization a = g.getCiv(civ), b = g.getCiv(o);
+            if (a.getAllianceID() > 0 && a.getAllianceID() == b.getAllianceID()) return true;
+            if (a.getPuppetOfCivID() == o || b.getPuppetOfCivID() == civ) return true;
+            if (a.getPuppetOfCivID() == b.getPuppetOfCivID() && a.getPuppetOfCivID() != civ && a.getPuppetOfCivID() != o
+                    && a.getPuppetOfCivID() > 0 && a.getPuppetOfCivID() != a.getCivID()) return true;
+            return g.getMilitaryAccess(o, civ) > 0;
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
     private static final Map<Integer, float[]> FLOWS = new HashMap<Integer, float[]>();
 
     static void changed() {
@@ -156,7 +196,9 @@ final class Rail361 {
     static float[] flows(int civ) {
         Game g = CFG.game;
         int turn = Game_Calendar.TURN_ID;
-        if (cacheGame != g || cacheTurn != turn || cacheVersion != version) {
+        int st = stamp(g);
+        if (cacheGame != g || cacheTurn != turn || cacheVersion != version || cacheStamp != st) {
+            cacheStamp = st;
             FLOWS.clear();
             cacheGame = g;
             cacheTurn = turn;
@@ -164,6 +206,15 @@ final class Rail361 {
         }
         float[] f = FLOWS.get(civ);
         if (f != null) return f;
+        f = compute(civ, -1);
+        FLOWS.put(civ, f);
+        return f;
+    }
+
+    /** 计算某国各省铁路系数；cutProv ≥ 0 时假设该省被切断。 */
+    private static float[] compute(int civ, int cutProv) {
+        Game g = CFG.game;
+        float[] f;
         int n = g.getProvincesSize();
         int[] best = new int[n];
         Arrays.fill(best, 0);
@@ -173,7 +224,7 @@ final class Rail361 {
         } catch (RuntimeException ex) {
             cap = -1;
         }
-        if (cap >= 0 && cap < n && g.getProvince(cap).getCivID() == civ) {
+        if (cap >= 0 && cap < n && cap != cutProv && g.getProvince(cap).getCivID() == civ) {
             // 最宽路径：瓶颈等级尽量高
             best[cap] = 9;
             PriorityQueue<int[]> pq = new PriorityQueue<int[]>(64, new java.util.Comparator<int[]>() {
@@ -191,7 +242,7 @@ final class Rail361 {
                     int v = e[k];
                     if (v < 0 || v >= n) continue;
                     Province pv = g.getProvince(v);
-                    if (pv == null || pv.getCivID() != civ) continue;
+                    if (pv == null || v == cutProv || !passable(g, civ, pv)) continue;
                     int b = Math.min(cur[1], e[k + 1]);
                     if (b > best[v]) {
                         best[v] = b;
@@ -206,7 +257,6 @@ final class Rail361 {
             else if (best[i] > 0) f[i] = FLOW[Math.min(5, best[i])];
             else f[i] = -1f; // 未连通，交给 scale 判断港口
         }
-        FLOWS.put(civ, f);
         return f;
     }
 
@@ -419,6 +469,23 @@ final class Rail361 {
                 sb.append(fl[prov] > 0f ? " · 连通首都" : " · 与首都断开");
             }
             sb.append("\n通往：").append(to);
+            if (civ > 0) {
+                float[] now = flows(civ), cut = compute(civ, prov);
+                StringBuilder lost = new StringBuilder();
+                int cnt = 0;
+                Game g = CFG.game;
+                for (int i = 0; i < now.length; i++) {
+                    if (i == prov || now[i] <= 0f || cut[i] > 0f) continue;
+                    Province q = g.getProvince(i);
+                    if (q.getCivID() != civ || q.getLevelOfSupply() <= 0) continue;
+                    if (cnt < 6) lost.append(cnt > 0 ? "、" : "").append(q.getName());
+                    cnt++;
+                }
+                String who = g.getCiv(civ).getCivName();
+                if (cnt == 0) sb.append("\n切断本省：").append(who).append("的补给中心都还有别的铁路连到首都");
+                else sb.append("\n切断本省（占领）：").append(who).append(" 的 ").append(cnt).append(" 个补给中心与首都断开：")
+                        .append(lost).append(cnt > 6 ? " 等" : "");
+            }
             return sb.toString();
         } catch (RuntimeException ex) {
             return base;
