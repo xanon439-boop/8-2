@@ -435,6 +435,11 @@ final class Vol340 {
     }
 
     static void pickCount(final int civ, final int target) {
+        pickCount(civ, target, null);
+    }
+
+    /** done 不为空时（从左侧国家栏进来）：派完 / 返回都回到国家栏，不跳到外交部门页。 */
+    static void pickCount(final int civ, final int target, final Runnable done) {
         final int room = room(civ, target);
         final List<Integer> counts = new ArrayList<Integer>();
         for (int n : new int[] {1, 2, 3, 5, room}) if (n > 0 && n <= room && !counts.contains(n)) counts.add(n);
@@ -446,10 +451,11 @@ final class Vol340 {
             public void choose(int i) {
                 if (i < 0 || i >= counts.size()) return;
                 int sent = send(civ, target, counts.get(i));
-                FieldTouch.note(sent > 0 ? "已派出 " + sent + " 个师，出现在受援国首都" : "没有空闲的师可派");
-                diplomacy(civ);
+                FieldTouch.note(sent > 0 ? "已派出 " + sent + " 个师，" + TRANSIT + " 回合后到达" : "没有空闲的师可派");
+                if (done != null) done.run();
+                else diplomacy(civ);
             }
-        }, new Runnable() { public void run() { pickTarget(civ); } });
+        }, done != null ? done : new Runnable() { public void run() { pickTarget(civ); } });
     }
 
     // ------------------------------------------------------------------ v341 派出国负责补充

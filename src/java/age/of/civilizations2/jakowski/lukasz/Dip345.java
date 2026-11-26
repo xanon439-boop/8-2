@@ -119,8 +119,19 @@ final class Dip345 {
         return Math.max(0, ((Integer) v).intValue() + PARTY_COOLDOWN - Game_Calendar.TURN_ID);
     }
 
-    /** 每回合（World340.tick）：对方停战后武官回国。 */
+    /** 每回合（World340.tick）：对方停战后武官回国；结盟后禁运自动解除。 */
     static void advance(Game g) {
+        try {
+            for (int civ = 1; civ < g.getCivsSize(); civ++) {
+                IndustryRules$Country c = country(civ);
+                if (c == null || c.embargo345 == null || c.embargo345.isEmpty()) continue;
+                for (Object o : new ArrayList(c.embargo345)) {
+                    if (g.isAlly(civ, ((Integer) o).intValue())) c.embargo345.remove(o);
+                }
+            }
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
         try {
             for (int civ = 1; civ < g.getCivsSize(); civ++) {
                 IndustryRules$Country c = country(civ);
@@ -145,6 +156,7 @@ final class Dip345 {
         final boolean enabled;
         final Runnable action;
         final String hover;
+        String why;
 
         Row(int icon, String text, int y, int w, int h, boolean enabled, Runnable action, String hover) {
             super(icon, text, 0, 0, y, w, h, true);
@@ -155,7 +167,7 @@ final class Dip345 {
 
         protected void actionElement(int i) {
             if (!enabled) {
-                FieldTouch.note(hover);
+                FieldTouch.note(why != null ? why : "现在不能执行");
                 return;
             }
             try {
@@ -191,10 +203,32 @@ final class Dip345 {
             this.h = h;
         }
 
+        /** text 形如“名称 · 原因”：做不了时行上只写短原因，点一下弹出完整原因，避免超出栏宽。 */
         void add(int icon, String text, boolean enabled, Runnable action, String hover) {
-            rows.add(new Row(icon, text, y, w, h, enabled, action, hover));
+            String label = text;
+            String why = null;
+            int k = text.indexOf(" · ");
+            if (!enabled && k > 0) {
+                why = text.substring(k + 3);
+                label = text.substring(0, k) + " · " + shorten(why);
+            }
+            Row r = new Row(icon, label, y, w, h, enabled, action, hover);
+            r.why = why;
+            rows.add(r);
             y += h;
         }
+    }
+
+    static String shorten(String why) {
+        if (why == null) return "";
+        if (why.startsWith("政治点数不足")) return "PP 不足";
+        if (why.startsWith("不能对盟友")) return "对方是盟友";
+        if (why.contains("盟友")) return "敌方有盟友";
+        if (why.startsWith("本国不足")) return "师数不足";
+        if (why.startsWith("已达上限")) return "已达上限";
+        if (why.startsWith("对方没有在打仗")) return "对方未参战";
+        if (why.contains("回合后才能再支持")) return why.replace("回合后才能再支持", " 回合后可用");
+        return why.length() > 8 ? why.substring(0, 8) + "…" : why;
     }
 
     /** Menu_InGame_CivInfo_Stats_Actions 构造末尾（initMenu 之前）调用：在原版行动后面接上新行动。 */
@@ -231,7 +265,7 @@ final class Dip345 {
         String hover = "派遣志愿军（钢铁雄心4）：本国至少 " + Vol340.REQUIRED + " 个师，每 20 个师可派 1 个；对方每 7 个省可接收 1 个。\n"
                 + "派出后 " + Vol340.TRANSIT + " 回合在途，由本国补充兵员和装备。" + (why == null ? "" : "\n不能派：" + why);
         b.add(Images.diplo_army, why == null ? "派遣志愿军 · 可派 " + room + " 个师" : "派遣志愿军 · " + why, why == null,
-                new Runnable() { public void run() { Vol340.pickCount(me, t); } }, hover);
+                new Runnable() { public void run() { Vol340.pickCount(me, t, new Runnable() { public void run() { refresh(); } }); } }, hover);
         final int here = Vol343.count(me, t);
         int total = 0;
         try {
@@ -262,14 +296,17 @@ final class Dip345 {
         final boolean war = CFG.game.getCivsAtWar(me, t);
         String reason = war ? "两国正在交战" : null;
         b.add(Images.diplo_gift, reason == null ? "租借法案 · 赠送装备" : "租借法案 · " + reason, reason == null,
-                new Runnable() { public void run() { legacy(2); } }, "把本国库存的装备送给对方（钢铁雄心4的租借法案）。" + (reason == null ? "" : "\n" + reason));
+                new Runnable() { public void run() { legacy(LEND_LEASE); } }, "把本国库存的装备送给对方（钢铁雄心4的租借法案）。" + (reason == null ? "" : "\n" + reason));
         b.add(Images.diplo_guarantee_gives, reason == null ? "保障独立" : "保障独立 · " + reason, reason == null,
-                new Runnable() { public void run() { legacy(1); } }, "保障对方独立：对方被宣战时本国会被召唤参战。" + (reason == null ? "" : "\n" + reason));
-        b.add(Images.diplo_trade, reason == null ? "原材料贸易" : "原材料贸易 · " + reason, reason == null,
-                new Runnable() { public void run() { legacy(0); } }, "和对方签原材料进口合同。" + (reason == null ? "" : "\n" + reason));
+                new Runnable() { public void run() { legacy(GUARANTEE); } }, "保障对方独立：对方被宣战时本国会被召唤参战。" + (reason == null ? "" : "\n" + reason));
+        String tradeWhy = reason != null ? reason : blocked(me, t) ? "两国之间有禁运" : null;
+        b.add(Images.diplo_trade, tradeWhy == null ? "原材料贸易" : "原材料贸易 · " + tradeWhy, tradeWhy == null,
+                new Runnable() { public void run() { legacy(TRADE); } }, "和对方签原材料进口合同。" + (reason == null ? "" : "\n" + reason));
     }
 
-    /** 调用原“外交行动”按钮里的三项（0 原材料贸易 / 1 保障独立 / 2 租借法案）。 */
+    /** 原“外交行动”按钮的三项，编号按 DiplomaticActions.choose：0 租借法案、1 原材料贸易、2 保障独立。 */
+    static final int LEND_LEASE = 0, TRADE = 1, GUARANTEE = 2;
+
     static void legacy(int which) {
         try {
             SliderMenu m = CFG.menuManager.getInGame_Civ_Info_Diplomacy();
@@ -295,7 +332,7 @@ final class Dip345 {
         String hover = "派遣武官（钢铁雄心4）：对方在打仗时派武官观察，" + ATTACHE_PP + " PP。\n效果：看到对方的精确情报（不再是估算），双方关系 +10。\n对方停战后武官自动回国。"
                 + (why == null ? "" : "\n不能派：" + why);
         if (has) {
-            b.add(Images.diplo_message, "召回武官（已派驻，可看到精确情报）", true, new Runnable() {
+            b.add(Images.diplo_message, "召回武官 · 已派驻", true, new Runnable() {
                 public void run() {
                     IndustryRules$Country c = country(me);
                     if (c != null && c.attache345 != null) c.attache345.remove(Integer.valueOf(t));
@@ -341,7 +378,7 @@ final class Dip345 {
             }, hover);
             return;
         }
-        b.add(Images.diplo_trade, why == null ? "禁运 · " + EMBARGO_PP + " PP" + (embargoed(t, me) ? "（对方已禁运本国）" : "") : "禁运 · " + why,
+        b.add(Images.diplo_trade, why == null ? "禁运 · " + EMBARGO_PP + " PP" : "禁运 · " + why,
                 why == null, new Runnable() {
                     public void run() {
                         if (!PoliticalPower.spend(me, EMBARGO_PP)) {

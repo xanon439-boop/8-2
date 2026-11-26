@@ -49,3 +49,21 @@ t+='''
     return-object v0
 .end method
 '''%(P,P); wr(f,t); print('ok sellers')
+# 6 v345b：禁运也拦住直接合同和已有合同（报价走 quote，不经过 sellers）
+f='CampaignTrade$Market.smali'; t=rd(f); H='.method private quote(IIIII)%sCampaignTrade$Market$Shipment;'%P; assert t.count(H)==1
+t=t.replace(H,'.method private quote0(IIIII)%sCampaignTrade$Market$Shipment;'%P)
+t=t.replace('%sCampaignTrade$Market;->quote(IIIII)'%P,'%sCampaignTrade$Market;->quote(IIIII)'%P)
+t+='''
+.method private quote(IIIII)%sCampaignTrade$Market$Shipment;
+    .registers 7
+    invoke-static {p1, p2}, %sDip345;->blocked(II)Z
+    move-result v0
+    if-eqz v0, :go
+    const/4 v0, 0x0
+    return-object v0
+    :go
+    invoke-direct/range {p0 .. p5}, %sCampaignTrade$Market;->quote0(IIIII)%sCampaignTrade$Market$Shipment;
+    move-result-object v0
+    return-object v0
+.end method
+'''%(P,P,P,P); wr(f,t); print('ok quote')
