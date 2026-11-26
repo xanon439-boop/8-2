@@ -28,6 +28,7 @@ final class World340 {
                 }
             }
             try { Vol340.advance(g); } catch (RuntimeException ex) { /* 跳过 */ }
+            try { Dip345.advance(g); } catch (RuntimeException ex) { /* 跳过 */ }
         } catch (RuntimeException ex) {
             // 不影响回合结算
         }
