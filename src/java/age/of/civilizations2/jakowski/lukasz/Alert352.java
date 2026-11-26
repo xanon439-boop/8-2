@@ -246,6 +246,11 @@ final class Alert352 extends Button_Message {
             // 跳过
         }
         try {
+            news(map);
+        } catch (RuntimeException ex) {
+            // 跳过
+        }
+        try {
             danger(map, civ);
         } catch (RuntimeException ex) {
             // 跳过
@@ -387,6 +392,37 @@ final class Alert352 extends Button_Message {
         it.action = new Runnable() {
             public void run() {
                 if (!OccMap340.active()) OccMap340.toggle();
+            }
+        };
+    }
+
+    /** v356：世界新闻（换届、内战、傀儡化）。未读的计数；点开看最近 15 条并标为已读。 */
+    private static void news(Map<String, Item> map) {
+        final List<Politics356.News> all = Politics356.NEWS;
+        int unread = all.size() - Politics356.seen;
+        if (unread <= 0) return;
+        Item it = put(map, "世界新闻", Images.transfer_control, Images.messages);
+        it.count = unread;
+        for (int i = all.size() - 1; i >= Politics356.seen && i >= all.size() - 5; i--) it.lines.add(all.get(i).text);
+        it.action = new Runnable() {
+            public void run() {
+                final List<Politics356.News> list = new ArrayList<Politics356.News>();
+                for (int i = all.size() - 1; i >= 0 && list.size() < 15; i--) list.add(all.get(i));
+                Politics356.seen = all.size();
+                sampled = 0;
+                List<String> rows = new ArrayList<String>();
+                for (Politics356.News n : list) rows.add("第 " + n.turn + " 回合 · " + n.text + " ›");
+                OrderMenu.show("世界新闻", rows, new OrderMenu$Pick() {
+                    public void choose(int i) {
+                        if (i < 0 || i >= list.size()) return;
+                        try {
+                            int cap = CFG.game.getCiv(list.get(i).civ).getCapitalProvinceID();
+                            if (cap >= 0) Danger354.focus(cap);
+                        } catch (RuntimeException ex) {
+                            // 忽略
+                        }
+                    }
+                }, null);
             }
         };
     }

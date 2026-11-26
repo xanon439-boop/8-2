@@ -60,11 +60,16 @@ final class Ai355 {
     }
 
     private static boolean sameIdeology(Game g, int a, int b) {
-        try {
-            return g.getCiv(a).getIdeologyID() == g.getCiv(b).getIdeologyID();
-        } catch (RuntimeException ex) {
-            return false;
-        }
+        return Politics356.same(a, b);
+    }
+
+    /** v356 内战选边：t 在内战中时，与自己执政路线相同的一方返回 1，对立一方返回 -1，不在内战返回 0。 */
+    private static int civilSide(int civ, int t) {
+        int opp = Politics356.civilWarOpponent(t);
+        if (opp <= 0) return 0;
+        if (Politics356.same(civ, t)) return 1;
+        if (Politics356.same(civ, opp)) return -1;
+        return 0;
     }
 
     // ------------------------------------------------------------------ 1. 志愿军
@@ -85,10 +90,12 @@ final class Ai355 {
         for (int t = 1; t < g.getCivsSize(); t++) {
             if (t == civ || !live(g, t) || !g.getCiv(t).isAtWar()) continue;
             if (Vol340.involved(civ, t) || Vol340.room(civ, t) <= 0) continue;
+            int side = civilSide(civ, t);
+            if (side < 0) continue;
             float r = g.getCivRelation_OfCivB(civ, t);
             boolean same = sameIdeology(g, civ, t);
-            if (r < (same ? 0f : 50f)) continue;
-            float score = r + (same ? 30f : 0f) + (g.isAlly(civ, t) ? 40f : 0f);
+            if (side == 0 && r < (same ? 0f : 50f)) continue;
+            float score = r + (same ? 30f : 0f) + (g.isAlly(civ, t) ? 40f : 0f) + (side > 0 ? 50f : 0f);
             if (score > top) {
                 top = score;
                 best = t;
@@ -166,10 +173,13 @@ final class Ai355 {
             if (t == civ || !live(g, t) || !g.getCiv(t).isAtWar() || g.getCivsAtWar(civ, t)) continue;
             if (!Dip345.lend(civ, t)) continue;
             boolean ally = g.isAlly(civ, t);
-            if (!ally && g.getCivRelation_OfCivB(civ, t) < 50f) continue;
+            int side = civilSide(civ, t);
+            if (side < 0) continue;
+            if (!ally && side == 0 && g.getCivRelation_OfCivB(civ, t) < 50f) continue;
             double[] def = deficit(t);
             double n = 0;
             for (int k = 0; k < Equipment.SUPPLY; k++) n += Math.min(def[k], spare[k]);
+            if (side > 0) n *= 1.5;
             if (n > bestNeed) {
                 bestNeed = n;
                 best = t;

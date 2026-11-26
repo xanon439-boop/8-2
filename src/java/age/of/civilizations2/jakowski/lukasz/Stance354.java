@@ -191,6 +191,8 @@ final class Stance354 extends View_Type {
                 // 忽略
             }
             if (c.isAtWar()) sb.append(" · 正在打仗");
+            String ps = Politics356.summary(t);
+            if (ps != null) sb.append("\n").append(ps);
             sb.append("\n").append(Hi341.c(Hi341.GOLD, "图例：红 交战 · 蓝 盟友 · 青 宗主/傀儡 · 青绿 通行权 · 紫 禁运 · 绿 友好 · 橙 冷淡 · 灰 中立"));
             return SupplyView.wrap(sb.toString());
         } catch (RuntimeException ex) {
