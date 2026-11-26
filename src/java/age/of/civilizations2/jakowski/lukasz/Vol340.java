@@ -201,6 +201,7 @@ final class Vol340 {
                     if (od.divisions.isEmpty()) st.orders.remove(od);
                 }
             }
+            Vol343.dirty();
             if (!self && Vol343.host == target) Vol343.exit();
         } catch (RuntimeException ex) {
             // 忽略

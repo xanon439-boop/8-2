@@ -41,8 +41,24 @@ final class Vol343 {
         return d != null && d.volunteerFrom340 > 0 && d.volunteerSelf343;
     }
 
-    /** host 境内由 civ 指挥的志愿师数量。 */
+    private static java.util.Map<Long, Integer> countCache = new java.util.HashMap<Long, Integer>();
+    private static int countTurn = Integer.MIN_VALUE;
+
+    /** host 境内由 civ 指挥的志愿师数量（每回合缓存，派出/召回/换手时清空）。 */
     static int count(int civ, int host) {
+        if (countTurn != Game_Calendar.TURN_ID) {
+            countCache.clear();
+            countTurn = Game_Calendar.TURN_ID;
+        }
+        Long key = Long.valueOf(((long) civ << 32) | (host & 0xffffffffL));
+        Integer c = countCache.get(key);
+        if (c != null) return c.intValue();
+        int n = count0(civ, host);
+        countCache.put(key, n);
+        return n;
+    }
+
+    private static int count0(int civ, int host) {
         int n = 0;
         try {
             if (civ <= 0 || host <= 0 || !DivisionRuntime.active(host)) return 0;
@@ -67,6 +83,19 @@ final class Vol343 {
             // 忽略
         }
         return out;
+    }
+
+    private static int anyTurn = Integer.MIN_VALUE, anyCiv = -1;
+    private static boolean any;
+
+    /** 本国有没有可指挥的志愿军（每回合缓存，派出/召回/换手时清空）。 */
+    static boolean hasAny(int me) {
+        if (anyTurn != Game_Calendar.TURN_ID || anyCiv != me) {
+            any = !hosts(me).isEmpty();
+            anyTurn = Game_Calendar.TURN_ID;
+            anyCiv = me;
+        }
+        return any;
     }
 
     static boolean active() {
@@ -220,8 +249,22 @@ final class Vol343 {
 
     // ------------------------------------------------------------------ 受援国电脑不动它们
 
+    /** 取代 ArmyAutomation.landingTurn：电脑登陆计划也看不到由派遣国指挥的志愿师。 */
+    static void landing(int civ, int arg) {
+        run(civ, 1, arg);
+    }
+
     /** 取代 BattlePlans.ai：电脑调兵期间把“由派遣国指挥”的志愿师和只含它们的命令临时移出。 */
     static void ai(int civ) {
+        run(civ, 0, 0);
+    }
+
+    private static void call(int kind, int civ, int arg) {
+        if (kind == 0) BattlePlans.ai0(civ);
+        else ArmyAutomation.landingTurn0(civ, arg);
+    }
+
+    private static void run(int civ, int kind, int arg) {
         List hidden = new ArrayList();
         List hiddenOrders = new ArrayList();
         DivisionModel$State st = null;
@@ -259,7 +302,7 @@ final class Vol343 {
             // 移出失败：照常运行
         }
         try {
-            BattlePlans.ai0(civ);
+            call(kind, civ, arg);
         } finally {
             if (st != null) {
                 try {
@@ -267,6 +310,11 @@ final class Vol343 {
                     if (!hiddenOrders.isEmpty()) {
                         st.ensureLists();
                         for (Object od : hiddenOrders) if (!st.orders.contains(od)) st.orders.add(od);
+                    }
+                    if (!hidden.isEmpty()) {
+                        // 电脑期间若重算过地图投影，志愿师会从省份兵力里消失：放回后再投影一次
+                        DivisionIndex280.identitiesChanged();
+                        DivisionRuntime.project(civ);
                     }
                 } catch (RuntimeException ex) {
                     // 忽略
@@ -282,6 +330,8 @@ final class Vol343 {
 
     static void dirty() {
         seen = null;
+        countCache.clear();
+        anyTurn = Integer.MIN_VALUE;
     }
 
     /** 本国志愿军所在省份及相邻省份，对本国可见。 */
@@ -328,11 +378,11 @@ final class Vol343 {
                 bw = CFG.frontTextWidth(s) + pad * 4;
                 bh = Math.max(CFG.BUTTON_HEIGHT * 3 / 4, CFG.TEXT_HEIGHT + pad * 2);
                 bx = (CFG.GAME_WIDTH - bw) / 2;
-                by = CFG.BUTTON_HEIGHT + pad * 2;
+                by = CFG.BUTTON_HEIGHT * 2 + pad * 3; // 让开顶部资源栏
                 CommandHud326.tab(b, bx, by, bw, bh, BAR, s);
                 barShown = true;
             }
-            if (!hosts(me).isEmpty()) {
+            if (hasAny(me)) {
                 String s = active() ? "本国" : "志愿军";
                 cw = Math.max(ow, CFG.frontTextWidth(s) + pad * 3);
                 ch = oh;
