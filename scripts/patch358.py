@@ -42,4 +42,11 @@ f='FuelHud$Top.smali'; t=rd(f)
 i,j=body(t,'.method protected draw('); b=t[i:j]
 head=b[:b.index('\n')+1]
 t=t[:i]+head+'    .registers 6\n    invoke-static {p0, p1, p2, p3}, %sDecide358;->fuel(%sFuelHud$Top;Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;II)V\n    return-void\n'%(P,P)+t[j:]
-wr(f,t); print('ok decisions/fuel/music')
+wr(f,t)
+# 音乐路径可自定义
+f='PBMusic.smali'; t=rd(f); i,j=body(t,'.method protected static playForce('); b=t[i:j]
+n=b.count('Lcom/badlogic/gdx/Files;->internal(Ljava/lang/String;)Lcom/badlogic/gdx/files/FileHandle;'); assert n==2,n
+b=re.sub(r'invoke-interface \{v\d+, (\w+)\}, Lcom/badlogic/gdx/Files;->internal\(Ljava/lang/String;\)Lcom/badlogic/gdx/files/FileHandle;',
+         lambda m:'invoke-static {%s}, %sMusic358;->handle(Ljava/lang/String;)Lcom/badlogic/gdx/files/FileHandle;'%(m.group(1),P),b)
+t=t[:i]+b+t[j:]; wr(f,t)
+print('ok decisions/fuel/music')

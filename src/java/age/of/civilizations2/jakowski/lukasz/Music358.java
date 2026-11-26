@@ -114,10 +114,48 @@ final class Music358 {
                 } catch (RuntimeException ex) {
                     ok = false;
                 }
-                if (!ok) SystemEvents.log("特殊音乐未能播放 · music/" + r[2]);
+                if (!ok) SystemEvents.log("特殊音乐未能播放 · " + r[2]);
                 return; // 一回合只放一首
             }
         }
+    }
+
+    /**
+     * 音乐文件位置（PBMusic.playForce 用，事件“播放音乐”也一样）：
+     *  - 只写文件名（berlin.ogg）→ 游戏内 music/berlin.ogg（原来的行为）；
+     *  - 带目录的相对路径（mods/kr/sound/berlin.ogg）→ 依次找游戏内、本地、外部存储；
+     *  - 以 / 开头的完整路径（/sdcard/AoC2/berlin.ogg）→ 直接用这个文件。
+     *  传入的是原版拼好的 "music/" + 名字。
+     */
+    static com.badlogic.gdx.files.FileHandle handle(String built) {
+        com.badlogic.gdx.Files fs = com.badlogic.gdx.Gdx.files;
+        String name = built == null ? "" : built.trim();
+        if (name.startsWith("music/")) name = name.substring(6).trim();
+        try {
+            if (name.startsWith("/")) return fs.absolute(name);
+            if (name.indexOf('/') >= 0) {
+                com.badlogic.gdx.files.FileHandle h = fs.internal(name);
+                if (h.exists()) return h;
+                try {
+                    h = fs.local(name);
+                    if (h.exists()) return h;
+                } catch (RuntimeException ex) {
+                    // 忽略
+                }
+                try {
+                    h = fs.external(name);
+                    if (h.exists()) return h;
+                } catch (RuntimeException ex) {
+                    // 忽略
+                }
+                com.badlogic.gdx.files.FileHandle m = fs.internal("music/" + name);
+                if (m.exists()) return m;
+                return fs.internal(name);
+            }
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        return fs.internal("music/" + name);
     }
 
     // ------------------------------------------------------------------ 剧本保存 / 读取
@@ -184,7 +222,7 @@ final class Music358 {
             for (int k = 0; k < list.size(); k++) {
                 String[] r = decode(list.get(k));
                 if (r == null) continue;
-                rows.add(r[0] + " 占领 " + g.getProvince(i).getName() + " 周围 " + r[1] + " 圈 → music/" + r[2] + " · 点按删除");
+                rows.add(r[0] + " 占领 " + g.getProvince(i).getName() + " 周围 " + r[1] + " 圈 → " + r[2] + " · 点按修改/删除");
                 refs.add(new int[] {i, k});
             }
         }
@@ -195,9 +233,35 @@ final class Music358 {
                     return;
                 }
                 if (i < 0 || i >= refs.size() || refs.get(i) == null) return;
-                int[] ref = refs.get(i);
-                List<String> list = rules(CFG.game.getProvince(ref[0]));
-                if (list != null && ref[1] < list.size()) list.remove(ref[1]);
+                rule(refs.get(i));
+            }
+        }, null);
+    }
+
+    private static void rule(final int[] ref) {
+        final List<String> list = rules(CFG.game.getProvince(ref[0]));
+        if (list == null || ref[1] >= list.size()) return;
+        final String[] r = decode(list.get(ref[1]));
+        if (r == null) return;
+        List<String> rows = new ArrayList<String>();
+        rows.add("更换音乐路径（当前：" + r[2] + "）›");
+        rows.add("删除这条规则");
+        rows.add("返回");
+        OrderMenu.show(r[0] + " → " + Music358Names.province(ref[0]), rows, new OrderMenu$Pick() {
+            public void choose(int i) {
+                if (i == 0) {
+                    FieldTouch.note("文件名 = music/ 下的文件；带目录 = 相对路径；/ 开头 = 完整路径");
+                    EditorKeyboard.open(0, r[2], new EditorKeyboard$Saved() {
+                        public void input(String file) {
+                            if (file == null || file.trim().isEmpty()) return;
+                            if (ref[1] < list.size()) list.set(ref[1], encode(r[0], parse(r[1]), file.trim(), "1".equals(r[3])));
+                            FieldTouch.note("音乐已改为：" + file.trim());
+                            editor();
+                        }
+                    }, false);
+                    return;
+                }
+                if (i == 1 && ref[1] < list.size()) list.remove(ref[1]);
                 editor();
             }
         }, null);
@@ -220,14 +284,14 @@ final class Music358 {
                 OrderMenu.show("占领范围 · " + t + " → " + Music358Names.province(prov), rows, new OrderMenu$Pick() {
                     public void choose(final int radius) {
                         if (radius < 0 || radius > 3) return;
-                        FieldTouch.note("输入 music/ 目录下的音乐文件名，例如 berlin.ogg");
+                        FieldTouch.note("音乐：只写文件名 = music/ 下；带目录 = 相对路径；/ 开头 = 完整路径");
                         EditorKeyboard.open(0, ".ogg", new EditorKeyboard$Saved() {
                             public void input(String file) {
                                 if (file == null || file.trim().isEmpty()) return;
                                 Province pp = CFG.game.getProvince(prov);
                                 if (pp.saveProvinceData.music358 == null) pp.saveProvinceData.music358 = new ArrayList<String>();
                                 pp.saveProvinceData.music358.add(encode(t, radius, file.trim(), false));
-                                FieldTouch.note("已添加：" + t + " 占领 " + pp.getName() + " 周围 " + radius + " 圈时播放 music/" + file.trim());
+                                FieldTouch.note("已添加：" + t + " 占领 " + pp.getName() + " 周围 " + radius + " 圈时播放 " + file.trim());
                                 editor();
                             }
                         }, false);
