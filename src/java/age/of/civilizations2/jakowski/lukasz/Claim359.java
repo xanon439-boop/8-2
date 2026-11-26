@@ -5,9 +5,9 @@ import java.util.Set;
 
 /**
  * v359：制造战争宣称会被发现（参照钢铁雄心4的“正当化战争目标”）。
- *  - 宣称制造中：每个宣称每回合让世界紧张度 +0.05；完成时再 +0.8。
+ *  - v359c：紧张度按钢铁雄心4，只在宣称完成时增加（见 Tension359.claimDone）；察觉只影响关系。
  *  - 被察觉：约七成宣称会在制造途中某一回合被目标国察觉（由宣称本身决定，存读档后结果不变）：
- *      目标国对宣称国关系 −15，宣称国对目标国 −5，世界紧张度 +0.5；
+ *      目标国对宣称国关系 −15，宣称国对目标国 −5；
  *      目标国的盟友（同一同盟）对宣称国关系 −5。
  *    其余三成直到完成才被发现（原有的“已完成对我国的战争宣称”警告）。
  *  - 涉及玩家时写进“世界新闻”：目标是我国 → 提前预警；宣称国是我国 → 告知已被察觉。
@@ -16,9 +16,6 @@ import java.util.Set;
 final class Claim359 {
     private Claim359() {}
 
-    static final float PER_TURN = 0.05f;
-    static final float ON_FOUND = 0.5f;
-    static final float ON_DONE = 0.8f;
 
     /** 已处理过的事件（察觉 / 完成），每个宣称各一次。 */
     private static final Set<String> DONE = new HashSet<String>();
@@ -62,11 +59,10 @@ final class Claim359 {
                 }
                 String id = id(c);
                 if (c.validUntilTurn < 0) {
-                    WorldTension.add(PER_TURN);
                     int at = foundAt(c);
                     if (at > 0 && c.progressTurns == at && DONE.add(id + ":found")) found(c);
                 } else if (DONE.add(id + ":done")) {
-                    WorldTension.add(ON_DONE);
+                    Tension359.claimDone(c.claimer, c.target);
                 }
             }
         } catch (RuntimeException ex) {
@@ -88,7 +84,6 @@ final class Claim359 {
         Game g = CFG.game;
         rel(g, c.target, c.claimer, -15f);
         rel(g, c.claimer, c.target, -5f);
-        WorldTension.add(ON_FOUND);
         try {
             int ally = g.getCiv(c.target).getAllianceID();
             if (ally > 0) {
