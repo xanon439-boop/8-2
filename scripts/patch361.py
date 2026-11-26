@@ -39,3 +39,19 @@ h='.method static elections(%sCivilization;)Z'%P
 i,j=meth(t,h)
 t=t[:i]+h+'\n    .registers 2\n    if-eqz p0, :cond_no\n    const/4 v0, 0x1\n    return v0\n    :cond_no\n    const/4 v0, 0x0\n    return v0\n'+t[j:]
 wr(f,t); print('ok elections')
+# 省份补给说明加铁路经过情况
+f='CampaignOps.smali'; t=rd(f)
+SIG='(Ljava/lang/String;I)Ljava/lang/String;'
+t=one(t,'.method static supplyDetail'+SIG,'.method static supplyDetail0'+SIG)
+t=t.replace('# direct methods\n','''# direct methods
+.method static supplyDetail%s
+    .registers 3
+    invoke-static {p0, p1}, %sCampaignOps;->supplyDetail0%s
+    move-result-object v0
+    invoke-static {v0, p1}, %sRail361;->provinceDetail%s
+    move-result-object v0
+    return-object v0
+.end method
+
+'''%(SIG,P,SIG,P,SIG),1)
+wr(f,t); print('ok rail detail')

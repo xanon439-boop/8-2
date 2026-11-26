@@ -30,6 +30,8 @@ import java.util.PriorityQueue;
  *  地图上画出铁路，等级越高越粗越亮；补给中心说明里显示铁路连通情况。
  *  v361c：补给地图模式下不论缩放都显示铁路，并按连通情况上色：
  *    本国连通首都 = 绿（越高级越亮）；本国但与首都断开 = 红；他国铁路 = 灰。
+ *  v361d：像钢铁雄心4一样看出铁路经过哪些省：铁路经过的每个省中心画一个站点圆点
+ *    （等级越高越大）；点省份时补给说明里写“铁路经过本省 · 几级 · 通往哪些省”。
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
 final class Rail361 {
@@ -365,9 +367,61 @@ final class Rail361 {
                     }
                 }
             }
+            // 站点：铁路经过的每个省
+            float r0 = Math.max(supplyMap ? 2f : 1.5f, scale * (supplyMap ? 2.2f : 1.6f));
+            for (int i = 0; i < n; i++) {
+                Province p = g.getProvince(i);
+                int[] e = rails(p);
+                if (e == null) continue;
+                int x = SeaMap.x(p, scale), y = SeaMap.y(p, scale);
+                if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
+                int lv = 1;
+                for (int k = 1; k < e.length; k += 2) lv = Math.max(lv, Math.min(5, e[k]));
+                Color c = COL[lv];
+                if (fl != null) c = p.getCivID() != me ? OTHER : fl[i] > 0f ? LINKED[lv] : CUT;
+                int rad = Math.max(1, Math.round(r0 + lv * 0.4f * Math.max(1f, scale)));
+                FrontlineRules.circle(b, x, y, rad + 1, SHADE);
+                FrontlineRules.circle(b, x, y, rad, c);
+            }
             b.setColor(Color.WHITE);
         } catch (RuntimeException ex) {
             // 不影响地图
+        }
+    }
+
+    /** 省份补给说明（CampaignOps.supplyDetail）末尾：铁路经过情况。 */
+    static String provinceDetail(String base, int prov) {
+        try {
+            if (!hasRails() || prov < 0 || prov >= CFG.game.getProvincesSize()) return base;
+            Province p = CFG.game.getProvince(prov);
+            if (p == null || p.getSeaProvince()) return base;
+            int[] e = rails(p);
+            StringBuilder sb = new StringBuilder(base == null ? "" : base);
+            if (e == null) {
+                sb.append("\n铁路：没有经过本省");
+                return sb.toString();
+            }
+            int lv = 0;
+            StringBuilder to = new StringBuilder();
+            for (int k = 0; k + 1 < e.length; k += 2) {
+                lv = Math.max(lv, e[k + 1]);
+                if (to.length() > 0) to.append("、");
+                try {
+                    to.append(CFG.game.getProvince(e[k]).getName()).append("（").append(e[k + 1]).append(" 级）");
+                } catch (RuntimeException ex) {
+                    to.append("#").append(e[k]);
+                }
+            }
+            sb.append("\n铁路：经过本省 · 最高 ").append(lv).append(" 级");
+            int civ = p.getCivID();
+            if (civ > 0) {
+                float[] fl = flows(civ);
+                sb.append(fl[prov] > 0f ? " · 连通首都" : " · 与首都断开");
+            }
+            sb.append("\n通往：").append(to);
+            return sb.toString();
+        } catch (RuntimeException ex) {
+            return base;
         }
     }
 
