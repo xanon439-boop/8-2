@@ -47,3 +47,9 @@ for name in ['mobilized','total']:
 # 6 占领法线性过渡（v342c）
 t=rd('IndustryRules$Country.smali'); k=t.index('# instance fields\n')+len('# instance fields\n')
 t=t[:k]+'.field occLawPrev341:I\n\n.field occLawTurn341:I\n\n'+t[k:]; wr('IndustryRules$Country.smali',t); print('ok fields occ ramp')
+# 7 每回合入口（v342e）：LandMarch.advance 在整个游戏里没有调用者，World340.tick 从未执行。
+#   改挂在回合号 +1 之后的 ManpowerSupport.advanceAll() 后面（三种游戏模式各一处），tick 自带“每回合一次”保护。
+old='    invoke-static {}, %sManpowerSupport;->advanceAll()V\n'%P
+for f in ['Game_Action.smali','Game_Action_CR.smali','Game_Action_ProChina.smali']:
+    t=rd(f); n=t.count(old); assert n==1,(f,n)
+    t=t.replace(old, old+'    invoke-static {}, %sWorld340;->tick()V\n'%P); wr(f,t); print('ok tick hook',f)

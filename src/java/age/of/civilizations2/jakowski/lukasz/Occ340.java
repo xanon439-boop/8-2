@@ -43,12 +43,25 @@ final class Occ340 {
         }
     }
 
-    /** 战时占领（控制者 ≠ 法理拥有者）。 */
+    /** 控制者和法理拥有者是盟友或宗主/附庸：友军代管，不算占领。 */
+    static boolean friendly(int civ, int owner) {
+        try {
+            Game g = CFG.game;
+            if (g.isAlly(civ, owner)) return true;
+            Civilization o = g.getCiv(owner);
+            Civilization c = g.getCiv(civ);
+            return (o != null && o.getPuppetOfCivID() == civ) || (c != null && c.getPuppetOfCivID() == owner);
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
+    /** 战时占领（控制者 ≠ 法理拥有者，且不是友军代管）。 */
     static boolean warOccupied(Province p) {
         if (p == null || p.getSeaProvince()) return false;
         int civ = p.getCivID();
         int owner = p.getTrueOwnerOfProvince();
-        return civ > 0 && owner > 0 && civ != owner;
+        return civ > 0 && owner > 0 && civ != owner && !friendly(civ, owner);
     }
 
     /** 占领区：战时占领，或本国拥有但没有核心。 */
@@ -57,6 +70,7 @@ final class Occ340 {
         int civ = p.getCivID();
         if (civ <= 0) return false;
         if (warOccupied(p)) return true;
+        if (p.getTrueOwnerOfProvince() != civ) return false; // 友军代管
         try {
             if (p.getWasteland() >= 0) return false;
         } catch (RuntimeException ex) {
@@ -81,7 +95,7 @@ final class Occ340 {
         try {
             Province p = CFG.game.getProvince(site.province);
             if (p == null) return trade;
-            if (!occupied(p)) return (p.getTrueOwnerOfProvince() == civ || p.getCivID() == civ ? 1.0 : 0.4) * trade;
+            if (!occupied(p)) return (p.getTrueOwnerOfProvince() == civ ? 1.0 : 0.4) * trade; // 友军代管照原版 40%
             return factor(p, civ) * trade;
         } catch (RuntimeException ex) {
             return 0.4;
