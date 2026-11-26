@@ -153,6 +153,7 @@ final class Hub347 {
                 page.rebuild();
             }
         });
+        m.add("特殊音乐触发（某国占领目标省周边时播放）", new Runnable() { public void run() { Music358.editor(); } });
         m.add("剧本设置（名称、年份、全部原版步骤）", new Runnable() { public void run() { view(Menu.eCREATE_SCENARIO_SETTINGS); } });
 
         m.head("工具");
