@@ -35,7 +35,7 @@ for f,field,cls in [('FieldTouch.smali','units','Vol343$Units'),('FieldTouch.sma
     t=rd(f); i=t.index('.method static constructor <clinit>()V'); j=t.index('.end method',i); b=t[i:j]
     pat=re.compile(r'new-instance (v\d+), Ljava/util/LinkedHashSet;\n((?:\s*\n|\s*\.line \d+\n)*)(\s*)invoke-direct \{\1\}, Ljava/util/LinkedHashSet;-><init>\(\)V\n((?:\s*\n|\s*\.line \d+\n)*\s*)sput-object \1, %s%s;->%s:Ljava/util/Set;'%(re.escape(P),f[:-6],field))
     m=pat.search(b); assert m,(f,field)
-    rep=m.group(0).replace('Ljava/util/LinkedHashSet;','L%s%s;'%(P,cls))
+    rep=m.group(0).replace('Ljava/util/LinkedHashSet;','%s%s;'%(P,cls))
     b=b[:m.start()]+rep+b[m.end():]; t=t[:i]+b+t[j:]; wr(f,t); print('ok set',f,field)
 # 4 指挥模式下的点省菜单
 prologue('FieldTouch.smali','.method static command()V','''    invoke-static {}, %sVol343;->command()Z
