@@ -1,0 +1,589 @@
+package age.of.civilizations2.jakowski.lukasz;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.files.FileHandle;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * v368：钢铁雄心4（KR）式开局选国界面，盖在原版“新游戏”地图上。
+ *
+ *  第一步 开局卡片：剧本名、日期、背景介绍；“选择国家 ›”进入下一步，“更换剧本”打开原版选项。
+ *  第二步 选国家：
+ *    - 屏幕下方一排推荐大国（国旗 + 国名），点一下即选中并把地图移过去；
+ *    - 地图上点任何国家也能选；
+ *    - 右侧信息栏：国旗、领袖头像和名字、政体、首都、省份/人口、排名、难度标签、国家介绍；
+ *    - 右下“开始游戏”，旁边“游戏规则”（原版选项）和“经典界面”（切回原版选国）。
+ *  推荐名单、介绍、领袖等写在剧本文件夹的 <剧本>_BOOKMARK.json，可按国家标签或国名填写；
+ *  没写的推荐位按排名自动补满。
+ */
+@SuppressWarnings({"unchecked", "rawtypes"})
+final class Pick368 {
+    private Pick368() {}
+
+    static boolean classic;
+    private static boolean inside, bookmark, pressed;
+    private static int scenarioLoaded = -1;
+    private static JsonValue cfg;
+    private static final List<Integer> featured = new ArrayList<Integer>();
+    private static final List<int[]> hits = new ArrayList<int[]>(); // x,y,w,h,action,arg
+    private static final Map<Integer, Integer> tileCiv = new HashMap<Integer, Integer>();
+
+    static final Color DIM = new Color(0f, 0f, 0f, 0.55f);
+    static final Color BAR = new Color(0.07f, 0.07f, 0.06f, 0.88f);
+    static final Color CARD = new Color(0.12f, 0.12f, 0.10f, 0.93f);
+    static final Color EDGE = new Color(0.72f, 0.60f, 0.36f, 1f);
+    static final Color TEXT = new Color(0.92f, 0.90f, 0.84f, 1f);
+    static final Color SUB = new Color(0.70f, 0.68f, 0.62f, 1f);
+    static final Color GOLD = new Color(0.95f, 0.80f, 0.42f, 1f);
+    static final Color BTN = new Color(0.22f, 0.20f, 0.15f, 1f);
+    static final Color GO = new Color(0.36f, 0.30f, 0.14f, 1f);
+
+    private static final int A_CHOOSE = 1, A_SCENARIO = 2, A_PICK = 3, A_START = 4, A_RULES = 5, A_CLASSIC = 6,
+            A_MODERN = 7, A_BACK = 8, A_EAT = 9;
+
+    static boolean active() {
+        try {
+            return CFG.menuManager != null && CFG.menuManager.getInCreateNewGame() && CFG.game != null;
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
+    /** 原版新游戏底栏是否隐藏。 */
+    static boolean hideClassic() {
+        return active() && !classic;
+    }
+
+    // ------------------------------------------------------------------ 配置
+
+    private static void load() {
+        int sc = -1;
+        try {
+            sc = CFG.game.getScenarioID();
+        } catch (RuntimeException ex) {
+            sc = -1;
+        }
+        if (sc == scenarioLoaded && cfg != null) return;
+        scenarioLoaded = sc;
+        cfg = null;
+        featured.clear();
+        try {
+            String tag = CFG.game.getGameScenarios().getScenarioTag(sc);
+            String path = "map/" + CFG.map.getFile_ActiveMap_Path() + "scenarios/" + tag + "/" + tag + "_BOOKMARK.json";
+            FileHandle f = Gdx.files.internal(path);
+            if (!f.exists()) f = Gdx.files.local(path);
+            if (f.exists()) cfg = new JsonReader().parse(f.readString("UTF-8"));
+        } catch (RuntimeException ex) {
+            cfg = null;
+        }
+        Game g = CFG.game;
+        List<Integer> chosen = new ArrayList<Integer>();
+        if (cfg != null && cfg.get("featured") != null) {
+            for (JsonValue v = cfg.get("featured").child; v != null; v = v.next) {
+                int id = find(v.asString());
+                if (id > 0 && !chosen.contains(id)) chosen.add(id);
+            }
+        }
+        int want = cfg == null ? 8 : cfg.getInt("featuredCount", 8);
+        if (chosen.size() < want) {
+            List<Integer> all = new ArrayList<Integer>();
+            for (int i = 1; i < g.getCivsSize(); i++) {
+                try {
+                    if (g.getCiv(i).getNumOfProvinces() > 0 && !chosen.contains(i)) all.add(i);
+                } catch (RuntimeException ex) {
+                    // 跳过
+                }
+            }
+            final Game gg = g;
+            Collections.sort(all, new Comparator<Integer>() {
+                public int compare(Integer a, Integer b) {
+                    return gg.getCiv(b).getNumOfProvinces() - gg.getCiv(a).getNumOfProvinces();
+                }
+            });
+            for (int i = 0; i < all.size() && chosen.size() < want; i++) chosen.add(all.get(i));
+        }
+        featured.addAll(chosen);
+    }
+
+    /** 按标签（不分大小写）或国名找国家。 */
+    private static int find(String key) {
+        if (key == null) return -1;
+        Game g = CFG.game;
+        for (int i = 1; i < g.getCivsSize(); i++) {
+            try {
+                Civilization c = g.getCiv(i);
+                if (c.getNumOfProvinces() <= 0) continue;
+                if (key.equalsIgnoreCase(c.getCivTag()) || key.equals(c.getCivName())) return i;
+            } catch (RuntimeException ex) {
+                // 跳过
+            }
+        }
+        return -1;
+    }
+
+    private static JsonValue country(int civ) {
+        if (cfg == null || cfg.get("countries") == null) return null;
+        try {
+            Civilization c = CFG.game.getCiv(civ);
+            JsonValue cs = cfg.get("countries");
+            JsonValue v = cs.get(c.getCivTag());
+            if (v == null) v = cs.get(c.getCivTag().toLowerCase());
+            if (v == null) v = cs.get(c.getCivName());
+            return v;
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    private static String str(JsonValue v, String k, String d) {
+        try {
+            if (v != null && v.get(k) != null) return v.getString(k);
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        return d;
+    }
+
+    // ------------------------------------------------------------------ 绘制
+
+    static void draw(SpriteBatch b) {
+        boolean now = active();
+        if (!now) {
+            inside = false;
+            pressed = false;
+            return;
+        }
+        if (!inside) {
+            inside = true;
+            bookmark = true;
+            scenarioLoaded = -2;
+        }
+        try {
+            load();
+            hits.clear();
+            boolean options = false;
+            try {
+                options = CFG.menuManager.getVisible_CreateNewGame_Options();
+            } catch (RuntimeException ex) {
+                options = false;
+            }
+            if (options) {
+                // 打开原版选项（游戏规则 / 更换剧本）时让出屏幕
+            } else if (classic) {
+                drawModernTab(b);
+            } else {
+                hideCivInfo();
+                if (bookmark) drawBookmark(b);
+                else drawSelect(b);
+            }
+        } catch (RuntimeException ex) {
+            // 不影响原版界面
+        }
+        b.setColor(Color.WHITE);
+    }
+
+    private static void hideCivInfo() {
+        try {
+            SliderMenu m = CFG.menuManager.getCreate_NewGame_Civ_Info();
+            if (m != null && m.getVisible()) m.setVisible(false);
+            SliderMenu s = CFG.menuManager.getCreate_NewGame_Civ_Info_Stats();
+            if (s != null && s.getVisible()) s.setVisible(false);
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+    }
+
+    private static int pad() {
+        return Math.max(4, CFG.PADDING);
+    }
+
+    private static void rect(SpriteBatch b, int x, int y, int w, int h, Color c) {
+        IndustryUi$StockCard.rect(b, x, y, w, h, c);
+    }
+
+    private static void frame(SpriteBatch b, int x, int y, int w, int h, Color fill) {
+        rect(b, x, y, w, h, EDGE);
+        rect(b, x + 1, y + 1, w - 2, h - 2, fill);
+    }
+
+    private static void text(SpriteBatch b, String s, int x, int y, int w, int h, Color c, boolean center) {
+        UiLayout.text(b, s, x, y, w, h, c, center);
+    }
+
+    private static void button(SpriteBatch b, String s, int x, int y, int w, int h, Color fill, int action, int arg) {
+        frame(b, x, y, w, h, fill);
+        text(b, s, x + pad(), y + (h - CFG.TEXT_HEIGHT) / 2, w - pad() * 2, CFG.TEXT_HEIGHT, TEXT, true);
+        hits.add(new int[] {x, y, w, h, action, arg});
+    }
+
+    private static int lines(SpriteBatch b, String s, int x, int y, int w, int maxLines, Color c) {
+        int lh = CFG.TEXT_HEIGHT + pad() / 2, n = 0;
+        if (s == null) return y;
+        for (String para : s.split("\n")) {
+            List<String> ls;
+            try {
+                ls = OrderMenu.wrap(para, w);
+            } catch (RuntimeException ex) {
+                ls = Collections.singletonList(para);
+            }
+            for (String l : ls) {
+                if (n++ >= maxLines) return y;
+                text(b, l, x, y, w, CFG.TEXT_HEIGHT, c, false);
+                y += lh;
+            }
+        }
+        return y;
+    }
+
+    private static void drawBookmark(SpriteBatch b) {
+        int W = CFG.GAME_WIDTH, H = CFG.GAME_HEIGHT, p = pad();
+        rect(b, 0, 0, W, H, DIM);
+        hits.add(new int[] {0, 0, W, H, A_EAT, 0});
+        int left = Math.max(0, AoCGame.LEFT) + p * 6;
+        int w = Math.min(W * 45 / 100, CFG.BUTTON_HEIGHT * 10);
+        int y = H / 6;
+        int lh = CFG.TEXT_HEIGHT + p / 2;
+        String name = scenarioName();
+        String date = str(cfg, "date", "");
+        String desc = str(cfg, "desc", "选择一个国家，开始这场战争。");
+        List<String> body;
+        try {
+            body = OrderMenu.wrap(desc, w - p * 6);
+        } catch (RuntimeException ex) {
+            body = Collections.singletonList(desc);
+        }
+        int bodyLines = Math.min(10, body.size());
+        int h = p * 4 + CFG.TEXT_HEIGHT * 2 + lh + p * 2 + bodyLines * lh + p * 3 + CFG.BUTTON_HEIGHT + p * 3;
+        frame(b, left, y, w, h, CARD);
+        rect(b, left + 1, y + 1, p, h - 2, EDGE);
+        int x = left + p * 3, cy = y + p * 2;
+        text(b, str(cfg, "title", name), x, cy, w - p * 6, CFG.TEXT_HEIGHT * 2, GOLD, false);
+        cy += CFG.TEXT_HEIGHT * 2;
+        text(b, date.isEmpty() ? name : date + " · " + name, x, cy, w - p * 6, CFG.TEXT_HEIGHT, SUB, false);
+        cy += lh + p;
+        rect(b, x, cy, w - p * 6, 1, EDGE);
+        cy += p;
+        for (int i = 0; i < bodyLines; i++) {
+            text(b, body.get(i), x, cy, w - p * 6, CFG.TEXT_HEIGHT, TEXT, false);
+            cy += lh;
+        }
+        cy += p * 2;
+        int bw = (w - p * 8) / 2;
+        button(b, "选择国家 ›", x, cy, bw, CFG.BUTTON_HEIGHT, GO, A_CHOOSE, 0);
+        button(b, "更换剧本", x + bw + p * 2, cy, bw, CFG.BUTTON_HEIGHT, BTN, A_SCENARIO, 0);
+    }
+
+    private static String scenarioName() {
+        try {
+            String n = CFG.game.getGameScenarios().getScenarioName(CFG.game.getScenarioID());
+            String t = CFG.langManager.get(n);
+            return t == null || t.isEmpty() ? n : t;
+        } catch (RuntimeException ex) {
+            return "";
+        }
+    }
+
+    private static void drawSelect(SpriteBatch b) {
+        int W = CFG.GAME_WIDTH, H = CFG.GAME_HEIGHT, p = pad(), bh = CFG.BUTTON_HEIGHT;
+        int L = Math.max(0, AoCGame.LEFT), R = Math.max(0, AoCGame.RIGHT);
+        // 底部推荐大国
+        int barH = bh * 2 + p * 3;
+        int barY = H - barH;
+        rect(b, 0, barY, W, barH, BAR);
+        rect(b, 0, barY, W, 1, EDGE);
+        hits.add(new int[] {0, barY, W, barH, A_EAT, 0});
+        int n = featured.size();
+        int areaX = L + p * 2, areaW = W - L - R - p * 4;
+        int hintW = Math.min(areaW / 5, bh * 4);
+        text(b, "推荐国家", areaX, barY + p, hintW, CFG.TEXT_HEIGHT, GOLD, false);
+        text(b, "地图上点任意国家也能选", areaX, barY + p + CFG.TEXT_HEIGHT + p, hintW, CFG.TEXT_HEIGHT, SUB, false);
+        int tilesX = areaX + hintW + p * 2, tilesW = areaW - hintW - p * 2;
+        int tw = n == 0 ? 0 : Math.min(bh * 3, tilesW / n);
+        int sel = CFG.getActiveCivInfo();
+        int startX = tilesX + (tilesW - tw * n) / 2;
+        for (int i = 0; i < n; i++) {
+            int civ = featured.get(i);
+            int x = startX + i * tw, y = barY + p;
+            int w = tw - p, h = barH - p * 2;
+            boolean on = civ == sel;
+            frame(b, x, y, w, h, on ? GO : BTN);
+            int fh = h - CFG.TEXT_HEIGHT - p * 3, fw = Math.min(w - p * 2, fh * 3 / 2);
+            try {
+                Civilization c = CFG.game.getCiv(civ);
+                if (c.getFlag_IsNull()) c.loadFlag();
+                Image f = c.getFlag();
+                if (f != null) {
+                    b.setColor(Color.WHITE);
+                    f.draw(b, x + (w - fw) / 2, y + p, fw, fh);
+                }
+                text(b, c.getCivName(), x + p, y + p * 2 + fh, w - p * 2, CFG.TEXT_HEIGHT, on ? GOLD : TEXT, true);
+            } catch (RuntimeException ex) {
+                // 忽略
+            }
+            hits.add(new int[] {x, y, w, h, A_PICK, civ});
+        }
+        // 右侧信息栏
+        int pw = Math.min(W * 30 / 100, bh * 8);
+        int px = W - R - pw - p * 2, py = bh + p * 4, ph = barY - py - p * 2;
+        frame(b, px, py, pw, ph, CARD);
+        hits.add(new int[] {px, py, pw, ph, A_EAT, 0});
+        int x = px + p * 2, w = pw - p * 4, y = py + p * 2;
+        int btnY = py + ph - p * 2 - bh;
+        int smallY = btnY - p - bh;
+        if (sel <= 0) {
+            text(b, "选择一个国家", x, y, w, CFG.TEXT_HEIGHT * 3 / 2, GOLD, false);
+            y += CFG.TEXT_HEIGHT * 2;
+            lines(b, "点下方的推荐国家，或者在地图上点任意国家的领土。", x, y, w, 6, SUB);
+        } else {
+            drawInfo(b, sel, x, y, w, smallY - p - y);
+            button(b, "开始游戏", x, btnY, w, bh, GO, A_START, 0);
+        }
+        int sw = (w - p) / 3;
+        button(b, "游戏规则", x, smallY, sw, bh, BTN, A_RULES, 0);
+        button(b, "经典界面", x + sw + p / 2, smallY, sw, bh, BTN, A_CLASSIC, 0);
+        button(b, "‹ 开局", x + (sw + p / 2) * 2, smallY, w - (sw + p / 2) * 2, bh, BTN, A_BACK, 0);
+    }
+
+    private static void drawInfo(SpriteBatch b, int civ, int x, int y, int w, int h) {
+        Game g = CFG.game;
+        Civilization c = g.getCiv(civ);
+        JsonValue info = country(civ);
+        int p = pad(), lh = CFG.TEXT_HEIGHT + p / 2, bottom = y + h;
+        // 国旗 + 头像
+        int fh = CFG.BUTTON_HEIGHT * 3 / 2, fw = fh * 3 / 2;
+        try {
+            Image f = CFG.getActiveCivFlag();
+            if (f == null) {
+                if (c.getFlag_IsNull()) c.loadFlag();
+                f = c.getFlag();
+            }
+            if (f != null) {
+                b.setColor(Color.WHITE);
+                f.draw(b, x, y, fw, fh);
+            }
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        int portrait = 0;
+        try {
+            Image l = CFG.activeCivLeader;
+            if (l != null) {
+                int lhgt = fh + CFG.TEXT_HEIGHT * 2, lw = lhgt * 3 / 4;
+                b.setColor(Color.WHITE);
+                l.draw(b, x + w - lw, y, lw, lhgt);
+                portrait = lw + p;
+            }
+        } catch (RuntimeException ex) {
+            portrait = 0;
+        }
+        text(b, c.getCivName(), x + fw + p, y, w - fw - p - portrait, CFG.TEXT_HEIGHT * 3 / 2, GOLD, false);
+        String leader = str(info, "leader", leaderName(c));
+        if (leader != null && !leader.isEmpty())
+            text(b, leader, x + fw + p, y + CFG.TEXT_HEIGHT * 3 / 2 + p / 2, w - fw - p - portrait, CFG.TEXT_HEIGHT, SUB, false);
+        text(b, tier(c), x + fw + p, y + CFG.TEXT_HEIGHT * 5 / 2 + p, w - fw - p - portrait, CFG.TEXT_HEIGHT, EDGE, false);
+        y += Math.max(fh, CFG.TEXT_HEIGHT * 3) + p * 2;
+        if (portrait > 0) y = Math.max(y, y + CFG.TEXT_HEIGHT - p);
+        rect(b, x, y, w, 1, EDGE);
+        y += p;
+        String ideo = "";
+        try {
+            ideo = CFG.ideologiesManager.getIdeology(c.getIdeologyID()).getName();
+        } catch (RuntimeException ex) {
+            ideo = "";
+        }
+        String cap = "";
+        try {
+            cap = g.getProvince(c.getCapitalProvinceID()).getName();
+        } catch (RuntimeException ex) {
+            cap = "";
+        }
+        String[] rows = {
+            "政体：" + (ideo.isEmpty() ? "—" : ideo),
+            "首都：" + (cap.isEmpty() ? "—" : cap),
+            "领土：" + c.getNumOfProvinces() + " 省 · 人口 " + people(c),
+            "排名：第 " + Math.max(1, c.getRankPosition()) + " 位"
+        };
+        for (String r : rows) {
+            if (y + lh > bottom) return;
+            text(b, r, x, y, w, CFG.TEXT_HEIGHT, TEXT, false);
+            y += lh;
+        }
+        y += p;
+        if (y + lh > bottom) return;
+        rect(b, x, y, w, 1, EDGE);
+        y += p;
+        String desc = str(info, "desc", null);
+        if (desc == null) desc = "这个国家还没有介绍。可以在剧本文件夹的 BOOKMARK 文件里按国名填写。";
+        lines(b, desc, x, y, w, Math.max(0, (bottom - y) / lh), desc.startsWith("这个国家还没有") ? SUB : TEXT);
+    }
+
+    private static String leaderName(Civilization c) {
+        try {
+            if (c.civGameData != null && c.civGameData.leaderData != null) return c.civGameData.leaderData.getName();
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        return "";
+    }
+
+    private static String people(Civilization c) {
+        try {
+            long n = c.countPopulation();
+            if (n >= 1000000) return Math.round(n / 100000.0) / 10.0 + "M";
+            if (n >= 1000) return Math.round(n / 1000.0) + "K";
+            return String.valueOf(n);
+        } catch (RuntimeException ex) {
+            return "—";
+        }
+    }
+
+    private static String tier(Civilization c) {
+        int r = c.getRankPosition();
+        if (r > 0 && r <= 8) return "列强";
+        if (r > 0 && r <= 25) return "地区强国";
+        return "小国";
+    }
+
+    private static void drawModernTab(SpriteBatch b) {
+        int p = pad(), bh = CFG.BUTTON_HEIGHT;
+        int w = Math.max(CFG.frontTextWidth("钢铁雄心式选国") + p * 4, bh * 3);
+        int x = CFG.GAME_WIDTH - Math.max(0, AoCGame.RIGHT) - w - p * 2, y = bh + p * 4;
+        button(b, "钢铁雄心式选国", x, y, w, bh, GO, A_MODERN, 0);
+    }
+
+    // ------------------------------------------------------------------ 触摸
+
+    private static int[] at(int x, int y) {
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            int[] h = hits.get(i);
+            if (x >= h[0] && y >= h[1] && x < h[0] + h[2] && y < h[1] + h[3]) return h;
+        }
+        return null;
+    }
+
+    static boolean down(int x, int y, int pointer) {
+        if (!active() || pointer != 0) return false;
+        if (at(x, y) == null) return false;
+        pressed = true;
+        return true;
+    }
+
+    static boolean move() {
+        return pressed && active();
+    }
+
+    static boolean up(int x, int y, int pointer) {
+        if (!pressed) return false;
+        pressed = false;
+        if (!active()) return true;
+        int[] h = at(x, y);
+        if (h == null) return true;
+        try {
+            act(h[4], h[5]);
+        } catch (RuntimeException ex) {
+            FieldTouch.note("操作失败：" + ex.getClass().getSimpleName());
+        }
+        return true;
+    }
+
+    private static void act(int a, int arg) {
+        switch (a) {
+            case A_CHOOSE:
+                bookmark = false;
+                break;
+            case A_SCENARIO:
+                bookmark = false;
+                Menu_CreateNewGame.clickOptions();
+                break;
+            case A_RULES:
+                Menu_CreateNewGame.clickOptions();
+                break;
+            case A_PICK:
+                select(arg);
+                break;
+            case A_START:
+                start();
+                break;
+            case A_CLASSIC:
+                classic = true;
+                try {
+                    CFG.menuManager.setVisible_CreateNewGame_CivInfo(CFG.getActiveCivInfo() > 0);
+                } catch (RuntimeException ex) {
+                    // 忽略
+                }
+                break;
+            case A_MODERN:
+                classic = false;
+                break;
+            case A_BACK:
+                bookmark = true;
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** 选中一个国家：和原版“随机国家”按钮的流程一致。 */
+    static void select(int civ) {
+        Game g = CFG.game;
+        if (civ <= 0 || civ >= g.getCivsSize()) return;
+        Civilization c = g.getCiv(civ);
+        int prev = CFG.getActiveCivInfo();
+        try {
+            if (prev > 0 && prev != civ && !g.getCiv(prev).getControlledByPlayer()) g.disableDrawCivilizationRegions(prev);
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        int cap = c.getCapitalProvinceID();
+        if (cap < 0 && c.getNumOfProvinces() > 0) cap = c.getProvinceID(0);
+        if (cap >= 0) {
+            g.setActiveProvinceID(cap);
+            try {
+                CFG.map.getMapCoordinates().centerToProvinceID(cap);
+            } catch (RuntimeException ex) {
+                // 忽略
+            }
+        }
+        CFG.setActiveCivInfo(civ);
+        CFG.updateActiveCivInfo_CreateNewGame();
+        try {
+            g.enableDrawCivilizationRegions(civ, 1);
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        assign(civ);
+    }
+
+    private static void assign(int civ) {
+        Game g = CFG.game;
+        try {
+            if (g.getPlayersSize() == 1) {
+                g.getPlayer(0).setCivID(civ);
+                CFG.menuManager.rebuildCivilizations_Info_Players();
+            }
+            g.enableDrawCivlizationsRegions_Players();
+            g.enableDrawCivilizationRegions_ActiveProvince();
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+    }
+
+    private static void start() {
+        int civ = CFG.getActiveCivInfo();
+        if (civ <= 0) {
+            FieldTouch.note("先选择一个国家");
+            return;
+        }
+        assign(civ);
+        Menu_CreateNewGame.newGame();
+    }
+}
