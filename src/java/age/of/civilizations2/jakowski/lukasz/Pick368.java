@@ -23,8 +23,9 @@ import java.util.Map;
  *    - 右侧信息栏：国旗、领袖头像和名字、难度标签（按工厂数）、政体、首都、领土/人口/排名、
  *      工厂数、政党支持度饼图（执政党标出）、民族精神、开局国策、国家介绍（v368b）；
  *    - 右下“开始游戏”，旁边“游戏规则”（原版选项）和“经典界面”（切回原版选国）。
- *  推荐名单、介绍、领袖等写在剧本文件夹的 <剧本>_BOOKMARK.json，可按国家标签或国名填写；
- *  没写的推荐位按排名自动补满。
+ *  推荐名单、介绍、领袖等写在剧本文件夹的 <剧本>_BOOKMARK.json，可按国家标签或国名填写，
+ *  一项里可用“|”写多个别名（按顺序找第一个存在的）。推荐国家按 KR 的八大国，不自动补位
+ *  （"autofill": true 才按领土补满）。
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
 final class Pick368 {
@@ -94,8 +95,10 @@ final class Pick368 {
                 if (id > 0 && !chosen.contains(id)) chosen.add(id);
             }
         }
-        int want = cfg == null ? 8 : cfg.getInt("featuredCount", 8);
-        if (chosen.size() < want) {
+        // 推荐国家严格按 KR：只用配置里的名单；没有配置文件时才按领土补 8 个
+        boolean autofill = cfg == null || cfg.getBoolean("autofill", false);
+        int want = cfg == null ? 8 : cfg.getInt("featuredCount", chosen.size());
+        if (autofill && chosen.size() < want) {
             List<Integer> all = new ArrayList<Integer>();
             for (int i = 1; i < g.getCivsSize(); i++) {
                 try {
@@ -116,8 +119,17 @@ final class Pick368 {
     }
 
     /** 按标签（不分大小写）或国名找国家。 */
-    private static int find(String key) {
-        if (key == null) return -1;
+    private static int find(String keys) {
+        if (keys == null) return -1;
+        for (String k : keys.split("\\|")) {
+            int id = find1(k.trim());
+            if (id > 0) return id;
+        }
+        return -1;
+    }
+
+    private static int find1(String key) {
+        if (key == null || key.isEmpty()) return -1;
         Game g = CFG.game;
         for (int i = 1; i < g.getCivsSize(); i++) {
             try {
