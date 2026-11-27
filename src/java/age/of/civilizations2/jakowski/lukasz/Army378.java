@@ -2,17 +2,10 @@ package age.of.civilizations2.jakowski.lukasz;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import java.util.List;
 
-/**
- * v378：陆军操作界面照 HOI4 排布。
- *
- *  · 选中集团军后：原来铺满整行的大按钮（任命将领 / 画前线 / 解散集团军 / 返回地图）和“已选 N/N 师”长条去掉，
- *    改成选中卡片正上方的一排小按钮（HOI4 命令栏位置），按钮功能不变。
- *  · 框选师团后的选择栏（已选 N 师 · 名单 / 组建 / 分配师 / 调动 / 清除选择）从左上角移到底部正中，
- *    集团军栏上方，和 HOI4 选兵后在底部操作一致。
- *  · 画线时的操作条（保存 / 取消等）也改成同样的小按钮，提示缩成按钮上方一行。
- *  · 新增“详情”：左侧集团军面板（将领能力、特质、师列表），见 Army378Detail。
- */
+/** 地图底栏和打开的集团军操作台各自提供本帧实际使用的卡片坐标。 */
+@SuppressWarnings({"unchecked", "rawtypes"})
 final class Army378 {
     private Army378() {}
 
@@ -20,133 +13,196 @@ final class Army378 {
     static final Color BTN_ON = new Color(0.34f, 0.29f, 0.15f, 0.97f);
     static final Color EDGE = new Color(0.62f, 0.53f, 0.30f, 0.95f);
     static final Color TEXT = new Color(0.93f, 0.89f, 0.76f, 1f);
+    static final Color SHADE = new Color(0f, 0f, 0f, 0.66f);
 
-    // 本帧集团军栏画出的卡片
-    private static final int MAX = 64;
-    private static final long[] cs = new long[MAX];
-    private static final int[] cx = new int[MAX], cy = new int[MAX];
-    private static int n;
-    // 上一帧集团军栏的范围（给选择栏定位用）
-    static int dockLeft = -1, dockRight = -1, dockTop = -1;
+    static int dockLeft, dockRight, dockTop;
+    private static int selectedX, bn, bh, extra, detailBottom, tipX, tipY, tipW;
+    private static final int[] bx = new int[16], by = new int[16], bw = new int[16];
+    private static final String[] labels = new String[16], actions = new String[16];
+    private static String hint;
+    static int pressed = -1;
+    static long detail;
+    private static boolean selectionPainted, published;
+    private static DivisionUi$Panel owner;
+    private static DivisionModel$State state;
+    private static Object game;
+    private static long slot;
+    private static int turn, mode;
+    private static boolean idle, roster;
 
-    // 命令按钮
-    private static final int[] bx = new int[16], bw = new int[16];
-    private static int by, bh, bn;
-    private static int pressed = -1;
-    private static boolean pressDelegated;
+    private static int pad() { return Math.max(3, CFG.PADDING); }
+    static int rowH() { return Math.max(CFG.TEXT_HEIGHT + pad() * 2, CFG.BUTTON_HEIGHT * 3 / 5); }
 
-    private static int pad() {
-        return Math.max(3, CFG.PADDING);
-    }
-
-    static int rowH() {
-        int p = pad();
-        return Math.max(CFG.TEXT_HEIGHT + p * 2, CFG.BUTTON_HEIGHT * 3 / 5);
-    }
-
-    /** FormationDockUi.paint 每画一张集团军卡片调用一次。 */
-    static void card(SpriteBatch b, long slot, int x, int y, int h) {
-        if (n < MAX) {
-            cs[n] = slot;
-            cx[n] = x;
-            cy[n] = y;
-            n++;
+    static void beginFrame() {
+        if (owner != ArmyDesk.panel || state != ArmyDesk.s || game != CFG.game) {
+            owner = null;
+            state = null;
+            game = null;
+            detail = 0;
         }
+        Army378Detail.invalidateFrame();
+        selectedX = dockLeft = dockRight = dockTop = -1;
+        selectionPainted = published = false;
+        bn = 0;
+        hint = null;
     }
 
-    /** 集团军操作台打开时，它的整行工具条（选中集团军的命令、画线时的保存/取消）都改由卡片上方的小按钮承担。 */
+    static void mapBounds(FormationDockUi$Placement p) {
+        if (p == null) return;
+        dockLeft = p.x;
+        dockRight = p.x + p.width * p.count + p.addWidth;
+        dockTop = p.y;
+    }
+
+    // 原地图绘制挂钩。mapBounds 同时包含“新建”按钮和没有集团军的空栏。
+    static void card(SpriteBatch b, long id, int x, int y, int h) {
+        Army379.card(b, id, x, y, h);
+        if (id == ArmyDesk.slot) selectedX = x;
+    }
+
+    // 操作台自己的卡片。画线时原生会隐藏这些卡片，命令行使用操作台底边定位。
+    static void deskCard(SpriteBatch b, long id, int x, int y, int h) {
+        if (dockLeft < 0 || x < dockLeft) dockLeft = x;
+        dockRight = Math.max(dockRight, x + ArmyDesk.cardW());
+        if (dockTop < 0 || y < dockTop) dockTop = y;
+        if (id == ArmyDesk.slot) selectedX = x;
+    }
+
     static boolean owns() {
         try {
-            return ArmyDesk.panel != null && ArmyDesk.active() && ArmyDesk.split == null
-                    && !DivisionStackPopup.showing274();
-        } catch (RuntimeException ex) {
+            return ArmyDesk.panel != null && ArmyDesk.split == null && !DivisionStackPopup.showing274()
+                    && (OrderMenu.active == null || !OrderMenu.active.open) && ArmyDesk.active()
+                    && CFG.menuManager != null && !FormationDockUi.modalExcept378(CFG.menuManager, ArmyDesk.panel);
+        } catch (RuntimeException ignored) {
             return false;
         }
     }
 
-    /** 只在选中集团军、没在画线时才有“详情”按钮。 */
     static boolean commandView() {
-        return ArmyDesk.mode == 0 && !ArmyDesk.idle && ArmyDesk.slot != 0;
+        return ArmyDesk.mode == 0 && !ArmyDesk.idle && !ArmyDesk.roster && ArmyDesk.slot != 0;
     }
 
-    /** ArmyDesk.toolY 的出口：由 HOI4 命令栏接管时把原来的大按钮行移出屏幕（绘制和点击都用这个坐标）。 */
-    static int toolY(int y) {
-        return owns() && bn > 0 ? -100000 : y;
+    static boolean sameView() {
+        return owner != null && owner == ArmyDesk.panel && state == ArmyDesk.s && game == CFG.game
+                && slot == ArmyDesk.slot && turn == Game_Calendar.TURN_ID && mode == ArmyDesk.mode
+                && idle == ArmyDesk.idle && roster == ArmyDesk.roster;
     }
 
-    /** 每帧在集团军栏之后调用。 */
-    static void draw(SpriteBatch b) {
-        int count = n;
-        n = 0;
+    static boolean inputReady() { return published && bn > 0 && sameView() && owns(); }
+    static boolean detailVisible() { return detail != 0 && inputReady() && Army378Detail.visible(); }
+    static boolean detailTouchAt(int x, int y) {
+        return detailVisible() && pointAvailable(x, y);
+    }
+    static int toolY(int nativeY) { return bn > 0 && sameView() ? -100000 : nativeY; }
+
+    private static void block(List<FormationDockUi$Obstacle> list, int x, int y, int w, int h, int top, int bottom) {
+        if (w <= 0 || h <= 0 || y >= bottom || y + h <= top) return;
+        int i = 0;
+        while (i < list.size() && list.get(i).left <= x) i++;
+        list.add(i, new FormationDockUi$Obstacle(x, x+w, y, y+h));
+    }
+
+    private static long gap(int top, int bottom, boolean avoidSelection) {
+        int left = Math.max(0, AoCGame.LEFT) + pad(), right = CFG.GAME_WIDTH - Math.max(0, AoCGame.RIGHT) - pad();
+        if (top < CFG.BUTTON_HEIGHT || right <= left) return 0;
+        List<FormationDockUi$Obstacle> obstacles =
+                FormationDockUi.obstaclesExcept378(top, bottom, false, ArmyDesk.panel);
+        if (selectionPainted && avoidSelection)
+            block(obstacles, FieldTouch.barLeft, FieldTouch.barTop, FieldTouch.barWidth, FieldTouch.barHeight, top, bottom);
+        if (Outline340.shown) block(obstacles, Outline340.x, Outline340.y, Outline340.w, Outline340.h, top, bottom);
+        return Command376.gap(left, right, top, bottom, obstacles);
+    }
+
+    // 整行放不下时换到两行。两行也容不下就交还给原生工具栏。
+    private static boolean layout(int bottom, int total, int rows) {
+        int p = pad(), top = bottom - bh * rows - p * (rows-1);
+        long room = gap(top, bottom, true);
+        int left = (int)(room >> 32), width = (int)room;
+        if (width <= 0) return false;
+        int row = 0, start = 0, used = 0;
+        for (int i = 0; i <= total; i++) {
+            if (i < total && bw[i] > width) return false;
+            if (i == total || i > start && used + p + bw[i] > width) {
+                if (row >= rows) return false;
+                int anchor = selectedX >= 0 ? selectedX : left + (width - used) / 2;
+                int x = Math.max(left, Math.min(anchor, left + width - used));
+                for (int j = start; j < i; j++) {
+                    bx[j] = x; by[j] = top + row * (bh + p);
+                    x += bw[j] + p;
+                }
+                start = i; used = 0; row++;
+            }
+            if (i < total) used += (i > start ? p : 0) + bw[i];
+        }
+        detailBottom = top;
+        return true;
+    }
+
+    static void prepareDesk() {
         bn = 0;
-        if (count == 0) {
-            dockLeft = dockRight = dockTop = -1;
-            return;
-        }
-        int cw = Math.max(1, FormationDockUi.cardWidth());
-        int left = Integer.MAX_VALUE, right = Integer.MIN_VALUE, top = Integer.MAX_VALUE;
-        int sel = -1;
-        for (int i = 0; i < count; i++) {
-            left = Math.min(left, cx[i]);
-            right = Math.max(right, cx[i] + cw);
-            top = Math.min(top, cy[i]);
-            if (cs[i] == ArmyDesk.slot) sel = i;
-        }
-        dockLeft = left;
-        dockRight = right;
-        dockTop = top;
-        if (!owns()) {
-            detail = 0;
-            return;
-        }
-        if (detail != 0 && (detail != ArmyDesk.slot || !commandView())) detail = 0;
+        if (!owns()) { detail = 0; return; }
         try {
-            int p = pad();
+            if (owner != ArmyDesk.panel || state != ArmyDesk.s || game != CFG.game ||
+                    detail != ArmyDesk.slot || !commandView()) detail = 0;
+            owner = ArmyDesk.panel; state = ArmyDesk.s; game = CFG.game; slot = ArmyDesk.slot;
+            mode = ArmyDesk.mode; turn = Game_Calendar.TURN_ID; idle = ArmyDesk.idle; roster = ArmyDesk.roster;
             extra = commandView() ? 1 : 0;
-            int total = Math.min(bx.length, ArmyDesk.buttons() + extra);
-            if (total <= 0) return;
+            int total = ArmyDesk.buttons() + extra;
+            if (total < 1 || total > bx.length) return;
             bh = rowH();
-            // 卡片上方先是集团军群标签行，命令按钮在它上面
-            by = top - rowH() - p - bh - p;
-            int sum = 0;
             for (int i = 0; i < total; i++) {
-                bw[i] = Math.max(bh, CFG.frontTextWidth(label(i)) + p * 4);
-                sum += bw[i] + p;
+                String raw = i < extra ? "详情" : ArmyDesk.action(i - extra);
+                actions[i] = raw;
+                String s = raw == null ? "" : raw;
+                if (s.equals("返回地图")) s = "返回";
+                else if (s.equals("解散集团军")) s = "解散";
+                else if (s.startsWith("撤销 #")) s = "撤销";
+                labels[i] = s;
+                bw[i] = Math.max(bh, CFG.frontTextWidth(s) + pad()*4);
             }
-            sum -= p;
-            int lo = Math.max(0, AoCGame.LEFT) + p;
-            int hi = CFG.GAME_WIDTH - Math.max(0, AoCGame.RIGHT) - p;
-            int x = sel >= 0 ? cx[sel] : (left + right) / 2 - sum / 2;
-            if (x + sum > hi) x = hi - sum;
-            if (x < lo) x = lo;
-            for (int i = 0; i < total; i++) {
-                bx[i] = x;
-                x += bw[i] + p;
+            int bottom = (dockTop >= 0 ? dockTop : ArmyDesk.bottom()) - pad();
+            if (!layout(bottom, total, 1) && !layout(bottom, total, 2)) return;
+            hint = tip();
+            if (hint != null && !hint.isEmpty()) {
+                int y = detailBottom - bh - pad();
+                long span = gap(y, y + bh, true);
+                int x = (int)(span >> 32), width = (int)span;
+                if (width < CFG.frontTextWidth(hint) + 4*pad()) {
+                    if (ArmyDesk.drawing()) return;
+                    hint = null;
+                } else {
+                    tipW = CFG.frontTextWidth(hint) + 4*pad();
+                    tipX = Math.max(x, Math.min(bx[0], x + width - tipW));
+                    tipY = y;
+                    detailBottom = y;
+                }
             }
+            if (selectionPainted && FieldTouch.barTop >= CFG.BUTTON_HEIGHT)
+                detailBottom = Math.min(detailBottom, FieldTouch.barTop);
             bn = total;
-            for (int i = 0; i < bn; i++) {
-                IndustryUi$StockCard.rect(b, bx[i], by, bw[i], bh, EDGE);
-                IndustryUi$StockCard.rect(b, bx[i] + 1, by + 1, bw[i] - 2, bh - 2, i == pressed || lit(i) ? BTN_ON : BTN);
-                UiLayout.text(b, label(i), bx[i], by + (bh - CFG.TEXT_HEIGHT) / 2, bw[i], CFG.TEXT_HEIGHT, TEXT, true);
-            }
-            // 提示（原来工具条上方的长条）：缩成按钮上方一行小字
-            String tip = tip();
-            if (tip != null && !tip.isEmpty()) {
-                int tw = Math.min(hi - lo, CFG.frontTextWidth(tip) + p * 4);
-                int tx = Math.max(lo, Math.min(bx[0], hi - tw));
-                int ty = by - bh - p;
-                IndustryUi$StockCard.rect(b, tx, ty, tw, bh, SHADE);
-                UiLayout.text(b, tip, tx + p * 2, ty + (bh - CFG.TEXT_HEIGHT) / 2, tw - p * 4, CFG.TEXT_HEIGHT, TEXT, false);
-            }
-            if (detail != 0) Army378Detail.draw(b, detail, by);
-        } catch (RuntimeException ex) {
-            bn = 0;
-        }
+        } catch (RuntimeException ex) { bn = 0; }
     }
 
-    static final Color SHADE = new Color(0f, 0f, 0f, 0.66f);
-    private static int extra;
-    static long detail;
+    static void draw(SpriteBatch b) {
+        if (bn == 0 || !sameView() || !owns()) {
+            bn = 0; published = false; detail = 0;
+            return;
+        }
+        try {
+            for (int i=0; i < bn; i++) {
+                IndustryUi$StockCard.rect(b,bx[i],by[i],bw[i],bh,EDGE);
+                IndustryUi$StockCard.rect(b,bx[i]+1,by[i]+1,bw[i]-2,bh-2,i==pressed || lit(i) ? BTN_ON : BTN);
+                UiLayout.text(b,labels[i],bx[i],by[i]+(bh-CFG.TEXT_HEIGHT)/2,bw[i],CFG.TEXT_HEIGHT,TEXT,true);
+            }
+            if (hint != null && !hint.isEmpty()) {
+                IndustryUi$StockCard.rect(b,tipX,tipY,tipW,bh,SHADE);
+                UiLayout.text(b,hint,tipX+2*pad(),tipY+(bh-CFG.TEXT_HEIGHT)/2,tipW-4*pad(),CFG.TEXT_HEIGHT,TEXT,false);
+            }
+            if (detail != 0) Army378Detail.draw(b, detail, detailBottom);
+            published = true;
+        } catch (RuntimeException ex) { bn = 0; published = false; detail = 0; }
+        finally { b.setColor(Color.WHITE); }
+    }
 
     private static boolean lit(int i) {
         int k = i - extra;
@@ -155,105 +211,72 @@ final class Army378 {
     }
 
     private static String tip() {
-        try {
-            if (ArmyDesk.mode == 0 && ArmyDesk.roster) return null;
-            if (ArmyDesk.mode == 0) return TouchCommand.status();
-            return TouchCommand.hint(ArmyDesk.pan ? "拖动地图 · 点继续划线接着画" : ArmyDesk.instruction());
-        } catch (RuntimeException ex) {
-            return null;
-        }
+        if (ArmyDesk.mode == 0 && ArmyDesk.roster) return null;
+        if (ArmyDesk.mode == 0) return TouchCommand.status();
+        return TouchCommand.hint(ArmyDesk.pan ? "拖动地图 · 点继续划线接着画" : ArmyDesk.instruction());
     }
 
-    private static void tap(int i) {
-        if (i < extra) {
-            detail = detail != 0 ? 0 : ArmyDesk.slot;
-            return;
-        }
-        ArmyDesk.actionTap(i - extra);
-    }
-
-    private static String label(int i) {
-        if (i < extra) return "详情";
-        String s = ArmyDesk.action(i - extra);
-        if (s == null) return "";
-        if (s.equals("返回地图")) return "返回";
-        if (s.length() > 6) return s.substring(0, 6);
-        if (s.equals("解散集团军")) return "解散";
-        if (s.startsWith("撤销 #")) return "撤销";
-        return s;
-    }
-
-    private static int hit(int x, int y) {
-        if (bn <= 0 || !owns() || y < by || y >= by + bh) return -1;
-        for (int i = 0; i < bn; i++) if (x >= bx[i] && x < bx[i] + bw[i]) return i;
+    static int hit(int x, int y) {
+        if (!inputReady()) return -1;
+        for (int i=0; i<bn; i++)
+            if (inside(x,y,bx[i],by[i],bw[i],bh)) return pointAvailable(x,y) ? i : -1;
         return -1;
     }
 
-    static boolean down(int x, int y, int ptr) {
-        if (detail != 0 && ptr == 0 && Army378Detail.down(x, y)) {
-            pressed = -2;
-            pressDelegated = false;
-            return true;
-        }
-        pressed = ptr == 0 ? hit(x, y) : -1;
-        if (pressed >= 0) {
-            pressDelegated = false;
-            return true;
-        }
-        pressDelegated = true;
-        return Command376.down(x, y, ptr);
+    private static boolean pointAvailable(int x, int y) {
+        if (Outline340.shown && inside(x,y,Outline340.x,Outline340.y,Outline340.w,Outline340.h)) return false;
+        if (selectionPainted && inside(x,y,FieldTouch.barLeft,FieldTouch.barTop,FieldTouch.barWidth,FieldTouch.barHeight)) return false;
+        List<FormationDockUi$Obstacle> obstacles = FormationDockUi.obstaclesExcept378(y,y+1,false,ArmyDesk.panel);
+        for (FormationDockUi$Obstacle o : obstacles)
+            if (x >= o.left && x < o.right && y >= o.top && y < o.bottom) return false;
+        return true;
     }
 
-    static boolean move(int x, int y, int ptr) {
-        if (!pressDelegated && pressed == -2) {
-            Army378Detail.move(x, y);
-            return true;
-        }
-        if (!pressDelegated && pressed >= 0) return true;
-        return Command376.move(x, y, ptr);
+    private static boolean inside(int x,int y,int left,int top,int w,int h) {
+        return x>=left && x<left+w && y>=top && y<top+h;
     }
 
-    static boolean up(int x, int y, int ptr) {
-        if (!pressDelegated) {
-            int was = pressed;
-            pressed = -1;
-            pressDelegated = true;
-            if (was == -2) {
-                try {
-                    Army378Detail.up(x, y);
-                } catch (RuntimeException ignored) {}
-                return true;
+    static int actionKey(int i) { return i - extra; }
+    static String actionLabel(int i) {
+        if (i < 0 || i >= bn) return null;
+        if (i < extra) return commandView() ? "详情" : null;
+        return i-extra < ArmyDesk.buttons() ? ArmyDesk.action(i-extra) : null;
+    }
+    static String paintedLabel(int i) { return i >= 0 && i < bn ? actions[i] : null; }
+
+    static void tap(int i) {
+        if (i < extra) {
+            if (detail == 0 && !Army378Detail.fits(detailBottom)) {
+                FieldTouch.note("可用高度不足，无法展开集团军详情");
+                return;
             }
-            if (was >= 0) {
-                if (hit(x, y) == was) {
-                    try {
-                        tap(was);
-                    } catch (RuntimeException ignored) {}
-                }
-                return true;
-            }
-        }
-        pressed = -1;
-        return Command376.up(x, y, ptr);
+            detail = detail != 0 ? 0 : ArmyDesk.slot;
+        } else ArmyDesk.actionTap(i - extra);
     }
 
-    /** FieldTouch.selectionBar 算完位置后调用：把选择栏挪到底部正中、集团军栏上方。 */
+    static boolean down(int x, int y, int p) { return Army379.down(x,y,p) || Army378Input.down(x,y,p); }
+    static boolean move(int x, int y, int p) { return Army379.move(x,y,p) || Army378Input.move(x,y,p); }
+    static boolean up(int x, int y, int p) { return Army379.up(x,y,p) || Army378Input.up(x,y,p); }
+    static boolean pinch() { return Army378Input.pinch(); }
+
     static void placeBar() {
+        selectionPainted = FieldTouch.barWidth > 0 && FieldTouch.barHeight > 0;
+        if (selectionPainted) Army379.barSeen();
+        if (!selectionPainted) return;
         try {
-            if (dockTop < 0 || FieldTouch.barWidth <= 0) return;
-            int p = pad();
-            int w = FieldTouch.barWidth;
-            int lo = Math.max(0, AoCGame.LEFT) + p;
-            int hi = CFG.GAME_WIDTH - Math.max(0, AoCGame.RIGHT) - p;
-            int x = (dockLeft + dockRight) / 2 - w / 2;
-            if (dockRight - dockLeft < w) x = (lo + hi) / 2 - w / 2;
-            if (x + w > hi) x = hi - w;
-            if (x < lo) x = lo;
-            int y = dockTop - rowH() - p - FieldTouch.barHeight - p;
-            if (owns()) y -= rowH() + p;
-            if (y < CFG.BUTTON_HEIGHT) return;
-            FieldTouch.barLeft = x;
-            FieldTouch.barTop = y;
+            int p=pad(), w=FieldTouch.barWidth, h=FieldTouch.barHeight;
+            boolean desk = ArmyDesk.panel != null && owns();
+            int top = dockTop;
+            if (desk) top = ArmyDesk.bottom() - ArmyDesk.h();
+            if (top < 0) return;
+            int y = top - rowH() - p*2 - h;
+            if (desk) y -= 2*(rowH()+p);
+            long room = gap(y,y+h,false);
+            if ((int)room < w) return;
+            int left=(int)(room>>32), width=(int)room;
+            int preferred = !desk && dockRight-dockLeft >= w ? (dockLeft+dockRight-w)/2 : left+(width-w)/2;
+            FieldTouch.barLeft=Math.max(left,Math.min(preferred,left+width-w));
+            FieldTouch.barTop=y;
         } catch (RuntimeException ignored) {}
     }
 }

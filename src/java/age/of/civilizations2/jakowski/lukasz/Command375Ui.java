@@ -25,6 +25,11 @@ final class Command375Ui {
         }
     }
 
+    static Generals$General slotGeneral(long slot) {
+        Generals$General assigned = ArmyDesk.general(slot);
+        return assigned == null ? null : Gen378.general(ArmyDesk.c, assigned.id);
+    }
+
     private static void menu(final String title, final List<String> labels, final List<Runnable> acts, final Runnable back) {
         OrderMenu.show(title, labels, new OrderMenu$Pick() {
             public void choose(int i) {
@@ -75,9 +80,11 @@ final class Command375Ui {
         acts.add(new Runnable() {
             public void run() {
                 Command375.Group g = new Command375.Group();
-                g.id = s.next++;
-                g.name = "第 " + ordinal(s) + " 集团军群";
-                s.groups.add(g);
+                synchronized (s) {
+                    g.id = s.next++;
+                    g.name = "第 " + ordinal(s) + " 集团军群";
+                    s.groups.add(g);
+                }
                 group(g.id);
             }
         });
@@ -120,9 +127,11 @@ final class Command375Ui {
     static void removeArmy(DivisionModel$State st, long slot) {
         if (st == null || !(st.command375 instanceof Command375.State)) return;
         Command375.State s = (Command375.State) st.command375;
-        if (s.groups == null) return;
-        for (Command375.Group g : s.groups)
-            if (g != null && g.armies != null) g.armies.removeAll(Collections.singleton(slot));
+        synchronized (s) {
+            if (s.groups == null) return;
+            for (Command375.Group g : s.groups)
+                if (g != null && g.armies != null) g.armies.removeAll(Collections.singleton(slot));
+        }
     }
 
     static boolean actingMarshal(int civ, String id) {
@@ -145,7 +154,7 @@ final class Command375Ui {
         }
         List<String> labels = new ArrayList<String>();
         List<Runnable> acts = new ArrayList<Runnable>();
-        Command375.Cmd m = Command375.CMDS.get(g.marshal);
+        Command375.Cmd m = Gen378.command(civ, g.marshal);
         String mn = Command375.generalName(g.marshal);
         labels.add("任命元帅 ›\n" + (mn.isEmpty() ? "元帅空缺 · 群内各师没有元帅加成" : mn + (m == null ? "" : " · " + Command375.skills(m))));
         acts.add(new Runnable() {
@@ -160,7 +169,9 @@ final class Command375Ui {
             labels.add(Command375.armyName(st, a) + " · 移出 ›\n将领 " + (gen.isEmpty() ? "空缺" : gen) + " · " + n + "/" + Command375.ARMY_LIMIT + " 个师" + (n > Command375.ARMY_LIMIT ? " · 超编" : ""));
             acts.add(new Runnable() {
                 public void run() {
-                    g.armies.removeAll(Collections.singleton(a));
+                    synchronized (s) {
+                        g.armies.removeAll(Collections.singleton(a));
+                    }
                     FieldTouch.note("已移出 " + Command375.armyName(st, a));
                     group(id);
                 }
@@ -175,7 +186,9 @@ final class Command375Ui {
         labels.add("解散集团军群");
         acts.add(new Runnable() {
             public void run() {
-                s.groups.remove(g);
+                synchronized (s) {
+                    s.groups.remove(g);
+                }
                 FieldTouch.note("已解散 " + g.name + "，集团军保留");
                 groups();
             }
@@ -209,9 +222,11 @@ final class Command375Ui {
                         pickMarshal(id);
                         return;
                     }
-                    Command375.Group other = Command375.groupOfMarshal(s, m.id);
-                    if (other != null && other != g) other.marshal = null;
-                    g.marshal = m.id;
+                    synchronized (s) {
+                        Command375.Group other = Command375.groupOfMarshal(s, m.id);
+                        if (other != null && other != g) other.marshal = null;
+                        g.marshal = m.id;
+                    }
                     FieldTouch.note(m.name + " 出任 " + g.name + " 元帅");
                     group(id);
                 }
@@ -225,7 +240,9 @@ final class Command375Ui {
             labels.add("卸任元帅");
             acts.add(new Runnable() {
                 public void run() {
-                    g.marshal = null;
+                    synchronized (s) {
+                        g.marshal = null;
+                    }
                     group(id);
                 }
             });
@@ -266,13 +283,15 @@ final class Command375Ui {
             labels.add(Command375.armyName(st, a) + (other == null ? "" : " · 现属 " + other.name) + "\n将领 " + (gen.isEmpty() ? "空缺" : gen) + " · " + Command375.armyDivisions(st, a) + " 个师");
             acts.add(new Runnable() {
                 public void run() {
-                    Command375.Group other = Command375.groupOfArmy(s, a);
                     if (st.armySlots == null || !st.armySlots.containsKey(a) || g.armies.contains(a)) {
                         pickArmy(id);
                         return;
                     }
-                    if (other != null) other.armies.removeAll(Collections.singleton(a));
-                    g.armies.add(a);
+                    synchronized (s) {
+                        Command375.Group other = Command375.groupOfArmy(s, a);
+                        if (other != null) other.armies.removeAll(Collections.singleton(a));
+                        g.armies.add(a);
+                    }
                     if (CommandStrength376a.liveArmies(st, g) > Command375.groupLimit(g))
                         FieldTouch.note("超过 " + Command375.groupLimit(g) + " 个集团军，元帅加成会按比例下降");
                     pickArmy(id);
@@ -328,7 +347,7 @@ final class Command375Ui {
             labels.add(m.name + " · " + Command375.typeName(m) + " · " + post + "\n" + Command375.skills(m) + (m.traitText.isEmpty() ? "" : " · " + m.traitText));
             acts.add(new Runnable() {
                 public void run() {
-                    detail(m, filter);
+                    detail(m.id, filter);
                 }
             });
         }
@@ -339,10 +358,16 @@ final class Command375Ui {
         menu("将领名册 · " + all.size() + " 人", labels, acts, null);
     }
 
-    private static void detail(final Command375.Cmd m, final int filter) {
+    private static void detail(String id, final int filter) {
+        int civ = civ();
+        Command375.Cmd m = Gen378.command(civ, id);
+        if (m == null || !Command375.mine(m, civ)) {
+            roster(filter);
+            return;
+        }
         List<String> labels = new ArrayList<String>();
         List<Runnable> acts = new ArrayList<Runnable>();
-        Generals$General g = Generals.get(m.id);
+        Generals$General g = Gen378.general(civ, id);
         labels.add(Command375.typeName(m) + " · " + Command375.skills(m));
         acts.add(null);
         if (g != null) {

@@ -5,6 +5,8 @@ import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import java.io.Serializable;
+import java.io.IOException;
+import java.io.ObjectOutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -39,6 +41,14 @@ final class Command375 {
         long next = 1;
         /** v378：将领经验与升级。id → {经验, 技能+, 进攻+, 防御+, 计划+, 后勤+}；旧存档读出来是 null。 */
         HashMap<String, int[]> xp378;
+        HashMap<Integer, Gen378.Day> combat378a;
+        int latest378a;
+        int earliest378a;
+        transient HashMap<String, Gen378.View> views378a;
+
+        private synchronized void writeObject(ObjectOutputStream out) throws IOException {
+            out.defaultWriteObject();
+        }
     }
 
     static final class Group implements Serializable {
@@ -221,7 +231,8 @@ final class Command375 {
             local = c.byCountry.get(key);
         }
         if (local == null) return nativeList;
-        List result = new ArrayList(local);
+        List result = new ArrayList(local.size() + nativeList.size());
+        for (Generals$General g : local) result.add(Gen378.effective(civ, g));
         for (Object item : nativeList) {
             Generals$General g = (Generals$General) item;
             if ("any".equals(g.country)) result.add(g);
@@ -261,10 +272,12 @@ final class Command375 {
             if (!DivisionRuntime.active(civ)) return null;
             DivisionModel$State st = DivisionRuntime.state(civ);
             if (st == null) return null;
-            if (!(st.command375 instanceof State)) st.command375 = new State();
-            State s = (State) st.command375;
-            if (s.groups == null) s.groups = new ArrayList<Group>();
-            return s;
+            synchronized (st) {
+                if (!(st.command375 instanceof State)) st.command375 = new State();
+                State s = (State) st.command375;
+                if (s.groups == null) s.groups = new ArrayList<Group>();
+                return s;
+            }
         } catch (RuntimeException ex) {
             return null;
         }
@@ -288,20 +301,26 @@ final class Command375 {
     static List<Cmd> roster(int civ, char type) {
         inject();
         List<Cmd> out = new ArrayList<Cmd>();
-        for (Cmd m : CMDS.values()) if ((type == 0 || m.type == type) && mine(m, civ)) out.add(m);
+        for (Cmd m : CMDS.values()) if ((type == 0 || m.type == type) && mine(m, civ)) out.add(Gen378.effective(civ, m));
         return out;
     }
 
     static Group groupOfArmy(State s, long slot) {
         if (s == null) return null;
-        for (Group g : s.groups) if (g != null && g.armies != null && g.armies.contains(slot)) return g;
-        return null;
+        synchronized (s) {
+            if (s.groups != null) for (Group g : s.groups)
+                if (g != null && g.armies != null && g.armies.contains(slot)) return g;
+            return null;
+        }
     }
 
     static Group groupOfMarshal(State s, String id) {
         if (s == null || id == null) return null;
-        for (Group g : s.groups) if (g != null && id.equals(g.marshal)) return g;
-        return null;
+        synchronized (s) {
+            if (s.groups != null) for (Group g : s.groups)
+                if (g != null && id.equals(g.marshal)) return g;
+            return null;
+        }
     }
 
     static int groupLimit(Group g) {
@@ -331,7 +350,7 @@ final class Command375 {
                 slot = CommandStrength376a.slot(st, plan, d.id);
             }
             String id = CommandStrength376a.generalId(civ, st, slot, plan);
-            Generals$General g = id == null || id.isEmpty() ? null : Generals.get(id);
+            Generals$General g = id == null || id.isEmpty() ? null : Gen378.general(civ, id);
             if (g != null) f *= 1.0 + g.supplyUse;
             Generals$General m = marshalFor(civ, st, slot);
             if (m != null && !CommandStrength376a.sameGeneral(g, m))

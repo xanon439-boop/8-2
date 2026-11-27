@@ -1,158 +1,234 @@
 package age.of.civilizations2.jakowski.lukasz;
 
+import com.badlogic.gdx.Gdx;
+import java.io.Serializable;
 import java.util.HashMap;
-import java.util.Map;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Random;
-import java.util.WeakHashMap;
 
-/**
- * v378：将领经验与升级（照 HOI4）。
- *
- *  · 每回合结算：集团军里本回合参战（lastCombat）的师，每个给本军将领 2 点经验（每回合最多 30）；
- *    集团军群元帅按群内参战师数的一半拿经验（每回合最多 20）。
- *  · 经验满 50 + 50×技能等级 升一级（技能最高 9），同时四项能力随机一项 +1：进攻、防御各 30%，计划、后勤各 20%。
- *    能力加成按 v375 的换算立即生效（进攻/防御每级 +5%，计划每级 +7.5% 登陆准备速度，后勤每级 −5% 行军军需）。
- *  · 存在 Command375.State.xp378，随存档保存；只结算玩家国家。
- */
-@SuppressWarnings({"unchecked", "rawtypes"})
+/** 玩家陆军指挥官的经验在参战时入账。剧本名册只提供基准，成长属于国家存档。 */
 final class Gen378 {
     private Gen378() {}
 
     static final int MAX_SKILL = 9;
     private static final Random RNG = new Random();
-    /** 每个 KR 指挥官对象已经加上的增量（名单重读后对象换新，会重新加一遍）。 */
-    private static final WeakHashMap<Command375.Cmd, int[]> APPLIED = new WeakHashMap<Command375.Cmd, int[]>();
-    private static final WeakHashMap<DivisionModel$State, Integer> SEEN = new WeakHashMap<DivisionModel$State, Integer>();
 
-    static int need(int skill) {
-        return 50 + 50 * Math.max(0, skill);
+    static final class Day implements Serializable {
+        private static final long serialVersionUID = 1L;
+        final HashSet<Long> seen = new HashSet<Long>();
+        final HashMap<String, int[]> totals = new HashMap<String, int[]>();
     }
 
-    static int[] rec(Command375.State cs, String id, boolean create) {
-        if (cs == null || id == null) return null;
-        if (cs.xp378 == null) {
-            if (!create) return null;
-            cs.xp378 = new HashMap<String, int[]>();
+    /** 只有升过级才建缓存，随国家状态销毁，不进入存档。 */
+    static final class View {
+        final Command375.Cmd base, cmd;
+        final Generals$General baseGeneral, general;
+        final int levels;
+
+        View(Command375.Cmd b, Generals$General g, int[] r) {
+            base = b;
+            baseGeneral = g;
+            levels = r[1];
+            cmd = new Command375.Cmd();
+            cmd.id = b.id; cmd.name = b.name; cmd.country = b.country; cmd.type = b.type;
+            cmd.traitText = b.traitText; cmd.traits = b.traits; cmd.delegator = b.delegator;
+            cmd.skill = Math.min(MAX_SKILL, b.skill + levels);
+            cmd.atk = b.atk + r[2]; cmd.dfn = b.dfn + r[3]; cmd.plan = b.plan + r[4]; cmd.log = b.log + r[5];
+            general = new Generals$General();
+            general.id = g.id; general.name = g.name; general.country = g.country;
+            general.costPP = g.costPP; general.portrait = g.portrait;
+            general.attack = clamp(g.attack + .05 * r[2], -.2, .6);
+            general.defense = clamp(g.defense + .05 * r[3], -.2, .6);
+            general.planningSpeed = clamp(g.planningSpeed + .075 * r[4], -.3, .8);
+            general.supplyUse = clamp(g.supplyUse - .05 * r[5], -.5, .2);
+            general.trait = (b.type == 'F' ? "元帅" : "将领") + " · 技能 " + cmd.skill
+                    + (b.traitText == null || b.traitText.isEmpty() ? "" : " · " + b.traitText);
         }
-        int[] r = cs.xp378.get(id);
-        if (r == null && create) {
-            r = new int[6];
-            cs.xp378.put(id, r);
+    }
+
+    static int need(int skill) { return 50 + 50 * Math.max(0, skill); }
+
+    private static double clamp(double v, double lo, double hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+
+    private static Command375.State peek(int civ) {
+        Game game = CFG.game;
+        if (civ <= 0 || game == null || civ >= game.getCivsSize()) return null;
+        Civilization c = game.getCiv(civ);
+        Save_Civ_GameData data = c == null ? null : c.civGameData;
+        DivisionModel$State st = data == null ? null : data.divisionState;
+        if (st == null) return null;
+        synchronized (st) {
+            return st.command375 instanceof Command375.State ? (Command375.State) st.command375 : null;
         }
-        return r;
     }
 
-    /** 每帧调用（玩家国家）：先把存档里的升级补到名单上，换回合时结算经验。 */
-    static void tick(int civ, DivisionModel$State st) {
-        Command375.State cs = Command375.state(civ);
-        if (cs == null) return;
-        apply(cs);
-        int turn = Game_Calendar.TURN_ID;
-        Integer prev = SEEN.get(st);
-        SEEN.put(st, turn);
-        if (prev == null || turn <= prev) return;
-        award(civ, st, cs, prev);
+    private static boolean land(Command375.Cmd m) { return m != null && (m.type == 'G' || m.type == 'F'); }
+
+    static boolean managed(int civ, String id) {
+        if (civ <= 0 || id == null || CFG.SPECTATOR_MODE || CountryControl.player(civ) < 0) return false;
+        Command375.inject();
+        return land(Command375.CMDS.get(id));
     }
 
-    static void apply(Command375.State cs) {
-        if (cs.xp378 == null || cs.xp378.isEmpty()) return;
-        for (Map.Entry<String, int[]> e : cs.xp378.entrySet()) {
-            Object o = Command375.CMDS.get(e.getKey());
-            if (!(o instanceof Command375.Cmd)) continue;
-            Command375.Cmd m = (Command375.Cmd) o;
-            int[] want = e.getValue();
-            int[] had = APPLIED.get(m);
-            if (had == null) {
-                had = new int[6];
-                APPLIED.put(m, had);
+    private static View view(int civ, Command375.Cmd base, Generals$General g) {
+        if (!land(base) || g == null || CFG.SPECTATOR_MODE || CountryControl.player(civ) < 0) return null;
+        Command375.State cs = peek(civ);
+        if (cs == null) return null;
+        synchronized (cs) {
+            int[] r = cs.xp378 == null ? null : cs.xp378.get(base.id);
+            if (r == null || r.length < 6 || r[1] <= 0) return null;
+            if (cs.views378a == null) cs.views378a = new HashMap<String, View>();
+            View v = cs.views378a.get(base.id);
+            if (v == null || v.base != base || v.baseGeneral != g || v.levels != r[1]) {
+                v = new View(base, g, r);
+                cs.views378a.put(base.id, v);
             }
-            if (want[1] == had[1] && want[2] == had[2] && want[3] == had[3] && want[4] == had[4] && want[5] == had[5]) continue;
-            m.skill += want[1] - had[1];
-            m.atk += want[2] - had[2];
-            m.dfn += want[3] - had[3];
-            m.plan += want[4] - had[4];
-            m.log += want[5] - had[5];
-            Generals$General g = Command375.catalogEntry(m.id);
-            if (g != null) {
-                g.attack = clamp(g.attack + 0.05 * (want[2] - had[2]), -0.2, 0.6);
-                g.defense = clamp(g.defense + 0.05 * (want[3] - had[3]), -0.2, 0.6);
-                g.planningSpeed = clamp(g.planningSpeed + 0.075 * (want[4] - had[4]), -0.3, 0.8);
-                g.supplyUse = clamp(g.supplyUse - 0.05 * (want[5] - had[5]), -0.5, 0.2);
-                g.trait = (m.type == 'F' ? "元帅" : "将领") + " · 技能 " + m.skill
-                        + (m.traitText == null || m.traitText.isEmpty() ? "" : " · " + m.traitText);
-            }
-            System.arraycopy(want, 1, had, 1, 5);
+            return v;
         }
     }
 
-    private static void award(int civ, DivisionModel$State st, Command375.State cs, int prev) {
-        if (st.armySlots == null || st.armyMembers == null || st.divisions == null) return;
-        Map<Long, Integer> fought = new HashMap<Long, Integer>();
-        for (Object o : st.divisions) {
-            if (!(o instanceof DivisionModel$Division)) continue;
-            DivisionModel$Division d = (DivisionModel$Division) o;
-            if (d.lastCombat <= 0 || d.lastCombat < prev) continue;
-            Object a = st.armyMembers.get(d.id);
-            if (!(a instanceof Long)) continue;
-            Integer n = fought.get(a);
-            fought.put((Long) a, n == null ? 1 : n + 1);
-        }
-        if (fought.isEmpty()) return;
-        for (Map.Entry<Long, Integer> e : fought.entrySet()) {
-            Object gid = st.armySlots.get(e.getKey());
-            if (gid instanceof String && !((String) gid).isEmpty()) gain(cs, (String) gid, Math.min(30, e.getValue() * 2));
-        }
-        if (cs.groups != null) for (Command375.Group g : cs.groups) {
-            if (g == null || g.marshal == null || g.armies == null) continue;
-            int n = 0;
-            for (Long a : g.armies) {
-                Integer k = fought.get(a);
-                if (k != null) n += k;
-            }
-            if (n > 0) gain(cs, g.marshal, Math.min(20, Math.max(1, n / 2)));
-        }
-        apply(cs);
+    static Command375.Cmd command(int civ, String id) {
+        Command375.inject();
+        return effective(civ, Command375.CMDS.get(id));
     }
 
-    private static void gain(Command375.State cs, String id, int xp) {
-        Object o = Command375.CMDS.get(id);
-        if (!(o instanceof Command375.Cmd)) return;
-        Command375.Cmd m = (Command375.Cmd) o;
-        if (m.skill >= MAX_SKILL) return;
-        int[] r = rec(cs, id, true);
-        r[0] += xp;
-        int skill = m.skill + (r[1] - appliedSkill(m));
+    static Command375.Cmd effective(int civ, Command375.Cmd base) {
+        if (base == null) return null;
+        View v = view(civ, base, Command375.catalogEntry(base.id));
+        return v == null ? base : v.cmd;
+    }
+
+    static Generals$General general(int civ, String id) {
+        return id == null || id.isEmpty() ? null : effective(civ, Generals.get(id));
+    }
+
+    static Generals$General effective(int civ, Generals$General base) {
+        if (base == null) return null;
+        View v = view(civ, Command375.CMDS.get(base.id), base);
+        return v == null ? base : v.general;
+    }
+
+    static int effectiveSkill(int civ, String id) {
+        Command375.Cmd m = command(civ, id);
+        return m == null ? 0 : m.skill;
+    }
+
+    static String progress(int civ, String id) {
+        Command375.inject();
+        Command375.Cmd base = Command375.CMDS.get(id);
+        if (!land(base) || CFG.SPECTATOR_MODE || CountryControl.player(civ) < 0) return "";
+        Command375.State cs = peek(civ);
+        int skill = base.skill, xp = 0;
+        if (cs != null) synchronized (cs) {
+            int[] r = cs.xp378 == null ? null : cs.xp378.get(id);
+            if (r != null && r.length >= 6) {
+                skill += r[1];
+                xp = r[0];
+            }
+        }
+        return skill >= MAX_SKILL ? "经验 已满级" : "经验 " + xp + "/" + need(skill);
+    }
+
+    /** 不依赖画面刷新；同师同国家同回合只认首次参战时的任命。 */
+    static void landCombat(DivisionCombat$Force force, int turn) {
+        if (force != null && force.initial > 0) combat(force.c, force.d, turn);
+    }
+
+    static void combat(int civ, DivisionModel$Division d, int turn) {
+        try {
+            if (d == null || turn <= 0 || civ <= 0 || CFG.SPECTATOR_MODE || CountryControl.player(civ) < 0) return;
+            Command375.inject();
+            if (Command375.CMDS.isEmpty()) return;
+            DivisionModel$State st = DivisionRuntime.state(civ);
+            Command375.State cs = Command375.state(civ);
+            if (st == null || cs == null) return;
+            String noteG = null, noteF = null;
+            synchronized (st) {
+                if (st.command375 != cs || DivisionModel.find(st, d.id) != d) return;
+                Long slot = CommandStrength376a.slot(st, null, d.id);
+                BattlePlans$Plan plan = slot == null ? Generals.planFor(civ, d.id) : null;
+                if (slot == null) slot = CommandStrength376a.slot(st, plan, d.id);
+                String id = CommandStrength376a.generalId(civ, st, slot, plan);
+                Command375.Cmd g = id == null ? null : Command375.CMDS.get(id);
+                synchronized (cs) {
+                    Command375.Group group = slot == null ? null : Command375.groupOfArmy(cs, slot);
+                    Command375.Cmd m = group == null || group.marshal == null ? null : Command375.CMDS.get(group.marshal);
+                    Day day = day(cs, turn);
+                    if (day == null || !day.seen.add(d.id)) return;
+                    if (land(g)) noteG = gain(cs, day, g, false);
+                    if (m != null && m.type == 'F' && m != g) noteF = gain(cs, day, m, true);
+                }
+            }
+            notify(civ, cs, noteG);
+            notify(civ, cs, noteF);
+        } catch (RuntimeException ignored) {
+            // 经验无法记入时仍让原有战斗继续结算。
+        }
+    }
+
+    /** 保留当前、上一回合及引擎尚未补结的回合，既可重试又不积累全局战史。 */
+    private static Day day(Command375.State cs, int turn) {
+        if (cs.combat378a == null) cs.combat378a = new HashMap<Integer, Day>();
+        if (turn > cs.latest378a) {
+            int earliest = turn - 1;
+            ReleaseState release = ReleaseState.read(CFG.game);
+            if (release != null && release.pending != null) {
+                for (Object o : release.pending.toArray())
+                    if (o instanceof ReleaseState$Work) earliest = Math.min(earliest, ((ReleaseState$Work) o).turn);
+            }
+            cs.earliest378a = Math.max(cs.earliest378a, earliest);
+            cs.latest378a = turn;
+            Iterator<Integer> i = cs.combat378a.keySet().iterator();
+            while (i.hasNext()) if (i.next() < cs.earliest378a) i.remove();
+        }
+        if (turn < cs.earliest378a) return null;
+        Day day = cs.combat378a.get(turn);
+        if (day == null) { day = new Day(); cs.combat378a.put(turn, day); }
+        return day;
+    }
+
+    /** 每将领最多 30，每元帅最多 20，换职也不能把两个上限相加。 */
+    private static String gain(Command375.State cs, Day day, Command375.Cmd m, boolean marshal) {
+        int[] n = day.totals.get(m.id);
+        if (n == null) { n = new int[3]; day.totals.put(m.id, n); }
+        if (marshal) n[1] = Math.min(40, n[1] + 1);
+        else n[0] = Math.min(15, n[0] + 1);
+        int total = Math.min(n[0] == 0 ? 20 : 30, 2 * n[0] + (n[1] == 0 ? 0 : Math.max(1, n[1] / 2)));
+        int add = total - n[2];
+        n[2] = total;
+        if (add <= 0 || m.skill >= MAX_SKILL) return null;
+        if (cs.xp378 == null) cs.xp378 = new HashMap<String, int[]>();
+        int[] r = cs.xp378.get(m.id);
+        if (r == null || r.length < 6) { r = new int[6]; cs.xp378.put(m.id, r); }
+        int skill = m.skill + r[1];
+        if (skill >= MAX_SKILL) return null;
+        r[0] += add;
+        String note = null;
         while (skill < MAX_SKILL && r[0] >= need(skill)) {
-            r[0] -= need(skill);
+            r[0] -= need(skill++);
             r[1]++;
-            skill++;
             int roll = RNG.nextInt(10);
             int k = roll < 3 ? 2 : roll < 6 ? 3 : roll < 8 ? 4 : 5;
             r[k]++;
             String what = k == 2 ? "进攻" : k == 3 ? "防御" : k == 4 ? "计划" : "后勤";
-            try {
-                FieldTouch.note(m.name + " 升至技能 " + skill + " 级 · " + what + " +1");
-            } catch (RuntimeException ignored) {}
+            note = m.name + " 升至技能 " + skill + " 级 · " + what + " +1";
         }
         if (skill >= MAX_SKILL) r[0] = 0;
+        return note;
     }
 
-    private static int appliedSkill(Command375.Cmd m) {
-        int[] had = APPLIED.get(m);
-        return had == null ? 0 : had[1];
-    }
-
-    /** 详情面板用：当前经验 / 升级所需。 */
-    static String progress(int civ, String id) {
-        Object o = Command375.CMDS.get(id);
-        if (!(o instanceof Command375.Cmd)) return "";
-        Command375.Cmd m = (Command375.Cmd) o;
-        if (m.skill >= MAX_SKILL) return "经验 已满级";
-        int[] r = rec(Command375.state(civ), id, false);
-        return "经验 " + (r == null ? 0 : r[0]) + "/" + need(m.skill);
-    }
-
-    private static double clamp(double v, double lo, double hi) {
-        return Math.max(lo, Math.min(hi, v));
+    private static void notify(final int civ, final Command375.State cs, final String text) {
+        if (text == null || Gdx.app == null) return;
+        Gdx.app.postRunnable(new Runnable() {
+            public void run() {
+                try {
+                    if (peek(civ) == cs && !CFG.SPECTATOR_MODE && CFG.game.getCurrentCiv().getCivID() == civ)
+                        FieldTouch.note(text);
+                } catch (RuntimeException ignored) {}
+            }
+        });
     }
 }

@@ -18,9 +18,9 @@ final class Planning376a {
                     id = assigned instanceof String ? (String) assigned : null;
                 }
             }
-            Generals$General g = id == null || id.isEmpty() ? null : Generals.get(id);
+            Generals$General g = id == null || id.isEmpty() ? null : Gen378.general(civ, id);
             if (g != null && !Double.isNaN(g.planningSpeed) && !Double.isInfinite(g.planningSpeed))
-                speed = Math.max(-0.3, Math.min(0.6, g.planningSpeed));
+                speed = Math.max(-0.3, Math.min(Gen378.managed(civ, id) ? 0.8 : 0.6, g.planningSpeed));
         } catch (RuntimeException ignored) {
             // 无法读取旧档的指挥官时仍按原速准备。
         }

@@ -23,9 +23,6 @@ final class Command377 {
             if (civ <= 0 || !DivisionRuntime.active(civ)) return;
             DivisionModel$State st = DivisionRuntime.state(civ);
             if (st == null) return;
-            try {
-                Gen378.tick(civ, st);
-            } catch (RuntimeException ignored) {}
             if (DONE.containsKey(st)) return;
             DONE.put(st, Boolean.TRUE);
             if (st.armySlots == null) ArmySlots.sync(st);
