@@ -49,6 +49,7 @@ final class Deploy365 {
 
             DivisionModel$State st = DivisionRuntime.state(civ);
             Set<Long> busy = new HashSet<Long>();
+            int[] stationed = new int[n];
             int[] count = new int[n];
             if (st != null && st.orders != null) {
                 for (Object oo : st.orders) {
@@ -69,7 +70,10 @@ final class Deploy365 {
                 for (Object dd : st.divisions) {
                     DivisionModel$Division d = (DivisionModel$Division) dd;
                     if (d == null || d.province < 0 || d.province >= n) continue;
-                    if (!busy.contains(d.id)) count[d.province]++;
+                    if (!busy.contains(d.id) && d.men > 0) {
+                        count[d.province]++;
+                        stationed[d.province]++;
+                    }
                 }
             }
             for (Object uo : units) {
@@ -102,38 +106,49 @@ final class Deploy365 {
                 }
             }
 
+            int[] reserved = new int[n];
             int moves = 0;
+            int attempts = 0;
             for (Map.Entry<Integer, List<DivisionModel$Division>> e : idle.entrySet()) {
-                if (moves >= MAX_MOVES) break;
                 int src = e.getKey();
                 List<DivisionModel$Division> ds = e.getValue();
-                int surplus = Math.min(ds.size(), count[src] - want[src]);
+                int surplus = Math.min(ds.size(), stationed[src] - want[src]);
                 if (surplus <= 0) {
                     if (!war) for (DivisionModel$Division d : ds) out.add(d.id);
                     continue;
                 }
-                int k = 0;
-                List<Integer> targets = nearest(g, civ, src, want, count, surplus);
-                for (int to : targets) {
-                    if (moves >= MAX_MOVES || k >= ds.size()) break;
-                    while (k < ds.size() && count[to] < want[to] && moves < MAX_MOVES) {
-                        DivisionModel$Division d = ds.get(k++);
-                        boolean ok;
-                        try {
-                            ok = BattlePlans.ready(civ, d, false);
-                            if (ok) {
-                                List<Long> one = new ArrayList<Long>(1);
-                                one.add(d.id);
-                                ok = BattlePlans.issue(civ, src, to, one);
+                if (moves < MAX_MOVES && attempts < MAX_MOVES) {
+                    List<Long> ready = new ArrayList<Long>();
+                    for (DivisionModel$Division d : ds) {
+                        if (BattlePlans.ready(civ, d, false)) ready.add(d.id);
+                        if (ready.size() >= Math.min(surplus, MAX_MOVES - moves)) break;
+                    }
+                    if (!ready.isEmpty()) {
+                        int sent = 0;
+                        for (int[] route : nearest(g, civ, src, want, count, reserved)) {
+                            int target = route[0], step = route[1];
+                            int room = want[target] - count[target] - reserved[target];
+                            int size = Math.min(room, ready.size() - sent);
+                            if (size <= 0) continue;
+                            List<Long> group = new ArrayList<Long>(ready.subList(sent, sent + size));
+                            attempts++;
+                            boolean accepted;
+                            try {
+                                accepted = BattlePlans.issue(civ, src, step, group);
+                            } catch (RuntimeException ex) {
+                                accepted = false;
                             }
-                        } catch (RuntimeException ex) {
-                            ok = false;
+                            if (accepted) {
+                                out.addAll(group);
+                                sent += size;
+                                moves += size;
+                                stationed[src] -= size;
+                                count[src] -= size;
+                                count[step] += size;
+                                if (step != target) reserved[target] += size;
+                            }
+                            if (sent == ready.size() || attempts >= MAX_MOVES) break;
                         }
-                        if (!ok) continue;
-                        out.add(d.id);
-                        count[src]--;
-                        count[to]++;
-                        moves++;
                     }
                 }
                 // 留在原地守的也算有任务，避免后续逻辑再把它们拉走
@@ -195,29 +210,31 @@ final class Deploy365 {
         return false;
     }
 
-    /** 从 src 出发按距离找还缺兵的本国省，凑够 need 个空位为止。 */
-    private static List<Integer> nearest(Game g, int civ, int src, int[] want, int[] count, int need) {
+    /** 按距离查找缺兵省份，记录可直接下令的第一步。 */
+    private static List<int[]> nearest(Game g, int civ, int src, int[] want, int[] count, int[] reserved) {
         int n = g.getProvincesSize();
-        List<Integer> res = new ArrayList<Integer>();
+        List<int[]> res = new ArrayList<int[]>();
+        Set<Integer> found = new HashSet<Integer>();
+        int[] first = new int[n];
         int[] dist = new int[n];
         Arrays.fill(dist, -1);
         ArrayDeque<Integer> q = new ArrayDeque<Integer>();
         q.add(src);
         dist[src] = 0;
-        int got = 0;
-        while (!q.isEmpty() && got < need) {
+        while (!q.isEmpty()) {
             int u = q.poll();
-            if (dist[u] >= DEPTH) continue;
+            if ((u != src && found.contains(first[u])) || dist[u] >= DEPTH) continue;
             Province pu = g.getProvince(u);
             for (int i = 0; i < pu.getNeighboringProvincesSize(); i++) {
                 int v = pu.getNeighboringProvinces(i);
                 if (v < 0 || v >= n || dist[v] >= 0 || !own(g, civ, v)) continue;
+                if (WarDiplomacyRules.isDmzFor(civ, v)) continue;
+                first[v] = u == src ? v : first[u];
                 dist[v] = dist[u] + 1;
                 q.add(v);
-                int room = want[v] - count[v];
-                if (room > 0) {
-                    res.add(v);
-                    got += room;
+                int room = want[v] - count[v] - reserved[v];
+                if (room > 0 && found.add(first[v])) {
+                    res.add(new int[]{v, first[v]});
                 }
             }
         }

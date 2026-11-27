@@ -1,4 +1,5 @@
 import sys,re,glob
+from pathlib import Path
 W=sys.argv[1]+'/age/of/civilizations2/jakowski/lukasz/'
 P='Lage/of/civilizations2/jakowski/lukasz/'
 def U(s): return ''.join(c if ord(c)<128 else '\\u%04x'%ord(c) for c in s)
@@ -17,7 +18,12 @@ def harvest(s):
 for f in glob.glob(W+'*.smali'):
     for m in re.finditer(r'const-string(?:/jumbo)? [vp]\d+, "((?:[^"\\]|\\.)*)"', open(f,encoding='utf8').read()):
         harvest(re.sub(r'\\u([0-9a-fA-F]{4})',lambda x:chr(int(x.group(1),16)),m.group(1)))
-for f in glob.glob('/home/claude/w/v366/java/age/of/civilizations2/jakowski/lukasz/*.java')+[__file__]:
+root = Path(__file__).resolve().parent.parent
+java_dirs = [root / part / 'age/of/civilizations2/jakowski/lukasz' for part in ('src/java', 'java')]
+sources = sorted(f for directory in java_dirs for f in directory.glob('*.java'))
+if not sources:
+    raise SystemExit('未找到字库扫描所需的 Java 源码目录')
+for f in sources + [Path(__file__)]:
     harvest(open(f,encoding='utf8').read())
 t=rd('LanguageManager.smali')
 m=re.search(r'(const-string v0, ")(\\u4eba\\u529b\\u5de5\\u5382[^"]*)(")',t)
