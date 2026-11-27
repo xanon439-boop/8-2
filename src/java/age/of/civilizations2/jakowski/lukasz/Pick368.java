@@ -50,7 +50,7 @@ final class Pick368 {
     static final Color GO = new Color(0.36f, 0.30f, 0.14f, 1f);
 
     private static final int A_CHOOSE = 1, A_SCENARIO = 2, A_PICK = 3, A_START = 4, A_RULES = 5, A_CLASSIC = 6,
-            A_MODERN = 7, A_BACK = 8, A_EAT = 9;
+            A_MODERN = 7, A_BACK = 8, A_EAT = 9, A_CLOSE_OPTIONS = 10;
 
     static boolean active() {
         try {
@@ -190,7 +190,8 @@ final class Pick368 {
                 options = false;
             }
             if (options) {
-                // 打开原版选项（游戏规则 / 更换剧本）时让出屏幕
+                // 打开原版选项（游戏规则 / 更换剧本）时让出屏幕，只留一个“完成”按钮关掉选项
+                if (!classic) drawOptionsClose(b);
             } else if (classic) {
                 drawModernTab(b);
             } else {
@@ -308,8 +309,10 @@ final class Pick368 {
     private static void drawSelect(SpriteBatch b) {
         int W = CFG.GAME_WIDTH, H = CFG.GAME_HEIGHT, p = pad(), bh = CFG.BUTTON_HEIGHT;
         int L = Math.max(0, AoCGame.LEFT), R = Math.max(0, AoCGame.RIGHT);
-        // 底部推荐大国
-        int barH = bh * 2 + p * 3;
+        // 底部推荐大国（国旗保持 3:2，不拉伸）
+        int nameH = CFG.TEXT_HEIGHT;
+        int flagH = Math.max(bh, bh * 5 / 4);
+        int barH = flagH + nameH + p * 5;
         int barY = H - barH;
         rect(b, 0, barY, W, barH, BAR);
         rect(b, 0, barY, W, 1, EDGE);
@@ -317,28 +320,37 @@ final class Pick368 {
         int n = featured.size();
         int areaX = L + p * 2, areaW = W - L - R - p * 4;
         int hintW = Math.min(areaW / 5, bh * 4);
-        text(b, "推荐国家", areaX, barY + p, hintW, CFG.TEXT_HEIGHT, GOLD, false);
-        text(b, "地图上点任意国家也能选", areaX, barY + p + CFG.TEXT_HEIGHT + p, hintW, CFG.TEXT_HEIGHT, SUB, false);
+        text(b, "推荐国家", areaX, barY + p * 2, hintW, CFG.TEXT_HEIGHT, GOLD, false);
+        text(b, "地图上点任意国家也能选", areaX, barY + p * 3 + CFG.TEXT_HEIGHT, hintW, CFG.TEXT_HEIGHT, SUB, false);
         int tilesX = areaX + hintW + p * 2, tilesW = areaW - hintW - p * 2;
-        int tw = n == 0 ? 0 : Math.min(bh * 3, tilesW / n);
         int sel = CFG.getActiveCivInfo();
-        int startX = tilesX + (tilesW - tw * n) / 2;
+        // 每格宽度：按国旗 3:2 计算，放不下时整体缩小
+        int fh = flagH, fw = fh * 3 / 2;
+        int tileW = fw + p * 2;
+        if (n > 0 && tileW * n > tilesW) {
+            tileW = tilesW / n;
+            fw = tileW - p * 2;
+            fh = fw * 2 / 3;
+        }
+        int startX = tilesX + (tilesW - tileW * n) / 2;
         for (int i = 0; i < n; i++) {
             int civ = featured.get(i);
-            int x = startX + i * tw, y = barY + p;
-            int w = tw - p, h = barH - p * 2;
+            int x = startX + i * tileW, y = barY + p;
+            int w = tileW - p, h = barH - p * 2;
             boolean on = civ == sel;
             frame(b, x, y, w, h, on ? GO : BTN);
-            int fh = h - CFG.TEXT_HEIGHT - p * 3, fw = Math.min(w - p * 2, fh * 3 / 2);
+            int ffw = Math.min(fw, w - p * 2), ffh = ffw * 2 / 3;
+            int fy = y + p + (flagH - ffh) / 2;
             try {
                 Civilization c = CFG.game.getCiv(civ);
                 if (c.getFlag_IsNull()) c.loadFlag();
                 Image f = c.getFlag();
                 if (f != null) {
+                    rect(b, x + (w - ffw) / 2 - 1, fy - 1, ffw + 2, ffh + 2, on ? GOLD : EDGE);
                     b.setColor(Color.WHITE);
-                    f.draw(b, x + (w - fw) / 2, y + p, fw, fh);
+                    f.draw(b, x + (w - ffw) / 2, fy, ffw, ffh);
                 }
-                text(b, c.getCivName(), x + p, y + p * 2 + fh, w - p * 2, CFG.TEXT_HEIGHT, on ? GOLD : TEXT, true);
+                text(b, c.getCivName(), x + p / 2, y + p * 2 + flagH, w - p, nameH, on ? GOLD : TEXT, true);
             } catch (RuntimeException ex) {
                 // 忽略
             }
@@ -350,8 +362,9 @@ final class Pick368 {
         frame(b, px, py, pw, ph, CARD);
         hits.add(new int[] {px, py, pw, ph, A_EAT, 0});
         int x = px + p * 2, w = pw - p * 4, y = py + p * 2;
+        int sbh = Math.max(CFG.TEXT_HEIGHT + p * 2, bh * 3 / 4);
         int btnY = py + ph - p * 2 - bh;
-        int smallY = btnY - p - bh;
+        int smallY = btnY - p - sbh;
         if (sel <= 0) {
             text(b, "选择一个国家", x, y, w, CFG.TEXT_HEIGHT * 3 / 2, GOLD, false);
             y += CFG.TEXT_HEIGHT * 2;
@@ -360,10 +373,11 @@ final class Pick368 {
             drawInfo(b, sel, x, y, w, smallY - p - y);
             button(b, "开始游戏", x, btnY, w, bh, GO, A_START, 0);
         }
-        int sw = (w - p) / 3;
-        button(b, "游戏规则", x, smallY, sw, bh, BTN, A_RULES, 0);
-        button(b, "经典界面", x + sw + p / 2, smallY, sw, bh, BTN, A_CLASSIC, 0);
-        button(b, "‹ 开局", x + (sw + p / 2) * 2, smallY, w - (sw + p / 2) * 2, bh, BTN, A_BACK, 0);
+        int gap = p;
+        int sw = (w - gap * 2) / 3;
+        button(b, "游戏规则", x, smallY, sw, sbh, BTN, A_RULES, 0);
+        button(b, "经典界面", x + sw + gap, smallY, sw, sbh, BTN, A_CLASSIC, 0);
+        button(b, "‹ 开局", x + (sw + gap) * 2, smallY, w - (sw + gap) * 2, sbh, BTN, A_BACK, 0);
     }
 
     private static void drawInfo(SpriteBatch b, int civ, int x, int y, int w, int h) {
@@ -629,6 +643,14 @@ final class Pick368 {
         return "小国";
     }
 
+    private static void drawOptionsClose(SpriteBatch b) {
+        int p = pad(), bh = CFG.BUTTON_HEIGHT;
+        int w = Math.max(CFG.frontTextWidth("完成 · 返回选国") + p * 6, bh * 4);
+        int x = CFG.GAME_WIDTH - Math.max(0, AoCGame.RIGHT) - w - p * 2;
+        int y = CFG.GAME_HEIGHT - bh - p * 3;
+        button(b, "完成 · 返回选国", x, y, w, bh, GO, A_CLOSE_OPTIONS, 0);
+    }
+
     private static void drawModernTab(SpriteBatch b) {
         int p = pad(), bh = CFG.BUTTON_HEIGHT;
         int w = Math.max(CFG.frontTextWidth("钢铁雄心式选国") + p * 4, bh * 3);
@@ -702,6 +724,13 @@ final class Pick368 {
                 break;
             case A_BACK:
                 bookmark = true;
+                break;
+            case A_CLOSE_OPTIONS:
+                try {
+                    if (CFG.menuManager.getVisible_CreateNewGame_Options()) Menu_CreateNewGame.clickOptions();
+                } catch (RuntimeException ex) {
+                    // 忽略
+                }
                 break;
             default:
                 break;
