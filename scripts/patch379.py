@@ -33,6 +33,34 @@ b='''    sget v2, Lage/of/civilizations2/jakowski/lukasz/CFG;->GAME_WIDTH:I
 '''
 t=one(t,a,b,'center')
 wr('FormationDockUi$Placement.smali',t)
+# 3) 原地图底栏让位给常驻集团军栏（仍调用 ArmyDesk.dock() 保留它的刷新）
+t=rd('FormationDockUi.smali')
+i=t.index('.method private static placement0()'); j=t.index('.end method',i)
+body=t[i:j]
+a="""    invoke-static {}, L%sArmyDesk;->dock()Z
+
+    move-result v0
+
+    if-nez v0, :cond_12
+"""%P
+b="""    invoke-static {}, L%sArmyDesk;->dock()Z
+
+    move-result v0
+
+    if-eqz v0, :n379
+
+    invoke-static {}, L%sArmy379;->hideDock()Z
+
+    move-result v0
+
+    if-eqz v0, :cond_12
+
+    :n379
+"""%(P,P)
+assert body.count(a)==1
+body=body.replace(a,b)
+t=t[:i]+body+t[j:]
+wr('FormationDockUi.smali',t)
 chars=set()
 for f in glob.glob('/home/claude/w/v379/java/age/of/civilizations2/jakowski/lukasz/*.java'):
     for c in open(f,encoding='utf8').read():

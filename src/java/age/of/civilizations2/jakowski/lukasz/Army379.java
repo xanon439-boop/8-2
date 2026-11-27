@@ -13,6 +13,7 @@ import java.util.Map;
  *  · 编入集团军：地图上框选（或点兵牌选中）师之后，屏幕底部正中弹出一排集团军卡片（头像、军名、
  *    将领、n/24、“点此编入 N 师”），最后一张是“+ 新建集团军”；点卡片就把所选师编进去。
  *    卡片多了左右翻页。选兵栏挪到卡片上方。
+ *  · 这排卡片常驻底部正中（替代原底栏）：没选师时点卡片选中集团军下命令，选了师时点卡片编入。
  *  · 分兵：选兵栏旁边多一个“分半”（HOI4 的拆分），每个省的所选师只留一半，另一半取消选择，
  *    再点目的地就只调动这一半；可以连续点。
  */
@@ -57,6 +58,22 @@ final class Army379 {
         } catch (RuntimeException ex) {
             return false;
         }
+    }
+
+    /** 常驻集团军栏：在地图上、没打开集团军操作台时显示。 */
+    private static boolean showing() {
+        try {
+            if (ArmyDesk.panel != null || !FormationDockUi.mapAvailable()) return false;
+            int c = FrontRoster.country();
+            return c > 0 && DivisionRuntime.active(c);
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
+    /** 原底栏让位给常驻集团军栏（FormationDockUi.placement0 调用）。 */
+    static boolean hideDock() {
+        return laid && layoutFrame >= frame - 1 && ArmyDesk.panel == null;
     }
 
     private static DivisionModel$State state() {
@@ -127,10 +144,7 @@ final class Army379 {
         laid = false;
         boxes.clear();
         boxIds.clear();
-        if (!assigning()) {
-            page = 0;
-            return false;
-        }
+        if (!showing()) return false;
         try {
             DivisionModel$State st = state();
             if (st == null) return false;
@@ -184,7 +198,8 @@ final class Army379 {
         DivisionModel$State st = state();
         if (st == null) return;
         int p = pad(), th = CFG.TEXT_HEIGHT;
-        int sel = FieldTouch.units.size();
+        boolean assign = assigning();
+        int sel = assign ? FieldTouch.units.size() : 0;
         for (int k = 0; k < boxes.size(); k++) {
             int[] r = boxes.get(k);
             long id = boxIds.get(k);
@@ -197,7 +212,7 @@ final class Army379 {
             }
             if (id == NEW) {
                 UiLayout.text(b, "+ 新建集团军", r[0], r[1] + p * 2, r[2], th, HILITE, true);
-                UiLayout.text(b, "用所选 " + sel + " 师组建", r[0], r[1] + r[3] - th - p * 2, r[2], th, Army378.TEXT, true);
+                UiLayout.text(b, assign ? "用所选 " + sel + " 师组建" : "空集团军", r[0], r[1] + r[3] - th - p * 2, r[2], th, Army378.TEXT, true);
                 continue;
             }
             int pw = r[3] * 3 / 4;
@@ -222,8 +237,17 @@ final class Army379 {
             UiLayout.text(b, Command375.armyName(st, id), tx, r[1] + p, tw, th, Army378Detail.GOLD, false);
             String gn = g == null ? "将领空缺" : g.name;
             UiLayout.text(b, gn + " · " + have + "/" + Command375.ARMY_LIMIT, tx, r[1] + p * 2 + th, tw, th, Army378.TEXT, false);
-            String s = want <= 0 ? "已在本军" : fits ? "点此编入 " + want + " 师" : "名额不足";
-            UiLayout.text(b, s, tx, r[1] + r[3] - th - p, tw, th, want > 0 && !fits ? FULL : HILITE, false);
+            if (assign) {
+                String s = want <= 0 ? "已在本军" : fits ? "点此编入 " + want + " 师" : "名额不足";
+                UiLayout.text(b, s, tx, r[1] + r[3] - th - p, tw, th, want > 0 && !fits ? FULL : HILITE, false);
+            } else {
+                String grp = "";
+                try {
+                    Command375$Group cg = Command375.groupOfArmy(st.command375 instanceof Command375$State ? (Command375$State) st.command375 : null, id);
+                    if (cg != null && cg.name != null) grp = cg.name;
+                } catch (RuntimeException ignored) {}
+                UiLayout.text(b, grp.isEmpty() ? "点击指挥" : grp, tx, r[1] + r[3] - th - p, tw, th, Army378Detail.DIM, false);
+            }
         }
     }
 
@@ -282,7 +306,7 @@ final class Army379 {
         if (ptr != 0) return false;
         if (splitShown && x >= sx && x < sx + sw && y >= sy && y < sy + sh) {
             mode = 2;
-        } else if (assigning() && boxAt(x, y) >= 0) {
+        } else if (boxAt(x, y) >= 0) {
             mode = 3;
             pressId = boxIds.get(boxAt(x, y));
         } else if (assigning()) {
@@ -312,11 +336,20 @@ final class Army379 {
         try {
             if (was == 3) {
                 int k = boxAt(x, y);
-                if (k >= 0 && boxIds.get(k) == pressId && assigning()) {
+                if (k >= 0 && boxIds.get(k) == pressId) {
+                    boolean assign = assigning();
                     if (pressId == PREV) page--;
                     else if (pressId == NEXT) page++;
-                    else if (pressId == NEW) FieldTouch.createSelectedArmy(FieldTouch.civ);
-                    else if (Army378Ops.assignFromMap(pressId) > 0) FieldTouch.refreshSelection();
+                    else if (pressId == NEW) {
+                        if (assign) FieldTouch.createSelectedArmy(FieldTouch.civ);
+                        else newEmpty();
+                    } else if (assign) {
+                        if (Army378Ops.assignFromMap(pressId) > 0) FieldTouch.refreshSelection();
+                    } else {
+                        // 同原底栏点卡片：打开集团军操作台并选中这个集团军
+                        BattlePlans.openFromProvinceAction();
+                        if (ArmyDesk.panel != null) FieldTouch.armySlot(pressId);
+                    }
                 }
             } else if (was == 2) {
                 if (x >= sx && x < sx + sw && y >= sy && y < sy + sh) split();
@@ -330,6 +363,14 @@ final class Army379 {
             FieldTouch.note("操作失败，请重新选择");
         }
         return true;
+    }
+
+    private static void newEmpty() {
+        DivisionModel$State st = state();
+        if (st == null) return;
+        long slot = ArmySlots.add(st);
+        ArmySlots.changed(st);
+        FieldTouch.note("已新建 " + Command375.armyName(st, slot) + "，框选师后点它的卡片编入");
     }
 
     /** 每个省的所选师只留一半（向上取整），其余取消选择。 */
