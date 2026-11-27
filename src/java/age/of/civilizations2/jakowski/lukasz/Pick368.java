@@ -20,7 +20,8 @@ import java.util.Map;
  *  第二步 选国家：
  *    - 屏幕下方一排推荐大国（国旗 + 国名），点一下即选中并把地图移过去；
  *    - 地图上点任何国家也能选；
- *    - 右侧信息栏：国旗、领袖头像和名字、政体、首都、省份/人口、排名、难度标签、国家介绍；
+ *    - 右侧信息栏：国旗、领袖头像和名字、难度标签（按工厂数）、政体、首都、领土/人口/排名、
+ *      工厂数、政党支持度饼图（执政党标出）、民族精神、开局国策、国家介绍（v368b）；
  *    - 右下“开始游戏”，旁边“游戏规则”（原版选项）和“经典界面”（切回原版选国）。
  *  推荐名单、介绍、领袖等写在剧本文件夹的 <剧本>_BOOKMARK.json，可按国家标签或国名填写；
  *  没写的推荐位按排名自动补满。
@@ -406,24 +407,185 @@ final class Pick368 {
         } catch (RuntimeException ex) {
             cap = "";
         }
+        int[] fac = factories(civ);
         String[] rows = {
-            "政体：" + (ideo.isEmpty() ? "—" : ideo),
-            "首都：" + (cap.isEmpty() ? "—" : cap),
-            "领土：" + c.getNumOfProvinces() + " 省 · 人口 " + people(c),
-            "排名：第 " + Math.max(1, c.getRankPosition()) + " 位"
+            "政体：" + (ideo.isEmpty() ? "—" : ideo) + " · 首都：" + (cap.isEmpty() ? "—" : cap),
+            "领土：" + c.getNumOfProvinces() + " 省 · 人口 " + people(c) + " · 第 " + Math.max(1, c.getRankPosition()) + " 位",
+            "工厂：民用 " + fac[0] + " · 军用 " + fac[1]
         };
         for (String r : rows) {
             if (y + lh > bottom) return;
             text(b, r, x, y, w, CFG.TEXT_HEIGHT, TEXT, false);
             y += lh;
         }
-        y += p;
+        y += p / 2;
+        y = drawParties(b, c, x, y, w, bottom);
+        String sp = spirits(c);
+        if (!sp.isEmpty() && y + lh <= bottom) y = lines(b, "民族精神：" + sp, x, y, w, 2, TEXT);
+        String fo = focuses(civ);
+        if (!fo.isEmpty() && y + lh <= bottom) y = lines(b, "开局国策：" + fo, x, y, w, 2, TEXT);
+        y += p / 2;
         if (y + lh > bottom) return;
         rect(b, x, y, w, 1, EDGE);
         y += p;
         String desc = str(info, "desc", null);
         if (desc == null) desc = "这个国家还没有介绍。可以在剧本文件夹的 BOOKMARK 文件里按国名填写。";
         lines(b, desc, x, y, w, Math.max(0, (bottom - y) / lh), desc.startsWith("这个国家还没有") ? SUB : TEXT);
+    }
+
+    /** [民用, 军用] 工厂。 */
+    private static int cacheCiv = -1, cacheScenario = -3;
+    private static int[] cacheFac;
+    private static PartyPolitics$State cacheParty;
+
+    private static void cache(int civ) {
+        if (civ == cacheCiv && cacheScenario == scenarioLoaded) return;
+        cacheCiv = civ;
+        cacheScenario = scenarioLoaded;
+        cacheFac = factories0(civ);
+        cacheParty = null;
+        try {
+            Civilization c = CFG.game.getCiv(civ);
+            cacheParty = PartyPolitics.existing(c);
+            if (cacheParty == null) cacheParty = PartyPolitics.opening(c);
+        } catch (RuntimeException ex) {
+            cacheParty = null;
+        }
+    }
+
+    private static int[] factories(int civ) {
+        cache(civ);
+        return cacheFac;
+    }
+
+    private static int[] factories0(int civ) {
+        int a = 0, m = 0;
+        try {
+            a = IndustryRules.physical(civ, false);
+            m = IndustryRules.physical(civ, true);
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        return new int[] {Math.max(0, a), Math.max(0, m)};
+    }
+
+    private static com.badlogic.gdx.graphics.Texture pix;
+
+    /** 政党支持度饼图 + 图例。返回新的 y。 */
+    private static int drawParties(SpriteBatch b, Civilization c, int x, int y, int w, int bottom) {
+        cache(c.getCivID());
+        PartyPolitics$State s = cacheParty;
+        if (s == null || s.parties == null || s.shares == null) return y;
+        int p = pad(), lh = CFG.TEXT_HEIGHT + p / 2;
+        int n = Math.min(s.parties.length, s.shares.length);
+        int shown = 0;
+        for (int i = 0; i < n; i++) if (s.shares[i] > 0) shown++;
+        if (shown == 0) return y;
+        int d = Math.max(lh * Math.min(shown, 4), CFG.BUTTON_HEIGHT * 3 / 2);
+        if (y + d > bottom) return y;
+        int inc = -1;
+        try {
+            inc = PartyPolitics.incumbent(s);
+        } catch (RuntimeException ex) {
+            inc = -1;
+        }
+        int total = 0;
+        for (int i = 0; i < n; i++) total += Math.max(0, s.shares[i]);
+        if (total <= 0) return y;
+        Color[] cols = new Color[n];
+        for (int i = 0; i < n; i++) {
+            try {
+                cols[i] = new Color(PartyPolitics.party(s, i).rgba);
+                cols[i].a = 1f;
+            } catch (RuntimeException ex) {
+                cols[i] = new Color(0.5f, 0.5f, 0.5f, 1f);
+            }
+        }
+        // 饼图：一度一条半径线拼成
+        try {
+            if (pix == null) pix = ImageManager.getImage(Images.pix255_255_255).getTexture();
+            float cx = x + d / 2f, cy = y + d / 2f, r = d / 2f;
+            float acc = 0f;
+            for (int i = 0; i < n; i++) {
+                if (s.shares[i] <= 0) continue;
+                float span = 360f * s.shares[i] / total;
+                b.setColor(cols[i]);
+                for (float a = acc; a < acc + span; a += 0.8f)
+                    b.draw(pix, cx, -cy, 0f, 0.75f, r, 1.5f, 1f, 1f, a + 90f, 0, 0, 1, 1, false, false);
+                acc += span;
+            }
+            b.setColor(Color.WHITE);
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        int lx = x + d + p * 2, lw = w - d - p * 2, ly = y + (d - lh * Math.min(shown, 4)) / 2;
+        int k = 0;
+        for (int i = 0; i < n && k < 4; i++) {
+            if (s.shares[i] <= 0) continue;
+            rect(b, lx, ly + (CFG.TEXT_HEIGHT - p * 2) / 2, p * 2, p * 2, cols[i]);
+            String name;
+            try {
+                name = PartyPolitics.displayName(s, i);
+            } catch (RuntimeException ex) {
+                name = s.parties[i];
+            }
+            String pct = Math.round(s.shares[i] * 1000f / total) / 10f + "%";
+            text(b, name + " " + pct + (i == inc ? "（执政）" : ""), lx + p * 3, ly, lw - p * 3, CFG.TEXT_HEIGHT, i == inc ? GOLD : TEXT, false);
+            ly += lh;
+            k++;
+        }
+        return y + d + p;
+    }
+
+    private static String spirits(Civilization c) {
+        StringBuilder sb = new StringBuilder();
+        try {
+            int n = c.getBonusesSize(), k = 0;
+            for (int i = 0; i < n && k < 4; i++) {
+                CivBonus_GameData bo = c.getBonus(i);
+                if (bo == null || bo.BONUS_TYPE != CivBonus_Type.BONUS || bo.sName == null || bo.sName.isEmpty()) continue;
+                String nm = bo.sName;
+                try {
+                    String tr = CFG.langManager.get(nm);
+                    if (tr != null && !tr.isEmpty()) nm = tr;
+                } catch (RuntimeException ex) {
+                    // 忽略
+                }
+                if (sb.length() > 0) sb.append("、");
+                sb.append(nm);
+                k++;
+            }
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        return sb.toString();
+    }
+
+    /** 国策树里没有前置的头几项。 */
+    private static String focuses(int civ) {
+        StringBuilder sb = new StringBuilder();
+        try {
+            List nodes = FocusTrees.treeFor(civ);
+            List<FocusTrees$Node> roots = new ArrayList<FocusTrees$Node>();
+            for (Object o : nodes) {
+                FocusTrees$Node nd = (FocusTrees$Node) o;
+                if (nd == null || nd.name == null) continue;
+                boolean root = (nd.prereq == null || nd.prereq.isEmpty()) && (nd.prereqAny321 == null || nd.prereqAny321.isEmpty());
+                if (root) roots.add(nd);
+            }
+            Collections.sort(roots, new Comparator<FocusTrees$Node>() {
+                public int compare(FocusTrees$Node a, FocusTrees$Node b2) {
+                    return a.row != b2.row ? a.row - b2.row : a.col - b2.col;
+                }
+            });
+            for (int i = 0; i < roots.size() && i < 4; i++) {
+                if (sb.length() > 0) sb.append("、");
+                sb.append(roots.get(i).name);
+            }
+        } catch (RuntimeException ex) {
+            // 忽略
+        }
+        return sb.toString();
     }
 
     private static String leaderName(Civilization c) {
@@ -447,9 +609,11 @@ final class Pick368 {
     }
 
     private static String tier(Civilization c) {
+        int[] f = factories(c.getCivID());
+        int total = f[0] + f[1];
         int r = c.getRankPosition();
-        if (r > 0 && r <= 8) return "列强";
-        if (r > 0 && r <= 25) return "地区强国";
+        if (total >= 40 || (total == 0 && r > 0 && r <= 8)) return "列强";
+        if (total >= 12 || (total == 0 && r > 0 && r <= 25)) return "地区强国";
         return "小国";
     }
 
