@@ -1,6 +1,8 @@
 package age.of.civilizations2.jakowski.lukasz;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 /** v375：集团军群、元帅、将领名册的菜单（沿用游戏的 OrderMenu 列表样式）。 */
@@ -55,12 +57,14 @@ final class Command375Ui {
         List<String> labels = new ArrayList<String>();
         List<Runnable> acts = new ArrayList<Runnable>();
         for (final Command375.Group g : new ArrayList<Command375.Group>(s.groups)) {
+            if (g == null) continue;
             int divs = 0;
-            for (Long a : g.armies) divs += Command375.armyDivisions(st, a);
+            for (Long a : listedArmies(st, g)) divs += Command375.armyDivisions(st, a);
+            int armies = CommandStrength376a.liveArmies(st, g);
             String m = Command375.generalName(g.marshal);
             int lim = Command375.groupLimit(g);
-            labels.add(g.name + "\n元帅 " + (m.isEmpty() ? "空缺" : m) + " · " + g.armies.size() + "/" + lim + " 个集团军 · " + divs + " 个师"
-                    + (g.armies.size() > lim ? " · 超编" : ""));
+            labels.add(g.name + "\n元帅 " + (m.isEmpty() ? "空缺" : m) + " · " + armies + "/" + lim + " 个集团军 · " + divs + " 个师"
+                    + (armies > lim ? " · 超编" : ""));
             acts.add(new Runnable() {
                 public void run() {
                     group(g.id);
@@ -99,8 +103,33 @@ final class Command375Ui {
 
     private static Command375.Group find(Command375.State s, long id) {
         if (s == null) return null;
-        for (Command375.Group g : s.groups) if (g.id == id) return g;
+        for (Command375.Group g : s.groups) if (g != null && g.id == id) return g;
         return null;
+    }
+
+    // 兼容旧档中残留或重复的集团军编号，只在真正解散时修改存档数据。
+    private static List<Long> listedArmies(DivisionModel$State st, Command375.Group g) {
+        LinkedHashSet<Long> live = new LinkedHashSet<Long>();
+        if (g.armies != null && st.armySlots != null) {
+            for (Long slot : g.armies)
+                if (slot != null && st.armySlots.containsKey(slot)) live.add(slot);
+        }
+        return new ArrayList<Long>(live);
+    }
+
+    static void removeArmy(DivisionModel$State st, long slot) {
+        if (st == null || !(st.command375 instanceof Command375.State)) return;
+        Command375.State s = (Command375.State) st.command375;
+        if (s.groups == null) return;
+        for (Command375.Group g : s.groups)
+            if (g != null && g.armies != null) g.armies.removeAll(Collections.singleton(slot));
+    }
+
+    static boolean actingMarshal(int civ, String id) {
+        DivisionModel$State st = st(civ);
+        if (st == null || !(st.command375 instanceof Command375.State) || id == null || id.isEmpty()) return false;
+        Command375.State s = (Command375.State) st.command375;
+        return s.groups != null && Command375.groupOfMarshal(s, id) != null;
     }
 
     // ------------------------------------------------------------------ 单个集团军群
@@ -124,18 +153,14 @@ final class Command375Ui {
                 pickMarshal(id);
             }
         });
-        for (final Long a : new ArrayList<Long>(g.armies)) {
-            if (st.armySlots == null || !st.armySlots.containsKey(a)) {
-                g.armies.remove(a);
-                continue;
-            }
+        for (final Long a : listedArmies(st, g)) {
             Object gid = st.armySlots.get(a);
             String gen = Command375.generalName(gid instanceof String ? (String) gid : null);
             int n = Command375.armyDivisions(st, a);
             labels.add(Command375.armyName(st, a) + " · 移出 ›\n将领 " + (gen.isEmpty() ? "空缺" : gen) + " · " + n + "/" + Command375.ARMY_LIMIT + " 个师" + (n > Command375.ARMY_LIMIT ? " · 超编" : ""));
             acts.add(new Runnable() {
                 public void run() {
-                    g.armies.remove(a);
+                    g.armies.removeAll(Collections.singleton(a));
                     FieldTouch.note("已移出 " + Command375.armyName(st, a));
                     group(id);
                 }
@@ -155,7 +180,7 @@ final class Command375Ui {
                 groups();
             }
         });
-        menu(g.name + " · " + g.armies.size() + "/" + Command375.groupLimit(g) + " 个集团军", labels, acts, new Runnable() {
+        menu(g.name + " · " + CommandStrength376a.liveArmies(st, g) + "/" + Command375.groupLimit(g) + " 个集团军", labels, acts, new Runnable() {
             public void run() {
                 groups();
             }
@@ -178,6 +203,12 @@ final class Command375Ui {
             labels.add(m.name + post + "\n" + Command375.skills(m) + (m.traitText.isEmpty() ? "" : " · " + m.traitText));
             acts.add(new Runnable() {
                 public void run() {
+                    String post = armyOf(st, m.id);
+                    if (!post.isEmpty()) {
+                        FieldTouch.note(m.name + " 正指挥" + post + "，请先卸任");
+                        pickMarshal(id);
+                        return;
+                    }
                     Command375.Group other = Command375.groupOfMarshal(s, m.id);
                     if (other != null && other != g) other.marshal = null;
                     g.marshal = m.id;
@@ -207,9 +238,15 @@ final class Command375Ui {
     }
 
     private static String armyOf(DivisionModel$State st, String gid) {
-        if (st == null || st.armySlots == null || gid == null) return "";
-        for (Object k : st.armySlots.keySet())
-            if (k instanceof Long && gid.equals(st.armySlots.get(k))) return Command375.armyName(st, (Long) k);
+        if (st == null || gid == null || gid.isEmpty()) return "";
+        if (st.armySlots != null) {
+            for (Object k : st.armySlots.keySet())
+                if (k instanceof Long && gid.equals(st.armySlots.get(k))) return Command375.armyName(st, (Long) k);
+        }
+        if (st.battlePlans != null) {
+            for (Object o : st.battlePlans)
+                if (o instanceof BattlePlans$Plan && gid.equals(((BattlePlans$Plan) o).generalId)) return "战线计划";
+        }
         return "";
     }
 
@@ -230,9 +267,13 @@ final class Command375Ui {
             acts.add(new Runnable() {
                 public void run() {
                     Command375.Group other = Command375.groupOfArmy(s, a);
-                    if (other != null) other.armies.remove(a);
+                    if (st.armySlots == null || !st.armySlots.containsKey(a) || g.armies.contains(a)) {
+                        pickArmy(id);
+                        return;
+                    }
+                    if (other != null) other.armies.removeAll(Collections.singleton(a));
                     g.armies.add(a);
-                    if (g.armies.size() > Command375.groupLimit(g))
+                    if (CommandStrength376a.liveArmies(st, g) > Command375.groupLimit(g))
                         FieldTouch.note("超过 " + Command375.groupLimit(g) + " 个集团军，元帅加成会按比例下降");
                     pickArmy(id);
                 }
@@ -248,7 +289,7 @@ final class Command375Ui {
                 group(id);
             }
         });
-        menu("编入集团军 · " + g.name + " · " + g.armies.size() + "/" + Command375.groupLimit(g), labels, acts, new Runnable() {
+        menu("编入集团军 · " + g.name + " · " + CommandStrength376a.liveArmies(st, g) + "/" + Command375.groupLimit(g), labels, acts, new Runnable() {
             public void run() {
                 group(id);
             }
@@ -305,7 +346,7 @@ final class Command375Ui {
         labels.add(Command375.typeName(m) + " · " + Command375.skills(m));
         acts.add(null);
         if (g != null) {
-            labels.add("实际加成\n进攻 " + pct(g.attack) + " · 防御 " + pct(g.defense) + " · 计划速度 " + pct(g.planningSpeed) + " · 行军军需 " + pct(g.supplyUse));
+            labels.add("实际加成\n进攻 " + pct(g.attack) + " · 防御 " + pct(g.defense) + " · 登陆准备速度 " + pct(g.planningSpeed) + " · 行军军需 " + pct(g.supplyUse));
             acts.add(null);
         }
         for (String t : m.traits) {
@@ -314,8 +355,12 @@ final class Command375Ui {
             StringBuilder sb = new StringBuilder();
             add(sb, "进攻", v[1]);
             add(sb, "防御", v[2]);
-            add(sb, "计划", v[3]);
+            add(sb, "登陆准备", v[3]);
             add(sb, "军需", v[4]);
+            if (m.type == 'F' && "expert_delegator".equals(t)) {
+                if (sb.length() > 0) sb.append(" · ");
+                sb.append("集团军群指挥上限 +2");
+            }
             labels.add("特质 · " + v[0] + (sb.length() == 0 ? "\n不影响战斗数值" : "\n" + sb));
             acts.add(null);
         }

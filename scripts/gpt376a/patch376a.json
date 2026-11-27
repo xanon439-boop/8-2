@@ -1,0 +1,106 @@
+{
+  "age/of/civilizations2/jakowski/lukasz/AiAssault288.smali": {
+    "before": "6128768272cbe6fffab449fac85da9fb39bb73e97e79947f0bd60360e18a724d",
+    "after": "709e5870af3e411928cb4540154a6e7d7aa85265eaab4773066b4e3cc9120674"
+  },
+  "age/of/civilizations2/jakowski/lukasz/AiLineCoverage290$Fill.smali": {
+    "before": "b01e59e03115a82049172dd8905b2bedc07b0d01a274348a542df71c5b079425",
+    "after": "8d8d729451462225a61b714b685ce24d8b7dd82aa8982db968f11b423057b73b"
+  },
+  "age/of/civilizations2/jakowski/lukasz/ArmyAllocation.smali": {
+    "before": "009dc7d7155e83688dfed762dab1b95fecfea0aebe194c2e48dcc06a8caaac24",
+    "after": "aaceb582ffb8e723d913e8ab21ea57c5b0b451f2ae95f57e280267b373dcc7df"
+  },
+  "age/of/civilizations2/jakowski/lukasz/ArmyAutomation.smali": {
+    "before": "bc95133771ac6e8dccfedc55527d04601e43102ffb8efbbe6b21d24b7ca83afa",
+    "after": "2e45c4d141fa5fd7d07515074c9f9948982f4c7e2bff8da9ac658cab28eda58b"
+  },
+  "age/of/civilizations2/jakowski/lukasz/ArmyDesk.smali": {
+    "before": "34e4794e75bcb11530159d6770618934727382cbd9de0eea3c4b201a613b781a",
+    "after": "37003787c3d533a2e093a13c1d402afd4ed2a7207661b5b5c77d86c6d224a8f0"
+  },
+  "age/of/civilizations2/jakowski/lukasz/ArmyGroups.smali": {
+    "before": "cd534b1793eab01bff2219867bd3fe879c074a36166ebafdd9de9f5bfee25890",
+    "after": "395020f4432c92bbdf0d93f63a1c28217bc788284639d65583422e201556801e"
+  },
+  "age/of/civilizations2/jakowski/lukasz/ArmySlotMenu.smali": {
+    "before": "ffb6fa2059c35af9abbd83d1b7c3c820fb84a1ec144a6b42396902f66854b760",
+    "after": "0cbde104950c1eff796053b4967b6cc154c94240a5e6b5557d598e9233640222"
+  },
+  "age/of/civilizations2/jakowski/lukasz/ArmySlots.smali": {
+    "before": "1d9fa8e40d2d7463ea601da053afef751aa088b577643ac4abf4464700f6af13",
+    "after": "893916e57e64b33df635949752d91375b26c9f90b3387e5ce0f2d4e64f743d30"
+  },
+  "age/of/civilizations2/jakowski/lukasz/ArmyTransit.smali": {
+    "before": "f0efa47a6cdf5e95c586172585c2ad7617c3533a3b932e1b43fb485b6b807b2c",
+    "after": "26f640651f88cc49cc61f74ac3c3658e9f9ff59938468f9d810e6294e91ad138"
+  },
+  "age/of/civilizations2/jakowski/lukasz/Assignments.smali": {
+    "before": "e00cd05aeed58d4457d095677c6417a84e59fbcea3f1947ccf376208cfe3b1b8",
+    "after": "aa7e06201f68903ef968a8fdac7177a6e8a4bda1a2c470e95e585efd4ca4c6c9"
+  },
+  "age/of/civilizations2/jakowski/lukasz/BattlePlans$Plan.smali": {
+    "before": "9177c28547286eea343df080be78e4b2f01cb25c1e06a297e72563866a36985d",
+    "after": "966f7ca70bf124720e0b8045594ecbe061ec9b71e58d797c831ea72131b745ee"
+  },
+  "age/of/civilizations2/jakowski/lukasz/CombatWidth.smali": {
+    "before": "29128033249280c8d2b74baa404b3ad66789fc532b90e4d4ff7d20e7b034a1ba",
+    "after": "39ae656e932d9801614a1786c698acb9bb73574d1c1dabe9fd02c89d258927a9"
+  },
+  "age/of/civilizations2/jakowski/lukasz/DivisionAi.smali": {
+    "before": "d33ec51e27afd9d3c93bea506da48e87e2c941810844002abd730b202f04835a",
+    "after": "3b276da31dc12246f0d68d3c9e6ca3e8a7b359b041ce601032b95f09ea0797c1"
+  },
+  "age/of/civilizations2/jakowski/lukasz/DivisionLogistics.smali": {
+    "before": "e76e5e9268061c08a8c28b77881e2aab8d08e36efb61af6022712bd05a6042fb",
+    "after": "faaea7592de09e279b739831d4d6f2d59e212c64759d5aa0072b8ef2caa4fba6"
+  },
+  "age/of/civilizations2/jakowski/lukasz/DivisionModel$State.smali": {
+    "before": "7f3071ffc63e9b05d184a40cff4e35cca22e1515fe494f4ed80095f273f40a58",
+    "after": "0f242640501e06e301f809a5e25c59ea464a9b360729316ba3f6ce911e1b2bef"
+  },
+  "age/of/civilizations2/jakowski/lukasz/DivisionRuntime.smali": {
+    "before": "acbf96ab5173d181f87ec26d0d09cbe7da7849310326ee888f0a18fa8452698b",
+    "after": "31e126373ab0427ab883bdf18ec904ff5e5c13e211b8c8a2415ea0b8338c0b5d"
+  },
+  "age/of/civilizations2/jakowski/lukasz/FormationDockUi.smali": {
+    "before": "f52cffcf002718c7d74bd6feb6c9c83545bebe4af0c9617960ca3851b2283dfd",
+    "after": "2f850268ca51d9222a2d444afcce451d920aa61d847c6260336fc93489e0b5c6"
+  },
+  "age/of/civilizations2/jakowski/lukasz/FrontlineAi$Front.smali": {
+    "before": "6a29348de27b9179e88d13e16406aebf7aa7f9dd8659552bbdce6345ef72edf1",
+    "after": "e87adeef3984472f4924dc88afd7c15d78d495da035baa65a65a0f06b6f2b456"
+  },
+  "age/of/civilizations2/jakowski/lukasz/GeneralXp292.smali": {
+    "before": "0a06f4fc8f75207570c286bd92771eb6b702f64ab52c30265428dc3344369bdc",
+    "after": "c17bd9ed7b4f2c0a363e39da1442cd1144e8a97796a81e26221d986764b35d4f"
+  },
+  "age/of/civilizations2/jakowski/lukasz/Generals.smali": {
+    "before": "08e01507fabe0c934d687e56ce880032ce7b587c83239b34e861ae2696a1d8ac",
+    "after": "94ba9e9b2e3ed970c8dff15567497611cc0bfef82fe5c7f19c341716bb798962"
+  },
+  "age/of/civilizations2/jakowski/lukasz/LandingCombat.smali": {
+    "before": "6b1c63dfe4d12642ebcc5eb676391796159e1d32a2349966bd2fdee6cc2ff337",
+    "after": "f4c1438049d2b63b027202500b5283bbb80887d047c3f106d1c77b0493bd43fd"
+  },
+  "age/of/civilizations2/jakowski/lukasz/LandingPlan.smali": {
+    "before": "d68fb6eed3af1efe85922fc9b8c965a203347347e59ed05cf284a99175ad2c67",
+    "after": "010cb7623d4edc2af1837ffe3a13aaa72fe62694f2ae6023ed0fb5ffa649f87b"
+  },
+  "age/of/civilizations2/jakowski/lukasz/Outline340.smali": {
+    "before": "4f95369cf6edca4737cb93b17f1a75bf45e40aa6d833c34ca27c6dc1acdd698a",
+    "after": "2cc72730149b34db99f61661e43299b19fb84a32c5a7a23f90e32eade5cd70ac"
+  },
+  "age/of/civilizations2/jakowski/lukasz/ProductionDesk.smali": {
+    "before": "0507cc34bab24ee8f2ce931d9e4769cb323f383bfa336c0ceecc91528b10670d",
+    "after": "4c9103675c18d1745964ed6f57e5beb859e028d130f5a61ee2b986eafb242534"
+  },
+  "age/of/civilizations2/jakowski/lukasz/SeaPlan.smali": {
+    "before": "eb408a4d1000e18593ee62f0111f1c2751178c2bb05b3306c6147917e8b53732",
+    "after": "bc5fa77dffa9f20b443470835972e753996e32dfc5bda32b55039277ba34fa26"
+  },
+  "age/of/civilizations2/jakowski/lukasz/Touch.smali": {
+    "before": "b11eaa0b3b1a53a72c4f7e294469cc607ba6413c0340ee4d192e8c72b1583377",
+    "after": "45ccbef080ae1a28d21edd9d7dfd85fe8a1ae6eb37355424fdbc1510a7e168de"
+  }
+}

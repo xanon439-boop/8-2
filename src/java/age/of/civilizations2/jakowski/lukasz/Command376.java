@@ -4,6 +4,8 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 
 /**
  * v376：底部集团军栏按 HOI4 排布。
@@ -20,7 +22,6 @@ final class Command376 {
         new Color(0.80f, 0.62f, 0.25f, 1f), new Color(0.35f, 0.62f, 0.85f, 1f), new Color(0.75f, 0.35f, 0.35f, 1f),
         new Color(0.45f, 0.72f, 0.40f, 1f), new Color(0.65f, 0.45f, 0.80f, 1f), new Color(0.85f, 0.55f, 0.30f, 1f)};
     static final Color TAB = new Color(0.10f, 0.10f, 0.09f, 0.92f);
-    static final Color TABON = new Color(0.30f, 0.25f, 0.13f, 0.96f);
     static final Color EDGE = new Color(0.72f, 0.60f, 0.36f, 1f);
     static final Color TEXT = new Color(0.92f, 0.90f, 0.84f, 1f);
     static final Color SUB = new Color(0.72f, 0.70f, 0.64f, 1f);
@@ -28,205 +29,262 @@ final class Command376 {
     static final Color FRONT = new Color(0.40f, 0.70f, 0.95f, 1f);
     static final Color ATTACK = new Color(0.95f, 0.55f, 0.25f, 1f);
     static final Color RUN = new Color(0.45f, 0.85f, 0.40f, 1f);
-    static final Color SHADE = new Color(0f, 0f, 0f, 0.62f);
 
-    private static final List<int[]> hits = new ArrayList<int[]>(); // x,y,w,h,kind,arg(组下标)
-    private static final List<Long> hitGroup = new ArrayList<Long>();
-    private static boolean pressed;
-    private static int pressX, pressY, pressIdx = -1;
+    // 群编号自 1 起；0 只用作群目录按钮。
+    private static final long DIRECTORY = 0;
+    private static final Map<Long,BattlePlans$Plan> plans = new HashMap<Long,BattlePlans$Plan>();
+    private static final Map<Long,Command375.Group> groups = new HashMap<Long,Command375.Group>();
+    private static final List<TabHit> hits = new ArrayList<TabHit>();
+    private static int hitCount;
+    private static FormationDockUi$Bounds drawn, pressed;
+    private static long pressId;
+    private static int pressX, pressY;
+    private static boolean cancelled;
 
-    private static int pad() {
-        return Math.max(3, CFG.PADDING);
+    private static final class TabHit {
+        int x, y, w, h;
+        long id;
+        boolean overlaps(int left, int top, int width, int height) {
+            return width > 0 && height > 0 && left < x + w && left + width > x &&
+                    top < y + h && top + height > y;
+        }
+        boolean covered() {
+            return FormationDockUi.selectionRequested && overlaps(FieldTouch.barLeft, FieldTouch.barTop,
+                    FieldTouch.barWidth, FieldTouch.barHeight) ||
+                    Outline340.shown && overlaps(Outline340.x, Outline340.y, Outline340.w, Outline340.h) ||
+                    FormationDockUi.railCovered(x, y, w, h);
+        }
+        boolean contains(int px, int py) {
+            return px >= x && px < x + w && py >= y && py < y + h;
+        }
     }
 
+    private static int pad() { return Math.max(3, CFG.PADDING); }
+
     private static void rect(SpriteBatch b, int x, int y, int w, int h, Color c) {
-        IndustryUi$StockCard.rect(b, x, y, w, h, c);
+        if (w > 0 && h > 0) IndustryUi$StockCard.rect(b, x, y, w, h, c);
     }
 
     private static void text(SpriteBatch b, String s, int x, int y, int w, Color c, boolean center) {
-        UiLayout.text(b, s, x, y, w, CFG.TEXT_HEIGHT, c, center);
+        if (w > 0) UiLayout.text(b, s, x, y, w, CFG.TEXT_HEIGHT, c, center);
     }
 
     static Color groupColor(long id) {
-        return GROUP[(int) (Math.abs(id - 1) % GROUP.length)];
+        return GROUP[(int)((id % GROUP.length + GROUP.length - 1) % GROUP.length)];
     }
 
-    private static Command375$State state() {
+    private static Command375.State state() {
+        DivisionModel$State st = ArmyDesk.s;
+        return st != null && st.command375 instanceof Command375.State ? (Command375.State)st.command375 : null;
+    }
+
+    static void prepareCards() {
+        plans.clear();
+        groups.clear();
+        DivisionModel$State st = ArmyDesk.s;
+        if (st == null) return;
         try {
-            DivisionModel$State st = ArmyDesk.s;
-            return st != null && st.command375 instanceof Command375$State ? (Command375$State) st.command375 : null;
-        } catch (RuntimeException ex) {
-            return null;
+            if (st.battlePlans != null) for (Object o : st.battlePlans) {
+                if (!(o instanceof BattlePlans$Plan)) continue;
+                BattlePlans$Plan pl = (BattlePlans$Plan)o;
+                if (pl.marine) continue;
+                BattlePlans$Plan old = plans.get(pl.armySlot);
+                if (old == null || !old.enabled) plans.put(pl.armySlot, pl);
+            }
+            Command375.State cs = state();
+            if (cs != null && cs.groups != null) for (Command375.Group g : cs.groups) {
+                if (g != null && g.armies != null) for (Long slot : g.armies)
+                    if (slot != null && !groups.containsKey(slot)) groups.put(slot, g);
+            }
+        } catch (java.util.ConcurrentModificationException ex) {
+            // 本帧不用半份快照；下一帧重取。
+            plans.clear();
+            groups.clear();
         }
     }
 
-    private static FormationDockUi$Bounds dock() {
-        try {
-            FormationDockUi$Bounds bo = FormationDockUi.shown;
-            if (bo == null || !bo.current() || FormationDockUi.hide() || ArmyDesk.panel != null) return null;
-            if (CountryControl.player(bo.country) < 0 && bo.country != FrontRoster.country()) return null;
-            return bo;
-        } catch (RuntimeException ex) {
-            return null;
-        }
-    }
-
-    // ------------------------------------------------------------------ 卡片装饰（FormationDockUi.paint 画完每张卡后调用）
-
-    static void decorate(SpriteBatch b, long slot, int x, int y, int h) {
-        try {
-            DivisionModel$State st = ArmyDesk.s;
-            if (st == null) return;
-            int w = FormationDockUi.cardWidth(), p = pad();
-            Command375$Group g = Command375.groupOfArmy(state(), slot);
-            if (g != null) rect(b, x + 1, y + 1, w - 2, Math.max(3, p), groupColor(g.id));
-            // 右上：师数 / 24
-            int n = Command375.armyDivisions(st, slot);
-            String cnt = n + "/" + Command375.ARMY_LIMIT;
-            int cw = CFG.frontTextWidth(cnt) + p * 2;
-            int cy = y + Math.max(3, p) + 1;
-            rect(b, x + w - cw - 2, cy, cw, CFG.TEXT_HEIGHT + p, SHADE);
-            text(b, cnt, x + w - cw - 2, cy + p / 2, cw, n > Command375.ARMY_LIMIT ? RED : TEXT, true);
-            // 底部：命令状态与进攻倾向
-            BattlePlans$Plan plan = null;
-            if (st.battlePlans != null)
-                for (Object o : st.battlePlans) {
-                    BattlePlans$Plan pl = (BattlePlans$Plan) o;
-                    if (pl != null && pl.armySlot == slot && !pl.marine) {
-                        plan = pl;
-                        if (pl.enabled) break;
-                    }
-                }
-            String tag;
-            Color c;
-            if (plan == null || plan.front == null || plan.front.isEmpty()) {
-                tag = "无命令";
-                c = SUB;
-            } else if (plan.enabled) {
-                tag = "执行中";
-                c = RUN;
-            } else if (plan.goals != null && !plan.goals.isEmpty()) {
-                tag = "进攻线";
-                c = ATTACK;
-            } else {
-                tag = "前线";
-                c = FRONT;
-            }
-            String stance = "";
-            try {
-                if (plan != null && BattlePlans.STANCES != null && plan.stance >= 0 && plan.stance < BattlePlans.STANCES.length)
-                    stance = BattlePlans.STANCES[plan.stance];
-            } catch (RuntimeException ex) {
-                stance = "";
-            }
-            String line = stance.isEmpty() || plan == null || plan.front == null || plan.front.isEmpty() ? tag : tag + " · " + stance;
-            int lh = CFG.TEXT_HEIGHT + p;
-            int ly = y + h - lh - 1;
-            rect(b, x + 1, ly, w - 2, lh, SHADE);
-            rect(b, x + 1, ly, Math.max(3, p), lh, c);
-            text(b, line, x + p * 2, ly + p / 2, w - p * 3, c, false);
-        } catch (RuntimeException ex) {
-            // 不影响原卡片
-        }
-    }
-
-    // ------------------------------------------------------------------ 集团军群标签（地图上，集团军卡片上方）
-
-    static void draw(SpriteBatch b) {
-        hits.clear();
-        hitGroup.clear();
-        FormationDockUi$Bounds bo = dock();
-        if (bo == null) return;
-        Command375$State s = state();
-        try {
-            int p = pad();
-            int th = Math.max(CFG.TEXT_HEIGHT + p * 2, CFG.BUTTON_HEIGHT * 3 / 5);
-            int y = bo.y - th - p;
-            if (y < CFG.BUTTON_HEIGHT) return;
-            int x = bo.x, maxX = bo.x + Math.max(bo.width, CFG.GAME_WIDTH / 2);
-            List<Command375$Group> gs = s == null ? new ArrayList<Command375$Group>() : s.groups;
-            for (int i = 0; i < gs.size(); i++) {
-                Command375$Group g = gs.get(i);
-                String mn = Command375.generalName(g.marshal);
-                String label = g.name + " · " + g.armies.size() + " 军";
-                int tw = th + CFG.frontTextWidth(label) + p * 4;
-                if (x + tw > maxX) break;
-                rect(b, x, y, tw, th, EDGE);
-                rect(b, x + 1, y + 1, tw - 2, th - 2, TAB);
-                rect(b, x + 1, y + 1, Math.max(3, p), th - 2, groupColor(g.id));
-                Generals$General m = g.marshal == null ? null : Generals.get(g.marshal);
-                int px = x + Math.max(3, p) + 2;
-                if (m != null) {
-                    try {
-                        ArmySlotPortraits.drawPortrait(b, m, px, y + 2, th - 4, th - 4);
-                    } catch (RuntimeException ex) {
-                        // 忽略
-                    }
-                } else {
-                    text(b, "帅", px, y + (th - CFG.TEXT_HEIGHT) / 2, th - 4, SUB, true);
-                }
-                text(b, label, px + th, y + (th - CFG.TEXT_HEIGHT) / 2, tw - th - p * 2, mn.isEmpty() ? SUB : TEXT, false);
-                hits.add(new int[] {x, y, tw, th, 1, i});
-                hitGroup.add(g.id);
-                x += tw + p;
-            }
-            String add = gs.isEmpty() ? "+ 集团军群（元帅）" : "+";
-            int aw = CFG.frontTextWidth(add) + p * 4;
-            if (x + aw <= maxX + aw) {
-                rect(b, x, y, aw, th, EDGE);
-                rect(b, x + 1, y + 1, aw - 2, th - 2, TAB);
-                text(b, add, x, y + (th - CFG.TEXT_HEIGHT) / 2, aw, Command375.CMDS.isEmpty() ? SUB : TEXT, true);
-                hits.add(new int[] {x, y, aw, th, 2, -1});
-                hitGroup.add(-1L);
-            }
-        } catch (RuntimeException ex) {
-            // 忽略
+    static void drawCard(SpriteBatch b, long slot, int x, int y, int h) {
+        int w = FormationDockUi.cardWidth(), p = pad(), font = CFG.TEXT_HEIGHT;
+        if (w < 2 || h < 2) return;
+        ArmyDesk.box(b, x, y, w, h, ArmyDesk.slot == slot ? ArmyDesk.bar : ArmyDesk.base, "");
+        Command375.Group group = groups.get(slot);
+        Color stripe = group != null ? groupColor(group.id) : slot >= 0 ? ArmyDesk.color(slot) : SUB;
+        rect(b, x + 1, y + 1, w - 2, 2, stripe);
+        int contentH = h - 5;
+        if (contentH < 1) return;
+        int ph = contentH, pw = Math.min(w / 4, Math.max(1, ph * 232 / 308));
+        DivisionModel$State st = ArmyDesk.s;
+        Generals$General general = st == null || st.armySlots == null ? null : ArmyDesk.general(slot);
+        ArmySlotPortraits.drawPortrait(b, general, x + 2, y + 3, pw, ph);
+        int left = x + 2 + pw + p, area = x + w - p - left;
+        String title = general == null || general.name == null || general.name.isEmpty() ?
+                (slot == 0 || st != null && st.armyNumbers != null && st.armyNumbers.containsKey(slot) ? ArmyDesk.group(slot) : "待编组") : general.name;
+        int units = CommandStrength376a.count(st, slot);
+        String number = units + "/" + Command375.ARMY_LIMIT;
+        int cw = Math.min(area, CFG.frontTextWidth(number));
+        int top = y + 3;
+        boolean twoLines = contentH >= 2 * font;
+        if (!twoLines) top += (contentH - font) / 2;
+        text(b, title, left, top, area - cw - p, TEXT, false);
+        text(b, number, x + w - p - cw, top, cw, units > Command375.ARMY_LIMIT ? RED : TEXT, true);
+        if (twoLines) {
+            BattlePlans$Plan plan = plans.get(slot);
+            String status;
+            Color color;
+            if (plan == null || plan.front == null || plan.front.isEmpty()) { status = "无命令"; color = SUB; }
+            else if (plan.enabled) { status = "执行中"; color = RUN; }
+            else if (plan.goals != null && !plan.goals.isEmpty()) { status = "进攻线"; color = ATTACK; }
+            else { status = "前线"; color = FRONT; }
+            if (plan != null && plan.front != null && !plan.front.isEmpty() && BattlePlans.STANCES != null &&
+                    plan.stance >= 0 && plan.stance < BattlePlans.STANCES.length)
+                status += " · " + BattlePlans.STANCES[plan.stance];
+            text(b, status, left, y + h - font - 2, area, color, false);
         }
         b.setColor(Color.WHITE);
     }
 
-    private static int at(int x, int y) {
-        for (int i = hits.size() - 1; i >= 0; i--) {
-            int[] h = hits.get(i);
-            if (x >= h[0] && y >= h[1] && x < h[0] + h[2] && y < h[1] + h[3]) return i;
-        }
-        return -1;
+    private static FormationDockUi$Bounds dock() {
+        FormationDockUi$Bounds bo = FormationDockUi.shown;
+        if (bo == null || !bo.current() || ArmyDesk.panel != null || bo.country <= 0 || DivisionStackPopup.showing274()) return null;
+        return bo;
     }
 
-    // ------------------------------------------------------------------ 触摸（包在 Pick368 外面）
+    private static void remember(int x, int y, int w, int h, long id) {
+        if (hitCount == hits.size()) hits.add(new TabHit());
+        TabHit t = hits.get(hitCount++);
+        t.x=x; t.y=y; t.w=w; t.h=h; t.id=id;
+    }
+
+    // obstacles 按左边缘排序，只取标签高度内最长一段连续空间。
+    static long gap(int lo, int hi, int top, int bottom, List obstacles) {
+        int x = lo, best = lo, width = 0;
+        for (Object o : obstacles) {
+            FormationDockUi$Obstacle ob = (FormationDockUi$Obstacle)o;
+            if (ob.bottom <= top || ob.top >= bottom || ob.right <= x) continue;
+            if (ob.left >= hi) break;
+            if (ob.left - x > width) { best = x; width = ob.left - x; }
+            x = Math.min(hi, Math.max(x, ob.right));
+            if (x == hi) break;
+        }
+        if (hi - x > width) { best = x; width = hi - x; }
+        return ((long)best << 32) | (width & 0xffffffffL);
+    }
+
+    private static void addHudRect(List<FormationDockUi$Obstacle> blocked, int top, int bottom,
+            int x, int y, int w, int h) {
+        if (w <= 0 || h <= 0 || y >= bottom || y + h <= top) return;
+        int i = 0;
+        while (i < blocked.size() && blocked.get(i).left <= x) i++;
+        blocked.add(i, new FormationDockUi$Obstacle(x,x+w,y,y+h));
+    }
+
+    static void draw(SpriteBatch b) {
+        hitCount = 0;
+        drawn = null;
+        FormationDockUi$Bounds bo = dock();
+        if (bo == null) return;
+        int p = pad(), th = Math.max(CFG.TEXT_HEIGHT + p * 2, CFG.BUTTON_HEIGHT * 3 / 5);
+        int y = bo.y - th - p;
+        int lo = Math.max(bo.x, Math.max(0, AoCGame.LEFT) + p);
+        int hi = Math.min(CFG.GAME_WIDTH - Math.max(0, AoCGame.RIGHT) - p,
+                lo + Math.max(bo.rowWidth(), CFG.GAME_WIDTH / 2));
+        if (y < CFG.BUTTON_HEIGHT || hi <= lo) return;
+        try {
+            List<FormationDockUi$Obstacle> blocked = FormationDockUi.obstacles(y, y + th, false);
+            if (FormationDockUi.selectionRequested)
+                addHudRect(blocked,y,y+th,FieldTouch.barLeft,FieldTouch.barTop,FieldTouch.barWidth,FieldTouch.barHeight);
+            if (Outline340.shown)
+                addHudRect(blocked,y,y+th,Outline340.x,Outline340.y,Outline340.w,Outline340.h);
+            long span = gap(lo, hi, y, y + th, blocked);
+            int x = (int)(span >> 32), room = (int)span;
+            int addW = Math.max(th, CFG.frontTextWidth("+") + 2*p);
+            if (room < addW) return;
+            Command375.State s = state();
+            int end = x + room;
+            if (s != null && s.groups != null) for (Command375.Group g : s.groups) {
+                if (g == null || g.id <= 0) continue;
+                int live = CommandStrength376a.liveArmies(ArmyDesk.s, g);
+                String label = g.name + " · " + live + " 军";
+                int tw = th + CFG.frontTextWidth(label) + p * 4;
+                if (x + tw + p + addW > end) break;
+                rect(b, x, y, tw, th, EDGE);
+                rect(b, x + 1, y + 1, tw - 2, th - 2, TAB);
+                rect(b, x + 1, y + 1, p, th - 2, groupColor(g.id));
+                Generals$General m = g.marshal == null ? null : Generals.get(g.marshal);
+                int px = x + p + 2;
+                if (m == null) text(b, "帅", px, y + (th-CFG.TEXT_HEIGHT)/2, th-4, SUB, true);
+                else ArmySlotPortraits.drawPortrait(b, m, px, y+2, th-4, th-4);
+                text(b, label, px + th, y+(th-CFG.TEXT_HEIGHT)/2, tw-th-2*p, TEXT, false);
+                remember(x,y,tw,th,g.id);
+                x += tw+p;
+            }
+            String add = hitCount == 0 && (s == null || s.groups == null || s.groups.isEmpty()) ? "+ 集团军群（元帅）" : "+";
+            int aw = Math.max(addW, CFG.frontTextWidth(add) + p * 3);
+            if (aw > end-x) { add = "+"; aw = addW; }
+            rect(b,x,y,aw,th,EDGE);
+            rect(b,x+1,y+1,aw-2,th-2,TAB);
+            text(b,add,x,y+(th-CFG.TEXT_HEIGHT)/2,aw,TEXT,true);
+            remember(x,y,aw,th,DIRECTORY);
+            drawn = bo;
+        } catch (RuntimeException ex) {
+            hitCount = 0;
+        } finally {
+            b.setColor(Color.WHITE);
+        }
+    }
+
+    private static TabHit at(int x, int y) {
+        for (int i = 0; i < hitCount; i++) if (hits.get(i).contains(x,y)) return hits.get(i);
+        return null;
+    }
 
     static boolean down(int x, int y, int ptr) {
-        if (Pick368.down(x, y, ptr)) return true;
-        if (ptr != 0 || dock() == null) return false;
-        int i = at(x, y);
-        if (i < 0) return false;
-        pressed = true;
-        pressIdx = i;
-        pressX = x;
-        pressY = y;
+        if (Pick368.down(x,y,ptr)) return true;
+        if (pressed != null) {
+            if (ptr != 0) { cancelled = true; return true; }
+            // 系统取消后可能没有 up；新的主指按下替代旧手势。
+            pressed = null;
+        }
+        if (ptr != 0 || drawn == null || drawn != dock()) return false;
+        TabHit hit = at(x,y);
+        if (hit == null || !FormationDockUi.mapAvailable() ||
+                hit.covered()) return false;
+        pressed = drawn;
+        pressId = hit.id;
+        pressX = x; pressY = y;
+        cancelled = false;
+        return true;
+    }
+
+    static boolean pinch() {
+        if (Pick368.pinch()) return true;
+        if (pressed == null) return false;
+        cancelled = true;
         return true;
     }
 
     static boolean move(int x, int y, int ptr) {
-        if (Pick368.move(x, y, ptr)) return true;
-        if (!pressed) return false;
-        if (Math.abs(x - pressX) > pad() * 3 || Math.abs(y - pressY) > pad() * 3) pressIdx = -1;
+        if (Pick368.move(x,y,ptr)) return true;
+        if (pressed == null) return false;
+        if (ptr != 0 || Math.abs(x-pressX) > pad()*3 || Math.abs(y-pressY) > pad()*3) cancelled = true;
         return true;
     }
 
     static boolean up(int x, int y, int ptr) {
-        if (Pick368.up(x, y, ptr)) return true;
-        if (!pressed) return false;
-        pressed = false;
-        int i = at(x, y);
-        if (i < 0 || i != pressIdx || i >= hits.size()) return true;
-        int[] h = hits.get(i);
-        long id = hitGroup.get(i);
-        try {
-            if (h[4] == 1) Command375Ui.group(id);
-            else Command375Ui.groups();
-        } catch (RuntimeException ex) {
-            FieldTouch.note("操作失败：" + ex.getClass().getSimpleName());
+        if (Pick368.up(x,y,ptr)) return true;
+        if (pressed == null) return false;
+        if (ptr != 0) { cancelled = true; return true; }
+        FormationDockUi$Bounds owner = pressed;
+        pressed = null;
+        TabHit hit = at(x,y);
+        if (cancelled || owner != drawn || owner != dock() || hit == null || hit.id != pressId ||
+                Math.abs(x-pressX) > pad()*3 || Math.abs(y-pressY) > pad()*3 ||
+                !FormationDockUi.mapAvailable() || hit.covered()) return true;
+        if (pressId == DIRECTORY) Command375Ui.groups();
+        else {
+            Command375.State s = state();
+            if (s != null && s.groups != null) for (Command375.Group g : s.groups)
+                if (g != null && g.id == pressId) { Command375Ui.group(pressId); break; }
         }
         return true;
     }

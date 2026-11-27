@@ -1,0 +1,1088 @@
+--- a/age/of/civilizations2/jakowski/lukasz/AiAssault288.smali
++++ b/age/of/civilizations2/jakowski/lukasz/AiAssault288.smali
+@@ -373,7 +373,7 @@
+     check-cast v8, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;
+ 
+     .line 35
+-    invoke-virtual {v8}, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;->marchCost()D
++    invoke-static {v8, v0}, Lage/of/civilizations2/jakowski/lukasz/Command375;->marchCost(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;I)D
+ 
+     move-result-wide v19
+ 
+--- a/age/of/civilizations2/jakowski/lukasz/AiLineCoverage290$Fill.smali
++++ b/age/of/civilizations2/jakowski/lukasz/AiLineCoverage290$Fill.smali
+@@ -992,7 +992,8 @@
+     goto :goto_16e
+ 
+     :cond_196
+-    invoke-virtual {v9}, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;->marchCost()D
++    iget v4, v0, Lage/of/civilizations2/jakowski/lukasz/AiLineCoverage290$Fill;->country:I
++    invoke-static {v9, v4}, Lage/of/civilizations2/jakowski/lukasz/Command375;->marchCost(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;I)D
+ 
+     move-result-wide v17
+ 
+@@ -1600,7 +1601,8 @@
+ 
+     .line 52
+     :cond_17f
+-    invoke-virtual {v10}, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;->marchCost()D
++    iget v11, v0, Lage/of/civilizations2/jakowski/lukasz/AiLineCoverage290$Fill;->country:I
++    invoke-static {v10, v11}, Lage/of/civilizations2/jakowski/lukasz/Command375;->marchCost(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;I)D
+ 
+     move-result-wide v11
+ 
+--- a/age/of/civilizations2/jakowski/lukasz/ArmyAllocation.smali
++++ b/age/of/civilizations2/jakowski/lukasz/ArmyAllocation.smali
+@@ -793,6 +793,7 @@
+     iput-boolean v4, v2, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->enabled:Z
+ 
+     iput v4, v2, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
++    iput v4, v2, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
+ 
+     const-string v4, "\u672a\u5206\u914d\u5e08\u56e2"
+ 
+--- a/age/of/civilizations2/jakowski/lukasz/ArmyAutomation.smali
++++ b/age/of/civilizations2/jakowski/lukasz/ArmyAutomation.smali
+@@ -4153,6 +4153,7 @@
+ 
+     .line 170
+     iput v13, v12, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
++    iput v13, v12, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
+ 
+     .line 171
+     invoke-static/range {p2 .. p2}, Lage/of/civilizations2/jakowski/lukasz/LandingPlan;->reservationChanged(Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;)V
+--- a/age/of/civilizations2/jakowski/lukasz/ArmyDesk.smali
++++ b/age/of/civilizations2/jakowski/lukasz/ArmyDesk.smali
+@@ -316,7 +316,7 @@
+         value = {
+             "Ljava/util/Map<",
+             "Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;",
+-            "Ljava/lang/Integer;",
++            "Ljava/lang/Long;",
+             ">;"
+         }
+     .end annotation
+@@ -3257,6 +3257,7 @@
+     sget-object v0, Lage/of/civilizations2/jakowski/lukasz/ArmyDesk;->line:Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;
+ 
+     iput v5, v0, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
++    iput v5, v0, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
+ 
+     sget-object v0, Lage/of/civilizations2/jakowski/lukasz/ArmyDesk;->line:Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;
+ 
+@@ -8389,6 +8390,8 @@
+ 
+     sget-object v0, Lage/of/civilizations2/jakowski/lukasz/ArmyDesk;->s:Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;
+ 
++    invoke-static {v0, p0, p1}, Lage/of/civilizations2/jakowski/lukasz/Command375Ui;->removeArmy(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;J)V
++
+     iget-object v0, v0, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;->armySlots:Ljava/util/Map;
+ 
+     invoke-static {p0, p1}, Ljava/lang/Long;->valueOf(J)Ljava/lang/Long;
+@@ -13529,9 +13532,8 @@
+     .line 574
+     sget-object v0, Lage/of/civilizations2/jakowski/lukasz/ArmyDesk;->undoPrepared:Ljava/util/Map;
+ 
+-    iget v1, p1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
+-
+-    invoke-static {v1}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
++    iget v1, p1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
++    invoke-static {p1, v1}, Lage/of/civilizations2/jakowski/lukasz/Planning376a;->snapshot(Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;I)Ljava/lang/Long;
+ 
+     move-result-object v1
+ 
+@@ -13695,9 +13697,8 @@
+ 
+     sget-object v2, Lage/of/civilizations2/jakowski/lukasz/ArmyDesk;->undoPrepared:Ljava/util/Map;
+ 
+-    iget v4, v3, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
+-
+-    invoke-static {v4}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
++    iget v4, v3, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
++    invoke-static {v3, v4}, Lage/of/civilizations2/jakowski/lukasz/Planning376a;->snapshot(Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;I)Ljava/lang/Long;
+ 
+     move-result-object v4
+ 
+@@ -15044,13 +15045,10 @@
+ 
+     move-result-object v3
+ 
+-    check-cast v3, Ljava/lang/Integer;
+-
+-    invoke-virtual {v3}, Ljava/lang/Integer;->intValue()I
+-
++    check-cast v3, Ljava/lang/Long;
++    invoke-static {v2, v3}, Lage/of/civilizations2/jakowski/lukasz/Planning376a;->restore(Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;Ljava/lang/Long;)I
+     move-result v3
+-
+-    iput v3, v2, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
++    iput v3, v2, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
+ 
+     sget-object v3, Lage/of/civilizations2/jakowski/lukasz/ArmyDesk;->oldStatus:Ljava/util/Map;
+ 
+--- a/age/of/civilizations2/jakowski/lukasz/ArmyGroups.smali
++++ b/age/of/civilizations2/jakowski/lukasz/ArmyGroups.smali
+@@ -330,6 +330,8 @@
+     move-result-object v1
+ 
+     invoke-interface {v0, v1}, Ljava/util/Map;->remove(Ljava/lang/Object;)Ljava/lang/Object;
++
++    invoke-static {p0, p1, p2}, Lage/of/civilizations2/jakowski/lukasz/Command375Ui;->removeArmy(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;J)V
+ 
+     .line 59
+     iget-object v0, p0, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;->armyNumbers:Ljava/util/Map;
+--- a/age/of/civilizations2/jakowski/lukasz/ArmySlotMenu.smali
++++ b/age/of/civilizations2/jakowski/lukasz/ArmySlotMenu.smali
+@@ -93,6 +93,15 @@
+     .line 24
+     :goto_33
+     if-eqz p0, :cond_bb
++
++    invoke-static {v3, p1}, Lage/of/civilizations2/jakowski/lukasz/Command375Ui;->actingMarshal(ILjava/lang/String;)Z
++    move-result v4
++    if-eqz v4, :not_marshal376a
++    const-string v4, "请先卸任集团军群元帅"
++    invoke-static {v4}, Lage/of/civilizations2/jakowski/lukasz/ArmyDesk;->note(Ljava/lang/String;)V
++    return-void
++
++    :not_marshal376a
+ 
+     .line 25
+     iget-object v4, v0, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;->armySlots:Ljava/util/Map;
+--- a/age/of/civilizations2/jakowski/lukasz/ArmySlots.smali
++++ b/age/of/civilizations2/jakowski/lukasz/ArmySlots.smali
+@@ -1318,6 +1318,7 @@
+     iput-boolean p0, p1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->enabled:Z
+ 
+     iput p0, p1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
++    iput p0, p1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
+ 
+     const-string p0, "\u524d\u7ebf\u5931\u6548\uff0c\u8bf7\u91cd\u753b"
+ 
+@@ -2374,6 +2375,7 @@
+ 
+ .method static sync(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;)V
+     .registers 12
++    invoke-static {p0}, Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a;->upgrade(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;)V
+ 
+     .line 11
+     iget-object v0, p0, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;->armySlots:Ljava/util/Map;
+@@ -2392,9 +2394,9 @@
+ 
+     if-nez v0, :cond_16
+ 
+-    new-instance v0, Ljava/util/HashMap;
+-
+-    invoke-direct {v0}, Ljava/util/HashMap;-><init>()V
++    new-instance v0, Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a$Members;
++
++    invoke-direct {v0}, Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a$Members;-><init>()V
+ 
+     iput-object v0, p0, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;->armyMembers:Ljava/util/Map;
+ 
+@@ -2454,18 +2456,14 @@
+     :cond_46
+     iget-object v1, p0, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;->armyMembers:Ljava/util/Map;
+ 
+-    invoke-interface {v1}, Ljava/util/Map;->keySet()Ljava/util/Set;
+-
+-    move-result-object v1
+-
+-    invoke-interface {v1, v0}, Ljava/util/Set;->retainAll(Ljava/util/Collection;)Z
++
++
++    invoke-static {v1, v0}, Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a;->retainKeys(Ljava/util/Map;Ljava/util/Collection;)Z
+ 
+     .line 16
+     iget-object v1, p0, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;->armyMembers:Ljava/util/Map;
+ 
+-    invoke-interface {v1}, Ljava/util/Map;->values()Ljava/util/Collection;
+-
+-    move-result-object v1
++
+ 
+     iget-object v2, p0, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;->armySlots:Ljava/util/Map;
+ 
+@@ -2473,7 +2471,7 @@
+ 
+     move-result-object v2
+ 
+-    invoke-interface {v1, v2}, Ljava/util/Collection;->retainAll(Ljava/util/Collection;)Z
++    invoke-static {v1, v2}, Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a;->retainValues(Ljava/util/Map;Ljava/util/Collection;)Z
+ 
+     .line 17
+     new-instance v1, Ljava/util/HashMap;
+@@ -2845,6 +2843,7 @@
+     iput-boolean v3, v2, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->enabled:Z
+ 
+     iput v3, v2, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
++    iput v3, v2, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
+ 
+     iput-boolean v3, v2, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->launched:Z
+ 
+--- a/age/of/civilizations2/jakowski/lukasz/ArmyTransit.smali
++++ b/age/of/civilizations2/jakowski/lukasz/ArmyTransit.smali
+@@ -1294,6 +1294,7 @@
+     iput-boolean v0, v3, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->launched:Z
+ 
+     iput v0, v3, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
++    iput v0, v3, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
+ 
+     const-string v4, "\u6218\u4e89\u5df2\u7ed3\u675f"
+ 
+--- a/age/of/civilizations2/jakowski/lukasz/Assignments.smali
++++ b/age/of/civilizations2/jakowski/lukasz/Assignments.smali
+@@ -65,6 +65,7 @@
+     iput-boolean v0, p0, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->launched:Z
+ 
+     iput v0, p0, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
++    iput v0, p0, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
+ 
+     .line 11
+     :cond_2f
+@@ -258,6 +259,7 @@
+     if-eqz v3, :cond_90
+ 
+     iput v2, p2, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
++    iput v2, p2, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
+ 
+     iput-boolean v2, p2, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->enabled:Z
+ 
+@@ -282,6 +284,7 @@
+     if-nez p0, :cond_9f
+ 
+     iput v2, p1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
++    iput v2, p1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
+ 
+     .line 25
+     :cond_9f
+@@ -313,6 +316,7 @@
+     if-eqz p0, :cond_bf
+ 
+     iput v2, p1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
++    iput v2, p1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
+ 
+     iput-boolean v2, p1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->enabled:Z
+ 
+--- a/age/of/civilizations2/jakowski/lukasz/BattlePlans$Plan.smali
++++ b/age/of/civilizations2/jakowski/lukasz/BattlePlans$Plan.smali
+@@ -106,6 +106,8 @@
+ 
+ .field prepared:I
+ 
++.field planningCarry376:I
++
+ .field relief:Ljava/util/Map;
+ 
+ .field seaRoute:Ljava/util/List;
+--- a/age/of/civilizations2/jakowski/lukasz/CombatWidth.smali
++++ b/age/of/civilizations2/jakowski/lukasz/CombatWidth.smali
+@@ -1661,7 +1661,7 @@
+ 
+     if-eqz v2, :cond_10
+ 
+-    invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;->marchCost()D
++    invoke-static {v1, p0}, Lage/of/civilizations2/jakowski/lukasz/Command375;->marchCost(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;I)D
+ 
+     move-result-wide v2
+ 
+--- a/age/of/civilizations2/jakowski/lukasz/DivisionAi.smali
++++ b/age/of/civilizations2/jakowski/lukasz/DivisionAi.smali
+@@ -1355,7 +1355,8 @@
+ .end method
+ 
+ .method static pendingFuel(I)D
+-    .registers 13
++    .registers 14
++    move v12, p0
+ 
+     .line 10
+     invoke-static {p0}, Lage/of/civilizations2/jakowski/lukasz/DivisionRuntime;->active(I)Z
+@@ -1444,7 +1445,7 @@
+ 
+     if-eqz v7, :cond_2c
+ 
+-    invoke-virtual {v7}, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;->marchCost()D
++    invoke-static {v7, v12}, Lage/of/civilizations2/jakowski/lukasz/Command375;->marchCost(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;I)D
+ 
+     move-result-wide v8
+ 
+--- a/age/of/civilizations2/jakowski/lukasz/DivisionLogistics.smali
++++ b/age/of/civilizations2/jakowski/lukasz/DivisionLogistics.smali
+@@ -115,119 +115,9 @@
+             ")Z"
+         }
+     .end annotation
+-
+-    move-object/from16 v0, p1
+-
+-    instance-of v1, v0, Lage/of/civilizations2/jakowski/lukasz/DivisionRuntime$World;
+-
+-    const/4 v2, 0x1
+-
+-    const-wide v3, 0x3e7ad7f29abcaf48L    # 1.0E-7
+-
+-    const/4 v5, 0x0
+-
+-    if-nez v1, :cond_1c
+-
+-    invoke-static/range {p0 .. p0}, Lage/of/civilizations2/jakowski/lukasz/DivisionModel;->marchCost(Ljava/util/Collection;)D
+-
+-    move-result-wide v6
+-
+-    invoke-interface {v0}, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Resources;->stock()D
+-
+-    move-result-wide v0
+-
+-    add-double/2addr v0, v3
+-
+-    cmpg-double v3, v6, v0
+-
+-    if-gtz v3, :cond_1b
+-
+-    return v2
+-
+-    :cond_1b
+-    return v5
+-
+-    :cond_1c
+-    invoke-interface {v0}, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Resources;->stock()D
+-
+-    move-result-wide v6
+-
+-    check-cast v0, Lage/of/civilizations2/jakowski/lukasz/DivisionRuntime$World;
+-
+-    invoke-interface/range {p0 .. p0}, Ljava/util/Collection;->iterator()Ljava/util/Iterator;
+-
+-    move-result-object v1
+-
+-    const-wide/16 v8, 0x0
+-
+-    move-wide v10, v8
+-
+-    :goto_29
+-    invoke-interface {v1}, Ljava/util/Iterator;->hasNext()Z
+-
+-    move-result v12
+-
+-    if-nez v12, :cond_36
+-
+-    add-double/2addr v6, v3
+-
+-    cmpg-double v0, v10, v6
+-
+-    if-gtz v0, :cond_35
+-
+-    return v2
+-
+-    :cond_35
+-    return v5
+-
+-    :cond_36
+-    invoke-interface {v1}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+-
+-    move-result-object v12
+-
+-    check-cast v12, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;
+-
+-    invoke-static {v12}, Lage/of/civilizations2/jakowski/lukasz/Equipment;->movable(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;)Z
+-
+-    move-result v13
+-
+-    if-nez v13, :cond_43
+-
+-    return v5
+-
+-    :cond_43
+-    invoke-static {v12}, Lage/of/civilizations2/jakowski/lukasz/MobileReserve;->marchCost(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;)D
+-
+-    move-result-wide v13
+-
+-    invoke-static {v12}, Lage/of/civilizations2/jakowski/lukasz/DivisionLogistics;->carried(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;)D
+-
+-    move-result-wide v15
+-
+-    sub-double/2addr v13, v15
+-
+-    invoke-static {v8, v9, v13, v14}, Ljava/lang/Math;->max(DD)D
+-
+-    move-result-wide v13
+-
+-    iget v12, v12, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;->province:I
+-
+-    invoke-static {v0, v12}, Lage/of/civilizations2/jakowski/lukasz/DivisionLogistics;->access(Lage/of/civilizations2/jakowski/lukasz/DivisionRuntime$World;I)Z
+-
+-    move-result v12
+-
+-    if-nez v12, :cond_5d
+-
+-    cmpl-double v12, v13, v3
+-
+-    if-lez v12, :cond_5d
+-
+-    return v5
+-
+-    :cond_5d
+-    add-double/2addr v10, v13
+-
+-    goto :goto_29
++    invoke-static/range {p0 .. p1}, Lage/of/civilizations2/jakowski/lukasz/CommandMarch376a;->canMarch(Ljava/util/Collection;Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Resources;)Z
++    move-result v0
++    return v0
+ .end method
+ 
+ .method static capacity(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;)D
+@@ -561,195 +451,9 @@
+             ">;I)Z"
+         }
+     .end annotation
+-
+-    invoke-static {p1}, Lage/of/civilizations2/jakowski/lukasz/Command375;->marchCiv(I)V
+-
+-    new-instance v0, Ljava/util/ArrayList;
+-
+-    invoke-direct {v0}, Ljava/util/ArrayList;-><init>()V
+-
+-    invoke-interface {p0}, Ljava/util/List;->iterator()Ljava/util/Iterator;
+-
+-    move-result-object p0
+-
+-    :cond_c
+-    :goto_c
+-    invoke-interface {p0}, Ljava/util/Iterator;->hasNext()Z
+-
+-    move-result v1
+-
+-    if-nez v1, :cond_92
+-
+-    new-instance p0, Lage/of/civilizations2/jakowski/lukasz/DivisionRuntime$World;
+-
+-    invoke-direct {p0, p1}, Lage/of/civilizations2/jakowski/lukasz/DivisionRuntime$World;-><init>(I)V
+-
+-    invoke-static {p1}, Lage/of/civilizations2/jakowski/lukasz/Equipment;->ensure(I)Lage/of/civilizations2/jakowski/lukasz/IndustryRules$Country;
+-
+-    move-result-object v1
+-
+-    monitor-enter v1
+-
+-    :try_start_1c
+-    invoke-static {v0, p0}, Lage/of/civilizations2/jakowski/lukasz/DivisionLogistics;->canMarch(Ljava/util/Collection;Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Resources;)Z
+-
+-    move-result p1
+-
+-    if-nez p1, :cond_25
+-
+-    monitor-exit v1
+-
+-    const/4 p0, 0x0
+-
+-    return p0
+-
+-    :cond_25
+-    invoke-interface {v0}, Ljava/util/List;->iterator()Ljava/util/Iterator;
+-
+-    move-result-object p1
+-
+-    :cond_29
+-    :goto_29
+-    invoke-interface {p1}, Ljava/util/Iterator;->hasNext()Z
+-
+-    move-result v2
+-
+-    const-wide/16 v3, 0x0
+-
+-    if-nez v2, :cond_6c
+-
+-    invoke-interface {v0}, Ljava/util/List;->iterator()Ljava/util/Iterator;
+-
+-    move-result-object p1
+-
+-    :goto_35
+-    invoke-interface {p1}, Ljava/util/Iterator;->hasNext()Z
+-
+-    move-result v2
+-
+-    if-nez v2, :cond_52
+-
+-    invoke-interface {v0}, Ljava/util/List;->iterator()Ljava/util/Iterator;
+-
+-    move-result-object p1
+-
+-    :goto_3f
+-    invoke-interface {p1}, Ljava/util/Iterator;->hasNext()Z
+-
++    invoke-static/range {p0 .. p1}, Lage/of/civilizations2/jakowski/lukasz/CommandMarch376a;->march(Ljava/util/List;I)Z
+     move-result v0
+-
+-    if-nez v0, :cond_48
+-
+-    monitor-exit v1
+-
+-    const/4 p0, 0x1
+-
+-    return p0
+-
+-    :cond_48
+-    invoke-interface {p1}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+-
+-    move-result-object v0
+-
+-    check-cast v0, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;
+-
+-    invoke-static {v0, p0}, Lage/of/civilizations2/jakowski/lukasz/DivisionLogistics;->fill(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;Lage/of/civilizations2/jakowski/lukasz/DivisionRuntime$World;)D
+-
+-    goto :goto_3f
+-
+-    :cond_52
+-    invoke-interface {p1}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+-
+-    move-result-object v2
+-
+-    check-cast v2, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;
+-
+-    invoke-static {v2}, Lage/of/civilizations2/jakowski/lukasz/Command375;->marchCost(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;)D
+-
+-    move-result-wide v5
+-
+-    invoke-static {v2}, Lage/of/civilizations2/jakowski/lukasz/DivisionLogistics;->carried(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;)D
+-
+-    move-result-wide v7
+-
+-    sub-double/2addr v7, v5
+-
+-    invoke-static {v3, v4, v7, v8}, Ljava/lang/Math;->max(DD)D
+-
+-    move-result-wide v7
+-
+-    iput-wide v7, v2, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;->supplies:D
+-
+-    const/4 v5, 0x1
+-
+-    invoke-static {v2, p0, v5}, Lage/of/civilizations2/jakowski/lukasz/FuelLogistics;->landAction(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;Lage/of/civilizations2/jakowski/lukasz/DivisionRuntime$World;I)V
+-
+-    goto :goto_35
+-
+-    :cond_6c
+-    invoke-interface {p1}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+-
+-    move-result-object v2
+-
+-    check-cast v2, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;
+-
+-    invoke-static {v2}, Lage/of/civilizations2/jakowski/lukasz/Command375;->marchCost(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;)D
+-
+-    move-result-wide v5
+-
+-    invoke-static {v2}, Lage/of/civilizations2/jakowski/lukasz/DivisionLogistics;->carried(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;)D
+-
+-    move-result-wide v7
+-
+-    sub-double/2addr v5, v7
+-
+-    invoke-static {v3, v4, v5, v6}, Ljava/lang/Math;->max(DD)D
+-
+-    move-result-wide v5
+-
+-    cmpl-double v7, v5, v3
+-
+-    if-lez v7, :cond_29
+-
+-    invoke-static {v2}, Lage/of/civilizations2/jakowski/lukasz/DivisionLogistics;->carried(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;)D
+-
+-    move-result-wide v3
+-
+-    invoke-virtual {p0, v5, v6}, Lage/of/civilizations2/jakowski/lukasz/DivisionRuntime$World;->takeGear(D)D
+-
+-    move-result-wide v5
+-
+-    add-double/2addr v3, v5
+-
+-    iput-wide v3, v2, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;->supplies:D
+-
+-    goto :goto_29
+-
+-    :catchall_8f
+-    move-exception p0
+-
+-    monitor-exit v1
+-    :try_end_91
+-    .catchall {:try_start_1c .. :try_end_91} :catchall_8f
+-
+-    throw p0
+-
+-    :cond_92
+-    invoke-interface {p0}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+-
+-    move-result-object v1
+-
+-    check-cast v1, Lage/of/civilizations2/jakowski/lukasz/DivisionCombat$Force;
+-
+-    iget v2, v1, Lage/of/civilizations2/jakowski/lukasz/DivisionCombat$Force;->c:I
+-
+-    if-ne v2, p1, :cond_c
+-
+-    iget-object v1, v1, Lage/of/civilizations2/jakowski/lukasz/DivisionCombat$Force;->d:Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;
+-
+-    invoke-interface {v0, v1}, Ljava/util/List;->add(Ljava/lang/Object;)Z
+-
+-    goto/16 :goto_c
++    return v0
+ .end method
+ 
+ .method static prepare(Ljava/util/List;)V
+--- a/age/of/civilizations2/jakowski/lukasz/DivisionModel$State.smali
++++ b/age/of/civilizations2/jakowski/lukasz/DivisionModel$State.smali
+@@ -184,6 +184,7 @@
+ # virtual methods
+ .method ensureLists()V
+     .registers 2
++    invoke-static {p0}, Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a;->upgrade(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;)V
+ 
+     iget-object v0, p0, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;->battlePlans:Ljava/util/List;
+ 
+--- a/age/of/civilizations2/jakowski/lukasz/DivisionRuntime.smali
++++ b/age/of/civilizations2/jakowski/lukasz/DivisionRuntime.smali
+@@ -641,7 +641,7 @@
+ 
+     if-eqz v5, :cond_7b
+ 
+-    invoke-virtual {v2}, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;->marchCost()D
++    invoke-static {v2, p0}, Lage/of/civilizations2/jakowski/lukasz/Command375;->marchCost(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;I)D
+ 
+     move-result-wide v3
+ 
+@@ -4409,7 +4409,7 @@
+ 
+     if-gtz v15, :cond_85
+ 
+-    invoke-virtual {v10}, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;->marchCost()D
++    invoke-static {v10, v0}, Lage/of/civilizations2/jakowski/lukasz/Command375;->marchCost(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;I)D
+ 
+     move-result-wide v11
+ 
+@@ -4443,7 +4443,7 @@
+ 
+     invoke-interface {v7, v11}, Ljava/util/List;->add(Ljava/lang/Object;)Z
+ 
+-    invoke-virtual {v10}, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;->marchCost()D
++    invoke-static {v10, v0}, Lage/of/civilizations2/jakowski/lukasz/Command375;->marchCost(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;I)D
+ 
+     move-result-wide v11
+ 
+@@ -4599,7 +4599,7 @@
+ 
+     if-gtz v16, :cond_2b
+ 
+-    invoke-virtual {v10}, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;->marchCost()D
++    invoke-static {v10, v0}, Lage/of/civilizations2/jakowski/lukasz/Command375;->marchCost(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;I)D
+ 
+     move-result-wide v11
+ 
+@@ -4643,7 +4643,7 @@
+ 
+     add-long/2addr v8, v11
+ 
+-    invoke-virtual {v10}, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;->marchCost()D
++    invoke-static {v10, v0}, Lage/of/civilizations2/jakowski/lukasz/Command375;->marchCost(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;I)D
+ 
+     move-result-wide v11
+ 
+--- a/age/of/civilizations2/jakowski/lukasz/FormationDockUi.smali
++++ b/age/of/civilizations2/jakowski/lukasz/FormationDockUi.smali
+@@ -40,7 +40,7 @@
+ 
+ .field private static pressedSlot:J
+ 
+-.field private static selectionRequested:Z
++.field static selectionRequested:Z
+ 
+ .field static shown:Lage/of/civilizations2/jakowski/lukasz/FormationDockUi$Bounds;
+ 
+@@ -2542,7 +2542,7 @@
+     return-object v0
+ .end method
+ 
+-.method private static obstacles(IIZ)Ljava/util/List;
++.method static obstacles(IIZ)Ljava/util/List;
+     .registers 14
+     .annotation system Ldalvik/annotation/Signature;
+         value = {
+@@ -3512,6 +3512,8 @@
+     invoke-virtual {v9, v1, v1, v1, v1}, Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;->setColor(FFFF)V
+ 
+     sput v0, Lage/of/civilizations2/jakowski/lukasz/FormationDockUi;->drawingCardWidth:I
++
++    invoke-static {}, Lage/of/civilizations2/jakowski/lukasz/Command376;->prepareCards()V
+     :try_end_190
+     .catchall {:try_start_18b .. :try_end_190} :catchall_1dc
+ 
+@@ -3589,9 +3591,7 @@
+ 
+     move/from16 v6, p5
+ 
+-    invoke-static/range {v1 .. v6}, Lage/of/civilizations2/jakowski/lukasz/ArmyDesk;->drawSlot(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;JIII)V
+-
+-    invoke-static/range {v1 .. v6}, Lage/of/civilizations2/jakowski/lukasz/Command376;->decorate(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;JIII)V
++    invoke-static/range {v1 .. v6}, Lage/of/civilizations2/jakowski/lukasz/Command376;->drawCard(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;JIII)V
+     :try_end_1d6
+     .catchall {:try_start_1b2 .. :try_end_1d6} :catchall_1da
+ 
+--- a/age/of/civilizations2/jakowski/lukasz/FrontlineAi$Front.smali
++++ b/age/of/civilizations2/jakowski/lukasz/FrontlineAi$Front.smali
+@@ -702,7 +702,8 @@
+     if-eqz v6, :cond_189
+ 
+     .line 205
+-    invoke-virtual {v3}, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;->marchCost()D
++    iget v6, v0, Lage/of/civilizations2/jakowski/lukasz/FrontlineAi$Front;->country:I
++    invoke-static {v3, v6}, Lage/of/civilizations2/jakowski/lukasz/Command375;->marchCost(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;I)D
+ 
+     move-result-wide v11
+ 
+@@ -2374,7 +2375,8 @@
+     if-eqz v9, :cond_43
+ 
+     .line 260
+-    invoke-virtual {v8}, Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;->marchCost()D
++    iget v11, v0, Lage/of/civilizations2/jakowski/lukasz/FrontlineAi$Front;->country:I
++    invoke-static {v8, v11}, Lage/of/civilizations2/jakowski/lukasz/Command375;->marchCost(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;I)D
+ 
+     move-result-wide v9
+ 
+--- a/age/of/civilizations2/jakowski/lukasz/GeneralXp292.smali
++++ b/age/of/civilizations2/jakowski/lukasz/GeneralXp292.smali
+@@ -133,15 +133,13 @@
+     .registers 21
+ 
+     .line 181
+-    invoke-static/range {p0 .. p2}, Lage/of/civilizations2/jakowski/lukasz/Generals;->combatMultiplier(ILage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;Z)D
+-
+-    move-result-wide v0
++    invoke-static/range {p0 .. p2}, Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a;->resolve(ILage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;Z)Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a$Result;
++    move-result-object v2
++    iget-wide v0, v2, Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a$Result;->power:D
+ 
+     .line 183
+     :try_start_4
+-    invoke-static/range {p0 .. p1}, Lage/of/civilizations2/jakowski/lukasz/GeneralXp292;->generalOf(ILage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;)Ljava/lang/String;
+-
+-    move-result-object v2
++    iget-object v2, v2, Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a$Result;->general:Ljava/lang/String;
+ 
+     const/4 v3, 0x1
+ 
+@@ -264,15 +262,13 @@
+     .registers 13
+ 
+     .line 170
+-    invoke-static {p0, p1, p2}, Lage/of/civilizations2/jakowski/lukasz/Generals;->combatMultiplier(ILage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;Z)D
+-
+-    move-result-wide v0
++    invoke-static {p0, p1, p2}, Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a;->resolve(ILage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;Z)Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a$Result;
++    move-result-object v2
++    iget-wide v0, v2, Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a$Result;->power:D
+ 
+     .line 172
+     :try_start_4
+-    invoke-static {p0, p1}, Lage/of/civilizations2/jakowski/lukasz/GeneralXp292;->generalOf(ILage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;)Ljava/lang/String;
+-
+-    move-result-object p1
++    iget-object p1, v2, Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a$Result;->general:Ljava/lang/String;
+ 
+     const/4 v2, 0x1
+ 
+--- a/age/of/civilizations2/jakowski/lukasz/Generals.smali
++++ b/age/of/civilizations2/jakowski/lukasz/Generals.smali
+@@ -47,7 +47,7 @@
+ 
+ .field static final DEFAULT_JSON:Ljava/lang/String; = "{\n  \"schemaVersion\": 2,\n  \"maxDivisions\": 36,\n  \"generals\": [\n    {\n      \"id\": \"guderian\",\n      \"name\": \"\u53e4\u5fb7\u91cc\u5b89\",\n      \"country\": \"ger\",\n      \"costPP\": 25,\n      \"trait\": \"\u88c5\u7532\u5947\u88ad\",\n      \"modifiers\": {\n        \"attack\": 0.17,\n        \"defense\": 0.02,\n        \"supplyUse\": 0.04\n      }\n    },\n    {\n      \"id\": \"manstein\",\n      \"name\": \"\u66fc\u65bd\u5766\u56e0\",\n      \"country\": \"ger\",\n      \"costPP\": 30,\n      \"trait\": \"\u6218\u5f79\u5927\u5e08\",\n      \"modifiers\": {\n        \"attack\": 0.15,\n        \"defense\": 0.1,\n        \"supplyUse\": -0.05\n      }\n    },\n    {\n      \"id\": \"rommel\",\n      \"name\": \"\u9686\u7f8e\u5c14\",\n      \"country\": \"ger\",\n      \"costPP\": 25,\n      \"trait\": \"\u6c99\u6f20\u4e4b\u72d0\",\n      \"modifiers\": {\n        \"attack\": 0.12,\n        \"defense\": 0.08,\n        \"supplyUse\": -0.1\n      }\n    },\n    {\n      \"id\": \"zhukov\",\n      \"name\": \"\u6731\u53ef\u592b\",\n      \"country\": \"sov\",\n      \"costPP\": 30,\n      \"trait\": \"\u7eb5\u6df1\u7a81\u7834\",\n      \"modifiers\": {\n        \"attack\": 0.15,\n        \"defense\": 0.12,\n        \"supplyUse\": -0.05\n      }\n    },\n    {\n      \"id\": \"rokossovsky\",\n      \"name\": \"\u7f57\u79d1\u7d22\u592b\u65af\u57fa\",\n      \"country\": \"sov\",\n      \"costPP\": 25,\n      \"trait\": \"\u673a\u52a8\u6307\u6325\",\n      \"modifiers\": {\n        \"attack\": 0.12,\n        \"defense\": 0.1,\n        \"supplyUse\": -0.08\n      }\n    },\n    {\n      \"id\": \"patton\",\n      \"name\": \"\u5df4\u987f\",\n      \"country\": \"usa\",\n      \"costPP\": 25,\n      \"trait\": \"\u88c5\u7532\u7a81\u51fb\",\n      \"modifiers\": {\n        \"attack\": 0.15,\n        \"defense\": 0.04,\n        \"supplyUse\": -0.05\n      }\n    },\n    {\n      \"id\": \"eisenhower\",\n      \"name\": \"\u827e\u68ee\u8c6a\u5a01\u5c14\",\n      \"country\": \"usa\",\n      \"costPP\": 30,\n      \"trait\": \"\u540e\u52e4\u7edf\u7b79\",\n      \"modifiers\": {\n        \"attack\": 0.08,\n        \"defense\": 0.1,\n        \"supplyUse\": -0.15\n      }\n    },\n    {\n      \"id\": \"montgomery\",\n      \"name\": \"\u8499\u54e5\u9a6c\u5229\",\n      \"country\": \"eng\",\n      \"costPP\": 25,\n      \"trait\": \"\u7a33\u5065\u9632\u7ebf\",\n      \"modifiers\": {\n        \"attack\": 0.08,\n        \"defense\": 0.14,\n        \"supplyUse\": -0.1\n      }\n    },\n    {\n      \"id\": \"de_gaulle\",\n      \"name\": \"\u6234\u9ad8\u4e50\",\n      \"country\": \"fra\",\n      \"costPP\": 20,\n      \"trait\": \"\u88c5\u7532\u5148\u950b\",\n      \"modifiers\": {\n        \"attack\": 0.12,\n        \"defense\": 0.08,\n        \"supplyUse\": -0.05\n      }\n    },\n    {\n      \"id\": \"yamashita\",\n      \"name\": \"\u5c71\u4e0b\u5949\u6587\",\n      \"country\": \"jpn\",\n      \"costPP\": 25,\n      \"trait\": \"\u5f3a\u88ad\u767b\u9646\",\n      \"modifiers\": {\n        \"attack\": 0.12,\n        \"defense\": 0.08,\n        \"supplyUse\": -0.1\n      }\n    },\n    {\n      \"id\": \"messe\",\n      \"name\": \"\u6885\u585e\",\n      \"country\": \"ita\",\n      \"costPP\": 20,\n      \"trait\": \"\u6b65\u5175\u534f\u540c\",\n      \"modifiers\": {\n        \"attack\": 0.1,\n        \"defense\": 0.1,\n        \"supplyUse\": -0.08\n      }\n    },\n    {\n      \"id\": \"xue_yue\",\n      \"name\": \"\u859b\u5cb3\",\n      \"country\": \"chi\",\n      \"costPP\": 25,\n      \"trait\": \"\u5929\u7089\u6218\u6cd5\",\n      \"modifiers\": {\n        \"attack\": 0.1,\n        \"defense\": 0.15,\n        \"supplyUse\": -0.1\n      }\n    },\n    {\n      \"id\": \"peng_dehuai\",\n      \"name\": \"\u5f6d\u5fb7\u6000\",\n      \"country\": \"prc\",\n      \"costPP\": 25,\n      \"trait\": \"\u7a7f\u63d2\u673a\u52a8\",\n      \"modifiers\": {\n        \"attack\": 0.14,\n        \"defense\": 0.12,\n        \"supplyUse\": -0.12\n      }\n    },\n    {\n      \"id\": \"gen_vanguard\",\n      \"name\": \"\u524d\u7ebf\u7a81\u51fb\u5c06\u9886\",\n      \"country\": \"any\",\n      \"costPP\": 15,\n      \"trait\": \"\u9510\u610f\u8fdb\u653b\",\n      \"portrait\": \"command_02.png\",\n      \"modifiers\": {\n        \"attack\": 0.1,\n        \"defense\": 0.04\n      }\n    },\n    {\n      \"id\": \"gen_bastion\",\n      \"name\": \"\u7eb5\u6df1\u9632\u5fa1\u5c06\u9886\",\n      \"country\": \"any\",\n      \"costPP\": 15,\n      \"trait\": \"\u56fa\u5b88\u9635\u5730\",\n      \"portrait\": \"command_03.png\",\n      \"modifiers\": {\n        \"attack\": 0.02,\n        \"defense\": 0.16,\n        \"supplyUse\": -0.05\n      }\n    },\n    {\n      \"id\": \"gen_logistics\",\n      \"name\": \"\u6218\u533a\u540e\u52e4\u5c06\u9886\",\n      \"country\": \"any\",\n      \"costPP\": 15,\n      \"trait\": \"\u540e\u52e4\u4e13\u5bb6\",\n      \"portrait\": \"command_01.png\",\n      \"modifiers\": {\n        \"attack\": 0.01,\n        \"defense\": 0.06,\n        \"supplyUse\": -0.2\n      }\n    },\n    {\n      \"id\": \"gen_artillery\",\n      \"name\": \"\u91cd\u70ae\u534f\u8c03\u5b98\",\n      \"country\": \"any\",\n      \"costPP\": 20,\n      \"trait\": \"\u706b\u529b\u8986\u76d6\",\n      \"portrait\": \"command_02.png\",\n      \"modifiers\": {\n        \"attack\": 0.12,\n        \"defense\": 0.06\n      }\n    },\n    {\n      \"id\": \"gen_blitz\",\n      \"name\": \"\u673a\u52a8\u7a7f\u63d2\u5c06\u9886\",\n      \"country\": \"any\",\n      \"costPP\": 20,\n      \"trait\": \"\u5feb\u901f\u7a81\u51fb\",\n      \"portrait\": \"command_03.png\",\n      \"modifiers\": {\n        \"attack\": 0.14,\n        \"defense\": 0.01,\n        \"supplyUse\": 0.04\n      }\n    },\n    {\n      \"id\": \"gen_mountain\",\n      \"name\": \"\u5c71\u5730\u5b88\u5907\u5c06\u9886\",\n      \"country\": \"any\",\n      \"costPP\": 20,\n      \"trait\": \"\u9669\u8981\u56fa\u5b88\",\n      \"portrait\": \"command_01.png\",\n      \"modifiers\": {\n        \"attack\": 0.06,\n        \"defense\": 0.14,\n        \"supplyUse\": -0.08\n      }\n    },\n    {\n      \"id\": \"gen_marshal\",\n      \"name\": \"\u53c2\u8c0b\u603b\u957f\",\n      \"country\": \"any\",\n      \"costPP\": 25,\n      \"trait\": \"\u7edf\u7b79\u5168\u5c40\",\n      \"portrait\": \"command_02.png\",\n      \"modifiers\": {\n        \"attack\": 0.09,\n        \"defense\": 0.09,\n        \"supplyUse\": -0.1\n      }\n    }\n  ]\n}\n"
+ 
+-.field static final DEFAULT_MAX_DIVISIONS:I = 0x24
++.field static final DEFAULT_MAX_DIVISIONS:I = 0x18
+ 
+ .field static final EXTERNAL_PATH:Ljava/lang/String; = "AoC2_Frontline/generals.json"
+ 
+@@ -76,7 +76,7 @@
+ .method static constructor <clinit>()V
+     .registers 1
+ 
+-    const/16 v0, 0x24
++    const/16 v0, 0x18
+ 
+     sput v0, Lage/of/civilizations2/jakowski/lukasz/Generals;->maxDivisions:I
+ 
+@@ -324,6 +324,12 @@
+     goto :goto_4b
+ 
+     :cond_e
++    invoke-static {p0, p2}, Lage/of/civilizations2/jakowski/lukasz/Command375Ui;->actingMarshal(ILjava/lang/String;)Z
++    move-result v2
++    if-eqz v2, :not_marshal376a
++    return v0
++
++    :not_marshal376a
+     invoke-static {p2}, Lage/of/civilizations2/jakowski/lukasz/Generals;->get(Ljava/lang/String;)Lage/of/civilizations2/jakowski/lukasz/Generals$General;
+ 
+     move-result-object v2
+@@ -407,7 +413,7 @@
+     return v0
+ .end method
+ 
+-.method static availableFor(I)Ljava/util/List;
++.method private static nativeAvailable376a(I)Ljava/util/List;
+     .registers 7
+     .annotation system Ldalvik/annotation/Signature;
+         value = {
+@@ -418,9 +424,9 @@
+         }
+     .end annotation
+ 
+-    invoke-static {}, Lage/of/civilizations2/jakowski/lukasz/Generals;->ensureLoaded()V
+-
+-    invoke-static {}, Lage/of/civilizations2/jakowski/lukasz/Command375;->inject()V
++
++
++
+ 
+     nop
+ 
+@@ -568,6 +574,29 @@
+     goto :goto_36
+ .end method
+ 
++.method static availableFor(I)Ljava/util/List;
++    .locals 2
++    const-class v0, Lage/of/civilizations2/jakowski/lukasz/Generals;
++    monitor-enter v0
++    :catalog_start
++    invoke-static {}, Lage/of/civilizations2/jakowski/lukasz/Generals;->ensureLoaded()V
++    invoke-static {}, Lage/of/civilizations2/jakowski/lukasz/Command375;->inject()V
++    invoke-static {p0}, Lage/of/civilizations2/jakowski/lukasz/Generals;->nativeAvailable376a(I)Ljava/util/List;
++    move-result-object v1
++    invoke-static {p0, v1}, Lage/of/civilizations2/jakowski/lukasz/Command375;->available(ILjava/util/List;)Ljava/util/List;
++    move-result-object v1
++    :catalog_done
++    monitor-exit v0
++    :catalog_end
++    return-object v1
++    :catalog_error
++    move-exception v1
++    monitor-exit v0
++    throw v1
++    .catchall {:catalog_start .. :catalog_end} :catalog_error
++.end method
++
++
+ .method static bonusEfficiency(I)D
+     .registers 8
+ 
+@@ -606,16 +635,10 @@
+ .end method
+ 
+ .method static combatMultiplier(ILage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;Z)D
+-    .registers 7
+-
+-    invoke-static {p0, p1, p2}, Lage/of/civilizations2/jakowski/lukasz/Generals;->combatMultiplier0(ILage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;Z)D
+-
+-    move-result-wide v0
+-
+-    invoke-static {p0, p1, p2, v0, v1}, Lage/of/civilizations2/jakowski/lukasz/Command375;->combat(ILage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;ZD)D
+-
+-    move-result-wide v0
+-
++    .locals 2
++    invoke-static {p0, p1, p2}, Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a;->resolve(ILage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;Z)Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a$Result;
++    move-result-object v0
++    iget-wide v0, v0, Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a$Result;->power:D
+     return-wide v0
+ .end method
+ 
+@@ -895,12 +918,12 @@
+     return-void
+ .end method
+ 
+-.method static get(Ljava/lang/String;)Lage/of/civilizations2/jakowski/lukasz/Generals$General;
++.method private static nativeGet376a(Ljava/lang/String;)Lage/of/civilizations2/jakowski/lukasz/Generals$General;
+     .registers 2
+ 
+-    invoke-static {}, Lage/of/civilizations2/jakowski/lukasz/Generals;->ensureLoaded()V
+-
+-    invoke-static {}, Lage/of/civilizations2/jakowski/lukasz/Command375;->inject()V
++
++
++
+ 
+     if-nez p0, :cond_a
+ 
+@@ -920,6 +943,30 @@
+     :goto_12
+     return-object p0
+ .end method
++
++.method static get(Ljava/lang/String;)Lage/of/civilizations2/jakowski/lukasz/Generals$General;
++    .locals 2
++    const-class v0, Lage/of/civilizations2/jakowski/lukasz/Generals;
++    monitor-enter v0
++    :catalog_start
++    invoke-static {}, Lage/of/civilizations2/jakowski/lukasz/Generals;->ensureLoaded()V
++    invoke-static {}, Lage/of/civilizations2/jakowski/lukasz/Command375;->inject()V
++    invoke-static {p0}, Lage/of/civilizations2/jakowski/lukasz/Command375;->catalogEntry(Ljava/lang/String;)Lage/of/civilizations2/jakowski/lukasz/Generals$General;
++    move-result-object v1
++    if-nez v1, :catalog_done
++    invoke-static {p0}, Lage/of/civilizations2/jakowski/lukasz/Generals;->nativeGet376a(Ljava/lang/String;)Lage/of/civilizations2/jakowski/lukasz/Generals$General;
++    move-result-object v1
++    :catalog_done
++    monitor-exit v0
++    :catalog_end
++    return-object v1
++    :catalog_error
++    move-exception v1
++    monitor-exit v0
++    throw v1
++    .catchall {:catalog_start .. :catalog_end} :catalog_error
++.end method
++
+ 
+ .method static isHired(ILjava/lang/String;)Z
+     .registers 4
+@@ -1037,7 +1084,7 @@
+ 
+     invoke-interface {v1}, Ljava/util/Map;->clear()V
+ 
+-    const/16 v1, 0x24
++    const/16 v1, 0x18
+ 
+     sput v1, Lage/of/civilizations2/jakowski/lukasz/Generals;->maxDivisions:I
+ 
+@@ -1082,31 +1129,6 @@
+     :try_start_38
+     check-cast v1, Ljava/util/Map;
+ 
+-    const-string v2, "maxDivisions"
+-
+-    invoke-interface {v1, v2}, Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;
+-
+-    move-result-object v2
+-
+-    instance-of v3, v2, Ljava/lang/Number;
+-
+-    if-eqz v3, :cond_51
+-
+-    check-cast v2, Ljava/lang/Number;
+-
+-    invoke-virtual {v2}, Ljava/lang/Number;->intValue()I
+-
+-    move-result v2
+-
+-    const/4 v3, 0x1
+-
+-    invoke-static {v3, v2}, Ljava/lang/Math;->max(II)I
+-
+-    move-result v2
+-
+-    sput v2, Lage/of/civilizations2/jakowski/lukasz/Generals;->maxDivisions:I
+-
+-    :cond_51
+     const-string v2, "generals"
+ 
+     invoke-interface {v1, v2}, Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;
+--- a/age/of/civilizations2/jakowski/lukasz/LandingCombat.smali
++++ b/age/of/civilizations2/jakowski/lukasz/LandingCombat.smali
+@@ -3255,6 +3255,7 @@
+ 
+     .line 84
+     iput p0, p1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
++    iput p0, p1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
+ 
+     .line 85
+     iget p0, p1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->landingArrived:I
+--- a/age/of/civilizations2/jakowski/lukasz/LandingPlan.smali
++++ b/age/of/civilizations2/jakowski/lukasz/LandingPlan.smali
+@@ -760,6 +760,7 @@
+ 
+     .line 654
+     iput v0, p0, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
++    iput v0, p0, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
+ 
+     .line 655
+     invoke-static {p0}, Lage/of/civilizations2/jakowski/lukasz/LandingTransportUi;->clearApproval(Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;)V
+@@ -4164,17 +4165,11 @@
+ 
+     move/from16 v22, v13
+ 
+-    iget v13, v1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
+-
++    iget v13, v1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
+     const/16 v18, 0x1
+-
+-    add-int/lit8 v13, v13, 0x1
+-
+-    invoke-static {v13, v14}, Ljava/lang/Math;->min(II)I
+-
++    invoke-static {v0, v1, v14, v13}, Lage/of/civilizations2/jakowski/lukasz/Planning376a;->advance(ILage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;II)I
+     move-result v13
+-
+-    iput v13, v1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
++    iput v13, v1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
+ 
+     goto :goto_1d1
+ 
+--- a/age/of/civilizations2/jakowski/lukasz/Outline340.smali
++++ b/age/of/civilizations2/jakowski/lukasz/Outline340.smali
+@@ -6,15 +6,15 @@
+ # static fields
+ .field private static final IDLE:Lcom/badlogic/gdx/graphics/Color;
+ 
+-.field private static h:I
+-
+-.field private static shown:Z
+-
+-.field private static w:I
+-
+-.field private static x:I
+-
+-.field private static y:I
++.field static h:I
++
++.field static shown:Z
++
++.field static w:I
++
++.field static x:I
++
++.field static y:I
+ 
+ 
+ # direct methods
+--- a/age/of/civilizations2/jakowski/lukasz/ProductionDesk.smali
++++ b/age/of/civilizations2/jakowski/lukasz/ProductionDesk.smali
+@@ -2752,7 +2752,7 @@
+ 
+     if-ne p0, p1, :cond_34
+ 
+-    iget-boolean p0, p2, Lage/of/civilizations2/jakowski/lukasz/IndustryUi$Panel;->productionHub:Z
++    iget-boolean p0, p2, Lage/of/civilizations2/jakowski/lukasz/IndustryUi$Panel;->constructionList:Z
+ 
+     if-nez p0, :cond_13
+ 
+--- a/age/of/civilizations2/jakowski/lukasz/SeaPlan.smali
++++ b/age/of/civilizations2/jakowski/lukasz/SeaPlan.smali
+@@ -674,6 +674,7 @@
+     if-eqz v0, :cond_2c
+ 
+     iput v1, p1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->prepared:I
++    iput v1, p1, Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;->planningCarry376:I
+ 
+     .line 93
+     :cond_2c
+--- a/age/of/civilizations2/jakowski/lukasz/Touch.smali
++++ b/age/of/civilizations2/jakowski/lukasz/Touch.smali
+@@ -319,7 +319,7 @@
+ .method protected final actionMove(IIII)V
+     .registers 6
+ 
+-    invoke-static {}, Lage/of/civilizations2/jakowski/lukasz/Pick368;->pinch()Z
++    invoke-static {}, Lage/of/civilizations2/jakowski/lukasz/Command376;->pinch()Z
+ 
+     move-result v0
+ 

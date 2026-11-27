@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,10 +22,10 @@ import java.util.Map;
  *
  *  · 将领名单：剧本文件夹里的 <剧本>_COMMANDERS.json（从 KR 导出），每国开局就已在任的元帅、将领、海军将领，
  *    带技能等级、进攻、防御、计划、后勤四项能力和 KR 特质。导入后进入原有将领名单（id 以 kr_ 开头，免费任用）。
- *    能力换算：进攻每级 +5% 进攻，防御每级 +5% 防御，计划每级 +7.5% 计划速度，后勤每级 −5% 行军军需。
+ *    能力换算：进攻每级 +5% 进攻，防御每级 +5% 防御，计划每级 +7.5% 登陆准备速度，后勤每级 −5% 行军军需。
  *  · 集团军：沿用原有集团军（一名将领），满编 24 个师（HOI4），超编按原规则削减将领加成并惩罚战力。
  *  · 集团军群：新增一层，由元帅统领最多 5 个集团军（“授权专家”特质 +2）。元帅的进攻、防御加成以一半效果
- *    叠加到群内所有师，行军军需同理；超过上限时元帅加成按比例下降。AI 国家默认由本国技能最高的元帅统领全军。
+ *    叠加到群内所有师，行军军需同理；超过上限时元帅加成按比例下降。AI 国家按每 24 个师折算一个集团军，采用相同的元帅指挥上限。
  *  · 不在战线计划里的师，也按所属集团军的将领吃加成（HOI4 里加成跟着集团军走）。
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
@@ -56,109 +58,173 @@ final class Command375 {
 
     static final String PREFIX = "kr_";
     static final int ARMY_LIMIT = 24, GROUP_LIMIT = 5;
-    static final Map<String, Cmd> CMDS = new LinkedHashMap<String, Cmd>();
-    static final Map<String, String[]> TRAITS = new HashMap<String, String[]>();
-    private static Object loadedGame;
-    private static int loadedScenario = -9;
-    private static String marker;
+    static volatile Map<String, Cmd> CMDS = Collections.emptyMap();
+    static volatile Map<String, String[]> TRAITS = Collections.emptyMap();
+    static volatile long catalogGeneration;
 
-    // ------------------------------------------------------------------ 载入（Generals.get / availableFor 时调用）
+    private static final class Catalog {
+        final Object game, map;
+        final int scenario;
+        final Map<String, Cmd> commands = new LinkedHashMap<String, Cmd>();
+        final Map<String, String[]> traits = new HashMap<String, String[]>();
+        final Map<String, Generals$General> byId = new HashMap<String, Generals$General>();
+        final Map<String, List<Generals$General>> byCountry = new HashMap<String, List<Generals$General>>();
+        final Set<String> ids = new HashSet<String>();
+
+        Catalog(Object game, Object map, int scenario) {
+            this.game = game;
+            this.map = map;
+            this.scenario = scenario;
+        }
+
+        boolean matches(Game g, Object activeMap, int sc) {
+            return g == game && map == activeMap && scenario == sc;
+        }
+    }
+
+    private static volatile Catalog current;
+
+    private static int scenarioOf(Game game) {
+        try {
+            return game == null ? -1 : game.getScenarioID();
+        } catch (RuntimeException loading) {
+            return -1;
+        }
+    }
 
     static void inject() {
-        try {
-            Game g = CFG.game;
-            int sc = -1;
-            try {
-                sc = g == null ? -1 : g.getScenarioID();
-            } catch (RuntimeException ex) {
-                sc = -1;
-            }
-            Generals.maxDivisions = ARMY_LIMIT;
-            if (g == loadedGame && sc == loadedScenario && (marker == null || Generals.BY_ID.containsKey(marker))) return;
-            loadedGame = g;
-            loadedScenario = sc;
-            marker = null;
-            for (Iterator it = Generals.CATALOG.iterator(); it.hasNext(); ) {
-                Generals$General x = (Generals$General) it.next();
-                if (x != null && x.id != null && x.id.startsWith(PREFIX)) it.remove();
-            }
-            for (Iterator it = Generals.BY_ID.keySet().iterator(); it.hasNext(); ) {
-                Object k = it.next();
-                if (k instanceof String && ((String) k).startsWith(PREFIX)) it.remove();
-            }
-            CMDS.clear();
-            TRAITS.clear();
-            if (g == null || sc < 0) return;
-            JsonValue root = read(g, sc);
-            if (root == null) return;
-            JsonValue tr = root.get("traits");
-            if (tr != null)
-                for (JsonValue t = tr.child; t != null; t = t.next) {
-                    String[] v = new String[5];
-                    for (int i = 0; i < 5; i++) v[i] = t.get(i) == null ? "0" : t.get(i).asString();
-                    TRAITS.put(t.name, v);
-                }
-            JsonValue cs = root.get("countries");
-            if (cs == null) return;
-            int n = 0;
-            for (JsonValue c = cs.child; c != null; c = c.next) {
-                String country = c.name.toLowerCase(Locale.ROOT);
-                for (JsonValue e = c.child; e != null; e = e.next) {
-                    Cmd m = new Cmd();
-                    m.id = PREFIX + e.getString(0);
-                    m.name = e.getString(1);
-                    m.type = e.getString(2).isEmpty() ? 'G' : e.getString(2).charAt(0);
-                    m.skill = e.getInt(3);
-                    m.atk = e.getInt(4);
-                    m.dfn = e.getInt(5);
-                    m.plan = e.getInt(6);
-                    m.log = e.getInt(7);
-                    String ts = e.size > 8 ? e.getString(8) : "";
-                    m.traits = ts.isEmpty() ? new String[0] : ts.split(",");
-                    m.country = country;
-                    StringBuilder tt = new StringBuilder();
-                    double a = 0.05 * m.atk, d = 0.05 * m.dfn, p = 0.075 * m.plan, s = -0.05 * m.log;
-                    for (String t : m.traits) {
-                        String[] v = TRAITS.get(t);
-                        if (v == null) continue;
-                        if (tt.length() > 0) tt.append("、");
-                        tt.append(v[0]);
-                        a += num(v[1]);
-                        d += num(v[2]);
-                        p += num(v[3]);
-                        s += num(v[4]);
-                        if ("expert_delegator".equals(t)) m.delegator = true;
-                    }
-                    m.traitText = tt.toString();
-                    CMDS.put(m.id, m);
-                    if (m.type == 'A') continue; // 海军将领留给海军系统
-                    Generals$General gg = new Generals$General();
-                    gg.id = m.id;
-                    gg.name = m.name;
-                    gg.country = country;
-                    gg.costPP = 0;
-                    gg.trait = (m.type == 'F' ? "元帅" : "将领") + " · 技能 " + m.skill
-                            + (m.traitText.isEmpty() ? "" : " · " + m.traitText);
-                    gg.attack = clamp(a, -0.2, 0.45);
-                    gg.defense = clamp(d, -0.2, 0.45);
-                    gg.planningSpeed = clamp(p, -0.3, 0.6);
-                    gg.supplyUse = clamp(s, -0.4, 0.2);
-                    gg.portrait = "command_0" + (1 + (Math.abs(m.id.hashCode()) % 3)) + ".png";
-                    Generals.CATALOG.add(gg);
-                    Generals.BY_ID.put(gg.id, gg);
-                    if (marker == null) marker = gg.id;
-                    n++;
+        Game g = CFG.game;
+        Object map = CFG.map;
+        int sc = scenarioOf(g);
+        Catalog previous = current;
+        if (previous != null && previous.matches(g, map, sc)) return;
+        synchronized (Generals.class) {
+            g = CFG.game;
+            map = CFG.map;
+            sc = scenarioOf(g);
+            previous = current;
+            if (previous != null && previous.matches(g, map, sc)) return;
+            Catalog next = new Catalog(g, map, sc);
+            if (g != null && map != null && sc >= 0) {
+                try {
+                    JsonValue root = read(g, sc);
+                    if (root != null) parse(next, root);
+                } catch (RuntimeException invalid) {
+                    // 整份名单验证通过才发布，基础游戏的目录始终保留。
+                    next = new Catalog(g, map, sc);
+                    try {
+                        SystemEvents.log("开局将领配置有误，已使用基础名册");
+                    } catch (RuntimeException ignored) {}
                 }
             }
-            // 有 KR 名单时，原来按国家写死的几位将领（古德里安、朱可夫等）不再出现在可选名单里；通用将领仍可花政治点数招募
-            if (n > 0)
-                for (Iterator it = Generals.CATALOG.iterator(); it.hasNext(); ) {
-                    Generals$General x = (Generals$General) it.next();
-                    if (x != null && x.id != null && !x.id.startsWith(PREFIX) && x.country != null && !"any".equals(x.country)) it.remove();
-                }
-        } catch (RuntimeException ex) {
-            // 名单读不出来时沿用原有将领
+            TRAITS = Collections.unmodifiableMap(next.traits);
+            CMDS = Collections.unmodifiableMap(next.commands);
+            current = next;
+            catalogGeneration++;
         }
+    }
+
+    private static void parse(Catalog next, JsonValue root) {
+        JsonValue tr = root.get("traits");
+        if (!root.isObject() || (tr != null && !tr.isObject())) throw new IllegalArgumentException("traits");
+        if (tr != null) for (JsonValue t = tr.child; t != null; t = t.next) {
+            if (!t.isArray() || t.size != 5) throw new IllegalArgumentException(t.name);
+            String[] values = new String[5];
+            values[0] = t.getString(0);
+            for (int k = 1; k < 5; k++) {
+                double value = t.get(k).asDouble();
+                if (Double.isNaN(value) || Double.isInfinite(value)) throw new IllegalArgumentException(t.name);
+                values[k] = Double.toString(value);
+            }
+            next.traits.put(t.name, values);
+        }
+        loadCountries(next, root.get("countries"), true);
+        if (root.get("retired") != null) loadCountries(next, root.get("retired"), false);
+    }
+
+    private static void loadCountries(Catalog next, JsonValue countries, boolean active) {
+        if (countries == null || !countries.isObject()) throw new IllegalArgumentException("countries");
+        for (JsonValue c = countries.child; c != null; c = c.next) {
+            if (!c.isArray() || c.name == null || c.name.isEmpty()) throw new IllegalArgumentException("country");
+            String country = c.name.toLowerCase(Locale.ROOT);
+            for (JsonValue e = c.child; e != null; e = e.next) {
+                if (!e.isArray() || e.size < 8 || !e.get(0).isString() || e.getString(0).isEmpty() ||
+                        !e.get(1).isString() || e.getString(1).isEmpty()) throw new IllegalArgumentException(country);
+                Cmd m = new Cmd();
+                m.id = PREFIX + e.getString(0);
+                if (!next.ids.add(m.id)) throw new IllegalArgumentException(m.id);
+                m.name = e.getString(1);
+                String type = e.getString(2);
+                if (type.length() != 1 || "FGA".indexOf(type) < 0) throw new IllegalArgumentException(type);
+                m.type = type.charAt(0);
+                for (int k = 3; k <= 7; k++) {
+                    JsonValue field = e.get(k);
+                    if (!field.isLong() || field.asLong() < 0 || field.asLong() > Integer.MAX_VALUE)
+                        throw new IllegalArgumentException(m.id);
+                }
+                m.skill = e.getInt(3);
+                m.atk = e.getInt(4);
+                m.dfn = e.getInt(5);
+                m.plan = e.getInt(6);
+                m.log = e.getInt(7);
+                String ts = e.size > 8 ? e.getString(8) : "";
+                m.traits = ts.isEmpty() ? new String[0] : ts.split(",");
+                m.country = country;
+                StringBuilder tt = new StringBuilder();
+                double a = 0.05 * m.atk, d = 0.05 * m.dfn, p = 0.075 * m.plan, s = -0.05 * m.log;
+                for (String t : m.traits) {
+                    String[] v = next.traits.get(t);
+                    if (v == null) continue;
+                    if (tt.length() > 0) tt.append("、");
+                    tt.append(v[0]);
+                    a += num(v[1]); d += num(v[2]); p += num(v[3]); s += num(v[4]);
+                    if ("expert_delegator".equals(t)) m.delegator = true;
+                }
+                m.traitText = tt.toString();
+                if (active) next.commands.put(m.id, m);
+                if (m.type == 'A') continue;
+                Generals$General gg = new Generals$General();
+                gg.id = m.id; gg.name = m.name; gg.country = country; gg.costPP = 0;
+                gg.trait = (m.type == 'F' ? "元帅" : "将领") + " · 技能 " + m.skill
+                        + (m.traitText.isEmpty() ? "" : " · " + m.traitText);
+                gg.attack = clamp(a, -0.2, 0.45);
+                gg.defense = clamp(d, -0.2, 0.45);
+                gg.planningSpeed = clamp(p, -0.3, 0.6);
+                gg.supplyUse = clamp(s, -0.4, 0.2);
+                gg.portrait = "command_0" + (1 + Math.abs(m.id.hashCode() % 3)) + ".png";
+                next.byId.put(gg.id, gg);
+                if (!active) continue;
+                List<Generals$General> list = next.byCountry.get(country);
+                if (list == null) {
+                    list = new ArrayList<Generals$General>();
+                    next.byCountry.put(country, list);
+                }
+                list.add(gg);
+            }
+        }
+    }
+
+    static Generals$General catalogEntry(String id) {
+        Catalog c = current;
+        return c == null ? null : c.byId.get(id);
+    }
+
+    static List available(int civ, List nativeList) {
+        Catalog c = current;
+        if (c == null) return nativeList;
+        String key = tag(civ);
+        List<Generals$General> local = c.byCountry.get(key);
+        while (local == null && key.lastIndexOf('_') >= 0) {
+            key = key.substring(0, key.lastIndexOf('_'));
+            local = c.byCountry.get(key);
+        }
+        if (local == null) return nativeList;
+        List result = new ArrayList(local);
+        for (Object item : nativeList) {
+            Generals$General g = (Generals$General) item;
+            if ("any".equals(g.country)) result.add(g);
+        }
+        return result;
     }
 
     private static JsonValue read(Game g, int sc) {
@@ -170,7 +236,7 @@ final class Command375 {
             if (!f.exists()) return null;
             return new JsonReader().parse(f.readString("UTF-8"));
         } catch (RuntimeException ex) {
-            return null;
+            throw ex;
         }
     }
 
@@ -243,118 +309,31 @@ final class Command375 {
 
     // ------------------------------------------------------------------ 战斗与军需
 
-    private static int countTurn = Integer.MIN_VALUE;
-    private static Object countState;
-    private static final Map<Long, Integer> armySize = new HashMap<Long, Integer>();
-    private static final Map<Integer, String> aiMarshal = new HashMap<Integer, String>();
-    private static int aiTurn = Integer.MIN_VALUE;
-
-    private static int sizeOf(DivisionModel$State st, long slot) {
-        int turn = Game_Calendar.TURN_ID;
-        if (turn != countTurn || countState != st) {
-            countTurn = turn;
-            countState = st;
-            armySize.clear();
-            if (st.armyMembers != null)
-                for (Object v : st.armyMembers.values()) {
-                    if (!(v instanceof Long)) continue;
-                    Integer k = armySize.get(v);
-                    armySize.put((Long) v, k == null ? 1 : k + 1);
-                }
-        }
-        Integer k = armySize.get(slot);
-        return k == null ? 0 : k;
-    }
-
-    /** Generals.combatMultiplier 的外层：base 是原有（战线计划将领）的倍率。 */
-    static double combat(int civ, DivisionModel$Division d, boolean attack, double base) {
-        double f = base;
-        try {
-            if (d == null || !DivisionRuntime.active(civ)) return f;
-            DivisionModel$State st = DivisionRuntime.state(civ);
-            Long slot = st.armyMembers == null ? null : (Long) st.armyMembers.get(d.id);
-            // 不在战线计划里：按所属集团军的将领
-            if (slot != null && Generals.planFor(civ, d.id) == null && st.armySlots != null) {
-                Object gid = st.armySlots.get(slot);
-                Generals$General g = gid instanceof String ? Generals.get((String) gid) : null;
-                if (g != null) {
-                    int n = sizeOf(st, slot);
-                    double e = Generals.bonusEfficiency(n);
-                    f = Math.max(0.5, (1.0 + (attack ? g.attack : g.defense) * e) * Generals.overCommandPenalty(n));
-                }
-            }
-            Generals$General m = marshalFor(civ, st, slot);
-            if (m != null) {
-                double e = marshalEfficiency(civ, st, slot);
-                f *= 1.0 + 0.5 * (attack ? m.attack : m.defense) * e;
-            }
-        } catch (RuntimeException ex) {
-            return base;
-        }
-        return Math.max(0.5, f);
-    }
-
     private static Generals$General marshalFor(int civ, DivisionModel$State st, Long slot) {
-        if (CountryControl.player(civ) >= 0) {
-            if (slot == null) return null;
-            State s = st.command375 instanceof State ? (State) st.command375 : null;
-            Group g = groupOfArmy(s, slot);
-            return g == null || g.marshal == null ? null : Generals.get(g.marshal);
-        }
-        int turn = Game_Calendar.TURN_ID;
-        if (turn != aiTurn) {
-            aiTurn = turn;
-            aiMarshal.clear();
-        }
-        String id = aiMarshal.get(civ);
-        if (id == null) {
-            id = "";
-            int best = -1;
-            for (Cmd c : roster(civ, 'F')) {
-                int sc = c.skill * 10 + c.atk + c.dfn;
-                if (sc > best) {
-                    best = sc;
-                    id = c.id;
-                }
-            }
-            aiMarshal.put(civ, id);
-        }
-        return id.isEmpty() ? null : Generals.get(id);
+        return CommandStrength376a.marshal(civ, st, slot);
     }
 
-    private static double marshalEfficiency(int civ, DivisionModel$State st, Long slot) {
-        if (CountryControl.player(civ) < 0 || slot == null) return 1.0;
-        State s = st.command375 instanceof State ? (State) st.command375 : null;
-        Group g = groupOfArmy(s, slot);
-        if (g == null) return 0;
-        int lim = groupLimit(g), n = g.armies.size();
-        if (n <= lim) return 1.0;
-        return Math.max(0, 1.0 - (n - lim) / (double) lim);
-    }
 
-    private static int marchCiv = -1;
-
-    static void marchCiv(int civ) {
-        marchCiv = civ;
-    }
 
     /** 行军军需：将领、元帅的后勤能力降低消耗。 */
-    static double marchCost(DivisionModel$Division d) {
+    static double marchCost(DivisionModel$Division d, int civ) {
         double c = MobileReserve.marchCost(d);
         try {
-            int civ = marchCiv;
             if (c <= 0 || d == null || civ <= 0 || !DivisionRuntime.active(civ)) return c;
             DivisionModel$State st = DivisionRuntime.state(civ);
             double f = 1.0;
-            BattlePlans$Plan plan = Generals.planFor(civ, d.id);
-            Long slot = st.armyMembers == null ? null : (Long) st.armyMembers.get(d.id);
-            Generals$General g = null;
-            if (plan != null && plan.generalId != null) g = Generals.get(plan.generalId);
-            else if (slot != null && st.armySlots != null && st.armySlots.get(slot) instanceof String)
-                g = Generals.get((String) st.armySlots.get(slot));
+            Long slot = CommandStrength376a.slot(st, null, d.id);
+            BattlePlans$Plan plan = null;
+            if (slot == null) {
+                plan = Generals.planFor(civ, d.id);
+                slot = CommandStrength376a.slot(st, plan, d.id);
+            }
+            String id = CommandStrength376a.generalId(civ, st, slot, plan);
+            Generals$General g = id == null || id.isEmpty() ? null : Generals.get(id);
             if (g != null) f *= 1.0 + g.supplyUse;
             Generals$General m = marshalFor(civ, st, slot);
-            if (m != null) f *= 1.0 + 0.5 * m.supplyUse * marshalEfficiency(civ, st, slot);
+            if (m != null && !CommandStrength376a.sameGeneral(g, m))
+                f *= 1.0 + 0.5 * m.supplyUse * CommandStrength376a.efficiency(civ, st, slot, m);
             return c * Math.max(0.5, f);
         } catch (RuntimeException ex) {
             return c;
@@ -414,10 +393,7 @@ final class Command375 {
     }
 
     static int armyDivisions(DivisionModel$State st, long slot) {
-        int n = 0;
-        if (st != null && st.armyMembers != null)
-            for (Object v : st.armyMembers.values()) if (v instanceof Long && ((Long) v) == slot) n++;
-        return n;
+        return CommandStrength376a.count(st, slot);
     }
 
     static String generalName(String id) {
