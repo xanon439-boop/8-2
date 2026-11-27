@@ -22,6 +22,14 @@ a='''    invoke-static {v3, v1}, L%sDivisionModel;->emptyAt(L%sDivisionModel$Sta
 '''%(P,P)
 t=one(t,a,a.replace('if-eqz v3, :cond_70','goto :goto_98'),'mapTapped')
 wr('DivisionTouch.smali',t)
+# 3) 集团军栏照 HOI4 放在屏幕底部正中（左右避开小地图和右下资源栏后的空档里居中），不再贴着小地图
+t=rd('FormationDockUi$Placement.smali')
+a='''    invoke-static {v2, p8}, Ljava/lang/Math;->min(II)I
+
+    move-result p8
+'''
+t=one(t,a,'    div-int/lit8 p8, p8, 0x2\n','center')
+wr('FormationDockUi$Placement.smali',t)
 chars=set()
 for f in glob.glob('/home/claude/w/v377/java/age/of/civilizations2/jakowski/lukasz/*.java'):
     for c in open(f,encoding='utf8').read():
