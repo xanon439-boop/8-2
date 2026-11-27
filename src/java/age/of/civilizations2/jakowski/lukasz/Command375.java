@@ -37,6 +37,8 @@ final class Command375 {
         private static final long serialVersionUID = 1L;
         ArrayList<Group> groups = new ArrayList<Group>();
         long next = 1;
+        /** v378：将领经验与升级。id → {经验, 技能+, 进攻+, 防御+, 计划+, 后勤+}；旧存档读出来是 null。 */
+        HashMap<String, int[]> xp378;
     }
 
     static final class Group implements Serializable {

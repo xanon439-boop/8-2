@@ -54,6 +54,15 @@ t=rd('FieldTouch.smali')
 a='    sput v0, L%sFieldTouch;->barTop:I\n'%P
 t=one(t,a,a+'\n    invoke-static {}, L%sArmy378;->placeBar()V\n'%P,'bar')
 wr('FieldTouch.smali',t)
+# 5) 选兵栏按钮改 HOI4 叫法（只改选择栏里的文字，宽度按文字自动算）
+t=rd('FieldTouch.smali')
+i=t.index('.method static selectionBar('); j=t.index('.end method',i)
+body=t[i:j]
+for a,b in [('组建','新建集团军'),('分配师','编入集团军'),('清除选择','取消选择'),('调动','移动')]:
+    ua='"%s"'%U(a); assert ua in body,a
+    body=body.replace(ua,'"%s"'%U(b))
+t=t[:i]+body+t[j:]
+wr('FieldTouch.smali',t)
 chars=set()
 for f in glob.glob('/home/claude/w/v378/java/age/of/civilizations2/jakowski/lukasz/*.java'):
     for c in open(f,encoding='utf8').read():

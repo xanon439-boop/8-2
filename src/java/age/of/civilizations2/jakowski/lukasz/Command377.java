@@ -22,7 +22,11 @@ final class Command377 {
             int civ = c.getCivID();
             if (civ <= 0 || !DivisionRuntime.active(civ)) return;
             DivisionModel$State st = DivisionRuntime.state(civ);
-            if (st == null || DONE.containsKey(st)) return;
+            if (st == null) return;
+            try {
+                Gen378.tick(civ, st);
+            } catch (RuntimeException ignored) {}
+            if (DONE.containsKey(st)) return;
             DONE.put(st, Boolean.TRUE);
             if (st.armySlots == null) ArmySlots.sync(st);
             if (st.armySlots == null || !st.armySlots.isEmpty() || st.lastArmyNumber > 0) return;

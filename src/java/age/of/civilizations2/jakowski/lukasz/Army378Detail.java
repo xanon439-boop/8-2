@@ -8,8 +8,8 @@ import java.util.List;
 /**
  * v378：HOI4 集团军详情面板（左侧）。
  *  顶部：集团军名、所属集团军群；将领头像、姓名、技能与四项能力、特质。
- *  中间：师列表（名称、编制、人员、稳固度条），可上下拖动。
- *  底部：任命将领、关闭。
+ *  中间：师列表（名称、编制、人员、稳固度条），可上下拖动；点一个师可移出或调往别的集团军。
+ *  底部：任命将领、编入已选（框选了师时）、关闭。
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
 final class Army378Detail {
@@ -25,7 +25,9 @@ final class Army378Detail {
     static final Color TRACK = new Color(0.25f, 0.25f, 0.22f, 1f);
 
     private static int px, py, pw, ph, listTop, listBottom, rowH, btnY, btnH;
-    private static int scroll, maxScroll, dragY, dragScroll;
+    private static int scroll, maxScroll, dragY, dragScroll, picked, nb, bwid;
+    private static List<DivisionModel$Division> shown = new ArrayList<DivisionModel$Division>();
+    private static long shownSlot;
     private static boolean dragged;
     private static int downX, downY;
 
@@ -54,7 +56,7 @@ final class Army378Detail {
         // 标题
         IndustryUi$StockCard.rect(b, px + 1, py + 1, pw - 2, th + p * 2, HEAD);
         String name = Command375.armyName(st, slot);
-        Command375$Group g = Command375.groupOfArmy(st.command375 instanceof Command375$State ? (Command375$State) st.command375 : null, slot);
+        Command375.Group g = Command375.groupOfArmy(st.command375 instanceof Command375.State ? (Command375.State) st.command375 : null, slot);
         text(b, name + (g != null && g.name != null ? " · " + g.name : ""), ix, y, iw, GOLD, false);
         y += th + p * 3;
 
@@ -74,11 +76,12 @@ final class Army378Detail {
             text(b, "将领空缺", tx, y, tw, DIM, false);
             text(b, "点下方“任命将领”", tx, y + th + p, tw, DIM, false);
         } else {
-            Command375$Cmd m = (Command375$Cmd) Command375.CMDS.get(id);
+            Command375.Cmd m = (Command375.Cmd) Command375.CMDS.get(id);
             text(b, Command375.generalName(id) + (m != null ? " · " + Command375.typeName(m) : ""), tx, y, tw, GOLD, false);
             if (m != null) {
                 text(b, Command375.skills(m), tx, y + th + p, tw, Army378.TEXT, false);
-                text(b, m.traitText == null || m.traitText.isEmpty() ? "无特质" : m.traitText, tx, y + (th + p) * 2, tw, DIM, false);
+                String tr = m.traitText == null || m.traitText.isEmpty() ? "无特质" : m.traitText;
+                text(b, Gen378.progress(ArmyDesk.c, id) + " · " + tr, tx, y + (th + p) * 2, tw, DIM, false);
             } else if (gen != null) {
                 text(b, "进攻 " + pct(gen.attack) + " · 防御 " + pct(gen.defense), tx, y + th + p, tw, Army378.TEXT, false);
                 text(b, gen.trait == null ? "" : gen.trait, tx, y + (th + p) * 2, tw, DIM, false);
@@ -88,6 +91,8 @@ final class Army378Detail {
 
         // 师列表
         List<DivisionModel$Division> divs = members(st, slot);
+        shown = divs;
+        shownSlot = slot;
         long men = 0, max = 0;
         for (DivisionModel$Division d : divs) {
             men += d.men;
@@ -109,7 +114,7 @@ final class Army378Detail {
         maxScroll = Math.max(0, divs.size() - visible);
         scroll = Math.max(0, Math.min(scroll, maxScroll));
         if (divs.isEmpty()) {
-            text(b, "没有师。框选师团后用“分配师”编入本集团军。", ix, y + p, iw, DIM, false);
+            text(b, "没有师。框选师团后点下方“编入已选”。", ix, y + p, iw, DIM, false);
         }
         for (int i = 0; i < visible && scroll + i < divs.size(); i++) {
             DivisionModel$Division d = divs.get(scroll + i);
@@ -133,10 +138,13 @@ final class Army378Detail {
             text(b, (scroll + 1) + "-" + Math.min(divs.size(), scroll + visible) + " / " + divs.size(), ix, listBottom - th, iw, DIM, true);
         }
 
-        // 按钮
-        int bw = (iw - p) / 2;
-        button(b, ix, btnY, bw, btnH, "任命将领");
-        button(b, ix + bw + p, btnY, bw, btnH, "关闭");
+        // 按钮：任命将领 / 编入已选（框选了师时）/ 关闭
+        picked = Army378Ops.selected(st).size();
+        nb = picked > 0 ? 3 : 2;
+        bwid = (iw - p * (nb - 1)) / nb;
+        button(b, ix, btnY, bwid, btnH, "任命将领");
+        if (nb == 3) button(b, ix + bwid + p, btnY, bwid, btnH, "编入已选 " + picked);
+        button(b, ix + (bwid + p) * (nb - 1), btnY, bwid, btnH, "关闭");
     }
 
     private static String pct(double v) {
@@ -190,12 +198,23 @@ final class Army378Detail {
     }
 
     static void up(int x, int y) {
-        if (dragged || y < btnY || y >= btnY + btnH) return;
-        int p = pad(), ix = px + p * 2, iw = pw - p * 4, bw = (iw - p) / 2;
-        if (x >= ix && x < ix + bw) {
+        if (dragged) return;
+        int p = pad(), ix = px + p * 2, iw = pw - p * 4;
+        DivisionModel$State st = ArmyDesk.s;
+        if (y >= listTop && y < listBottom && rowH > 0 && x >= ix && x < ix + iw) {
+            int i = scroll + (y - listTop) / rowH;
+            if (st != null && i >= 0 && i < shown.size()) Army378Ops.divisionMenu(st, shownSlot, shown.get(i));
+            return;
+        }
+        if (y < btnY || y >= btnY + btnH || bwid <= 0) return;
+        int k = (x - ix) / (bwid + p);
+        if (x < ix || k < 0 || k >= nb) return;
+        if (k == 0) {
             ArmyDesk.generals();
-        } else if (x >= ix + bw + p && x < ix + iw) {
+        } else if (k == nb - 1) {
             Army378.detail = 0;
+        } else if (st != null) {
+            Army378Ops.move(st, Army378Ops.selected(st), shownSlot);
         }
     }
 }
