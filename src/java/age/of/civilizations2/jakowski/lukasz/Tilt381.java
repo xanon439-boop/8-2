@@ -4,172 +4,158 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Matrix4;
 
-/**
- * v381：HOI4 式地图视角与国家色质感。
- *
- * 视角
- *  · 远看垂直俯视；放大后地图顶部向远处倾斜（透视），越近越斜，过渡平滑（按缩放的对数做 smoothstep，
- *    再按时间做指数缓动，缩放停下后倾角继续顺滑跟上）。
- *  · 做法：在地图各绘制阶段的投影矩阵左乘一个平面透视矩阵 M（NDC 中：X=(1+k)x/(1+ky)，Y=(y+k)/(1+ky)）。
- *    屏幕上部压缩、下部放大；屏幕四角都落在原来的可见范围里，地图不会出现空角。
- *  · 地图点击按 M 的逆变换换回地图坐标，点省份、点兵牌、框选都对得上。
- *  · 打开集团军操作台、画线、选目标、资源图等需要精确点地图的时候自动回到俯视（同样平滑过渡）。
- *
- * 国家色
- *  · 远看：国家色块接近不透明，纯色板块；拉近：色块逐渐变透明，露出地形，同样随缩放平滑过渡。
- *  · 以玩家在设置里的“省份透明度”为基准；在设置里改了会被当成新的基准。
- */
+/** 地图采用平面透视。界面布局和手势距离始终使用屏幕坐标。 */
 final class Tilt381 {
     private Tilt381() {}
 
-    /** 最大倾斜系数（0.30 时屏幕底部约放大 1.9 倍，接近 HOI4 拉近时的角度）。 */
     static final float KMAX = 0.30f;
-    /** 倾斜从这个缩放开始，到 TILT_FULL 达到最大。 */
-    static final float TILT_START = 1.0f, TILT_FULL = 2.6f;
-    /** 色块从 ALPHA_FAR 以下全不透明，到 ALPHA_NEAR 以上最透明。 */
-    static final float ALPHA_FAR = 0.6f, ALPHA_NEAR = 1.8f;
-
-    static float k;          // 当前倾斜
-    static float drawnK;     // 本帧地图实际用的倾斜（点击换算用这个）
+    private static float k;
+    /** 本帧地图实际用的倾斜（v382 的直立兵牌、远景雾也读它）。 */
+    static float drawnK;
     private static long frameId = -1;
-    private static final Matrix4 M = new Matrix4(), TMP = new Matrix4();
+    private static final Matrix4 projection = new Matrix4(), tilt = new Matrix4();
+    static int screenX, screenY, downX, downY;
+    static int provinceAlpha = 170;
+    static boolean pinching;
+    private static float firstX, firstY, anchorX, anchorY;
 
-    private static int baseAlpha = -1, written = -1;
-
-    private static float smooth(float a, float b, float v) {
-        if (v <= a) return 0f;
-        if (v >= b) return 1f;
-        float t = (v - a) / (b - a);
+    private static float step(float lo, float hi, float scale) {
+        if (scale <= lo) return 0f;
+        if (scale >= hi) return 1f;
+        float t = (float) (Math.log(scale / lo) / Math.log(hi / lo));
         return t * t * (3f - 2f * t);
     }
 
-    private static float scale() {
-        try {
-            return CFG.map.getMapScale().getCurrentScale();
-        } catch (RuntimeException ex) {
-            return 1f;
-        }
-    }
-
-    private static float logStep(float lo, float hi, float s) {
-        if (s <= 0) return 0f;
-        return smooth((float) Math.log(lo), (float) Math.log(hi), (float) Math.log(s));
-    }
-
-    /** 需要精确点地图的模式：回到俯视。 */
     private static boolean flat() {
-        try {
-            if (CFG.menuManager == null || !CFG.menuManager.getInGameView()) return true;
-            if (ArmyDesk.panel != null) return true;
-            if (BattlePlans.picking != 0 || DivisionUi.picking || DivisionUi.eventPicking != null) return true;
-            if (CFG.regroupArmyMode || CFG.migrateMode || SeaAreas.targeting) return true;
-            if (ResourceMap.active()) return true;
-            return false;
-        } catch (RuntimeException ex) {
-            return true;
-        }
+        return ArmyDesk.panel != null || BattlePlans.picking != 0 || DivisionUi.picking
+                || DivisionUi.eventPicking != null || CFG.regroupArmyMode || CFG.migrateMode
+                || SeaAreas.targeting || ResourceMap.active();
     }
 
-    /** 每帧一次：更新倾斜与国家色透明度。 */
+    static int displayAlpha(int base, float scale) {
+        if (base <= 0) return 0;
+        // 默认 170 在远端约为 235，近端约为 105。同一缩放下滑块仍单调生效。
+        float far = base + (255 - base) * (65f / 85f);
+        float near = base * (105f / 170f);
+        return Math.round(far + (near - far) * step(.6f, 1.8f, scale));
+    }
+
     private static void update() {
         long id = Gdx.graphics.getFrameId();
-        if (id == frameId) return;
+        if (frameId == id) return;
         frameId = id;
-        float s = scale();
-        float target = flat() ? 0f : KMAX * logStep(TILT_START, TILT_FULL, s);
-        float dt = Math.min(0.1f, Math.max(0f, Gdx.graphics.getDeltaTime()));
-        float a = 1f - (float) Math.exp(-dt * 6f);
-        k += (target - k) * a;
-        if (Math.abs(target - k) < 0.0008f) k = target;
-        else {
-            try {
-                CFG.setRender_3(true);
-            } catch (RuntimeException ignored) {}
+        boolean game = CFG.menuManager != null && CFG.menuManager.getInGameView();
+        float scale = CFG.map == null ? 1f : CFG.map.getMapScale().getCurrentScale();
+        int base = CFG.settingsManager == null ? 170 : CFG.settingsManager.PROVINCE_ALPHA;
+        provinceAlpha = game ? displayAlpha(base, scale) : base;
+        if (!game) {
+            k = 0;
+        } else if (Gdx.input == null || !Gdx.input.isTouched()) {
+            float target = flat() ? 0f : KMAX * step(1f, 2.6f, scale);
+            float dt = Math.max(0f, Math.min(.1f, Gdx.graphics.getDeltaTime()));
+            k += (target - k) * (1f - (float) Math.exp(-6f * dt));
+            if (Math.abs(target-k) < .0008f) k = target;
+            else CFG.setRender_3(true);
         }
-        alpha(s);
+        drawnK = k > .0005f ? k : 0f;
     }
 
-    private static void alpha(float s) {
+    static void map(SpriteBatch batch) {
+        update();
+        on(batch);
+    }
+
+    static void on(SpriteBatch batch) {
+        if (drawnK == 0f) return;
+        tilt.idt();
+        tilt.val[Matrix4.M00] = 1f + drawnK;
+        tilt.val[Matrix4.M13] = drawnK;
+        tilt.val[Matrix4.M31] = drawnK;
+        // 2D 精灵放在裁剪体中面，避免 w 变小时越过近裁剪面。
+        tilt.val[Matrix4.M22] = 0f;
+        batch.setProjectionMatrix(projection.set(AoCGame.camera.combined).mulLeft(tilt));
+    }
+
+    static void off(SpriteBatch batch) {
+        if (drawnK != 0f) batch.setProjectionMatrix(AoCGame.camera.combined);
+    }
+
+    static void point(int x, int y) {
+        screenX = x;
+        screenY = y;
+    }
+
+    static void down(int x, int y) {
+        point(x, y);
+        downX = x;
+        downY = y;
+    }
+
+    static boolean moved(int tolerance) {
+        return Math.abs(screenX-downX) > tolerance || Math.abs(screenY-downY) > tolerance;
+    }
+
+    static void brushOrigin() {
+        downX = screenX;
+        downY = screenY;
+    }
+
+    static boolean tap() {
+        float tolerance = CFG.PADDING * CFG.DENSITY;
+        return Math.abs(screenX-downX) < tolerance && Math.abs(screenY-downY) < tolerance;
+    }
+
+    private static float mapY(float y) {
+        if (drawnK == 0f) return y;
+        float h = CFG.GAME_HEIGHT;
+        float ndc = 1f - 2f * y / h;
+        return h * .5f * (1f - (ndc - drawnK) / (1f - drawnK * ndc));
+    }
+
+    private static float mapX(float x, float y) {
+        if (drawnK == 0f) return x;
+        float w = CFG.GAME_WIDTH;
+        float ndcY = 1f - 2f * y / CFG.GAME_HEIGHT;
+        return w * .5f * (1f + (2f*x/w-1f) * (1f-drawnK) / (1f-drawnK*ndcY));
+    }
+
+    static int mx(int x, int y) { return Math.round(mapX(x,y)); }
+
+    /** v382：地图平面坐标 → 屏幕坐标（正变换），给直立兵牌定位。 */
+    static int sx(int x, int y) {
+        if (drawnK == 0f) return x;
+        float w = CFG.GAME_WIDTH, vx = 2f * x / w - 1f, vy = 1f - 2f * y / CFG.GAME_HEIGHT;
+        return Math.round((1f + (1f + drawnK) * vx / (1f + drawnK * vy)) * w * .5f);
+    }
+
+    static int sy(int x, int y) {
+        if (drawnK == 0f) return y;
+        float h = CFG.GAME_HEIGHT, vy = 1f - 2f * y / h;
+        return Math.round((1f - (vy + drawnK) / (1f + drawnK * vy)) * h * .5f);
+    }
+    static int my(int x, int y) { return Math.round(mapY(y)); }
+
+    // 两指距离仍按真实像素算，只有缩放锚点换算到地图平面。
+    static void startPinch(int x1, int x2, int y1, int y2) {
+        float x = (x1 + (float)x2) * .5f, y = (y1 + (float)y2) * .5f;
+        firstX = mapX(x,y);
+        firstY = mapY(y);
+    }
+
+    static void zoom(Map_Scale scale, float next, float x, float y) {
+        anchorX = mapX(x,y);
+        anchorY = mapY(y);
+        pinching = true;
         try {
-            SettingsManager sm = CFG.settingsManager;
-            if (sm == null) return;
-            int cur = sm.PROVINCE_ALPHA;
-            if (baseAlpha < 0 || cur != written) baseAlpha = cur; // 玩家在设置里改过
-            if (baseAlpha <= 0) return;
-            float u = logStep(ALPHA_FAR, ALPHA_NEAR, s);
-            float far = Math.max(baseAlpha, 235f);
-            float near = Math.min(baseAlpha, 105f);
-            int v = Math.max(1, Math.min(255, Math.round(far + (near - far) * u)));
-            if (v != cur) {
-                sm.PROVINCE_ALPHA = v;
-                try {
-                    CFG.setRender_3(true);
-                } catch (RuntimeException ignored) {}
-            }
-            written = v;
-        } catch (RuntimeException ignored) {}
+            scale.setNewCurrentScaleByTouch(next,anchorX,anchorY);
+        } finally {
+            pinching = false;
+        }
     }
 
-    private static Matrix4 tilted() {
-        M.idt();
-        float[] m = M.val;
-        m[Matrix4.M00] = 1f + drawnK;
-        m[Matrix4.M13] = drawnK;
-        m[Matrix4.M31] = drawnK;
-        return TMP.set(AoCGame.camera.combined).mulLeft(M);
+    static void placePinch(int startX, int startY, float oldScale, float nextScale) {
+        Map_Coordinates coords = CFG.map.getMapCoordinates();
+        coords.setNewPosX(startX + Math.round(anchorX / nextScale - firstX / oldScale));
+        coords.setNewPosY(startY + Math.round(anchorY / nextScale - firstY / oldScale));
     }
-
-    /** 地图绘制阶段（缩放过的地图、地图细节、兵牌）开始时调用。 */
-    static void map(SpriteBatch b) {
-        try {
-            update();
-            drawnK = k;
-            if (drawnK > 0.0005f) b.setProjectionMatrix(tilted());
-        } catch (RuntimeException ignored) {}
-    }
-
-    /** 界面阶段里跟着地图走的叠加层（选中框、行军箭头、海军标记等）开始时调用。 */
-    static void on(SpriteBatch b) {
-        try {
-            if (drawnK > 0.0005f) b.setProjectionMatrix(tilted());
-        } catch (RuntimeException ignored) {}
-    }
-
-    /** 叠加层结束、回到界面时调用。 */
-    static void off(SpriteBatch b) {
-        try {
-            if (drawnK > 0.0005f) b.setProjectionMatrix(AoCGame.camera.combined);
-        } catch (RuntimeException ignored) {}
-    }
-
-    // ------------------------------------------------------------ 点击换算
-
-    /** 屏幕坐标 → 地图绘制用的虚拟屏幕坐标（逆变换），返回 x<<32|y。 */
-    static long toMap(int x, int y) {
-        float kk = drawnK;
-        if (kk <= 0.0005f) return ((long) x << 32) | (y & 0xffffffffL);
-        float w = CFG.GAME_WIDTH, h = CFG.GAME_HEIGHT;
-        float X = 2f * x / w - 1f, Y = 1f - 2f * y / h;
-        float vy = (Y - kk) / (1f - kk * Y);
-        float vx = X * (1f + kk * vy) / (1f + kk);
-        int rx = Math.round((vx + 1f) * w / 2f), ry = Math.round((1f - vy) * h / 2f);
-        return ((long) rx << 32) | (ry & 0xffffffffL);
-    }
-
-    /** 虚拟屏幕坐标 → 屏幕坐标（正变换）。 */
-    static long toScreen(int x, int y) {
-        float kk = drawnK;
-        if (kk <= 0.0005f) return ((long) x << 32) | (y & 0xffffffffL);
-        float w = CFG.GAME_WIDTH, h = CFG.GAME_HEIGHT;
-        float vx = 2f * x / w - 1f, vy = 1f - 2f * y / h;
-        float d = 1f + kk * vy;
-        float X = (1f + kk) * vx / d, Y = (vy + kk) / d;
-        int rx = Math.round((X + 1f) * w / 2f), ry = Math.round((1f - Y) * h / 2f);
-        return ((long) rx << 32) | (ry & 0xffffffffL);
-    }
-
-    static int mx(int x, int y) { return (int) (toMap(x, y) >> 32); }
-    static int my(int x, int y) { return (int) toMap(x, y); }
-    static int sx(int x, int y) { return (int) (toScreen(x, y) >> 32); }
-    static int sy(int x, int y) { return (int) toScreen(x, y); }
 }
