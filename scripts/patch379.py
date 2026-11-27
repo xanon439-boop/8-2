@@ -61,6 +61,26 @@ assert body.count(a)==1
 body=body.replace(a,b)
 t=t[:i]+body+t[j:]
 wr('FormationDockUi.smali',t)
+# 4) 打开集团军操作台后，操作台自己的卡片行让位给常驻集团军栏
+t=rd('ArmyDesk.smali')
+i=t.index('.method static draw(Lcom'); j=t.index('.end method',i)
+body=t[i:j]
+a="""    invoke-static {}, L%sArmyDesk;->drawing()Z
+
+    move-result v1
+
+    if-nez v1, :cond_295
+"""%P
+assert body.count(a)==1
+body=body.replace(a,a+"""
+    invoke-static {}, L%sArmy379;->hideDeskCards()Z
+
+    move-result v1
+
+    if-nez v1, :cond_295
+"""%P)
+t=t[:i]+body+t[j:]
+wr('ArmyDesk.smali',t)
 chars=set()
 for f in glob.glob('/home/claude/w/v379/java/age/of/civilizations2/jakowski/lukasz/*.java'):
     for c in open(f,encoding='utf8').read():

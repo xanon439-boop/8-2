@@ -63,7 +63,11 @@ final class Army379 {
     /** 常驻集团军栏：在地图上、没打开集团军操作台时显示。 */
     private static boolean showing() {
         try {
-            if (ArmyDesk.panel != null || !FormationDockUi.mapAvailable()) return false;
+            if (ArmyDesk.panel != null) {
+                // 打开集团军操作台后照样用这排卡片（画线时原生也收起卡片，这里一样收起）
+                if (!ArmyDesk.active() || ArmyDesk.split != null || ArmyDesk.drawing()
+                        || DivisionStackPopup.showing274()) return false;
+            } else if (!FormationDockUi.mapAvailable()) return false;
             int c = FrontRoster.country();
             return c > 0 && DivisionRuntime.active(c);
         } catch (RuntimeException ex) {
@@ -74,6 +78,20 @@ final class Army379 {
     /** 原底栏让位给常驻集团军栏（FormationDockUi.placement0 调用）。 */
     static boolean hideDock() {
         return laid && layoutFrame >= frame - 1 && ArmyDesk.panel == null;
+    }
+
+    /** 操作台自己的卡片行让位（ArmyDesk.draw 调用）。 */
+    static boolean hideDeskCards() {
+        return laid && layoutFrame >= frame - 1 && ArmyDesk.panel != null;
+    }
+
+    /** Army378.prepareDesk 开头调用：把常驻栏的卡片位置交给命令栏定位（按钮放在选中卡片上方）。 */
+    static void publishDesk() {
+        if (!hideDeskCards()) return;
+        for (int k = 0; k < boxes.size(); k++) {
+            int[] r = boxes.get(k);
+            Army378.deskCard(null, boxIds.get(k), r[0], r[1], r[3]);
+        }
     }
 
     private static DivisionModel$State state() {
@@ -156,7 +174,8 @@ final class Army379 {
             cardH = Math.max(ArmyDesk.h(), CFG.TEXT_HEIGHT * 3 + p * 5);
             int bottom = CFG.GAME_HEIGHT - p, top = bottom - cardH;
             int lo = Math.max(0, AoCGame.LEFT) + p, hi = CFG.GAME_WIDTH - Math.max(0, AoCGame.RIGHT) - p;
-            long room = Command376.gap(lo, hi, top, bottom, FormationDockUi.obstacles(top, bottom, false));
+            long room = Command376.gap(lo, hi, top, bottom,
+                    FormationDockUi.obstaclesExcept378(top, bottom, false, ArmyDesk.panel));
             int gx = (int) (room >> 32), gw = (int) room;
             if (gw < cardW) return false;
             int fit = (gw + p) / (cardW + p);
@@ -204,7 +223,10 @@ final class Army379 {
             int[] r = boxes.get(k);
             long id = boxIds.get(k);
             boolean down = mode == 3 && pressId == id;
-            IndustryUi$StockCard.rect(b, r[0], r[1], r[2], r[3], Army378.EDGE);
+            boolean chosen = ArmyDesk.panel != null && id == ArmyDesk.slot;
+            IndustryUi$StockCard.rect(b, r[0], r[1], r[2], r[3], chosen ? HILITE : Army378.EDGE);
+            if (chosen) IndustryUi$StockCard.rect(b, r[0] + 1, r[1] + 1, r[2] - 2, r[3] - 2, HILITE);
+            if (chosen) down = true;
             IndustryUi$StockCard.rect(b, r[0] + 1, r[1] + 1, r[2] - 2, r[3] - 2, down ? Army378.BTN_ON : Army378.BTN);
             if (id == PREV || id == NEXT) {
                 UiLayout.text(b, id == PREV ? "‹" : "›", r[0], r[1] + (r[3] - th) / 2, r[2], th, Army378.TEXT, true);
@@ -309,6 +331,8 @@ final class Army379 {
         } else if (boxAt(x, y) >= 0) {
             mode = 3;
             pressId = boxIds.get(boxAt(x, y));
+        } else if (hideDeskCards() && y >= ArmyDesk.bottom() - ArmyDesk.h() && y < ArmyDesk.bottom()) {
+            mode = -1; // 原卡片行已隐藏，吞掉这里的点击，免得点到看不见的卡片
         } else if (assigning()) {
             int i = cardAt(x, y);
             if (i < 0) return false;
@@ -324,6 +348,7 @@ final class Army379 {
 
     static boolean move(int x, int y, int ptr) {
         if (mode == 0) return false;
+        if (mode == -1) return true;
         if (Math.abs(x - pressX) > slop() || Math.abs(y - pressY) > slop()) mode = -1;
         return true;
     }
@@ -345,6 +370,8 @@ final class Army379 {
                         else newEmpty();
                     } else if (assign) {
                         if (Army378Ops.assignFromMap(pressId) > 0) FieldTouch.refreshSelection();
+                    } else if (ArmyDesk.panel != null) {
+                        FieldTouch.armySlot(pressId);
                     } else {
                         // 同原底栏点卡片：打开集团军操作台并选中这个集团军
                         BattlePlans.openFromProvinceAction();

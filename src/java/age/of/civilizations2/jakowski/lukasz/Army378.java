@@ -139,6 +139,7 @@ final class Army378 {
     }
 
     static void prepareDesk() {
+        Army379.publishDesk();
         bn = 0;
         if (!owns()) { detail = 0; return; }
         try {
