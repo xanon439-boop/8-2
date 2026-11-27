@@ -10,8 +10,9 @@ import java.util.Map;
 
 /**
  * v379：照 HOI4 简化陆军操作。
- *  · 编入集团军：地图上框选（或点兵牌选中）师之后，底部每张集团军卡片上出现“点此编入”，
- *    直接点卡片就把所选师编进这个集团军，不用先进操作台再找按钮。
+ *  · 编入集团军：地图上框选（或点兵牌选中）师之后，屏幕底部正中弹出一排集团军卡片（头像、军名、
+ *    将领、n/24、“点此编入 N 师”），最后一张是“+ 新建集团军”；点卡片就把所选师编进去。
+ *    卡片多了左右翻页。选兵栏挪到卡片上方。
  *  · 分兵：选兵栏旁边多一个“分半”（HOI4 的拆分），每个省的所选师只留一半，另一半取消选择，
  *    再点目的地就只调动这一半；可以连续点。
  */
@@ -36,7 +37,7 @@ final class Army379 {
     private static boolean splitShown;
 
     // 当前手势
-    private static int mode; // 0 无 1 卡片 2 分半
+    private static int mode; // 0 无 1 底栏卡片 2 分半 3 弹出卡片
     private static long pressId;
     private static int pressX, pressY;
 
@@ -103,6 +104,136 @@ final class Army379 {
 
     static void barSeen() {
         barFrame = frame;
+        // 选兵栏挪到弹出的集团军卡片上方（Army378.placeBar 接着用 dock* 定位）
+        if (layout() && Army378.dockTop < 0) {
+            Army378.dockLeft = stripLeft;
+            Army378.dockRight = stripRight;
+            Army378.dockTop = stripTop;
+        }
+    }
+
+    // ------------------------------------------------------------ 框选后弹出的集团军卡片（HOI4）
+
+    static final long NEW = Long.MIN_VALUE, PREV = Long.MIN_VALUE + 1, NEXT = Long.MIN_VALUE + 2;
+    private static final List<Long> items = new ArrayList<Long>();
+    private static final List<int[]> boxes = new ArrayList<int[]>(); // x,y,w,h
+    private static final List<Long> boxIds = new ArrayList<Long>();
+    private static int layoutFrame = -1, page, stripLeft, stripRight, stripTop, cardW, cardH;
+    private static boolean laid;
+
+    private static boolean layout() {
+        if (layoutFrame == frame) return laid;
+        layoutFrame = frame;
+        laid = false;
+        boxes.clear();
+        boxIds.clear();
+        if (!assigning()) {
+            page = 0;
+            return false;
+        }
+        try {
+            DivisionModel$State st = state();
+            if (st == null) return false;
+            int p = pad();
+            items.clear();
+            items.addAll(Command375.armies(st));
+            items.add(NEW);
+            cardW = Math.max(CFG.TEXT_HEIGHT * 8, ArmyDesk.cardW());
+            cardH = Math.max(ArmyDesk.h(), CFG.TEXT_HEIGHT * 3 + p * 5);
+            int bottom = CFG.GAME_HEIGHT - p, top = bottom - cardH;
+            int lo = Math.max(0, AoCGame.LEFT) + p, hi = CFG.GAME_WIDTH - Math.max(0, AoCGame.RIGHT) - p;
+            long room = Command376.gap(lo, hi, top, bottom, FormationDockUi.obstacles(top, bottom, false));
+            int gx = (int) (room >> 32), gw = (int) room;
+            if (gw < cardW) return false;
+            int fit = (gw + p) / (cardW + p);
+            int arrow = Math.max(CFG.TEXT_HEIGHT * 2, cardH / 3);
+            boolean paged = items.size() > fit;
+            if (paged) fit = Math.max(1, (gw - 2 * (arrow + p) + p) / (cardW + p));
+            int pages = (items.size() + fit - 1) / fit;
+            page = Math.max(0, Math.min(page, pages - 1));
+            int from = page * fit, to = Math.min(items.size(), from + fit);
+            int used = (to - from) * (cardW + p) - p + (paged ? 2 * (arrow + p) : 0);
+            int x = CFG.GAME_WIDTH / 2 - used / 2;
+            x = Math.max(gx, Math.min(x, gx + gw - used));
+            stripLeft = x;
+            stripRight = x + used;
+            stripTop = top;
+            if (paged) {
+                boxes.add(new int[] {x, top, arrow, cardH});
+                boxIds.add(PREV);
+                x += arrow + p;
+            }
+            for (int i = from; i < to; i++) {
+                boxes.add(new int[] {x, top, cardW, cardH});
+                boxIds.add(items.get(i));
+                x += cardW + p;
+            }
+            if (paged) {
+                boxes.add(new int[] {x, top, arrow, cardH});
+                boxIds.add(NEXT);
+            }
+            laid = true;
+        } catch (RuntimeException ex) {
+            laid = false;
+        }
+        return laid;
+    }
+
+    private static void strip(SpriteBatch b) {
+        if (!layout()) return;
+        DivisionModel$State st = state();
+        if (st == null) return;
+        int p = pad(), th = CFG.TEXT_HEIGHT;
+        int sel = FieldTouch.units.size();
+        for (int k = 0; k < boxes.size(); k++) {
+            int[] r = boxes.get(k);
+            long id = boxIds.get(k);
+            boolean down = mode == 3 && pressId == id;
+            IndustryUi$StockCard.rect(b, r[0], r[1], r[2], r[3], Army378.EDGE);
+            IndustryUi$StockCard.rect(b, r[0] + 1, r[1] + 1, r[2] - 2, r[3] - 2, down ? Army378.BTN_ON : Army378.BTN);
+            if (id == PREV || id == NEXT) {
+                UiLayout.text(b, id == PREV ? "‹" : "›", r[0], r[1] + (r[3] - th) / 2, r[2], th, Army378.TEXT, true);
+                continue;
+            }
+            if (id == NEW) {
+                UiLayout.text(b, "+ 新建集团军", r[0], r[1] + p * 2, r[2], th, HILITE, true);
+                UiLayout.text(b, "用所选 " + sel + " 师组建", r[0], r[1] + r[3] - th - p * 2, r[2], th, Army378.TEXT, true);
+                continue;
+            }
+            int pw = r[3] * 3 / 4;
+            Generals$General g = null;
+            try {
+                g = ArmyDesk.general(id);
+            } catch (RuntimeException ignored) {}
+            IndustryUi$StockCard.rect(b, r[0] + p, r[1] + p, pw - p, r[3] - 2 * p, Army378Detail.TRACK);
+            if (g != null) {
+                try {
+                    ArmySlotPortraits.drawPortrait(b, g, r[0] + p, r[1] + p, pw - p, r[3] - 2 * p);
+                } catch (RuntimeException ignored) {}
+            }
+            int tx = r[0] + pw + p, tw = r[0] + r[2] - p - tx;
+            int have = Command375.armyDivisions(st, id), mine = 0;
+            for (Object o : FieldTouch.units) {
+                Object a = st.armyMembers == null ? null : st.armyMembers.get(o);
+                if (a instanceof Long && (Long) a == id) mine++;
+            }
+            int want = sel - mine;
+            boolean fits = want > 0 && have + want <= Command375.ARMY_LIMIT;
+            UiLayout.text(b, Command375.armyName(st, id), tx, r[1] + p, tw, th, Army378Detail.GOLD, false);
+            String gn = g == null ? "将领空缺" : g.name;
+            UiLayout.text(b, gn + " · " + have + "/" + Command375.ARMY_LIMIT, tx, r[1] + p * 2 + th, tw, th, Army378.TEXT, false);
+            String s = want <= 0 ? "已在本军" : fits ? "点此编入 " + want + " 师" : "名额不足";
+            UiLayout.text(b, s, tx, r[1] + r[3] - th - p, tw, th, want > 0 && !fits ? FULL : HILITE, false);
+        }
+    }
+
+    private static int boxAt(int x, int y) {
+        if (layoutFrame < frame - 1 || !laid) return -1;
+        for (int k = 0; k < boxes.size(); k++) {
+            int[] r = boxes.get(k);
+            if (x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]) return k;
+        }
+        return -1;
     }
 
     /** 每帧（Army378.draw 之后）。 */
@@ -115,6 +246,9 @@ final class Army379 {
         System.arraycopy(chh, 0, rh, 0, n);
         n = 0;
         splitShown = false;
+        try {
+            strip(b);
+        } catch (RuntimeException ignored) {}
         try {
             if (barFrame < frame - 2 || FieldTouch.units.size() < 2 || FieldTouch.barWidth <= 0) return;
             int p = pad();
@@ -148,6 +282,9 @@ final class Army379 {
         if (ptr != 0) return false;
         if (splitShown && x >= sx && x < sx + sw && y >= sy && y < sy + sh) {
             mode = 2;
+        } else if (assigning() && boxAt(x, y) >= 0) {
+            mode = 3;
+            pressId = boxIds.get(boxAt(x, y));
         } else if (assigning()) {
             int i = cardAt(x, y);
             if (i < 0) return false;
@@ -173,7 +310,15 @@ final class Army379 {
         if (was == 0) return false;
         if (was < 0 || ptr != 0) return true;
         try {
-            if (was == 2) {
+            if (was == 3) {
+                int k = boxAt(x, y);
+                if (k >= 0 && boxIds.get(k) == pressId && assigning()) {
+                    if (pressId == PREV) page--;
+                    else if (pressId == NEXT) page++;
+                    else if (pressId == NEW) FieldTouch.createSelectedArmy(FieldTouch.civ);
+                    else if (Army378Ops.assignFromMap(pressId) > 0) FieldTouch.refreshSelection();
+                }
+            } else if (was == 2) {
                 if (x >= sx && x < sx + sw && y >= sy && y < sy + sh) split();
             } else if (was == 1) {
                 int i = cardAt(x, y);
