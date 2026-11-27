@@ -82,3 +82,17 @@ o=U('%\n占领区产能：40%').replace('\n','\\n')
 expl='%\n占领区产能：40%\n—— 这一页在说什么 ——\n民工：扣掉消费品占用后“空闲”的民用工厂，负责盖新工厂、修复被破坏的建筑；空闲越多，建得越快。\n军工：生产装备，在“生产”里安排生产线。\n船坞：造军舰和运输船。\n消费品：维持民生要占用一部分民工，经济法案越偏战时占用越少。\n要盖什么，点上面的“建造列表”。'
 t=one(t,'"%s"'%o,'"%s"'%U(expl).replace('\n','\\n'),'expl')
 wr('IndustryRules.smali',t); print('ok industry text')
+
+# 8 主菜单（钢铁雄心4式）
+t=rd('Menu_Main.smali')
+i=t.index('.method protected constructor <init>()V'); j=t.index('.end method',i); b=t[i:j]
+n=b.count('sput-boolean v0, %sMenu_Main;->RATE_THE_GAME:Z'%P); assert n==1,n
+b=b.replace('sput-boolean v0, %sMenu_Main;->RATE_THE_GAME:Z'%P,'sput-boolean v10, %sMenu_Main;->RATE_THE_GAME:Z'%P)
+o='    invoke-virtual/range {p0 .. p0}, %sMenu_Main;->updateLanguage()V\n'%P
+b=one(b,o,'    invoke-static/range {p0 .. p0}, %sMain366;->layout(%sMenu_Main;)V\n\n'%(P,P)+o,'mainlayout')
+t=t[:i]+b+t[j:]
+i=t.index('.method protected final updateLanguage()V'); j=t.index('.end method',i); b=t[i:j]
+k=b.rindex('    return-void')
+b=b[:k]+'    invoke-static {p0}, %sMain366;->labels(%sMenu_Main;)V\n\n'%(P,P)+b[k:]
+t=t[:i]+b+t[j:]
+wr('Menu_Main.smali',t); print('ok main menu')
