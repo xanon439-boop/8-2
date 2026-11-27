@@ -220,6 +220,24 @@ final class Pick368 {
         return Math.max(4, CFG.PADDING);
     }
 
+    /** 一行的高度：汉字比 TEXT_HEIGHT 高，留足行距免得挤在一起。 */
+    private static int lineH() {
+        return CFG.TEXT_HEIGHT * 3 / 2 + pad() / 2;
+    }
+
+    private static List<String> wrapAll(String s, int w) {
+        List<String> out = new ArrayList<String>();
+        if (s == null) return out;
+        for (String para : s.split("\n")) {
+            try {
+                out.addAll(OrderMenu.wrap(para, w));
+            } catch (RuntimeException ex) {
+                out.add(para);
+            }
+        }
+        return out;
+    }
+
     private static void rect(SpriteBatch b, int x, int y, int w, int h, Color c) {
         IndustryUi$StockCard.rect(b, x, y, w, h, c);
     }
@@ -240,20 +258,11 @@ final class Pick368 {
     }
 
     private static int lines(SpriteBatch b, String s, int x, int y, int w, int maxLines, Color c) {
-        int lh = CFG.TEXT_HEIGHT + pad() / 2, n = 0;
-        if (s == null) return y;
-        for (String para : s.split("\n")) {
-            List<String> ls;
-            try {
-                ls = OrderMenu.wrap(para, w);
-            } catch (RuntimeException ex) {
-                ls = Collections.singletonList(para);
-            }
-            for (String l : ls) {
-                if (n++ >= maxLines) return y;
-                text(b, l, x, y, w, CFG.TEXT_HEIGHT, c, false);
-                y += lh;
-            }
+        int lh = lineH(), n = 0;
+        for (String l : wrapAll(s, w)) {
+            if (n++ >= maxLines) return y;
+            text(b, l, x, y + (lh - CFG.TEXT_HEIGHT) / 2, w, CFG.TEXT_HEIGHT, c, false);
+            y += lh;
         }
         return y;
     }
@@ -263,37 +272,34 @@ final class Pick368 {
         rect(b, 0, 0, W, H, DIM);
         hits.add(new int[] {0, 0, W, H, A_EAT, 0});
         int left = Math.max(0, AoCGame.LEFT) + p * 6;
-        int w = Math.min(W * 45 / 100, CFG.BUTTON_HEIGHT * 10);
-        int y = H / 6;
-        int lh = CFG.TEXT_HEIGHT + p / 2;
+        int w = Math.min(W * 38 / 100, CFG.BUTTON_HEIGHT * 9);
+        int lh = lineH();
         String name = scenarioName();
         String date = str(cfg, "date", "");
         String desc = str(cfg, "desc", "选择一个国家，开始这场战争。");
-        List<String> body;
-        try {
-            body = OrderMenu.wrap(desc, w - p * 6);
-        } catch (RuntimeException ex) {
-            body = Collections.singletonList(desc);
-        }
-        int bodyLines = Math.min(10, body.size());
-        int h = p * 4 + CFG.TEXT_HEIGHT * 2 + lh + p * 2 + bodyLines * lh + p * 3 + CFG.BUTTON_HEIGHT + p * 3;
+        int tw = w - p * 6;
+        List<String> body = wrapAll(desc, tw);
+        int bodyLines = Math.min(14, body.size());
+        int bh = Math.max(CFG.TEXT_HEIGHT + p * 3, CFG.BUTTON_HEIGHT * 3 / 4);
+        int h = p * 3 + lh * 2 + p * 2 + bodyLines * lh + p * 3 + bh + p * 3;
+        int y = Math.max(p * 4, (H - h) / 2);
         frame(b, left, y, w, h, CARD);
         rect(b, left + 1, y + 1, p, h - 2, EDGE);
-        int x = left + p * 3, cy = y + p * 2;
-        text(b, str(cfg, "title", name), x, cy, w - p * 6, CFG.TEXT_HEIGHT * 2, GOLD, false);
-        cy += CFG.TEXT_HEIGHT * 2;
-        text(b, date.isEmpty() ? name : date + " · " + name, x, cy, w - p * 6, CFG.TEXT_HEIGHT, SUB, false);
+        int x = left + p * 3, cy = y + p * 3;
+        text(b, str(cfg, "title", name), x, cy, tw, CFG.TEXT_HEIGHT * 3 / 2, GOLD, false);
+        cy += lh;
+        text(b, date.isEmpty() ? name : date, x, cy + (lh - CFG.TEXT_HEIGHT) / 2, tw, CFG.TEXT_HEIGHT, SUB, false);
         cy += lh + p;
-        rect(b, x, cy, w - p * 6, 1, EDGE);
+        rect(b, x, cy, tw, 1, EDGE);
         cy += p;
         for (int i = 0; i < bodyLines; i++) {
-            text(b, body.get(i), x, cy, w - p * 6, CFG.TEXT_HEIGHT, TEXT, false);
+            text(b, body.get(i), x, cy + (lh - CFG.TEXT_HEIGHT) / 2, tw, CFG.TEXT_HEIGHT, TEXT, false);
             cy += lh;
         }
-        cy += p * 2;
-        int bw = (w - p * 8) / 2;
-        button(b, "选择国家 ›", x, cy, bw, CFG.BUTTON_HEIGHT, GO, A_CHOOSE, 0);
-        button(b, "更换剧本", x + bw + p * 2, cy, bw, CFG.BUTTON_HEIGHT, BTN, A_SCENARIO, 0);
+        cy += p * 3;
+        int bw = (tw - p * 2) / 2;
+        button(b, "选择国家 ›", x, cy, bw, bh, GO, A_CHOOSE, 0);
+        button(b, "更换剧本", x + bw + p * 2, cy, bw, bh, BTN, A_SCENARIO, 0);
     }
 
     private static String scenarioName() {
@@ -384,7 +390,7 @@ final class Pick368 {
         Game g = CFG.game;
         Civilization c = g.getCiv(civ);
         JsonValue info = country(civ);
-        int p = pad(), lh = CFG.TEXT_HEIGHT + p / 2, bottom = y + h;
+        int p = pad(), lh = lineH(), bottom = y + h;
         // 国旗 + 头像
         int fh = CFG.BUTTON_HEIGHT * 3 / 2, fw = fh * 3 / 2;
         try {
@@ -412,12 +418,13 @@ final class Pick368 {
         } catch (RuntimeException ex) {
             portrait = 0;
         }
-        text(b, c.getCivName(), x + fw + p, y, w - fw - p - portrait, CFG.TEXT_HEIGHT * 3 / 2, GOLD, false);
+        int hx = x + fw + p, hw = w - fw - p - portrait;
+        text(b, c.getCivName(), hx, y, hw, CFG.TEXT_HEIGHT * 3 / 2, GOLD, false);
         String leader = str(info, "leader", leaderName(c));
         if (leader != null && !leader.isEmpty())
-            text(b, leader, x + fw + p, y + CFG.TEXT_HEIGHT * 3 / 2 + p / 2, w - fw - p - portrait, CFG.TEXT_HEIGHT, SUB, false);
-        text(b, tier(c), x + fw + p, y + CFG.TEXT_HEIGHT * 5 / 2 + p, w - fw - p - portrait, CFG.TEXT_HEIGHT, EDGE, false);
-        y += Math.max(fh, CFG.TEXT_HEIGHT * 3) + p * 2;
+            text(b, leader, hx, y + lh + (lh - CFG.TEXT_HEIGHT) / 2, hw, CFG.TEXT_HEIGHT, SUB, false);
+        text(b, tier(c), hx, y + lh * 2 + (lh - CFG.TEXT_HEIGHT) / 2, hw, CFG.TEXT_HEIGHT, EDGE, false);
+        y += Math.max(fh, lh * 3) + p * 2;
         if (portrait > 0) y = Math.max(y, y + CFG.TEXT_HEIGHT - p);
         rect(b, x, y, w, 1, EDGE);
         y += p;
@@ -441,7 +448,7 @@ final class Pick368 {
         };
         for (String r : rows) {
             if (y + lh > bottom) return;
-            text(b, r, x, y, w, CFG.TEXT_HEIGHT, TEXT, false);
+            text(b, r, x, y + (lh - CFG.TEXT_HEIGHT) / 2, w, CFG.TEXT_HEIGHT, TEXT, false);
             y += lh;
         }
         y += p / 2;
@@ -502,7 +509,7 @@ final class Pick368 {
         cache(c.getCivID());
         PartyPolitics$State s = cacheParty;
         if (s == null || s.parties == null || s.shares == null) return y;
-        int p = pad(), lh = CFG.TEXT_HEIGHT + p / 2;
+        int p = pad(), lh = lineH();
         int n = Math.min(s.parties.length, s.shares.length);
         int shown = 0;
         for (int i = 0; i < n; i++) if (s.shares[i] > 0) shown++;
@@ -548,7 +555,7 @@ final class Pick368 {
         int k = 0;
         for (int i = 0; i < n && k < 4; i++) {
             if (s.shares[i] <= 0) continue;
-            rect(b, lx, ly + (CFG.TEXT_HEIGHT - p * 2) / 2, p * 2, p * 2, cols[i]);
+            rect(b, lx, ly + (lh - p * 2) / 2, p * 2, p * 2, cols[i]);
             String name;
             try {
                 name = PartyPolitics.displayName(s, i);
@@ -556,7 +563,7 @@ final class Pick368 {
                 name = s.parties[i];
             }
             String pct = Math.round(s.shares[i] * 1000f / total) / 10f + "%";
-            text(b, name + " " + pct + (i == inc ? "（执政）" : ""), lx + p * 3, ly, lw - p * 3, CFG.TEXT_HEIGHT, i == inc ? GOLD : TEXT, false);
+            text(b, name + " " + pct + (i == inc ? "（执政）" : ""), lx + p * 3, ly + (lh - CFG.TEXT_HEIGHT) / 2, lw - p * 3, CFG.TEXT_HEIGHT, i == inc ? GOLD : TEXT, false);
             ly += lh;
             k++;
         }
