@@ -9,4 +9,8 @@ a='    invoke-static {p0, v0}, %sMap382;->borders(%sZ)V\n'%(L,SB)
 assert t.count(a)==2
 t=t.replace(a,'    invoke-static {p0}, %sRivers395;->draw(%s)V\n\n'%(L,SB)+a)
 wr('Game_Render_Province.smali',t)
-print('ok v395')
+a='    invoke-static {p0, v0}, %sMap382;->paintCountries(%s%sGame_Render_Province$DrawProvinces;)V\n'%(L,SB,L)
+assert t.count(a)==1
+t=t.replace(a,'    invoke-static {p0}, %sRivers395;->under(%s)V\n\n'%(L,SB)+a)
+wr('Game_Render_Province.smali',t)
+print('ok v396')
