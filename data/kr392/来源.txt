@@ -1,0 +1,10 @@
+AoC2 v392 国策图标及中文译名
+
+上游版本为 Kaiserreich 1.7.1，固定提交 d21f1c7c091f080e9e0f7d39f7173a384ba0e0db。原作国家、国策标识和所用原图由 Kaiserreich 团队制作。上游开发人员和美术署名全文见本目录《KR艺术与开发人员署名.txt》。
+原始图案目录 https://github.com/Kaiserreich/Kaiserreich-HOI4/tree/d21f1c7c091f080e9e0f7d39f7173a384ba0e0db/gfx/interface/goals
+图标映射 https://github.com/Kaiserreich/Kaiserreich-HOI4/blob/d21f1c7c091f080e9e0f7d39f7173a384ba0e0db/interface/kaiserreich/goals.gfx
+上游署名 https://github.com/Kaiserreich/Kaiserreich-HOI4/blob/d21f1c7c091f080e9e0f7d39f7173a384ba0e0db/interface/credits.txt
+国策原文件 https://github.com/Kaiserreich/Kaiserreich-HOI4/tree/d21f1c7c091f080e9e0f7d39f7173a384ba0e0db/common/national_focus
+
+artwork.json 逐国策记录原图标键、匹配到的 PNG 路径及 SHA-256。artwork.zip 保存 679 张原图，供 1,217 个国策节点使用。剩余 648 个节点从本次绘制的 56 种图案中按题材选图，涵盖八国、日本附庸、通用树和旧档兼容树。emblems.svg 是矢量原稿，emblems.png 是生成器使用的透明底图。
+每项国策均有独立图格。制作时将图案与国别底色、缎带、金属框和饰纹组合，通过 scripts/localize392.py 和 scripts/focusart392.py 生成游戏内的 30 张图集。titles.zh.json 存放本次整合的 1,756 项国别中文标题，通用及旧档项目的中文标题取自 v391 配置。

@@ -1,0 +1,363 @@
+﻿#KAISERREICH for HEARTS of IRON 4
+#Version 1.7 - 'Crossroads of Civilisation'
+
+#Created by the Kaiserreich 4 team
+
+#Current contributors
+
+Alpinia
+Amber
+Andrey
+Angel
+Anthony OliveOil
+Arvidus
+AwsomeGuy49
+Blackfalcon501
+Carmain
+Cassrabbit
+Cazadorian
+Chiang Kai-shrek
+Chiron29
+ClawedAsh
+Cody
+D0H-A
+Deliberus
+Deutero
+DidSomethingOnce
+Eherne
+El Daddy
+falling_robin
+Fedex
+FestivePuppet
+Flamefang
+Frill Shark
+Georgy
+Goose
+Gre
+Hamfast
+Hazo
+Hexcron
+Ido
+Igor050301
+JazzyHugh
+jerv
+Jonny BL
+Kano
+katieluka
+kergely
+Klyntar King
+Krčo
+Kwendish
+lehmannmo
+marimari
+Matoro
+Mikha
+MrMano
+~mw~ // miwaco.
+Nightsay
+Noot
+Pelmen
+PPsyrius
+Rnk
+Sasha
+Sheep
+Shiroe
+Sonja
+Sonny O'Cad
+SuperGreenBeans
+tan_mi.ya
+The Alpha Dog
+The Don Golian
+The Irredentista
+The Italian Jojo
+Toaster
+Vidyaország
+VladimirLemon
+yacchan~
+Zimbabwe Salt Co.
+
+#Former contributors (since 2023)
+
+Augenis
+Chazem
+Conchobhar
+DuoDex
+Gaboemi
+hildagrim
+Kara
+Kennedy
+KFateweaver
+Luwofe
+NukeGaming
+RagnoStrangeros
+Rune
+suzuha
+
+#Kaiserreich 4 BETA (2019–2023)
+
+Adrianator2
+Anbory
+Asratius
+Beelzebub
+Delincious
+Dick Bong, Ace of Aces
+Dr. Njitram
+Drozdovite
+DSFDarker
+Edouard Saladier
+Éloïse
+Eragaxshim
+Fbruchmueller
+Fort
+Gideones
+Jeankedezeehond
+Jonjon428
+Khalil
+Kracc
+Liegnitz
+Maltesefalcon
+MantisToboggan
+McOmghall
+Mifil
+MPdisappeared
+Nijato
+O M D
+Pietrus
+Rei!
+Rinbro
+Roniius
+Roparex
+Rylock
+Saladenicoise
+Skip
+SPQR
+Story
+Telcontar101
+Thomahawk2k
+WordZero
+Yard1
+Zaddy-Chan
+Zankoas
+
+#Kaiserreich 4 ALPHA (2016–2019)
+
+Ahearne
+Akamber
+AllyJammy
+Autovonbismarck
+BattleSarge
+Chef Exellence
+Cinzya
+CrazyZombie
+DDago
+Dedlift
+Denizz
+Devastator
+DrDiHai
+Dskod1
+Dylanstrategie
+Esmaerla
+Fatherlorris
+Firefly
+Foffy123
+Generalissima
+Gibzit
+Go.Jr
+Harmazon
+Herkles
+Hyvinvointinionvaakalaudalla
+Imhungry5462
+Indyclone77
+IratePirate
+JacKob
+Jak
+JakeR2000
+Kallar
+KeetnaWilson
+Kornilov
+MaelTec
+Mark
+MattTheCzar
+Medizine
+Miklos Horthy
+Mikus
+Miyokari
+MonarchistKaiser
+Packard
+Paul
+Phil
+Pinback
+Rangerage
+Raptor Jesus
+Rebi-chan
+Satellite Yung
+Sbadkins4
+Sea Lion
+Selim
+Sir Rogers
+Sjarlewis
+Skullcrusher
+Stekpanna
+Tatiana
+TheBeezKneez
+TheBlackWinds
+TornadoWatch
+VietcongTrap
+VirtualHummingbird
+WentBerzerk
+Wladyslaw Sikorski
+Wyandotte
+Zarasophos
+Zombieman2344
+
+#With work from the following modders
+
+— Battlesound - Sound Modification —
+Tekoa
+
+— British English Localisation —
+Halcyon Hush
+
+— DH Entente Music Pack —
+Nightwing
+
+— Impassable Terrain —
+Yakez
+
+— Kaiserreich Custom Country Paths —
+Von_Laughing
+
+— KR Submod - More Custom Country Paths —
+Bchevy
+Corvax
+HS1san
+Igor050301
+JPII
+Teneb Kel
+
+— Player Led Peace Conferences (idea) —
+Neutrino
+
+— State Transfer Tool —
+Dziurkacz
+
+— Vanilla+ —
+Sleight of Hand
+
+#Icons & Portraits
+— Expanded Tank Designer —
+Issaac411
+Freezer
+
+— Icons for Plane —
+Schüewoo
+
+— Lamp's Eqpt Icons —
+Diandeng Fuliman
+
+— Minor Nation Sprites —
+Majestic Lemmings
+
+— More Model Images —
+Tnoji
+
+— Operation Overhaul —
+Berk24
+CyclicRoF
+Lavo
+Ulmont
+VDNKh
+
+— Swedish GFX —
+Minnó
+
+— TY's KR Graphic Submod II —
+Portrochen
+
+— Unique Infantry Equipment —
+Ulmont
+
+various Polish leader portraits by Adszok
+various tech icons by Nazar
+WCA military ensigns by RedFlag1945
+
+#Unit Models & Skins
+— Azerbaijan Democratic Republic 1936 —
+Jeykhun
+
+— Finnish Forces Reskin, Manchukuo Reskin, Turkey Reskin —
+SilentAssassin
+
+— General 3D models of the tank —
+Order
+Ketchyn
+
+— GEO World War 2 Models Mod —
+Kakheti Kartli
+
+— Guns Trucks, MI2 —
+McNaughton
+
+— Iran - The sick man of the middle east —
+Boolean
+
+— KR - Total Reskin —
+A Carton of Juice
+
+— Total Reskin —
+AKAGIxxKAGA
+Majin Gudako
+
+— Uniform Reskin Pack —
+Skyllio
+
+#Voiceovers
+— Lithuanian —
+MisterNKB
+Rick Windmann (Siggy)
+
+— Siamese —
+ToonPC
+
+#Landmark & Building Models
+— Generalisoft Interactive —
+nich2649
+
+— Landmarks Project —
+Owl
+
+Millennium Dawn: A Modern Day Mod
+
+#Special Thanks
+
+The whole of the Modding Coop
+
+Dayshine, among others, who created CWTools
+
+Ruskie Business and his period-style maps
+
+Extra thanks to the Führerreich team
+
+— Based on an idea by —
+Sarmatia1871
+
+...and finally thanks to you, the player!
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

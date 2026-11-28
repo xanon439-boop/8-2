@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 384 336" width="768" height="672">
+  <title>国策徽章图案原稿</title>
+  <desc>每枚图案采用四十八单位画格，透明底、金属轮廓和象牙色高光，按从左到右、从上到下排列。</desc>
+  <defs>
+    <linearGradient id="gold" x2=".32" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff0b3"/><stop offset=".47" stop-color="#e2ae5d"/><stop offset=".54" stop-color="#a96d35"/><stop offset="1" stop-color="#ce9450"/></linearGradient>
+    <linearGradient id="silver" x2=".35" y2="1"><stop stop-color="#f4f0db"/><stop offset=".45" stop-color="#c0cfce"/><stop offset=".52" stop-color="#889b9f"/><stop offset="1" stop-color="#64747a"/></linearGradient>
+    <style>.g{fill:url(#gold)}.s{fill:url(#silver)}.d{fill:#34444a}.r{fill:#b65d48}.w{fill:#f2e6be}.n{fill:none}.e{stroke:#f6dda3;stroke-width:2;fill:none}.i{stroke:#565347;stroke-width:1.5;fill:none}</style>
+    <g id="tank"><path class="d" d="M5 27h37l-3 9H11l-6-5z"/><path class="s" d="M8 25l5-5h20l6 5 4 1v4H5v-4z"/><path class="g" d="M16 20l2-7h9l4 5 11-1v3l-13 2z"/><path class="i" d="M14 32h19"/><g class="s"><circle cx="12" cy="31" r="2"/><circle cx="18" cy="32" r="2.5"/><circle cx="25" cy="32" r="2.5"/><circle cx="32" cy="32" r="2.5"/><circle cx="38" cy="30" r="2"/></g></g>
+    <g id="truck"><path class="g" d="M4 14h23v15H4z"/><path class="s" d="M28 18h9l6 8v7H4v-5h24z"/><path class="d" d="M31 20h5l4 6h-9z"/><path class="i" d="M9 15v11m5-11v11m5-11v11"/><g class="d"><circle cx="12" cy="33" r="4.5"/><circle cx="35" cy="33" r="4.5"/></g><g class="w"><circle cx="12" cy="33" r="1.5"/><circle cx="35" cy="33" r="1.5"/></g></g>
+    <g id="artillery"><path class="s" d="M18 23l21-13 2 3-20 15-3-1z"/><path class="g" d="M6 24l12-4 7 6-6 6-7-3-8 7-2-2 10-12z"/><circle class="g" cx="20" cy="30" r="7"/><circle class="d" cx="20" cy="30" r="3"/><path class="e" d="M20 24v3m5 3h-2m-3 5v-2m-5-3h2"/></g>
+    <g id="rifle"><path class="g" d="M4 35l10-12 6 1 7-7 3 1-9 12-6 1-6 9-5-2z"/><path class="s" d="M18 24L37 6l2 2-18 19zm15-15 4-4 2 1-3 4z"/><path class="i" d="M22 27l2 2 3-4"/><path class="e" d="M8 34l5-6"/></g>
+    <g id="fort"><path class="s" d="M6 36V16h6v4h5v-4h5v5h4v-5h5v4h5v-4h6v20z"/><path class="g" d="M4 36h40v4H4zM6 13l4-5 4 5m20 0 4-5 4 5"/><path class="d" d="M18 36v-7a6 6 0 0112 0v7zM9 24h4v5H9zm26 0h4v5h-4z"/></g>
+    <g id="shield"><path class="g" d="M24 4l15 7-2 14c-1 8-8 14-13 18-6-4-13-11-14-18L9 11z"/><path class="s" d="M24 9l10 4-2 13c-1 4-4 8-8 12z"/><path class="d" d="M24 13l3 7 7 1-6 4 2 7-6-5-5 5 1-7-5-4 7-1z"/></g>
+    <g id="swords"><path class="s" d="M7 5l6 2 22 24-3 3L9 12zm34 0-6 2L13 31l3 3 23-22z"/><path class="g" d="M25 33l8-7 2 2-8 7zm-12-7 8 7-2 2-8-7z"/><path class="g" d="M32 33l3-3 6 7-3 3zm-16 0-3-3-6 7 3 3z"/></g>
+    <g id="helmet"><path class="g" d="M5 30l3-4c1-11 7-17 16-17 10 0 15 7 16 17l4 4v3H5z"/><path class="s" d="M11 24c3-8 7-11 12-12-3 3-4 8-4 12zm-1 9h28l-4 4H16z"/><path class="r" d="M23 18l2-3 1 4 4 1-3 2 1 4-4-2-2 2v-4l-3-2z"/></g>
+    <g id="plane"><path class="s" d="M23 4q3-2 4 2l1 13 15 9-1 4-14-5-1 9 6 4-1 2-8-2-8 2-1-2 6-4-1-9-14 5-1-4 16-9z"/><path class="g" d="M24 8l2 11-2 11-2-10z"/></g>
+    <g id="bomber"><path class="s" d="M21 6q3-6 6 0l2 12 15 7-1 6-15-4-1 9 7 4-1 2-9-2-9 2-1-2 7-4-1-9-15 4-1-6 15-7z"/><path class="g" d="M11 19h4v11h-4zm22 0h4v11h-4zm-10-7h2v15h-2z"/></g>
+    <g id="parachute"><path class="g" d="M4 24a20 18 0 0140 0c-3-3-6-3-8 0-4-2-7-3-12 0-4-3-8-2-12 0-2-3-5-3-8 0z"/><path class="i" d="M12 22q3-11 12-16 9 6 12 16"/><path class="e" d="M6 25l15 11m20-11L27 36M14 25l9 10m10-10-8 10"/><path class="s" d="M20 35h8v6h-8z"/></g>
+    <g id="rocket"><path class="s" d="M14 27c3-11 11-19 26-22-1 14-9 23-20 28z"/><path class="g" d="M18 19l-7 1-6 11 10-3m13-1-1 8-9 6 2-10z"/><circle class="d" cx="29" cy="16" r="3"/><path class="r" d="M14 30l4 4-11 8 3-8z"/></g>
+    <g id="anchor"><circle class="s" cx="24" cy="9" r="4"/><circle class="d" cx="24" cy="9" r="1.5"/><path class="g" d="M21 13h6v5h7v4h-7v12q7-1 10-7l-5 1 7-9 5 9-3-1q-4 12-17 15Q10 39 7 27l-3 1 5-9 7 9-5-1q3 6 10 7V22h-7v-4h7z"/></g>
+    <g id="ship"><path class="s" d="M3 29l11-2h28l-7 10H11z"/><path class="g" d="M12 27v-5h7v-7h8v7h7v5z"/><path class="s" d="M23 15V6h2v9zM7 25l6-2v2z"/><path class="e" d="M5 39q5 3 10 0 5 3 10 0 5 3 12 0"/></g>
+    <g id="carrier"><path class="s" d="M3 29l30-13 12 5-27 16-12-1z"/><path class="d" d="M5 32l13 5 24-13-8 10-15 7-12-5z"/><path class="g" d="M23 19v-6h6v-4h2v8l4 2-8 4z"/><path class="e" d="M11 30l11-5"/></g>
+    <g id="sub"><path class="s" d="M3 28q5-4 15-5l3-6h6v5l11 1 4 3q-3 7-19 8c-9 0-15-2-20-6z"/><path class="g" d="M23 18v-7h6v3h-3v4z"/><path class="d" d="M34 24l6-4v7z"/><path class="e" d="M5 36q7 3 13 0 7 3 14 0"/></g>
+    <g id="factory"><path class="s" d="M4 36V22l10-6v6l11-6v6l9-5 2-11h5l2 30z"/><path class="g" d="M2 36h43v4H2z"/><path class="d" d="M9 28h4v5H9zm9 0h4v5h-4zm9 0h4v5h-4zm9 0h4v5h-4z"/></g>
+    <g id="gear"><path class="g" d="M20 5h8l1 6 5 2 5-3 5 6-5 5 1 5 5 2-2 8-6-1-4 4v5h-9l-1-6-5-2-5 3-5-6 4-5-1-5-5-3 3-7 6 1 4-4z"/><circle class="s" cx="25" cy="25" r="10"/><circle class="d" cx="25" cy="25" r="5"/></g>
+    <g id="wrench"><path class="s" d="M39 5q-11-3-15 8c-1 2-1 4 0 6L7 33q-5 4-2 8 3 4 8 0l16-18c9 2 15-5 14-12l-8 6-5-5z"/><circle class="d" cx="10" cy="36" r="2.3"/></g>
+    <g id="rail"><path class="g" d="M19 8h13v6h-3v5l5 1V7h5v14l4 3v7H5v-9l6-2V9h6v11h6v-7h-4z"/><path class="s" d="M3 31h40v4H3z"/><g class="d"><circle cx="12" cy="35" r="4"/><circle cx="23" cy="35" r="4"/><circle cx="34" cy="35" r="4"/></g><path class="e" d="M6 41h34"/></g>
+    <g id="bridge"><path class="g" d="M4 30h40v4H4zm6-18h4v28h-4zm24 0h4v28h-4z"/><path class="n" d="M3 27q6-4 9-13 12 24 24 0 3 9 9 13"/><path class="i" d="M17 24v6m6-3v3m7-6v6"/></g>
+    <g id="house"><path class="g" d="M4 24L24 7l20 17-4 3-16-14L8 27z"/><path class="s" d="M10 26l14-12 14 12v14H10z"/><path class="d" d="M21 40V27h7v13zm-7-15h4v5h-4zm17 0h4v5h-4z"/></g>
+    <g id="coins"><g class="g"><path d="M6 26h16v10c-3 4-13 4-16 0zM23 18h18v16c-2 6-16 7-18 1z"/><ellipse cx="14" cy="25" rx="9" ry="4"/><ellipse cx="32" cy="17" rx="10" ry="4"/></g><path class="i" d="M7 30q7 4 14 0M7 34q7 4 14 0m3-9q8 4 16 0m-16 5q8 4 16 0"/><circle class="g" cx="16" cy="13" r="7"/><path class="e" d="M16 9v8"/></g>
+    <g id="grain"><path class="n" d="M12 40L32 8" stroke="#e1bb76" stroke-width="3"/><g class="g"><path d="M16 33q-7-1-10-11 9-1 13 7zm7-10q-8 0-9-11 8 2 11 7zm6-10q-3-6 3-11 3 6-1 13zM15 35q6-9 18-9-4 10-18 9zm7-11q6-9 17-7-6 10-17 7z"/></g></g>
+    <g id="oil"><path class="d" d="M14 37l7-23h5l7 23h-5l-6-16-4 16z"/><path class="g" d="M5 14l29-6 8 2-3 9-6-4-26 4zM9 37h28v5H9z"/><path class="s" d="M7 18h3v13H7zm27 0h2v11h-2z"/><path class="e" d="M19 31h9"/></g>
+    <g id="mine"><path class="g" d="M8 11q14-9 29 3l6 7-11-5-8-3-13 15-5-4 14-13z"/><path class="s" d="M12 32l8-8 8 5 6-1 9 12H6z"/><path class="i" d="M16 36l6-5m4 4 5-2"/></g>
+    <g id="lightning"><path class="g" d="M25 3L8 26h13l-5 18L41 19H27l7-16z"/><path class="e" d="M24 9L15 22"/></g>
+    <g id="book"><path class="g" d="M4 10q12-3 20 3 9-6 20-3v27q-12-2-20 4-9-5-20-4z"/><path class="s" d="M7 12q10-2 16 3v21q-6-4-16-3zm34 0q-10-2-16 3v21q7-4 16-3z"/><path class="i" d="M10 18l9 2m-9 5 9 2m10-7 9-2m-9 9 9-2"/></g>
+    <g id="flask"><path class="s" d="M18 5h13v4h-3v11l10 14q4 7-4 7H13q-7 0-3-7l11-14V9h-3z"/><path fill="#568a88" d="M17 28q4-3 9 0l5-1 5 9q1 2-3 2H15q-4 0-3-2z"/><circle class="w" cx="23" cy="31" r="1.6"/></g>
+    <g id="atom"><g fill="none" stroke="#e9c780" stroke-width="2.7"><ellipse cx="24" cy="24" rx="20" ry="7"/><ellipse cx="24" cy="24" rx="20" ry="7" transform="rotate(60 24 24)"/><ellipse cx="24" cy="24" rx="20" ry="7" transform="rotate(120 24 24)"/></g><circle class="s" cx="24" cy="24" r="4"/></g>
+    <g id="radar"><path class="g" d="M7 15l23 16C18 36 7 27 7 15zM18 36l5-8 4 2 3 6h5v4H12v-4z"/><path class="e" d="M18 24l9-12m-1-5q6 0 9 8m-7-14q11 2 15 15"/></g>
+    <g id="radio"><path class="s" d="M7 19h34v21H7z"/><path class="g" d="M8 18L34 5l1 2-22 13z"/><path class="d" d="M10 22h17v4H10z"/><circle class="g" cx="34" cy="28" r="4"/><path class="i" d="M11 30h15m-15 4h15"/></g>
+    <g id="ballot"><path class="g" d="M8 25h33v15H8z"/><path class="s" d="M6 24l7-7h23l7 7v3H6z"/><path class="d" d="M15 22h18v2H15z"/><path class="w" d="M17 5l14 3-3 15-13-4z"/><path class="i" d="M19 13l3 3 6-6"/></g>
+    <g id="scroll"><path class="s" d="M12 7q0-3 4-3h22q5 0 5 7h-6v25H13z"/><path class="g" d="M8 31h26q0 7 4 7H12q-6 0-4-7z"/><path class="i" d="M18 13h13m-13 5h13m-13 5h9"/><path class="r" d="M28 28l4-2 4 2-1 5-3-1-3 1z"/></g>
+    <g id="parliament"><path class="g" d="M3 19L24 6l21 13zM5 35h38v5H5z"/><path class="s" d="M9 21h5v13H9zm8 0h5v13h-5zm9 0h5v13h-5zm8 0h5v13h-5z"/><path class="i" d="M13 17l11-7 11 7"/></g>
+    <g id="scales"><path class="g" d="M21 10l3-6 3 6-2 3v20l6 3h4v4H13v-4h4l5-3V13z"/><path class="e" d="M6 15l18-4 18 4"/><path class="n" d="M11 15L5 26h12zm26 0-6 11h12z"/><path class="s" d="M4 26h14c-1 8-12 8-14 0zm26 0h14c-1 8-12 8-14 0z"/></g>
+    <g id="crown"><path class="g" d="M5 13l10 9 9-14 9 14 10-9-5 22H10z"/><path class="s" d="M10 35h28v5H10z"/><path class="r" d="M21 27l3-4 3 4-3 4z"/><g class="w"><circle cx="5" cy="12" r="2"/><circle cx="24" cy="7" r="2.6"/><circle cx="43" cy="12" r="2"/></g></g>
+    <g id="torch"><path class="g" d="M16 24h18l-3 6H20zm5 6h9l-4 13h-4z"/><path class="r" d="M17 23C9 14 23 10 21 3c10 3 6 10 9 11l4-5c7 10 0 16-6 16z"/><path class="w" d="M22 23q-2-3 4-10 0 4 3 6l-2 4z"/></g>
+    <g id="globe"><circle class="s" cx="24" cy="22" r="16"/><g class="i"><ellipse cx="24" cy="22" rx="8" ry="16"/><path d="M9 17h30M9 27h30M24 6v31"/></g><path class="g" d="M22 38h4v2h8v3H14v-3h8z"/></g>
+    <g id="compass"><circle class="g" cx="24" cy="24" r="17"/><circle class="d" cx="24" cy="24" r="13"/><path class="s" d="M33 12l-6 15-13 10 6-16z"/><path class="r" d="M33 12L20 21l7 6z"/><circle class="w" cx="24" cy="24" r="2"/></g>
+    <g id="people"><g class="g"><circle cx="12" cy="16" r="5"/><circle cx="36" cy="16" r="5"/><path d="M3 33q0-11 9-11 9 0 9 11v4H3zm24 0q0-11 9-11 9 0 9 11v4H27z"/></g><circle class="s" cx="24" cy="12" r="6.5"/><path class="s" d="M13 36q0-15 11-15t11 15v5H13z"/><path class="d" d="M22 23h4l-1 3 2 6-3 3-3-3 2-6z"/></g>
+    <g id="union"><path class="s" d="M3 19l7-9 10 6-8 15z"/><path class="g" d="M11 28l8-13 9 2 9 9-6 9-6 3-6-4z"/><path class="s" d="M19 20l8-5 6 1 6 9-6 4-9-8-4 3-3-1z"/><path class="d" d="M33 14l6-4 7 12-5 6z"/><path class="i" d="M19 28l8 7m-4-12 10 8"/></g>
+    <g id="flag"><path class="g" d="M9 6h3v36H9z"/><path class="r" d="M12 9q8-6 16-1 7 4 14 0l-3 15q-8 3-15-1-6-3-12 1z"/><path class="e" d="M15 11q6-4 12 0"/><circle class="g" cx="10" cy="6" r="2.5"/></g>
+    <g id="medal"><path class="r" d="M9 6h11l8 17-8 4z"/><path class="s" d="M28 6h11L28 27l-8-4z"/><circle class="g" cx="24" cy="31" r="11"/><path class="s" d="M24 23l2 5 6 1-5 4 1 5-4-3-5 3 1-5-4-4 6-1z"/></g>
+    <g id="mountain"><path class="s" d="M3 36l14-22 6 8 7-15 16 30z"/><path class="w" d="M11 24l6-10 5 8-5-2-3 5zm12-1 7-16 7 14-6-4-4 7z"/><path class="g" d="M5 37h39v3H5z"/></g>
+    <g id="medical"><path class="s" d="M16 13V9q0-3 4-3h8q4 0 4 3v4h-4V9h-8v4z"/><rect class="g" x="5" y="13" width="38" height="26" rx="5"/><path class="r" d="M21 18h7v5h5v7h-5v5h-7v-5h-5v-7h5z"/></g>
+    <g id="church"><path class="s" d="M6 40V25h7v-6l7-7 5 7v7l8-6 8 6v14z"/><path class="g" d="M15 19l5-9 6 9zm14 6 5-9 6 9zM19 5h2v7h-2zm-3 2h8v2h-8z"/><path class="d" d="M17 40v-6q3-6 6 0v6zm14-10h4v5h-4z"/></g>
+    <g id="spy"><path class="g" d="M7 18l7-3 3-9 7 3 8-2 3 10 7 4q-18 4-36 0z"/><path class="s" d="M14 23q10 3 20 0l-3 9-7 4-8-6z"/><path class="d" d="M9 39l6-9 9 7 9-6 7 9-16 3z"/><path class="i" d="M16 25l7 1m4 0 5-1"/></g>
+    <g id="target"><circle class="s" cx="23" cy="25" r="16"/><circle class="r" cx="23" cy="25" r="11"/><circle class="w" cx="23" cy="25" r="6"/><path class="g" d="M21 25L37 8l1-5 3 1-1 4 4 1-1 3-5-1-14 17z"/></g>
+    <g id="wheel"><circle class="g" cx="24" cy="24" r="16"/><circle class="d" cx="24" cy="24" r="11"/><path class="e" d="M24 5v38M5 24h38M10 10l28 28m0-28L10 38"/><circle class="s" cx="24" cy="24" r="4"/></g>
+    <g id="pen"><path class="g" d="M6 40l4-14L32 5l9 8-21 22z"/><path class="s" d="M10 26l10 9-14 5zM28 9l4-4 9 8-5 5z"/><path class="i" d="M8 37l6-7m0-3 17-16"/></g>
+    <g id="port"><path class="g" d="M4 38h40v3H4zM10 35V12l4-3 3 27zM13 13l22-7 3 3-23 9z"/><path class="n" d="M34 11v13q0 6-5 4"/><path class="s" d="M23 28h16v8H23z"/><path class="i" d="M26 29v5m4-5v5m4-5v5"/></g>
+    <g id="flame"><path class="r" d="M13 35C4 24 21 17 17 4c12 4 11 14 12 17l7-9c10 13 4 29-12 30-5 0-8-2-11-7z"/><path class="g" d="M18 35c-4-7 6-12 8-19 0 8 8 11 6 17-2 8-11 9-14 2z"/></g>
+    <g id="chronicle"><path class="s" d="M5 9h37v29H8q-3 0-3-3z"/><path class="g" d="M9 13h29v5H9z"/><path class="d" d="M10 22h10v10H10z"/><path class="i" d="M24 22h13m-13 5h13m-13 5h11"/></g>
+    <g id="tent"><path class="g" d="M3 37L23 8l21 29z"/><path class="d" d="M14 37l10-18 10 18z"/><path class="s" d="M24 18l11 16 6 3h-9z"/><path class="e" d="M4 40h40"/></g>
+    <g id="flower"><g class="r"><ellipse cx="24" cy="14" rx="6" ry="9"/><ellipse cx="24" cy="14" rx="6" ry="9" transform="rotate(72 24 24)"/><ellipse cx="24" cy="14" rx="6" ry="9" transform="rotate(144 24 24)"/><ellipse cx="24" cy="14" rx="6" ry="9" transform="rotate(216 24 24)"/><ellipse cx="24" cy="14" rx="6" ry="9" transform="rotate(288 24 24)"/></g><circle class="g" cx="24" cy="24" r="5"/></g>
+  </defs>
+  <g id="engraved" fill="none" stroke="#352f29" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">
+    <use xlink:href="#tank" x="0" y="0"/>
+    <use xlink:href="#truck" x="48" y="0"/>
+    <use xlink:href="#artillery" x="96" y="0"/>
+    <use xlink:href="#rifle" x="144" y="0"/>
+    <use xlink:href="#fort" x="192" y="0"/>
+    <use xlink:href="#shield" x="240" y="0"/>
+    <use xlink:href="#swords" x="288" y="0"/>
+    <use xlink:href="#helmet" x="336" y="0"/>
+    <use xlink:href="#plane" x="0" y="48"/>
+    <use xlink:href="#bomber" x="48" y="48"/>
+    <use xlink:href="#parachute" x="96" y="48"/>
+    <use xlink:href="#rocket" x="144" y="48"/>
+    <use xlink:href="#anchor" x="192" y="48"/>
+    <use xlink:href="#ship" x="240" y="48"/>
+    <use xlink:href="#carrier" x="288" y="48"/>
+    <use xlink:href="#sub" x="336" y="48"/>
+    <use xlink:href="#factory" x="0" y="96"/>
+    <use xlink:href="#gear" x="48" y="96"/>
+    <use xlink:href="#wrench" x="96" y="96"/>
+    <use xlink:href="#rail" x="144" y="96"/>
+    <use xlink:href="#bridge" x="192" y="96"/>
+    <use xlink:href="#house" x="240" y="96"/>
+    <use xlink:href="#coins" x="288" y="96"/>
+    <use xlink:href="#grain" x="336" y="96"/>
+    <use xlink:href="#oil" x="0" y="144"/>
+    <use xlink:href="#mine" x="48" y="144"/>
+    <use xlink:href="#lightning" x="96" y="144"/>
+    <use xlink:href="#book" x="144" y="144"/>
+    <use xlink:href="#flask" x="192" y="144"/>
+    <use xlink:href="#atom" x="240" y="144"/>
+    <use xlink:href="#radar" x="288" y="144"/>
+    <use xlink:href="#radio" x="336" y="144"/>
+    <use xlink:href="#ballot" x="0" y="192"/>
+    <use xlink:href="#scroll" x="48" y="192"/>
+    <use xlink:href="#parliament" x="96" y="192"/>
+    <use xlink:href="#scales" x="144" y="192"/>
+    <use xlink:href="#crown" x="192" y="192"/>
+    <use xlink:href="#torch" x="240" y="192"/>
+    <use xlink:href="#globe" x="288" y="192"/>
+    <use xlink:href="#compass" x="336" y="192"/>
+    <use xlink:href="#people" x="0" y="240"/>
+    <use xlink:href="#union" x="48" y="240"/>
+    <use xlink:href="#flag" x="96" y="240"/>
+    <use xlink:href="#medal" x="144" y="240"/>
+    <use xlink:href="#mountain" x="192" y="240"/>
+    <use xlink:href="#medical" x="240" y="240"/>
+    <use xlink:href="#church" x="288" y="240"/>
+    <use xlink:href="#spy" x="336" y="240"/>
+    <use xlink:href="#target" x="0" y="288"/>
+    <use xlink:href="#wheel" x="48" y="288"/>
+    <use xlink:href="#pen" x="96" y="288"/>
+    <use xlink:href="#port" x="144" y="288"/>
+    <use xlink:href="#flame" x="192" y="288"/>
+    <use xlink:href="#chronicle" x="240" y="288"/>
+    <use xlink:href="#tent" x="288" y="288"/>
+    <use xlink:href="#flower" x="336" y="288"/>
+  </g>
+</svg>
