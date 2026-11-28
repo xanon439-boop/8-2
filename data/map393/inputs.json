@@ -1,0 +1,14 @@
+{
+  "projection": "data/proj.json",
+  "raw_sources": "tools/map393/prepare_inputs.py",
+  "prepared_sha256": {
+    "ETOPO10-LICENSE.txt": "607ecc4e30d94fbd60f38eac926ba753e862c41c6745461b10c78cd8aedb7781",
+    "etopo10_ice_g_i2.bin": "9b761686567304a29a1a8a363c0b62ba2e2a0f9e49fa75c282a0dd604e1af24e",
+    "etopo10_ice_g_i2.hdr": "fbac24b4e7b6bf48802610081f530aa0b4768b32f3e6c71ae3efffdc365e5e76",
+    "land.jpg": "abb081fbb6b8a2d0cdb0522add1b5c6d96f3d81227c6891f74f4ae939ad81b30",
+    "ne_10m_lakes.geojson.gz": "ec74e04f316452410634eb119e5b58cef65486544698fa08ad6c1dec7e34a91a",
+    "ne_10m_land.geojson.gz": "6d024bb6860e8e865ca1e96b64d5d45ee33d381e428dd113cab1482f46e7acaf",
+    "ne_10m_rivers_lake_centerlines.geojson.gz": "5b627317bcecda20c17992b56f5b6643d97e0d23a641787bca0878591bd522af",
+    "relief.jpg": "0a95caa3a2032973a5b72c566f2918073afaa939027296848431ae9c939bdb7a"
+  }
+}
