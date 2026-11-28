@@ -2,16 +2,15 @@
 
 简体中文。基于 Age of Civilizations II 安卓版，向钢铁雄心4看齐，剧本参照凯撒帝国（KR 1.7.1）。
 
-当前版本为 **v393**。默认地球底图有全图概览、2 倍中景和 6 倍近景。近景全图为 26,640 × 15,600 像素，山脊、河网和海岸按游戏里的省份轮廓配准。每回合推进三个游戏日。只有事件、国策和实际宣战可以提高世界紧张度。八国、日本附庸及通用国策共 1,865 项均有中文标题和图标。
+当前版本为 **v392**。下次修改从 v392 的 `release/classes.dex` 和配套资源开始，沿用原有的 4 倍底图加载逻辑。每回合推进三个游戏日。只有事件、国策和实际宣战可以提高世界紧张度。八国、日本附庸及通用国策共 1,865 项均有中文标题和图标。游戏使用一套国策系统，兼容旧档。燃油明细和未编入集团军的师可以从顶栏查看。
 
-[v393 安装补丁、完整源码和底图预览](release/v393/) · [v393 修改清单](release/修改说明_v393.txt) · [v392 国策和紧张度规则](release/修改说明_v392.txt) · [v391 三天制与燃油规则](release/修改说明_v391.txt)
+[v392 安装补丁、完整源码和图标预览](release/v392/) · [v392 修改清单与紧张度计算规则](release/修改说明_v392.txt) · [v391 三天制换算与燃油规则](release/修改说明_v391.txt)
 
 ## 目录
 
 - `release/classes.dex`：当前版本的游戏代码，按原路径覆盖到安装包。
 本仓库只放 Claude 改过或新增的文件；其余文件沿用 v321 安装包原样。
 - `assets/frontline/` 提供国策、政治、科研、将领、资源等 12 份配置。`focus392/` 包含国策显示索引及 30 张图集，安装时一并覆盖。
-- `assets/map/backgrounds/AoC2_6x/` 包含新版地球底图、近中景切片、三种概览尺寸及倾斜视角使用的高程网格。数据来源见 [地理数据与美术署名](data/map393/来源与制图.txt)。
 - `src/java/`：Claude 写或改的类源码（`Res322` 六种资源、`Kr322` KR 坐标资源、`Trade323` 新贸易界面、`EndTurn325` 按钮样式、`Navy320` 开局海军）。
 - `scripts/`：对原版 DEX 的补丁脚本与构建脚本（`patch322.py`、`patch323.py`、`build322.sh` 等）。
 - `tools/`：反汇编分析、调用解析检查（`resolve.py`）等工具。
@@ -20,7 +19,7 @@
 
 ## 构建
 
-v393 完整源码包内有 v392 基线 DEX、原始省份轮廓和全部离线制图输入。在解压目录运行 `python3 -B scripts/build393.py --tools /你的工具链目录` 构建 DEX，然后运行 `python3 -B scripts/mapart393.py` 重建地球贴图。依赖版本和校验命令见本版修改清单。
+v392 完整源码包内有 v391 的 DEX、国策配置和全部图标输入。在解压目录运行 `python3 -B scripts/build392.py --tools /你的工具链目录` 构建 DEX，然后运行 `python3 -B scripts/localize392.py base/frontline/focuses.json assets/frontline` 生成中文国策和图集。工具版本见本版修改清单。
 
 早期版本的构建方式如下。
 需要 smali/baksmali 3.0.4、r8lib.jar、JDK，以及 v321 源码包里的 `gen_stubs.py`。以上一版 `classes.dex` 反汇编为基线，依次运行补丁脚本，编译 `src/java` 下的新类并合并，回编为新的 DEX；构建后用 `tools/resolve.py` 检查所有新调用能解析。
