@@ -4,9 +4,27 @@ P='age/of/civilizations2/jakowski/lukasz/'
 L='L'+P
 def U(s): return ''.join(c if ord(c)<128 else '\\u%04x'%ord(c) for c in s)
 def rd(f): return re.sub(r'\n    \.line \d+\n','\n',open(W+f,encoding='utf8').read())
-def wr(f,t): open(W+f,'w',encoding='utf8').write(t)
+pending = {}
+def wr(f,t): pending[f] = t
+
+# v382 也有本补丁的陆军入口，须先确认 Earth6596e 的三个功能及调用都在。
+for feature, caller, hook in (
+    ('EarthAlignment386', 'StartupLoad', 'published'),
+    ('MarchSupply386', 'SupplyRules', 'apply'),
+    ('NavalAlerts386', 'RTS', 'pauseClock'),
+):
+    try:
+        present = ('.class ' in rd(feature+'.smali')
+                   and L+feature+';->'+hook+'(' in rd(caller+'.smali'))
+    except FileNotFoundError:
+        present = False
+    if not present:
+        raise SystemExit('需要 GPT Earth6596e 基线，缺少 '+feature+' 的调用')
+
 def one(t,a,b,name=''):
-    assert t.count(a)==1,(name,t.count(a)); return t.replace(a,b)
+    if t.count(a)!=1:
+        raise ValueError((name,t.count(a)))
+    return t.replace(a,b)
 def meth(t,head):
     i=t.index(head); j=t.index('.end method',i); return i,j
 SB='Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;'
@@ -17,8 +35,8 @@ t=one(t,'invoke-static {p3, p1, p2}, %sArmy378Ops;->assignFromMap(%sArmy378Ops$S
         'invoke-static {p3, p1, p2}, %s->assign(%sArmy378Ops$Selection;J)I'%(A,L),'assign')
 # 3) 超编：卡片不再写“名额不足”，改提示“编入后超编”
 i,j=meth(t,'.method private static transferLabel(JII)Ljava/lang/String;')
-body=t[i:j]; a='const-string p2, "%s"'%U('名额不足'); assert body.count(a)==1
-body=body.replace(a,'const-string p2, "%s"'%U('编入后超编'))
+body=t[i:j]; a='const-string p2, "%s"'%U('名额不足')
+body=one(body,a,'const-string p2, "%s"'%U('编入后超编'),'transferLabel')
 t=t[:i]+body+t[j:]
 wr('Army379.smali',t)
 t=rd('Touch.smali')
@@ -33,8 +51,8 @@ wr('AoCGame.smali',t)
 t=rd('Army378Ops.smali')
 i,j=meth(t,'.method private static commit(%sArmy378Ops$Selection;J)I'%L)
 body=t[i:j]
-a='    if-le v2, v7, :cond_b4\n'; assert body.count(a)==1
-body=body.replace(a,'    goto :cond_b4\n')
+a='    if-le v2, v7, :cond_b4\n'
+body=one(body,a,'    goto :cond_b4\n','commit')
 t=t[:i]+body+t[j:]
 # 2) 只留一个编入入口：详情面板不再显示“编入已选”
 i,j=meth(t,'.method static selectedCount(%sDivisionModel$State;J)I'%L)
@@ -51,4 +69,7 @@ t=rd('FieldTouch.smali')
 a='    sput v9, %sFieldTouch;->assignWidth:I\n'%L
 t=one(t,a,'    const/4 v9, 0x0\n\n'+a,'assignW')
 wr('FieldTouch.smali',t)
+for f,t in pending.items():
+    with open(W+f,'w',encoding='utf8') as out:
+        out.write(t)
 print('ok v387')

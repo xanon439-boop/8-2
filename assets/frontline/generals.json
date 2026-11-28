@@ -1,0 +1,292 @@
+// KR 1.7.1 基础将领名册。剧本自带的专属将领名单优先；作战修正和政治点数沿用本模组尺度。
+// 常规集团军的基础指挥规模为 24 个师。
+// 陆军将领。costPP 为政治点数，modifiers 的加成用小数填写。
+// 可以编辑数值和游戏文本。// 后面的中文供阅读。
+{
+  // 文件格式版本号。
+  "schemaVersion": 2,
+  // 基础指挥规模（师）；v380c 最终按集团军指挥规则结算。
+  "maxDivisions": 24,
+  // 将领经验与升级（v296 起）。将领指挥的师每参加一次战斗结算，将领得 1 点经验。
+  "experience": {
+    // 升到 2、3、4、5 级所需的累计经验，必须从小到大填写 4 个数。
+    "thresholds": [60, 160, 320, 560],
+    // 每个三天回合内，每名将领最多获得的战斗经验。
+    "turnDays": 3,
+    "maxPerTurn": 6,
+    // 每升一级，所指挥部队的攻击和防御各提高多少。0.02 表示 2%。
+    "levelBonus": 0.02,
+    // 3 级特质“进攻专家/防守专家”的额外加成（按进攻、防守经验哪个多决定）。
+    "specialistBonus": 0.05,
+    // 5 级特质“百战老将”的攻防额外加成。
+    "veteranBonus": 0.03
+  },
+  // 陆军将领名单。
+  "generals": [
+    {
+      "id": "guderian",
+      "name": "海因茨·古德里安",
+      "country": "ger",
+      "costPP": 25,
+      "level": 4,
+      "trait": "杰出战略家",
+      "modifiers": {
+        "attack": 0.17,
+        "defense": 0.02,
+        "supplyUse": 0.04
+      }
+    },
+    {
+      "id": "manstein",
+      "name": "埃里希·冯·曼施坦因",
+      "country": "ger",
+      "costPP": 30,
+      "level": 4,
+      "trait": "杰出战略家",
+      "modifiers": {
+        "attack": 0.15,
+        "defense": 0.1,
+        "supplyUse": -0.05
+      }
+    },
+    {
+      "id": "rommel",
+      "name": "埃尔温·隆美尔",
+      "country": "gea",
+      "costPP": 25,
+      "level": 2,
+      "trait": "诡谋家",
+      "modifiers": {
+        "attack": 0.12,
+        "defense": 0.08,
+        "supplyUse": -0.1
+      }
+    },
+    {
+      "id": "zhukov",
+      "name": "格奥尔吉·朱可夫",
+      "country": "rus1",
+      "costPP": 30,
+      "level": 2,
+      "trait": "步兵领袖",
+      "modifiers": {
+        "attack": 0.15,
+        "defense": 0.12,
+        "supplyUse": -0.05
+      }
+    },
+    {
+      "id": "rokossovsky",
+      "name": "康斯坦丁·罗科索夫斯基",
+      "country": "pol",
+      "costPP": 25,
+      "level": 3,
+      "trait": "杰出战略家",
+      "modifiers": {
+        "attack": 0.12,
+        "defense": 0.1,
+        "supplyUse": -0.08
+      }
+    },
+    {
+      "id": "patton",
+      "name": "巴顿",
+      "country": "apg",
+      "costPP": 25,
+      "level": 4,
+      "trait": "鲁莽",
+      "modifiers": {
+        "attack": 0.15,
+        "defense": 0.04,
+        "supplyUse": -0.05
+      }
+    },
+    {
+      "id": "eisenhower",
+      "name": "德怀特·D·艾森豪威尔",
+      "country": "usa",
+      "costPP": 30,
+      "level": 3,
+      "trait": "组织者",
+      "modifiers": {
+        "attack": 0.08,
+        "defense": 0.1,
+        "supplyUse": -0.15
+      }
+    },
+    {
+      "id": "montgomery",
+      "name": "蒙哥马利",
+      "country": "cangv",
+      "costPP": 25,
+      "level": 4,
+      "trait": "后勤奇才",
+      "modifiers": {
+        "attack": 0.08,
+        "defense": 0.14,
+        "supplyUse": -0.1
+      }
+    },
+    {
+      "id": "de_gaulle",
+      "name": "夏尔·戴高乐",
+      "country": "nfa",
+      "costPP": 20,
+      "level": 3,
+      "trait": "装甲领袖",
+      "modifiers": {
+        "attack": 0.12,
+        "defense": 0.08,
+        "supplyUse": -0.05
+      }
+    },
+    {
+      "id": "yamashita",
+      "name": "山下奉文",
+      "country": "jap",
+      "costPP": 25,
+      "level": 4,
+      "trait": "杰出战略家",
+      "modifiers": {
+        "attack": 0.12,
+        "defense": 0.08,
+        "supplyUse": -0.1
+      }
+    },
+    {
+      "id": "messe",
+      "name": "乔瓦尼·梅塞",
+      "country": "srd",
+      "costPP": 20,
+      "level": 4,
+      "trait": "步兵协同",
+      "modifiers": {
+        "attack": 0.1,
+        "defense": 0.1,
+        "supplyUse": -0.08
+      }
+    },
+    {
+      "id": "xue_yue",
+      "name": "薛岳",
+      "country": "monkmt",
+      "costPP": 25,
+      "level": 2,
+      "trait": "杰出战略家",
+      "modifiers": {
+        "attack": 0.1,
+        "defense": 0.15,
+        "supplyUse": -0.1
+      }
+    },
+    {
+      "id": "peng_dehuai",
+      "name": "彭德怀",
+      "country": "chire",
+      "costPP": 25,
+      "level": 1,
+      "trait": "突击队员",
+      "modifiers": {
+        "attack": 0.14,
+        "defense": 0.12,
+        "supplyUse": -0.12
+      }
+    },
+    {
+      "id": "gen_vanguard",
+      "name": "前线突击将领",
+      "country": "any",
+      "costPP": 15,
+      "level": 1,
+      "trait": "锐意进攻",
+      "portrait": "command_02.png",
+      "modifiers": {
+        "attack": 0.1,
+        "defense": 0.04
+      }
+    },
+    {
+      "id": "gen_bastion",
+      "name": "纵深防御将领",
+      "country": "any",
+      "costPP": 15,
+      "level": 1,
+      "trait": "固守阵地",
+      "portrait": "command_03.png",
+      "modifiers": {
+        "attack": 0.02,
+        "defense": 0.16,
+        "supplyUse": -0.05
+      }
+    },
+    {
+      "id": "gen_logistics",
+      "name": "战区后勤将领",
+      "country": "any",
+      "costPP": 15,
+      "level": 1,
+      "trait": "后勤专家",
+      "portrait": "command_01.png",
+      "modifiers": {
+        "attack": 0.01,
+        "defense": 0.06,
+        "supplyUse": -0.2
+      }
+    },
+    {
+      "id": "gen_artillery",
+      "name": "重炮协调官",
+      "country": "any",
+      "costPP": 20,
+      "level": 1,
+      "trait": "火力覆盖",
+      "portrait": "command_02.png",
+      "modifiers": {
+        "attack": 0.12,
+        "defense": 0.06
+      }
+    },
+    {
+      "id": "gen_blitz",
+      "name": "机动穿插将领",
+      "country": "any",
+      "costPP": 20,
+      "level": 1,
+      "trait": "快速突击",
+      "portrait": "command_03.png",
+      "modifiers": {
+        "attack": 0.14,
+        "defense": 0.01,
+        "supplyUse": 0.04
+      }
+    },
+    {
+      "id": "gen_mountain",
+      "name": "山地守备将领",
+      "country": "any",
+      "costPP": 20,
+      "level": 1,
+      "trait": "险要固守",
+      "portrait": "command_01.png",
+      "modifiers": {
+        "attack": 0.06,
+        "defense": 0.14,
+        "supplyUse": -0.08
+      }
+    },
+    {
+      "id": "gen_marshal",
+      "name": "参谋总长",
+      "country": "any",
+      "costPP": 25,
+      "level": 2,
+      "trait": "统筹全局",
+      "portrait": "command_02.png",
+      "modifiers": {
+        "attack": 0.09,
+        "defense": 0.09,
+        "supplyUse": -0.1
+      }
+    }
+  ]
+}
