@@ -80,16 +80,8 @@ final class Ui394 {
 
     /** 每帧调用一次：把模组面板配色换成深钢灰 / 暗金（这些是共享的颜色对象）。 */
     static void skin() {
-        if (skinned) return;
+        // v394a：GPT 的 CampaignSkin 已统一按钮皮肤（按颜色对象分支、按颜色值着色），这里不再改色，避免冲突。
         skinned = true;
-        try {
-            ArmyDesk.base.set(0.115f, 0.118f, 0.112f, 0.95f);
-            ArmyDesk.bar.set(0.30f, 0.245f, 0.13f, 0.97f);
-            ArmyDesk.gold.set(0.93f, 0.78f, 0.42f, 1f);
-            Army378.BTN.set(0.13f, 0.135f, 0.125f, 0.95f);
-            Army378.BTN_ON.set(0.36f, 0.29f, 0.14f, 0.97f);
-            Army378.EDGE.set(0.66f, 0.54f, 0.27f, 0.95f);
-        } catch (RuntimeException ignored) {}
     }
 
     /** ArmyDesk.box 画完后调用：上亮下暗的斜面 + 暗金描边。 */
@@ -129,7 +121,7 @@ final class Ui394 {
             it.text = s.length() > 40 ? s.substring(0, 39) + "…" : s;
             it.at = System.currentTimeMillis();
             feed.add(0, it);
-            while (feed.size() > 5) feed.remove(feed.size() - 1);
+            while (feed.size() > 3) feed.remove(feed.size() - 1);
         }
         try {
             CFG.setRender_3(true);
@@ -146,7 +138,7 @@ final class Ui394 {
             int p = Math.max(3, CFG.PADDING);
             int h = CFG.TEXT_HEIGHT + p * 3;
             int right = CFG.GAME_WIDTH - Math.max(0, AoCGame.RIGHT) - p;
-            int y = Math.max(CFG.BUTTON_HEIGHT * 2, CFG.GAME_HEIGHT / 6);
+            int y = Math.max(CFG.BUTTON_HEIGHT * 2, CFG.GAME_HEIGHT / 9);
             Color keep = new Color(b.getColor());
             boolean alive = false;
             synchronized (feed) {

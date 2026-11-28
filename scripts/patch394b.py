@@ -23,13 +23,7 @@ t=rd('Menu_InGame.smali')
 a='    invoke-static/range {p1 .. p1}, %s->capitals(%s)V\n'%(M,SB)
 t=one(t,a,a+'\n    invoke-static/range {p1 .. p1}, %s->counters(%s)V\n'%(U,SB),'ctr')
 wr('Menu_InGame.smali',t)
-# 5) 界面皮肤
-t=rd('ArmyDesk.smali')
-i=t.index('.method static box(%sIIII%sLjava/lang/String;)V'%(SB,C)); j=t.index('.end method',i)
-body=t[i:j]; assert body.count('    return-void\n')==1
-body=body.replace('    return-void\n','    invoke-static {p0, p1, p2, p3, p4}, %s->bevel(%sIIII)V\n\n    return-void\n'%(U,SB))
-t=t[:i]+body+t[j:]
-wr('ArmyDesk.smali',t)
+# 5) 界面皮肤：v394a 撤掉 ArmyDesk.box 的描边钩子（box 中途改写了参数寄存器，且 GPT 已有 CampaignSkin）
 # 7) 通知栏
 t=rd('FieldTouch.smali')
 i=t.index('.method static note(Ljava/lang/String;)V'); j=t.index('.end method',i)

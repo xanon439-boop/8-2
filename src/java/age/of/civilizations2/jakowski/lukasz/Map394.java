@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.Texture$TextureFilter;
 import com.badlogic.gdx.graphics.Texture$TextureWrap;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.graphics.glutils.PixmapTextureData;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import java.util.List;
 import java.util.Random;
@@ -73,8 +74,7 @@ final class Map394 {
         Pixmap w = new Pixmap(2, 2, Pixmap$Format.RGBA8888);
         w.setColor(Color.WHITE);
         w.fill();
-        white = new Texture(w);
-        w.dispose();
+        white = managed(w);
         whiteRegion = new TextureRegion(white);
 
         // 云：多层值噪声叠加（fBm），只用透明度
@@ -111,10 +111,14 @@ final class Map394 {
                 c.drawPixel(x, y);
             }
         }
-        cloud = new Texture(c);
+        cloud = managed(c);
         cloud.setWrap(Texture$TextureWrap.Repeat, Texture$TextureWrap.Repeat);
         cloud.setFilter(Texture$TextureFilter.Linear, Texture$TextureFilter.Linear);
-        c.dispose();
+    }
+
+    /** 受管纹理：安卓切后台再回来、GL 环境重建后自动重新上传（像素图保留在内存里）。 */
+    private static Texture managed(Pixmap p) {
+        return new Texture(new PixmapTextureData(p, p.getFormat(), false, false, true));
     }
 
     private static ShaderProgram seaShader() {
@@ -155,18 +159,24 @@ final class Map394 {
                 sh.setUniformf("u_alpha", 0.62f - 0.12f * step(0.8f, 2.2f, s));
                 b.setColor(Color.WHITE);
                 int n = CFG.NUM_OF_SEA_PROVINCES_IN_VIEW;
-                for (int i = 0; i < n; i++) {
-                    Province p = g.getProvince(g.getSeaProvinceInViewID(i));
-                    if (p != null && p.getSeaProvince()) p.drawLandProvince(b);
+                try {
+                    for (int i = 0; i < n; i++) {
+                        Province p = g.getProvince(g.getSeaProvinceInViewID(i));
+                        if (p == null || !p.getSeaProvince()) continue;
+                        try {
+                            p.drawLandProvince(b);
+                        } catch (RuntimeException skip) {
+                            // 没有轮廓图的海域省份跳过
+                        }
+                    }
+                } finally {
+                    b.setShader(prev);
                 }
-                b.setShader(prev);
             }
             foam(b, s);
             b.setColor(keep);
-        } catch (RuntimeException ex) {
-            try {
-                b.setShader(null);
-            } catch (RuntimeException ignored) {}
+        } catch (RuntimeException ignored) {
+            // 着色器已在 finally 里恢复
         }
     }
 
