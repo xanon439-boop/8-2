@@ -44,6 +44,18 @@ final class Rivers395 {
     private static float[] minX, maxX, minY, maxY;
     private static Map<String, float[]> places;
     private static float wrapData;          // 地图一圈的数据宽度（360° 对应）
+    /** v397：对位结果给昼夜光影用。x = fitX[0] + fitX[1]·经度；y = fitY[0..3] 作用于墨卡托纬度。 */
+    static double[] fitX, fitY;
+
+    /** 读入数据并对位（不画河流也可调用）。成功返回 true。 */
+    static boolean ready() {
+        try {
+            load();
+            return loaded && fit() && fitX != null;
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
     private static long frameId = -1;
     private static Texture white, bandTex, capTex;
     private static TextureRegion px, band, cap;
@@ -143,6 +155,7 @@ final class Rivers395 {
         if (stamp.equals(fittedFor)) return xs != null;
         fittedFor = stamp;
         xs = null;
+        fitX = fitY = null;
         List<float[]> pairs = new ArrayList<float[]>(); // 经度, 墨卡托纬度, x, y
         int np = g.getProvincesSize();
         for (int i = 0; i < np; i++) {
@@ -176,6 +189,8 @@ final class Rivers395 {
         for (int i = 0; i < pairs.size(); i++) { if (keepX[i]) inx++; if (keepY[i]) iny++; }
         if (inx < 30 || iny < 30 || cx[1] <= 0) return false;
         wrapData = (float) (cx[1] * 360.0);
+        fitX = cx;
+        fitY = cy;
         int nl = lon.length;
         xs = new float[nl][];
         ys = new float[nl][];

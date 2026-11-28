@@ -13,4 +13,14 @@ a='    invoke-static {p0, v0}, %sMap382;->paintCountries(%s%sGame_Render_Provinc
 assert t.count(a)==1
 t=t.replace(a,'    invoke-static {p0}, %sRivers395;->under(%s)V\n\n'%(L,SB)+a)
 wr('Game_Render_Province.smali',t)
-print('ok v396')
+t=rd('Game_Render.smali')
+a='    invoke-static {p0}, %sMap394;->capitals(%s)V\n'%(L,SB)
+assert t.count(a)==1
+t=t.replace(a,'    invoke-static {p0}, %sLight397;->draw(%s)V\n\n'%(L,SB)+a)
+wr('Game_Render.smali',t)
+t=rd('Menu_InGame.smali')
+a='    invoke-static/range {p1 .. p1}, %sMap382;->haze(%s)V\n'%(L,SB)
+assert t.count(a)==1
+t=t.replace(a,'    invoke-static/range {p1 .. p1}, %sLight397;->vignette(%s)V\n\n'%(L,SB)+a)
+wr('Menu_InGame.smali',t)
+print('ok v397')
