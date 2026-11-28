@@ -1,0 +1,12 @@
+import sys,re
+W=sys.argv[1]+'/age/of/civilizations2/jakowski/lukasz/'
+L='Lage/of/civilizations2/jakowski/lukasz/'
+def rd(f): return re.sub(r'\n    \.line \d+\n','\n',open(W+f,encoding='utf8').read())
+def wr(f,t): open(W+f,'w',encoding='utf8').write(t)
+SB='Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;'
+t=rd('Game_Render_Province.smali')
+a='    invoke-static {p0, v0}, %sMap382;->borders(%sZ)V\n'%(L,SB)
+assert t.count(a)==2
+t=t.replace(a,'    invoke-static {p0}, %sRivers395;->draw(%s)V\n\n'%(L,SB)+a)
+wr('Game_Render_Province.smali',t)
+print('ok v395')
