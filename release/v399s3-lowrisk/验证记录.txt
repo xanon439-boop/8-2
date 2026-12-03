@@ -1,0 +1,247 @@
+v399s3 八项修复验证记录
+
+基线 Git 50b5cc1 · Earth 开局归属修复版。
+最终 DEX c2e5d7e67282a1ed4a8b098439e8acb4e3171debb9be071616de73e94a868f07 · 13,056,388 字节。
+手机 ZIP d9b7cd141e050619c59f5a3a96768c5e6f4e226d1601eb2c4fbc24a893bb43b7 · 4,620,963 字节。
+两份分卷按文件名顺序拼接，比较结果与单 ZIP 逐字节一致。
+
+AoC2_v399s3_规则与触控八项修复.zip.001  3,145,728 字节  70a3822c33c8baf3d1c72e394a6acb8d7dbdea92efdac40a97261b16c3e25f2a
+AoC2_v399s3_规则与触控八项修复.zip.002  1,475,235 字节  233a1b45ae52a5f085e936a206f5a37951ca40698166736174ca32a6084559e9
+
+结构核验
+DEX 035 的大小、SHA-1、Adler32 和字节序均核验通过。
+相对上一版，15 个原有方法体变化，原有类内新增 10 个方法和 1 个字段，另新增 1 个类。新增类的方法和字段计入下方全库总量。
+9,399 类，57,577 个方法 ID、30,099 个字段 ID。542,170 条调用和 352,399 条字段指令。已确认的内部链接违规为 0。
+912 个依赖边界及抽象实现检查项与基线一致。其中 23 个 libGDX/Android 实现候选仍待完整运行时确认。
+
+综合对照
+实际发布 DEX 与基线分别转译、逐项运行。基线模式验证可复现旧行为，修复模式验证新规则。AI 读取分别完成 16 组基线和 36 组修复版检查。
+土地归属完成 44 组对照，每组比较全部 6,596 个省。另回归选国缓存、P0-01 剧本索引 14 组。
+实际设备、系统触摸投递时机、完整 APK、ART 冷启均未在本环境测试。
+
+internal legacy missing after low read=0.25 failure=false
+internal legacy missing after high read=2.5 failure=false
+internal legacy saved zero read=0.0 failure=false
+internal legacy saved positive read=1.7 failure=false
+internal modern missing after low read=0.25 failure=false
+internal modern missing after high read=2.5 failure=false
+internal modern saved zero read=0.0 failure=false
+internal modern saved positive read=1.7 failure=false
+local legacy missing after low read=0.25 failure=false
+local legacy missing after high read=2.5 failure=false
+local legacy saved zero read=0.0 failure=false
+local legacy saved positive read=1.7 failure=false
+local modern missing after low read=0.25 failure=false
+local modern missing after high read=2.5 failure=false
+local modern saved zero read=0.0 failure=false
+local modern saved positive read=1.7 failure=false
+PASS advisor hire, reload, clamp, dismissal and PP gain
+PASS price, inventory boundary, stale display, cooldown and denied purchase
+PASS baseline AI reproduces partial delivery at full cost
+PASS shore support at 0%, 25%, 100%, mixed fleets and valid-control constraints
+PASS queued march equipment recheck, both rough legs, threshold and direct comparison
+PASS active loss, save/reload, six-hop disconnection, restored at distance 5
+PASS paused loss, save/reload, six-hop disconnection, restored at distance 5
+PASS paused loss, save/reload, six-hop disconnection, restored at distance 0
+PASS native search at ordinary and six-province distances
+PASS completed stages and explicit pause
+PASS legacy followFront wrapper and real marshal projection
+PASS fallback and marine order dispatch
+PASS baseline front-plan regression
+BASELINE: cancellation leaves the previous pointer at (590, 240)
+Baseline: exact Android CANCEL path leaves second pointer at 590,200
+internal legacy missing after low read=0.0 failure=false
+internal legacy missing after high read=0.0 failure=false
+internal legacy saved zero read=0.0 failure=false
+internal legacy saved positive read=1.7 failure=false
+internal legacy bad stream read=2.5 failure=true
+internal legacy wrong type read=2.5 failure=true
+internal legacy null object read=2.5 failure=true
+internal legacy NaN value read=2.5 failure=true
+internal legacy directory instead of _2 read=2.5 failure=true
+internal modern missing after low read=0.25 failure=true
+internal modern missing after high read=2.5 failure=true
+internal modern saved zero read=0.0 failure=false
+internal modern saved positive read=1.7 failure=false
+internal modern bad stream read=2.5 failure=true
+internal modern wrong type read=2.5 failure=true
+internal modern null object read=2.5 failure=true
+internal modern NaN value read=2.5 failure=true
+internal modern directory instead of _2 read=2.5 failure=true
+local legacy missing after low read=0.0 failure=false
+local legacy missing after high read=0.0 failure=false
+local legacy saved zero read=0.0 failure=false
+local legacy saved positive read=1.7 failure=false
+local legacy bad stream read=2.5 failure=true
+local legacy wrong type read=2.5 failure=true
+local legacy null object read=2.5 failure=true
+local legacy NaN value read=2.5 failure=true
+local legacy directory instead of _2 read=2.5 failure=true
+local modern missing after low read=0.25 failure=true
+local modern missing after high read=2.5 failure=true
+local modern saved zero read=0.0 failure=false
+local modern saved positive read=1.7 failure=false
+local modern bad stream read=2.5 failure=true
+local modern wrong type read=2.5 failure=true
+local modern null object read=2.5 failure=true
+local modern NaN value read=2.5 failure=true
+local modern directory instead of _2 read=2.5 failure=true
+PASS advisor hire, reload, clamp, dismissal and PP gain
+PASS price, inventory boundary, stale display, cooldown and denied purchase
+PASS real AI route uses the same full-delivery rule
+PASS exact rollback, player diagnostics, ordinary refusal and AI exception propagation
+PASS concurrent execution accepts exactly one order
+PASS shore support at 0%, 25%, 100%, mixed fleets and valid-control constraints
+PASS queued march equipment recheck, both rough legs, threshold and direct comparison
+PASS active loss, save/reload, six-hop disconnection, restored at distance 5
+PASS paused loss, save/reload, six-hop disconnection, restored at distance 5
+PASS paused loss, save/reload, six-hop disconnection, restored at distance 0
+PASS native search at ordinary and six-province distances
+PASS direct live refresh result with preserved plan
+PASS completed stages and explicit pause
+PASS legacy followFront wrapper and real marshal projection
+PASS fallback and marine order dispatch
+PASS candidate front-plan regression
+PASS: command/department/map and panel capture cancelled across context change
+PASS: next finger pans and next double touch uses new coordinates
+PASS: cancel clears contacts with no map or menu
+Candidate: one CANCEL, no replayed UP/order, preserved selection and prior draft, fresh single-finger pan and two-finger pinch, normal UP once, same-frame FIFO, null processor also clears.
+BASELINE reproduced ban bypass and unrelated row deletion
+PATCHED passed 8 queue cases
+[1/2] Checking candidate province ownership and file sources
+PASS candidate: 44 comparisons covering all 6596 provinces each
+[2/2] Checking candidate country picker and its cache
+1 YUN_家 领土：17 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+1 YUN_家 领土：17 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+1 YUN_家 领土：17 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+PASS negative control: same-country live count 28, cached display 17
+1 YUN_家 领土：28 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+1 YUN_家 领土：28 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+PASS switch country forced reread of replaced native civilization data
+1 YUN_家 领土：28 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+PASS same-country cache refresh after scenario change and switch back
+4 YUN_家 领土：17 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+4 YUN_家 领土：28 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+4 FRA_工 领土：114 省 · 人口 38.9M · 第 78 位 / 工厂：民用 0 · 军用 0
+PASS candidate migration, cache invalidation, and same-country repaint
+PASS candidate: country picker and cache
+PASS first save, editor reread, cold reread
+PASS repair on disk, duplicate pruning, idempotence, unrelated scenario preserved
+PASS same-tag local override, descending years and synchronized source metadata
+PASS incomplete local override diagnosed and retained, with internal fallback until repaired
+PASS Android local physical file precedence despite classpath-style fallback
+PASS desktop file discovery retains directory semantics
+PASS empty editor catalog, startup/map-switch failure, duplicate and internal-only catalogs
+PASS map-root isolation and fresh source flags
+PASS malformed, empty, absent and unreadable metadata report without half-registration
+PASS unreadable local index reports without partial catalog writes
+PASS real Game startup, stable same-year order, remapped selection and map default
+PASS failed index migration preserves readable entries and source, explicit save fails, retry repairs it
+PASS exact directory names with surrounding spaces and local-only maps
+PASS actual Game editor save, repeated save, disk shards and catalogue reload
+
+燃油故障注入（独立复核）
+PASS preview and post-adoption faults restore distinct fuel mirrors, PP, both cooldowns, and propagate the original error
+
+DEX ID 和跨类引用完整扫描
+DEX SHA-256 c2e5d7e67282a1ed4a8b098439e8acb4e3171debb9be071616de73e94a868f07
+DEX tables {'strings': 55356, 'types': 10029, 'protos': 10192, 'fields': 30099, 'methods': 57577, 'classes': 9399}
+Smali files and definitions 9399 9399
+Method and field definitions 54785 29912
+Duplicate definitions []
+Absent object type IDs 391
+DEX member ID coverage field matched 30099 ids 30099 unseen 0 not in DEX 0
+DEX member ID coverage method matched 57577 ids 57577 unseen 0 not in DEX 0
+Hierarchy edges {'super': 9399, 'interface': 3672}
+External hierarchy targets and edges 78 2261
+Internal hierarchy violations 0
+Abstract implementation checks {'known obligation of concrete class': 6046, 'class implementation found': 6014, 'implementation may come from external superclass': 9, 'internal implementation candidate missing or ambiguous': 23}
+Final method override candidates 0
+Occurrence field iget 54829
+Occurrence field iget-boolean 4580
+Occurrence field iget-byte 11
+Occurrence field iget-char 25
+Occurrence field iget-object 70827
+Occurrence field iget-short 8
+Occurrence field iget-wide 3472
+Occurrence field iput 17324
+Occurrence field iput-boolean 3763
+Occurrence field iput-byte 31
+Occurrence field iput-char 11
+Occurrence field iput-object 17536
+Occurrence field iput-short 12
+Occurrence field iput-wide 1593
+Occurrence field noninstruction 4
+Occurrence field sget 71581
+Occurrence field sget-boolean 2269
+Occurrence field sget-byte 4
+Occurrence field sget-object 93991
+Occurrence field sget-wide 991
+Occurrence field sput 2687
+Occurrence field sput-boolean 1073
+Occurrence field sput-byte 4
+Occurrence field sput-object 5244
+Occurrence field sput-wide 533
+Occurrence method invoke-direct 68270
+Occurrence method invoke-interface 62554
+Occurrence method invoke-static 88065
+Occurrence method invoke-super 2610
+Occurrence method invoke-virtual 320671
+Occurrence method noninstruction 3536
+Reference counts (occurrences, distinct owner+signature)
+field direct resolution 351138 26330
+field external owner 440 61
+field inherited resolution 825 126
+method direct resolution 372657 33353
+method external ancestor 95 21
+method external owner 171255 1979
+method inherited resolution 1699 783
+Executable reference counts (occurrences, distinct owner+signature)
+Instructions method 542170
+Instructions field 352399
+field direct resolution 351138 26330
+field external owner 436 57
+field inherited resolution 825 126
+method direct resolution 369121 33201
+method external ancestor 95 21
+method external owner 171255 1979
+method inherited resolution 1699 783
+Executable occurrences flagged 0
+Type descriptor occurrences and distinct 1661074 9790
+External type descriptors Android API 120 17953
+External type descriptors Android or app dependency 2 32
+External type descriptors runtime API 269 514679
+External owner executable symbols field {'runtime API': 39, 'Android API': 18}
+External owner executable symbols method {'runtime API': 1334, 'Android API': 632, 'Android or app dependency': 13}
+
+No change to 912 external boundary and obligation entries
+
+成员变更清单
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/EmergencyFuel399;
+changed	add-field	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;->fuelSpace:Z
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/Army382;->cancelTouch()V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/ArmySlots;->refreshFront(ILage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;Z)Z
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/Command376;->cancelTouch()V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/Dept397y;->cancelAllTouch()V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/DivisionStackPopup;->cancelTouch()V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/MobileReserve;->queuedGearAllows(Lage/of/civilizations2/jakowski/lukasz/DivisionCombat$Job;I)Z
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/SaveSafe;->restoreAggressiveness(Lcom/badlogic/gdx/files/FileHandle;Z)Z
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/Turn_NewTurn;->expirePlayerWarPreparations(Lage/of/civilizations2/jakowski/lukasz/Game;I)V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/Ui394;->cancelTouch()V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/WarSupportRules;->advisorPoints(Lage/of/civilizations2/jakowski/lukasz/Civilization;)F
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/ArmySlots;->followFront(ILage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/ArmySlots;->step(ILage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;Z)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;-><init>(I)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;->matches(Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;)Z
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;->requirement(Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;)Ljava/lang/String;
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk;->purchaseEquipment(Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;)Z
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/DecisionsUi;->ai(I)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Game;->loadSavedGame(I)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Game;->loadSavedGame_NEW(I)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Gesture379a;->systemCancel()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/MobileReserve;->turnlogBody_checkRoutes(Ljava/util/List;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/ShoreSupport399s;->bombardment(II)D
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Turn_NewTurn;->doAction()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/WarSupportRules;->hover(Lage/of/civilizations2/jakowski/lukasz/Civilization;)Ljava/lang/String;
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/WarSupportRules;->valueAtBase(Lage/of/civilizations2/jakowski/lukasz/Civilization;F)F
+Exact allowlist passed
