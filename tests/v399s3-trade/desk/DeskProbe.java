@@ -14,7 +14,8 @@ import sun.misc.Unsafe;
  *  1. 四种屏幕下所有可点区域不小于 48 dp、互不重叠、不出屏、避开安全区；
  *  2. “+/−”、法案卡片、预算控件、自动贸易开关写入的状态与旧菜单回调一致；
  *  3. 面板打开时触控、滚轮和返回键全部被拦截，关闭后原样放行；
- *  4. 绘制不越界，绘制失败时回落到原菜单。
+ *  4. 绘制不越界，绘制失败时回落到原菜单；
+ *  5. 第二轮：通知区、屏幕变化回落、法案页探测、法案二次确认、第二指取消、滚动条与“更多”菜单。
  */
 public final class DeskProbe {
     private static final int BUYER = 1;
@@ -302,7 +303,24 @@ public final class DeskProbe {
                 if (overlapX) expect(gapY >= dp8, "纵向间距小于 8 dp：" + a.id + "/" + a.arg + " 与 " + b.id + "/" + b.arg + " " + where);
             }
         }
+        expect(l.noticeW >= TradeDeskLayout400.dp(p.density, TradeDeskLayout400.NOTICE_MIN_DP)
+                && l.noticeH >= TradeDeskLayout400.NOTICE_LINES * (p.textHeight + p.padding)
+                && l.noticeY >= l.bodyY + l.bodyH, "通知区放得下两行并在主区之下 " + where);
+        if (p.tab == TradeDeskLayout400.LAW_TAB) {
+            for (var h : l.hots) {
+                if (h.id == TradeDeskLayout400.HOT_LAW) expect(h.y + h.h <= l.bodyY + l.bodyH, "法案卡盖到底栏 " + where);
+            }
+        }
         if (p.tab != TradeDeskLayout400.LAW_TAB) {
+            expect(l.sbW >= TradeDeskLayout400.dp(p.density, 8), "滚动条至少 8 dp 宽 " + where);
+            if (p.rowCount > l.visibleRows) {
+                expect(l.thumbH > 0 && l.thumbY >= l.sbY && l.thumbY + l.thumbH <= l.sbY + l.sbH, "滑块在轨道内 " + where);
+                for (var h : l.hots) {
+                    if (h.id == TradeDeskLayout400.HOT_PLUS) expect(h.x + h.w <= l.sbX, "加号不压滚动条 " + where);
+                }
+            } else {
+                expect(l.thumbH == 0, "不需要滚动时没有滑块 " + where);
+            }
             expect(l.visibleRows >= 2, "至少能看到两行卖家 " + where + " 实际 " + l.visibleRows);
             expect(l.nameW >= dp48, "国名列太窄 " + where);
             expect(l.cardY >= l.bodyY && l.cardY + l.cardH <= l.footY, "概况卡出了主区 " + where);
@@ -486,6 +504,9 @@ public final class DeskProbe {
         TradeDesk400.tab = TradeDeskLayout400.LAW_TAB;
         TradeDesk400.rebuild(false);
         tap(find(TradeDeskLayout400.HOT_LAW, 2));
+        expect(country(BUYER).tradeLaw341 != 2 && TradeDesk400.confirmLaw == 2
+                && PoliticalPower.get(BUYER) == 2 * PRICE, "第一次点按只进入确认，不颁布也不扣点");
+        tap(find(TradeDeskLayout400.HOT_LAW, 2));
         String panel = snapshot() + ";turn=" + country(BUYER).tradeLawTurn341;
         expect(legacy.equals(panel), "换法写入必须一致\n" + legacy + "\n" + panel);
         expect(TradeDesk400.snap.laws.get(2).current && TradeDesk400.snap.lawHead.contains("有限出口"), "当前法案高亮");
@@ -511,6 +532,7 @@ public final class DeskProbe {
             TradeDesk400.rebuild(false);
             var card = TradeDesk400.snap.laws.get(law);
             tap(find(TradeDeskLayout400.HOT_LAW, law));
+            expect(TradeDesk400.confirmLaw == -1, "条件不满足时不进入确认状态");
             expect(stateLegacy.equals(snapshot()), "场景 " + scenario + " 的状态必须一致\n" + stateLegacy + "\n" + snapshot());
             expect(toastLegacy == null ? card.reason == null || true : toastLegacy.equals(TradeDesk400.liveNotice()),
                     "场景 " + scenario + " 的拒绝原因应与旧菜单提示一致：" + toastLegacy + " / " + TradeDesk400.liveNotice());
@@ -526,6 +548,8 @@ public final class DeskProbe {
         TradeDesk400.rebuild(false);
         int law0 = country(BUYER).tradeLaw341;
         tap(find(TradeDeskLayout400.HOT_LAW, law0));
+        tap(find(TradeDeskLayout400.HOT_LAW, law0));
+        expect(TradeDesk400.confirmLaw == -1 && "已是当前贸易法".equals(TradeDesk400.liveNotice()), "当前法案不进入确认");
         expect(PoliticalPower.get(BUYER) == 2 * PRICE && country(BUYER).tradeLaw341 == law0, "点当前法案不扣政治点");
         System.out.println("贸易法：卡片点击与旧菜单的状态和提示一致");
     }
@@ -647,26 +671,50 @@ public final class DeskProbe {
         Draw.clear();
         TradeDesk400.draw(new SpriteBatch());
         expect(TradeDesk400.snap.figures[STEEL].reserved < 0 && texts("—（旧账）"), "旧账显示 —（旧账）");
-        // 回落：绘制抛异常时回到原菜单
+        // 回落：绘制抛异常（运行时异常、链接错误、栈溢出）时，draw 只置标记并停笔，旧菜单在下一次触控才打开
+        for (int kind = 1; kind <= 3; kind++) {
+            fresh();
+            enter();
+            OrderMenu.active = null;
+            Draw.bomb = kind;
+            try {
+                TradeDesk400.draw(new SpriteBatch());
+            } finally {
+                Draw.bomb = 0;
+            }
+            expect(TradeDesk400.open && TradeDesk400.pendingFallback && TradeDesk400.legacyMode,
+                    "绘制异常 " + kind + " 只置回落标记，面板仍吞触控");
+            expect(OrderMenu.active == null, "draw 不直接打开旧菜单 " + kind);
+            Draw.clear();
+            TradeDesk400.draw(new SpriteBatch());
+            expect(Draw.rects.isEmpty() && Draw.texts.isEmpty(), "回落后 draw 不再作画");
+            expect(TradeDesk400.down(700, 500, 0), "回落由触控触发并吞掉这一次");
+            expect(!TradeDesk400.open && !TradeDesk400.pendingFallback && OrderMenu.active != null
+                    && OrderMenu.title.startsWith("贸易"), "下一次触控打开旧菜单：" + OrderMenu.title);
+            expect(TradeDesk400.move(700, 505, 0) && TradeDesk400.up(700, 505, 0), "同一手势的移动与抬起被吞，不落到旧菜单");
+            expect(!TradeDesk400.down(5, 5, 0), "之后触控照常放行");
+            expect(!TradeDesk400.up(5, 5, 0), "新手势的抬起放行");
+        }
+        // 回落标记也可由 route / enter 消化
         fresh();
         enter();
-        Draw.explode = true;
+        Draw.bomb = 1;
         try {
             TradeDesk400.draw(new SpriteBatch());
         } finally {
-            Draw.explode = false;
+            Draw.bomb = 0;
         }
-        expect(!TradeDesk400.open && TradeDesk400.legacyMode, "绘制异常后关闭面板并改用旧菜单");
-        expect(OrderMenu.title != null && OrderMenu.title.startsWith("贸易"), "旧菜单已打开：" + OrderMenu.title);
-        // 之后菜单回调里的 Trade339.main 仍是旧菜单，直到下次重新进入
         OrderMenu.active = null;
         Method main = Trade339.class.getDeclaredMethod("main", deskType);
         main.setAccessible(true);
         main.invoke(null, desk);
+        expect(!TradeDesk400.open && !TradeDesk400.pendingFallback && OrderMenu.active != null, "route 消化回落标记并打开旧菜单");
+        OrderMenu.active = null;
+        main.invoke(null, desk);
         expect(!TradeDesk400.open && OrderMenu.active != null, "降级后不再弹面板");
         enter();
-        expect(TradeDesk400.open, "重新进入顶栏入口恢复面板");
-        System.out.println("绘制：七个标签、四种屏幕全部在屏内，异常回落到旧菜单");
+        expect(TradeDesk400.open && !TradeDesk400.pendingFallback, "重新进入顶栏入口恢复面板");
+        System.out.println("绘制：七个标签、四种屏幕全部在屏内，三类异常延迟回落到旧菜单");
     }
 
     private static boolean texts(String fragment) {
@@ -717,16 +765,21 @@ public final class DeskProbe {
         // 标签切换复位滚动并换表
         tap(find(TradeDeskLayout400.HOT_TAB, 1));
         expect(TradeDesk400.tab == 1 && TradeDesk400.scroll == 0, "切到石油标签");
-        // 底部入口：炼油厂打开旧菜单，其返回回到面板
+        // “更多”：只列四个旧入口，返回键回到面板
+        for (String entry : new String[] {"炼油厂", "按国家浏览"}) {
+            tap(find(TradeDeskLayout400.HOT_FOOT, 0));
+            expect(!TradeDesk400.open && "贸易 · 更多".equals(OrderMenu.title) && OrderMenu.rows.size() == 4, "更多菜单：" + OrderMenu.title);
+            expect(OrderMenu.rows.equals(List.of("炼油厂", "按国家浏览", "高级", "旧版菜单")), "更多菜单的四项：" + OrderMenu.rows);
+            OrderMenu.back.run();
+            expect(TradeDesk400.open, "更多菜单返回后回到面板");
+            tap(find(TradeDeskLayout400.HOT_FOOT, 0));
+            menuClickExact(entry);
+            expect(!TradeDesk400.open && OrderMenu.title.contains(entry), entry + " 仍是原菜单：" + OrderMenu.title);
+            OrderMenu.back.run();
+            expect(TradeDesk400.open, entry + " 返回后回到面板");
+        }
         tap(find(TradeDeskLayout400.HOT_FOOT, 0));
-        expect(!TradeDesk400.open && OrderMenu.title.contains("炼油厂"), "炼油厂仍是原菜单：" + OrderMenu.title);
-        OrderMenu.back.run();
-        expect(TradeDesk400.open, "炼油厂返回后回到面板");
-        tap(find(TradeDeskLayout400.HOT_FOOT, 1));
-        expect(!TradeDesk400.open && OrderMenu.title.contains("按国家浏览"), "按国家浏览仍是原菜单");
-        OrderMenu.back.run();
-        expect(TradeDesk400.open, "按国家浏览返回后回到面板");
-        tap(find(TradeDeskLayout400.HOT_FOOT, 3));
+        menuClickExact("旧版菜单");
         expect(!TradeDesk400.open && TradeDesk400.legacyMode && OrderMenu.title.startsWith("贸易"), "旧版菜单入口");
         System.out.println("排序、滚动、标签与旧菜单入口正确");
     }
@@ -742,6 +795,255 @@ public final class DeskProbe {
         System.out.println("取数：产 100 · 需 80 · 进口 27 · 法定出口 50 · 实际出口 20 · 国产可用 50（净 -3）");
     }
 
+    // ------------------------------------------------------------------ 6. 第二轮：通知区、屏幕变化、法案确认、滚动条
+
+    private static String footerText() {
+        var l = TradeDesk400.layout();
+        StringBuilder all = new StringBuilder();
+        for (Object[] t : Draw.texts) {
+            int y = (Integer) t[2];
+            if (y >= l.noticeY && y < l.noticeY + l.noticeH) {
+                int x = (Integer) t[1];
+                int w = (Integer) t[3];
+                if (x + w <= l.noticeX) continue; // “更多”按钮上的字
+                expect(x >= l.noticeX && x + w <= l.noticeX + l.noticeW, "通知文字出了通知区 " + t[0]);
+                all.append(t[0]);
+            }
+        }
+        return all.toString();
+    }
+
+    private static void draw() {
+        Draw.clear();
+        TradeDesk400.draw(new SpriteBatch());
+    }
+
+    /** 窄屏（472–512 dp）也要把完整的拒绝原因、额度提示和确认提示放进最多两行的通知区。 */
+    private static void noticeBar() throws Exception {
+        String longest = "";
+        for (String law : Law341.TRADE) if (law.length() > longest.length()) longest = law;
+        String[] samples = {
+            "供应国当前不可交易 · 可以减少或取消旧工单",
+            "工单已更新 · 下回合生效\n新增额度 1200，当前最多预计到货 1200",
+            "工单已更新 · 下回合生效 · 新增额度 1200，当前最多预计到货 1200",
+            "需要部分动员、战时动员或总动员", "需要战时动员或总动员", "政治点数不足，需要 150 PP",
+            "再点一次「" + longest + "」颁布，花费 150 政治点；点别处取消",
+            "操作没有完成，请重试", "贸易数据已过期，请重新打开"
+        };
+        int checked = 0;
+        for (int widthDp = 472; widthDp <= 512; widthDp += 8) {
+            for (float density : new float[] {2f, 2.75f, 3f}) {
+                for (int heightDp : new int[] {640, 360}) {
+                    int w = Math.round(widthDp * density);
+                    int h = Math.round(heightDp * density);
+                    fresh();
+                    screen(w, h, density, 0, 0);
+                    var p = TradeDesk400.params();
+                    p.width = w;
+                    p.height = h;
+                    boolean usable = TradeDeskLayout400.usable(p);
+                    if (!usable) {
+                        // 放不下时必须走旧菜单，而不是画一个被截断的面板
+                        expect(heightDp == 360, "竖屏 " + widthDp + "dp 应当放得下：" + h);
+                        continue;
+                    }
+                    enter();
+                    var l = TradeDesk400.layout();
+                    for (String s : samples) {
+                        TradeDesk400.notice = s;
+                        TradeDesk400.noticeAt = System.currentTimeMillis();
+                        int width = l.noticeW - l.dp8;
+                        expect(TradeDeskView400.wrap(s, width).size() <= TradeDeskLayout400.NOTICE_LINES,
+                                "通知超过两行：" + s + " 宽 " + widthDp + "dp x" + density);
+                        draw();
+                        String shown = footerText();
+                        expect(shown.equals(s.replace("\n", "")), "通知应完整显示：" + s + " / " + shown);
+                        checked++;
+                    }
+                    TradeDesk400.close();
+                }
+            }
+        }
+        expect(checked > 0, "窄屏通知用例不应为空");
+        System.out.println("通知区：472–512 dp 窄屏共 " + checked + " 次，最多两行且完整显示");
+    }
+
+    private static void screenChange() throws Exception {
+        fresh();
+        screen(2400, 1080, 2.75f, 0, 0);
+        enter();
+        draw();
+        expect(!Draw.texts.isEmpty(), "正常屏幕下面板作画");
+        // 变成另一个放得下的尺寸：重新布局，不回落
+        screen(1280, 720, 2f, 0, 0);
+        draw();
+        expect(TradeDesk400.open && !TradeDesk400.pendingFallback && !Draw.texts.isEmpty(), "仍可用的新屏幕继续作画");
+        expect(TradeDesk400.layout().tableW > 0, "布局已按新屏幕重算");
+        // 变成放不下的尺寸：draw 只置标记
+        OrderMenu.active = null;
+        screen(800, 300, 2f, 0, 0);
+        draw();
+        expect(TradeDesk400.open && TradeDesk400.pendingFallback && TradeDesk400.legacyMode && OrderMenu.active == null
+                && Draw.rects.isEmpty(), "放不下的屏幕：停笔并置回落标记");
+        expect(TradeDesk400.down(100, 100, 0) && !TradeDesk400.open && OrderMenu.active != null, "下一次触控打开旧菜单");
+        TradeDesk400.up(100, 100, 0);
+        // 安全区变化同样触发重算：右侧突然多出巨大的安全区
+        fresh();
+        screen(2400, 1080, 2.75f, 0, 0);
+        enter();
+        draw();
+        AoCGame.RIGHT = 1700;
+        draw();
+        expect(TradeDesk400.pendingFallback, "安全区变化后放不下也回落");
+        TradeDesk400.close();
+        AoCGame.RIGHT = 0;
+        System.out.println("屏幕变化：重新核对，放不下时延迟回落");
+    }
+
+    private static void lawProbe() throws Exception {
+        int fails = 0;
+        int lawOnly = 0;
+        int ok = 0;
+        for (int widthDp = 472; widthDp <= 1100; widthDp += 12) {
+            for (int heightDp = 260; heightDp <= 440; heightDp += 6) {
+                for (float density : new float[] {2f, 3f}) {
+                    var p = new TradeDeskLayout400.Params();
+                    p.width = Math.round(widthDp * density);
+                    p.height = Math.round(heightDp * density);
+                    p.density = density;
+                    p.textHeight = Math.round(14 * density);
+                    p.padding = Math.round(2.5f * density);
+                    boolean usable = TradeDeskLayout400.usable(p);
+                    var q = p.copy();
+                    q.tab = TradeDeskLayout400.LAW_TAB;
+                    var law = TradeDeskLayout400.compute(q);
+                    int touch = law.dp48;
+                    boolean lawFine = true;
+                    for (var h : law.hots) {
+                        if (h.id != TradeDeskLayout400.HOT_LAW) continue;
+                        if (h.h < touch || h.y + h.h > law.bodyY + law.bodyH) lawFine = false;
+                    }
+                    if (usable) {
+                        expect(lawFine, "usable 通过时法案卡必须不盖底栏 " + widthDp + "x" + heightDp + " d" + density);
+                        ok++;
+                    } else if (!lawFine) {
+                        lawOnly++;
+                    } else {
+                        fails++;
+                    }
+                }
+            }
+        }
+        expect(ok > 0 && lawOnly > 0, "扫描应当既有通过也有仅因法案页被拒的尺寸：" + ok + "/" + lawOnly);
+        System.out.println("法案页探测：通过 " + ok + "，因法案页被拒 " + lawOnly + "，其他原因被拒 " + fails);
+    }
+
+    private static void lawConfirm() throws Exception {
+        screen(2400, 1080, 2.75f, 0, 0);
+        var nation = CFG.game.getCiv(BUYER);
+        fresh();
+        nation.civGameData.iEconomyLaw = 1;
+        PoliticalPower.set(BUYER, 2 * PRICE);
+        enter();
+        TradeDesk400.tab = TradeDeskLayout400.LAW_TAB;
+        TradeDesk400.rebuild(false);
+        int before = country(BUYER).tradeLaw341;
+        // 第一次：进入确认，高亮，通知说明，不写入
+        tap(find(TradeDeskLayout400.HOT_LAW, 2));
+        expect(TradeDesk400.confirmLaw == 2 && country(BUYER).tradeLaw341 == before && PoliticalPower.get(BUYER) == 2 * PRICE, "第一次点按只进确认");
+        draw();
+        expect(texts("再点一次颁布 · 150 政治点") && footerText().contains("再点一次「"), "卡片高亮并在通知区说明：" + footerText());
+        // 点别处取消：点标签（回到法案页）、点空白
+        tap(find(TradeDeskLayout400.HOT_TAB, TradeDeskLayout400.LAW_TAB));
+        expect(TradeDesk400.confirmLaw == -1, "点别处取消确认");
+        tap(find(TradeDeskLayout400.HOT_LAW, 2));
+        expect(TradeDesk400.confirmLaw == 2, "重新进入确认");
+        TradeDesk400.down(3, 3, 0);
+        TradeDesk400.up(3, 3, 0);
+        expect(TradeDesk400.confirmLaw == -1 && country(BUYER).tradeLaw341 == before, "点空白处取消，仍未写入");
+        // 换一张卡：确认转移，不颁布
+        tap(find(TradeDeskLayout400.HOT_LAW, 2));
+        tap(find(TradeDeskLayout400.HOT_LAW, 1));
+        expect(TradeDesk400.confirmLaw == 1 && country(BUYER).tradeLaw341 == before, "换卡后确认转移");
+        // 3 秒超时：过期后的第二次点按只是重新进入确认
+        TradeDesk400.confirmAt -= TradeDesk400.CONFIRM_MS + 100;
+        draw();
+        expect(!TradeDesk400.confirmLive() && !texts("再点一次颁布"), "超时后确认失效，卡片恢复");
+        tap(find(TradeDeskLayout400.HOT_LAW, 1));
+        expect(TradeDesk400.confirmLaw == 1 && country(BUYER).tradeLaw341 == before && PoliticalPower.get(BUYER) == 2 * PRICE,
+                "超时后再点只是重新确认");
+        // 3 秒内第二次：颁布，扣 150 PP
+        tap(find(TradeDeskLayout400.HOT_LAW, 1));
+        expect(country(BUYER).tradeLaw341 == 1 && PoliticalPower.get(BUYER) == PRICE && TradeDesk400.confirmLaw == -1, "确认后颁布并扣点");
+        // 政治点不足：直接给原因，不进入确认
+        fresh();
+        PoliticalPower.set(BUYER, PRICE - 1);
+        enter();
+        TradeDesk400.tab = TradeDeskLayout400.LAW_TAB;
+        TradeDesk400.rebuild(false);
+        tap(find(TradeDeskLayout400.HOT_LAW, 1));
+        expect(TradeDesk400.confirmLaw == -1 && "政治点数不足，需要 150 PP".equals(TradeDesk400.liveNotice()), "点数不足不进入确认并给原因");
+        draw();
+        expect(footerText().contains("政治点数不足"), "原因显示在通知区");
+        System.out.println("法案确认：二次点按、点别处取消、3 秒超时、条件不足均正确");
+    }
+
+    private static void cancelPointer() throws Exception {
+        screen(2400, 1080, 2.75f, 0, 0);
+        fresh();
+        enter();
+        var plus = find(TradeDeskLayout400.HOT_PLUS, 0);
+        int x = plus.x + plus.w / 2;
+        int y = plus.y + plus.h / 2;
+        String before = snapshot();
+        // 第二指的取消不能打断主指针
+        TradeDesk400.down(x, y, 0);
+        TradeDesk400.cancel(1);
+        TradeDesk400.up(x, y, 0);
+        expect(!before.equals(snapshot()), "第二指取消后主指针的点按照常生效");
+        // 主指针的取消清掉手势
+        fresh();
+        enter();
+        before = snapshot();
+        TradeDesk400.down(x, y, 0);
+        TradeDesk400.cancel(0);
+        TradeDesk400.up(x, y, 0);
+        expect(before.equals(snapshot()) && TradeDesk400.pressed == null, "主指针取消后不再触发按钮");
+        System.out.println("取消：只有 0 号指针会重置手势");
+    }
+
+    private static void scrollbar() throws Exception {
+        screen(1280, 720, 2f, 0, 0);
+        fresh();
+        enter();
+        var l = TradeDesk400.layout();
+        int total = TradeDesk400.sellers.size();
+        expect(total > l.visibleRows && l.thumbH > 0, "720p 需要滚动，有滑块");
+        expect(l.sbW >= TradeDeskLayout400.dp(2f, 8), "滚动条不窄于 8 dp");
+        draw();
+        expect(texts("第 1–" + l.visibleRows + " / 共 " + total), "表头写明范围：第 1–" + l.visibleRows + " / 共 " + total);
+        // 拖滑块到底
+        int x = l.sbX + l.sbW / 2;
+        expect(TradeDesk400.down(x, l.thumbY + l.thumbH / 2, 0), "按住滑块");
+        TradeDesk400.move(x, l.sbY + l.sbH - 1, 0);
+        expect(TradeDesk400.scroll == total - l.visibleRows, "滑块拖到底：" + TradeDesk400.scroll);
+        TradeDesk400.up(x, l.sbY + l.sbH - 1, 0);
+        l = TradeDesk400.layout();
+        expect(l.thumbY + l.thumbH <= l.sbY + l.sbH && l.thumbY > l.sbY, "滑块随之下移");
+        draw();
+        expect(texts("第 " + (total - l.visibleRows + 1) + "–" + total + " / 共 " + total), "表头范围随滚动更新");
+        // 轨道热区比轨道宽：左侧间距内按下也能抓住
+        TradeDesk400.down(l.sbX - l.dp8 / 2, l.sbY + 1, 0);
+        expect(TradeDesk400.scroll == 0, "点轨道上端跳到首行");
+        TradeDesk400.up(l.sbX - l.dp8 / 2, l.sbY + 1, 0);
+        // 滚动条上拖动不会误触加减
+        String before = snapshot();
+        TradeDesk400.down(x, l.sbY + 5, 0);
+        TradeDesk400.up(x, l.sbY + 5, 0);
+        expect(before.equals(snapshot()), "点滚动条不写入订单");
+        System.out.println("滚动条：宽 " + l.sbW + "px，可拖动，表头显示 第 n–m / 共 k");
+    }
+
     public static void main(String[] args) throws Exception {
         layoutChecks();
         fresh();
@@ -753,6 +1055,12 @@ public final class DeskProbe {
         blocking();
         drawing();
         sortingAndScroll();
+        noticeBar();
+        screenChange();
+        lawProbe();
+        lawConfirm();
+        cancelPointer();
+        scrollbar();
         System.out.println("PASS: 贸易整屏面板布局、写入、拦截、绘制与回落");
     }
 }

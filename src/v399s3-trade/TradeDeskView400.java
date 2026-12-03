@@ -2,6 +2,7 @@ package age.of.civilizations2.jakowski.lukasz;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -85,6 +86,7 @@ final class TradeDeskView400 {
             rect(b, x - 1, y - 1, w + 2, h + 2, EDGE);
             b.setColor(Color.WHITE);
             f.draw(b, x, y - f.getHeight(), w, h);
+            Pick368.flagFrame372(f, b, x, y - f.getHeight(), w, h);
         } catch (RuntimeException ex) {
             // 没有国旗时只留名字
         }
@@ -140,13 +142,16 @@ final class TradeDeskView400 {
         int pad = Math.max(2, CFG.PADDING);
         List<TradeDeskData400.Seller> rows = TradeDesk400.sellers;
         // 表头：同时是两个排序按钮
-        rect(b, l.tableX, l.tableY, l.tableW, l.dp48, HEAD);
-        int hy = l.tableY + (l.dp48 - th) / 2;
+        rect(b, l.tableX, l.tableY, l.tableW, l.tableHeadH, HEAD);
+        int hy = l.tableY + (l.tableHeadH - th) / 2;
         int first = l.firstRow;
         int last = Math.min(rows.size(), first + l.visibleRows);
-        String title = CampaignTrade.NAMES[tab] + " · 卖家";
-        if (!rows.isEmpty()) title += " " + (first + 1) + "-" + last + "/" + rows.size();
-        text(b, title, l.nameX, hy, l.nameW, GOLD, false);
+        int two = th * 2 + pad;
+        int ty1 = l.tableY + (l.tableHeadH - two) / 2;
+        text(b, CampaignTrade.NAMES[tab] + " · 卖家", l.nameX, ty1, l.nameW, GOLD, false);
+        if (!rows.isEmpty()) {
+            text(b, "第 " + (first + 1) + "–" + last + " / 共 " + rows.size(), l.nameX, ty1 + th + pad, l.nameW, DIM, false);
+        }
         TradeDeskLayout400.Hot si = hot(l, TradeDeskLayout400.HOT_SORT_INFLUENCE, 0);
         TradeDeskLayout400.Hot sv = hot(l, TradeDeskLayout400.HOT_SORT_VOLUME, 0);
         sortCell(b, si, "影响力", TradeDesk400.sortMode == 1);
@@ -160,7 +165,7 @@ final class TradeDeskView400 {
             TradeDeskData400.Seller s = rows.get(first + i);
             int ry = l.listY + i * l.rowStep;
             boolean live = s.tradable && s.canPlus;
-            rect(b, l.tableX, ry, l.tableW, l.rowH, live || s.mine > 0 ? ROW : ROW_OFF);
+            rect(b, l.tableX, ry, l.rowW, l.rowH, live || s.mine > 0 ? ROW : ROW_OFF);
             if (s.mine > 0) rect(b, l.tableX, ry, Math.max(3, pad), l.rowH, GOLD);
             Color main = live ? TEXT : DIM;
             int fh = l.flagW * 2 / 3;
@@ -184,6 +189,11 @@ final class TradeDeskView400 {
             right(b, s.mine > 0 ? s.mine + "批" : "0", l.lotsX + l.lotsW, cy, l.lotsW, s.mine > 0 ? GOLD : DIM);
             sign(b, hot(l, TradeDeskLayout400.HOT_MINUS, first + i), false, s.mine > 0);
             sign(b, hot(l, TradeDeskLayout400.HOT_PLUS, first + i), true, s.canPlus);
+        }
+        if (l.thumbH > 0) {
+            // 滚动条：轨道 + 滑块，12 dp 宽，可拖动
+            rect(b, l.sbX, l.sbY, l.sbW, l.sbH, TRACK);
+            rect(b, l.sbX, l.thumbY, l.sbW, l.thumbH, EDGE);
         }
     }
 
@@ -267,8 +277,9 @@ final class TradeDeskView400 {
             TradeDeskLayout400.Hot h = hot(l, TradeDeskLayout400.HOT_LAW, law.id);
             if (h == null) continue;
             boolean open = law.current || law.reason == null;
-            Color fill = down(h) && open ? BTN_DOWN : law.current ? HEAD : open ? ROW : ROW_OFF;
-            frame(b, h.x, h.y, h.w, h.h, law.current ? GOLD : open ? EDGE : TRACK, fill);
+            boolean confirm = TradeDesk400.confirmLaw == law.id && TradeDesk400.confirmLive();
+            Color fill = confirm ? BTN_ON : down(h) && open ? BTN_DOWN : law.current ? HEAD : open ? ROW : ROW_OFF;
+            frame(b, h.x, h.y, h.w, h.h, law.current || confirm ? GOLD : open ? EDGE : TRACK, fill);
             int x = h.x + l.dp8;
             int tw = h.w - l.dp8 * 2;
             int y = h.y + l.dp8;
@@ -278,11 +289,12 @@ final class TradeDeskView400 {
                 "军工船坞建设 " + law.factory,
                 "科研 " + law.research,
                 "条件：" + law.condition,
-                law.current ? "当前实行" : law.reason != null ? law.reason : "点按颁布 · 150 PP"
+                law.current ? "当前实行" : law.reason != null ? law.reason
+                        : confirm ? "再点一次颁布 · 150 政治点" : "点按颁布 · 150 政治点"
             };
             Color[] colors = {
-                law.current ? GOLD : TEXT, TEXT, TEXT, TEXT, DIM,
-                law.current ? GOLD : law.reason != null ? LOW : GOOD
+                law.current || confirm ? GOLD : TEXT, TEXT, TEXT, TEXT, DIM,
+                law.current || confirm ? GOLD : law.reason != null ? LOW : GOOD
             };
             int fit = Math.max(1, (h.h - l.dp8 * 2 + pad) / line);
             for (int i = 0; i < lines.length && i < fit; i++) {
@@ -293,14 +305,45 @@ final class TradeDeskView400 {
         }
     }
 
+    /** 按实际字宽把文字折成若干行；先按换行符分段，单个字比行宽还宽时也至少占一格。 */
+    static List<String> wrap(String s, int width) {
+        List<String> out = new ArrayList<String>();
+        if (s == null) return out;
+        for (String para : s.split("\n")) {
+            int start = 0;
+            while (start < para.length()) {
+                int end = start;
+                while (end < para.length() && CFG.frontTextWidth(para.substring(start, end + 1)) <= width) end++;
+                if (end == start) end = start + 1;
+                out.add(para.substring(start, end));
+                start = end;
+            }
+        }
+        return out;
+    }
+
     private static void drawFooter(SpriteBatch b, TradeDeskLayout400.Layout l) {
-        String[] labels = {"炼油厂", "按国家浏览", "高级", "旧版菜单"};
-        for (int i = 0; i < labels.length; i++) button(b, hot(l, TradeDeskLayout400.HOT_FOOT, i), labels[i], true, false);
-        if (l.hintW >= l.dp48 * 2) {
-            String n = TradeDesk400.liveNotice();
-            String s = n != null ? n : "1 座民工通常买 8 单位（直属附庸 40）；手动订单优先，自动贸易只补缺口";
-            text(b, s, l.hintX + l.dp8, l.footY + (l.dp48 - CFG.TEXT_HEIGHT) / 2, l.hintW - l.dp8,
-                    n != null ? GOLD : DIM, false);
+        button(b, hot(l, TradeDeskLayout400.HOT_FOOT, 0), "更多", true, false);
+        String n = TradeDesk400.status();
+        String s = n != null ? n : "1 座民工通常买 8 单位（直属附庸 40）；手动订单优先，自动贸易只补缺口";
+        Color c = n != null ? GOLD : DIM;
+        int th = CFG.TEXT_HEIGHT;
+        int pad = Math.max(2, CFG.PADDING);
+        int w = l.noticeW - l.dp8;
+        if (w <= 0) return;
+        List<String> lines = wrap(s, w);
+        int shown = Math.min(TradeDeskLayout400.NOTICE_LINES, lines.size());
+        int total = shown * th + (shown - 1) * pad;
+        int y = l.noticeY + Math.max(0, (l.noticeH - total) / 2);
+        for (int i = 0; i < shown; i++) {
+            String line = lines.get(i);
+            if (i == shown - 1) {
+                // 超出两行的部分并入最后一行，由 UiLayout 压缩或截断
+                StringBuilder rest = new StringBuilder(line);
+                for (int k = i + 1; k < lines.size(); k++) rest.append(lines.get(k));
+                line = rest.toString();
+            }
+            text(b, line, l.noticeX + l.dp8, y + i * (th + pad), w, c, false);
         }
     }
 }

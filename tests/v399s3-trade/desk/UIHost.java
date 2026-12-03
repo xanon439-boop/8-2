@@ -17,7 +17,8 @@ final class CFG {
     static int PADDING = 8;
     static int BUTTON_HEIGHT = 120;
     static float DENSITY = 2.75f;
-    static int frontTextWidth(String text) { return text.length() * 24; }
+    /** 保守字宽：每个字都按一个汉字宽计，英文数字和空格也不例外。 */
+    static int frontTextWidth(String text) { return text.length() * TEXT_HEIGHT; }
     static void setRender_3(boolean on) {}
 }
 final class AoCGame {
@@ -108,11 +109,15 @@ final class Draw {
     static final List<int[]> rects = new ArrayList<>();
     static final List<Object[]> texts = new ArrayList<>();
     static boolean explode;
+    /** 1 运行时异常，2 链接错误，3 栈溢出。 */
+    static int bomb;
     static void clear() { rects.clear(); texts.clear(); }
 }
 final class IndustryUi$StockCard {
     static void rect(SpriteBatch b, int x, int y, int w, int h, Color c) {
-        if (Draw.explode) throw new IllegalStateException("模拟绘制失败");
+        if (Draw.explode || Draw.bomb == 1) throw new IllegalStateException("模拟绘制失败");
+        if (Draw.bomb == 2) throw new NoSuchMethodError("模拟链接失败");
+        if (Draw.bomb == 3) throw new StackOverflowError();
         Draw.rects.add(new int[] {x, y, w, h});
     }
 }

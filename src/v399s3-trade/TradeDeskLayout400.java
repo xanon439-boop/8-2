@@ -25,7 +25,10 @@ final class TradeDeskLayout400 {
     static final int TABS = 7;
     static final int LAW_TAB = 6;
     static final int LAWS = 4;
-    static final int FOOTERS = 4;
+    /** 通知区至少这么宽（dp），窄屏放不下时 usable() 拒绝面板。 */
+    static final int NOTICE_MIN_DP = 200;
+    /** 通知区最多两行。 */
+    static final int NOTICE_LINES = 2;
 
     private TradeDeskLayout400() {}
 
@@ -80,6 +83,13 @@ final class TradeDeskLayout400 {
             return (((width * 31 + height) * 31 + tab) * 31 + rowCount) * 31 + scroll;
         }
 
+        /** 屏幕相关的全部参数是否相同（尺寸、密度、安全区、字高），与标签、行数、滚动无关。 */
+        boolean sameScreen(Params p) {
+            return p != null && width == p.width && height == p.height && left == p.left && right == p.right
+                    && top == p.top && bottom == p.bottom && density == p.density && textHeight == p.textHeight
+                    && padding == p.padding;
+        }
+
         Params copy() {
             Params p = new Params();
             p.width = width;
@@ -110,11 +120,18 @@ final class TradeDeskLayout400 {
         int bodyY;
         int bodyH;
         int footY;
+        int footH;
+        // 底部通知区（最多两行）和“更多”按钮
+        int noticeX;
+        int noticeY;
+        int noticeW;
+        int noticeH;
         // 表格
         int tableX;
         int tableY;
         int tableW;
         int tableH;
+        int tableHeadH;
         int listY;
         int listH;
         int rowH;
@@ -132,6 +149,14 @@ final class TradeDeskLayout400 {
         int minusX;
         int plusX;
         int flagW;
+        int rowW;
+        // 滚动条：轨道、滑块和扩大后的拖动热区（不进 hots，由 scrollbarHit 单独判断）
+        int sbX;
+        int sbY;
+        int sbW;
+        int sbH;
+        int thumbY;
+        int thumbH;
         // 概况卡
         int cardX;
         int cardY;
@@ -147,9 +172,6 @@ final class TradeDeskLayout400 {
         // 贸易法页
         int lawInfoY;
         int lawInfoH;
-        // 底部提示
-        int hintX;
-        int hintW;
         final List<Hot> hots = new ArrayList<Hot>();
 
         Hot hit(int x, int y) {
@@ -158,6 +180,21 @@ final class TradeDeskLayout400 {
                 if (h.contains(x, y)) return h;
             }
             return null;
+        }
+
+        /** 滚动条可拖动：行数超过可见行数时，轨道及左侧半个间距内都算热区。 */
+        boolean scrollbarHit(int x, int y) {
+            return thumbH > 0 && x >= sbX - dp8 / 2 && x < sbX + sbW && y >= sbY && y < sbY + sbH;
+        }
+
+        /** 把滑块中心拖到 y 时对应的首行。 */
+        int rowAtScroll(int y, int total) {
+            int maxFirst = Math.max(0, total - visibleRows);
+            int travel = sbH - thumbH;
+            if (maxFirst <= 0 || travel <= 0) return 0;
+            long rel = (long) (y - sbY - thumbH / 2) * maxFirst;
+            int row = (int) Math.round((double) rel / travel);
+            return Math.max(0, Math.min(maxFirst, row));
         }
 
         boolean inList(int x, int y) {
@@ -169,7 +206,10 @@ final class TradeDeskLayout400 {
         return Math.round(value * Math.max(1f, density));
     }
 
-    /** 面板在当前尺寸下可用：七个标签放得下，且卖家表至少有两行、概况卡的控件放得下。 */
+    /**
+     * 面板在当前尺寸下可用：七个标签放得下；卖家表至少有两行、概况卡的控件放得下；
+     * 通知区够宽；贸易法页的四张卡片不压到底栏、互不重叠。
+     */
     static boolean usable(Params p) {
         int m = dp(p.density, 8);
         int touch = dp(p.density, 48);
@@ -184,7 +224,30 @@ final class TradeDeskLayout400 {
         Layout l = compute(probe);
         int th = Math.max(8, p.textHeight);
         int pad = Math.max(2, p.padding);
-        return l.visibleRows >= 2 && l.cardH >= touch * 2 + m * 3 + th + pad;
+        if (l.visibleRows < 2 || l.cardH < touch * 2 + m * 3 + th + pad) return false;
+        if (l.noticeW < dp(p.density, NOTICE_MIN_DP) || l.noticeH < NOTICE_LINES * (th + pad)) return false;
+        probe.tab = LAW_TAB;
+        return lawFits(compute(probe));
+    }
+
+    /** 法案页：每张卡不小于 48 dp、不越过主区下沿（即不盖底栏）、两两不重叠。 */
+    private static boolean lawFits(Layout l) {
+        int bottom = l.bodyY + l.bodyH;
+        int count = 0;
+        for (int i = 0; i < l.hots.size(); i++) {
+            Hot a = l.hots.get(i);
+            if (a.id != HOT_LAW) continue;
+            count++;
+            if (a.h < l.dp48 || a.w < l.dp48 || a.y < l.bodyY || a.y + a.h > bottom || a.x < l.x0 || a.x + a.w > l.x1) {
+                return false;
+            }
+            for (int j = i + 1; j < l.hots.size(); j++) {
+                Hot b = l.hots.get(j);
+                if (b.id != HOT_LAW) continue;
+                if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) return false;
+            }
+        }
+        return count == LAWS;
     }
 
     static Layout compute(Params p) {
@@ -212,14 +275,15 @@ final class TradeDeskLayout400 {
             r.hots.add(new Hot(HOT_TAB, i, r.x0 + i * (tabW + m), r.y0, tabW, r.headerH));
         }
 
-        // 底部：四个降级入口
-        r.footY = r.y1 - touch;
-        int footW = Math.max(touch, Math.min(dp(p.density, 96), (width - m * (FOOTERS - 1)) / FOOTERS));
-        for (int i = 0; i < FOOTERS; i++) {
-            r.hots.add(new Hot(HOT_FOOT, i, r.x0 + i * (footW + m), r.footY, footW, touch));
-        }
-        r.hintX = r.x0 + FOOTERS * (footW + m);
-        r.hintW = Math.max(0, r.x1 - r.hintX);
+        // 底部：“更多”按钮 + 通知区（最多两行）
+        r.footH = Math.max(touch, th * 2 + pad * 3);
+        r.footY = r.y1 - r.footH;
+        int moreW = Math.max(touch, dp(p.density, 96));
+        r.hots.add(new Hot(HOT_FOOT, 0, r.x0, r.footY, moreW, r.footH));
+        r.noticeX = r.x0 + moreW + m;
+        r.noticeW = Math.max(0, r.x1 - r.noticeX);
+        r.noticeY = r.footY;
+        r.noticeH = r.footH;
 
         r.bodyY = r.y0 + r.headerH + m;
         r.bodyH = Math.max(0, r.footY - m - r.bodyY);
@@ -268,7 +332,7 @@ final class TradeDeskLayout400 {
             r.cardW = width;
             r.cardX = r.x0;
             // 表格先保证表头加两行，其余给概况卡；高度不够时 usable() 会拒绝这种屏幕。
-            int tableMin = touch + m + touch * 2 + m;
+            int tableMin = Math.max(touch, th * 2 + pad * 3) + m + touch * 2 + m;
             r.cardH = Math.max(controls + m * 2, Math.min(want, r.bodyH - tableMin - m));
             r.cardY = r.bodyY + r.bodyH - r.cardH;
             r.tableX = r.x0;
@@ -278,7 +342,8 @@ final class TradeDeskLayout400 {
         }
 
         // 表格列：国旗+国名 | 影响力 | 可出口 | 已订 | − | +
-        r.listY = r.tableY + touch + m;
+        r.tableHeadH = Math.max(touch, th * 2 + pad * 3);
+        r.listY = r.tableY + r.tableHeadH + m;
         r.listH = Math.max(0, r.tableY + r.tableH - r.listY);
         int body = Math.max(touch, th * 2 + pad * 3);
         r.rowH = body;
@@ -286,7 +351,17 @@ final class TradeDeskLayout400 {
         r.visibleRows = Math.max(0, (r.listH + m) / r.rowStep);
         int maxFirst = Math.max(0, p.rowCount - r.visibleRows);
         r.firstRow = Math.max(0, Math.min(p.scroll, maxFirst));
-        r.plusX = r.tableX + r.tableW - m - touch;
+        r.sbW = dp(p.density, 12);
+        r.sbX = r.tableX + r.tableW - r.sbW;
+        r.sbY = r.listY;
+        r.sbH = r.listH;
+        r.rowW = Math.max(0, r.sbX - m / 2 - r.tableX);
+        if (p.rowCount > r.visibleRows && r.visibleRows > 0 && r.sbH > 0) {
+            r.thumbH = Math.min(r.sbH, Math.max(dp(p.density, 32), r.sbH * r.visibleRows / p.rowCount));
+            int maxScroll = p.rowCount - r.visibleRows;
+            r.thumbY = r.sbY + (r.sbH - r.thumbH) * r.firstRow / maxScroll;
+        }
+        r.plusX = r.sbX - m - touch;
         r.minusX = r.plusX - m - touch;
         r.lotsW = dp(p.density, 36);
         r.lotsX = r.minusX - m - r.lotsW;
@@ -297,8 +372,9 @@ final class TradeDeskLayout400 {
         r.nameX = r.tableX + m;
         r.nameW = Math.max(0, r.influenceX - m - r.nameX);
         r.flagW = Math.max(th, dp(p.density, 24));
-        r.hots.add(new Hot(HOT_SORT_INFLUENCE, 0, r.influenceX, r.tableY, r.influenceW, touch));
-        r.hots.add(new Hot(HOT_SORT_VOLUME, 0, r.volumeX, r.tableY, r.volumeW, touch));
+        int sortY = r.tableY + (r.tableHeadH - touch) / 2;
+        r.hots.add(new Hot(HOT_SORT_INFLUENCE, 0, r.influenceX, sortY, r.influenceW, touch));
+        r.hots.add(new Hot(HOT_SORT_VOLUME, 0, r.volumeX, sortY, r.volumeW, touch));
         int shown = Math.min(r.visibleRows, Math.max(0, p.rowCount - r.firstRow));
         for (int i = 0; i < shown; i++) {
             int y = r.listY + i * r.rowStep + (r.rowH - touch) / 2;

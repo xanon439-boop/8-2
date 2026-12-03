@@ -31,7 +31,7 @@ def main():
         baseline = args.base.read_bytes()
     if sha256(baseline).hexdigest() != BASE_SHA:
         raise ValueError("需要 v399s3 的省份资源修复版")
-    sources = sorted((ROOT / "src/v399s3-trade").glob("TradeDesk*400.java"))
+    sources = sorted((ROOT / "src/v399s3-trade").glob("*.java"))
 
     def patch(tree):
         root = tree / PKG

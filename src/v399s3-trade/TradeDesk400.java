@@ -16,10 +16,14 @@ final class TradeDesk400 {
     static final int KEY_BACK = 4;
     static final int KEY_ESCAPE = 131;
     private static final long NOTICE_MS = 3500L;
+    /** 颁布贸易法的二次确认有效时间。 */
+    static final long CONFIRM_MS = 3000L;
 
     /** 为 true 时 Trade339.main 直接打开旧菜单：用户点了“旧版”，或面板绘制出过错。 */
     static boolean legacyMode;
     static boolean open;
+    /** 绘制出错或屏幕放不下后置位：draw 只停笔，下一次触控、进入或路由时才真正打开旧菜单。 */
+    static boolean pendingFallback;
     static CampaignTrade$Desk desk;
     static int tab;
     static int scroll;
@@ -32,6 +36,9 @@ final class TradeDesk400 {
     /** 滑条拖动中的预览位置，-1 为未在拖动。 */
     static int sliderPos = -1;
     static TradeDeskLayout400.Hot pressed;
+    /** 等待二次点击确认的贸易法，-1 为无。 */
+    static int confirmLaw = -1;
+    static long confirmAt;
 
     private static final List<Integer> order = new ArrayList<Integer>();
     private static TradeDeskLayout400.Params key;
@@ -43,6 +50,10 @@ final class TradeDesk400 {
     private static boolean dragged;
     private static boolean listDrag;
     private static boolean sliderDrag;
+    private static boolean barDrag;
+    /** 回落由按下触发时，吞掉同一手势剩下的移动和抬起，避免落到刚打开的旧菜单上。 */
+    private static boolean eat;
+    private static TradeDeskLayout400.Params screen;
 
     private TradeDesk400() {}
 
@@ -51,6 +62,7 @@ final class TradeDesk400 {
     /** 顶栏“贸易”和生产面板的入口：每次重新进入都先回到面板。 */
     static void enter(CampaignTrade$Desk d) {
         legacyMode = false;
+        pendingFallback = false;
         route(d);
     }
 
@@ -59,7 +71,7 @@ final class TradeDesk400 {
         if (!legacyMode) {
             try {
                 if (show(d)) return;
-            } catch (RuntimeException | LinkageError ex) {
+            } catch (RuntimeException | LinkageError | StackOverflowError ex) {
                 fail(ex);
             }
             legacyMode = true;
@@ -79,6 +91,7 @@ final class TradeDesk400 {
             return true;
         }
         desk = d;
+        screen = p.copy();
         if (!open) {
             tab = Math.max(0, Math.min(tab, TradeDeskLayout400.TABS - 1));
             scroll = 0;
@@ -93,6 +106,8 @@ final class TradeDesk400 {
 
     static void close() {
         open = false;
+        pendingFallback = false;
+        confirmLaw = -1;
         resetTouch();
     }
 
@@ -104,19 +119,48 @@ final class TradeDesk400 {
         try {
             Runnable back = Ui366.tradeBack(d);
             if (back != null) back.run();
-        } catch (RuntimeException | LinkageError ex) {
+        } catch (RuntimeException | LinkageError | StackOverflowError ex) {
             // 来源已失效，留在地图上
         }
     }
 
-    private static void fail(Throwable ex) {
+    private static void log(Throwable ex) {
         try {
             System.err.println("TradeDesk400 回落到旧菜单：" + ex);
         } catch (RuntimeException ignored) {
             // 没有标准错误流
         }
+    }
+
+    private static void fail(Throwable ex) {
+        log(ex);
         legacyMode = true;
         close();
+    }
+
+    /** draw 里的回落：只记下标记并停笔，保持面板“打开”以吞掉触控，旧菜单留到下一次触控再开。 */
+    private static void deferFallback(Throwable ex) {
+        log(ex);
+        legacyMode = true;
+        pendingFallback = true;
+        confirmLaw = -1;
+        resetTouch();
+    }
+
+    /** 有待处理的回落时现在就打开旧菜单；返回是否处理过。 */
+    private static boolean fireFallback(boolean fromTouch) {
+        if (!pendingFallback) return false;
+        CampaignTrade$Desk d = desk;
+        close();
+        eat = fromTouch;
+        if (d != null) {
+            try {
+                Trade339.legacy400(d);
+            } catch (RuntimeException | LinkageError | StackOverflowError ignored) {
+                // 旧菜单也打不开时留在地图
+            }
+        }
+        return true;
     }
 
     private static void resetTouch() {
@@ -125,6 +169,7 @@ final class TradeDesk400 {
         dragged = false;
         listDrag = false;
         sliderDrag = false;
+        barDrag = false;
         sliderPos = -1;
     }
 
@@ -162,6 +207,23 @@ final class TradeDesk400 {
     static void notice(String text) {
         notice = text;
         noticeAt = System.currentTimeMillis();
+    }
+
+    static boolean confirmLive() {
+        if (confirmLaw < 0) return false;
+        if (System.currentTimeMillis() - confirmAt > CONFIRM_MS) {
+            confirmLaw = -1;
+            return false;
+        }
+        return true;
+    }
+
+    /** 底栏通知区当前要显示的文字：二次确认提示优先，其次是普通通知；都没有时返回 null（显示默认提示）。 */
+    static String status() {
+        if (confirmLive()) {
+            return "再点一次「" + Law341.TRADE[confirmLaw] + "」颁布，花费 150 政治点；点别处取消";
+        }
+        return liveNotice();
     }
 
     static String liveNotice() {
@@ -205,23 +267,26 @@ final class TradeDesk400 {
     // ------------------------------------------------------------------ 绘制
 
     static void draw(SpriteBatch b) {
-        if (!open) return;
+        if (!open || pendingFallback) return;
         try {
             if (desk == null || !desk.valid()) {
                 close();
                 return;
             }
-            TradeDeskView400.draw(b);
-        } catch (RuntimeException | LinkageError ex) {
-            fail(ex);
-            CampaignTrade$Desk d = desk;
-            if (d != null) {
-                try {
-                    Trade339.legacy400(d);
-                } catch (RuntimeException ignored) {
-                    // 旧菜单也打不开时留在地图
+            TradeDeskLayout400.Params p = params();
+            if (!p.sameScreen(screen)) {
+                // 旋转、分屏或安全区变化：重新核对放不放得下，放不下就回落
+                if (!TradeDeskLayout400.usable(p)) {
+                    deferFallback(new IllegalStateException("屏幕变化后放不下贸易面板"));
+                    return;
                 }
+                screen = p.copy();
+                resetTouch();
+                clampScroll();
             }
+            TradeDeskView400.draw(b);
+        } catch (RuntimeException | LinkageError | StackOverflowError ex) {
+            deferFallback(ex);
         }
     }
 
@@ -229,7 +294,9 @@ final class TradeDesk400 {
 
     /** 面板打开时吞掉全部触控，地图和顶栏都不响应。 */
     static boolean down(int x, int y, int pointer) {
+        if (!pendingFallback) eat = false;
         if (!open) return false;
+        if (fireFallback(true)) return true;
         if (!stillValid()) return true;
         if (pointer != 0) return true;
         downX = x;
@@ -238,12 +305,21 @@ final class TradeDesk400 {
         dragged = false;
         listDrag = false;
         sliderDrag = false;
+        barDrag = false;
         owned = true;
         TradeDeskLayout400.Layout l = layout();
         pressed = l.hit(x, y);
+        if (confirmLaw >= 0 && !(pressed != null && pressed.id == TradeDeskLayout400.HOT_LAW
+                && pressed.arg == confirmLaw)) {
+            confirmLaw = -1;
+        }
         if (pressed != null && pressed.id == TradeDeskLayout400.HOT_BUDGET_SLIDER) {
             sliderDrag = true;
             sliderPos = sliderAt(l, x);
+        } else if (pressed == null && l.scrollbarHit(x, y)) {
+            barDrag = true;
+            scroll = l.rowAtScroll(y, sellers.size());
+            clampScroll();
         } else if (pressed == null && l.inList(x, y)) {
             listDrag = true;
         }
@@ -251,10 +327,17 @@ final class TradeDesk400 {
     }
 
     static boolean move(int x, int y, int pointer) {
+        if (eat) return true;
         if (!open) return false;
+        if (fireFallback(true)) return true;
         if (pointer != 0 || !owned) return true;
         TradeDeskLayout400.Layout l = layout();
         int slop = Math.max(l.dp8, 1);
+        if (barDrag) {
+            scroll = l.rowAtScroll(y, sellers.size());
+            clampScroll();
+            return true;
+        }
         if (sliderDrag) {
             sliderPos = sliderAt(l, x);
             return true;
@@ -274,18 +357,26 @@ final class TradeDesk400 {
     }
 
     static boolean up(int x, int y, int pointer) {
+        if (eat) {
+            if (pointer == 0) eat = false;
+            return true;
+        }
         if (!open) return false;
+        if (fireFallback(true)) return true;
         if (pointer != 0) return true;
         if (!owned) return true;
         boolean wasDragged = dragged;
+        boolean bar = barDrag;
         boolean slider = sliderDrag;
         TradeDeskLayout400.Hot start = pressed;
         owned = false;
         pressed = null;
         listDrag = false;
         sliderDrag = false;
+        barDrag = false;
         dragged = false;
         if (!stillValid()) return true;
+        if (bar) return true;
         TradeDeskLayout400.Layout l = layout();
         if (slider && start != null) {
             int pos = sliderAt(l, x);
@@ -300,9 +391,11 @@ final class TradeDesk400 {
         return true;
     }
 
+    /** 只有主指针的取消才重置手势；第二根手指的取消不能打断主指针正在进行的拖动。 */
     static boolean cancel(int pointer) {
+        if (pointer == 0) eat = false;
         if (!open) return false;
-        resetTouch();
+        if (pointer == 0) resetTouch();
         return true;
     }
 
@@ -322,6 +415,7 @@ final class TradeDesk400 {
 
     static boolean keyUp(int keycode) {
         if (!open || (keycode != KEY_BACK && keycode != KEY_ESCAPE)) return false;
+        if (fireFallback(false)) return true;
         closeAndBack();
         return true;
     }
@@ -376,12 +470,12 @@ final class TradeDesk400 {
                     law(h.arg);
                     break;
                 case TradeDeskLayout400.HOT_FOOT:
-                    footer(h.arg);
+                    more();
                     break;
                 default:
                     break;
             }
-        } catch (RuntimeException ex) {
+        } catch (RuntimeException | StackOverflowError ex) {
             notice("操作没有完成，请重试");
         }
     }
@@ -507,23 +601,50 @@ final class TradeDesk400 {
         return Math.max(0, Math.min(steps, pos));
     }
 
+    /** 点按法案卡：第一次进入二次确认，3 秒内再点同一张才真正颁布；条件不满足时只提示原因。 */
     static void law(int law) {
         CampaignTrade$Desk d = desk;
-        String reason = TradeLaw399s.trySet(d.civ, law);
-        if (reason != null) {
-            notice(reason);
+        if (confirmLaw == law && confirmLive()) {
+            confirmLaw = -1;
+            String reason = TradeLaw399s.trySet(d.civ, law);
+            if (reason != null) {
+                notice(reason);
+                return;
+            }
+            invalidate(d);
+            refreshAfterWrite();
+            notice("已颁布 " + Law341.TRADE[law]);
             return;
         }
-        invalidate(d);
-        refreshAfterWrite();
-        notice("已颁布 " + Law341.TRADE[law]);
+        confirmLaw = -1;
+        String why = law == Law341.trade(d.civ) ? "已是当前贸易法" : TradeLaw399s.reason(d.civ, law);
+        if (why != null) {
+            notice(why);
+            return;
+        }
+        confirmLaw = law;
+        confirmAt = System.currentTimeMillis();
     }
 
-    private static void footer(int which) {
+    private static final String[] MORE = {"炼油厂", "按国家浏览", "高级", "旧版菜单"};
+
+    /** “更多”：关掉面板，打开只列四个旧入口的小菜单；返回键回到面板。 */
+    private static void more() {
         final CampaignTrade$Desk d = desk;
-        // 先打开原菜单，成功后再关面板；原菜单出错时留在面板上并提示。
+        List<String> rows = new ArrayList<String>();
+        for (String s : MORE) rows.add(s);
         try {
-            switch (which) {
+            OrderMenu.show("贸易 · 更多", rows, row -> moreChoose(d, row), () -> Trade339.main(d));
+        } catch (RuntimeException | LinkageError | StackOverflowError ex) {
+            notice("这个菜单暂时打不开");
+            return;
+        }
+        close();
+    }
+
+    private static void moreChoose(CampaignTrade$Desk d, int row) {
+        try {
+            switch (row) {
                 case 0:
                     Trade339.refinery(d);
                     break;
@@ -538,12 +659,10 @@ final class TradeDesk400 {
                     Trade339.legacy400(d);
                     break;
             }
-        } catch (RuntimeException | LinkageError ex) {
+        } catch (RuntimeException | LinkageError | StackOverflowError ex) {
             legacyMode = false;
-            notice("这个菜单暂时打不开");
-            return;
+            Trade339.main(d);
         }
-        close();
     }
 
     /** 测试和排版用：当前第 i 行的显示顺序副本。 */

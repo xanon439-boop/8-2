@@ -99,16 +99,41 @@ def escape(chars):
     return "".join(c if ord(c) < 128 else "\\u%04x" % ord(c) for c in chars)
 
 
-def font(path, sources):
-    """面板新增的汉字补进字库字符串；TreeSet 去重，重复补入无害。"""
+def cjk(c):
+    o = ord(c)
+    return 0x2000 <= o <= 0x2BFF or 0x3000 <= o <= 0x9FFF or 0xFF00 <= o <= 0xFFEF
+
+
+# 面板直接显示的外部类文字：贸易法名（Law341.TRADE）、资源名（CampaignTrade.NAMES）、外交禁运相关（Dip345）。
+EXTERNAL = ("Law341.smali", "CampaignTrade.smali", "Dip345.smali")
+
+
+def smali_chars(path):
+    """取一个 smali 类里全部 const-string 的东亚字符；\\uXXXX 转义先还原。"""
+    text = path.read_text(encoding="utf-8")
+    used = set()
+    for m in re.finditer(r'const-string(?:/jumbo)? \w+, "((?:[^"\\\n]|\\.)*)"', text):
+        raw = re.sub(r"\\u([0-9a-fA-F]{4})", lambda x: chr(int(x.group(1), 16)), m.group(1))
+        used.update(c for c in raw if cjk(c))
+    return used
+
+
+def font(path, sources, root=None):
+    """面板新增的汉字补进字库字符串；TreeSet 去重，重复补入无害。
+
+    sources 是 src/v399s3-trade 下的全部 .java（只取字符串字面量，注释里的字不进字库）；
+    root 给出时，再从 EXTERNAL 里的 smali 常量字符串补字，面板显示的其他类文字也不会缺字。
+    """
     used = set()
     for source in sources:
-        # 只取字符串字面量，注释里的字不进字库。
         literals = re.findall(r'"(?:[^"\\\n]|\\.)*"', source.read_text(encoding="utf-8"))
-        for c in "".join(literals):
-            o = ord(c)
-            if 0x2000 <= o <= 0x2BFF or 0x3000 <= o <= 0x9FFF or 0xFF00 <= o <= 0xFFEF:
-                used.add(c)
+        used.update(c for c in "".join(literals) if cjk(c))
+    if root is not None:
+        for name in EXTERNAL:
+            external = root / name
+            if not external.exists():
+                raise ValueError("缺少外部类 smali：" + name)
+            used |= smali_chars(external)
     text = path.read_text(encoding="utf-8")
     found = list(re.finditer(r'(const-string v0, ")(\\u4eba\\u529b\\u5de5\\u5382[^"]*)(")', text))
     if len(found) != 1:
@@ -117,6 +142,13 @@ def font(path, sources):
     old = set(re.sub(r"\\u([0-9a-fA-F]{4})", lambda x: chr(int(x.group(1), 16)), m.group(2)))
     extra = "".join(sorted(used - old))
     path.write_text(text[:m.end(2)] + escape(extra) + text[m.end(2):], encoding="utf-8")
+    # 复核：写回后字库必须覆盖全部用到的字符，否则构建失败。
+    again = list(re.finditer(r'(const-string v0, ")(\\u4eba\\u529b\\u5de5\\u5382[^"]*)(")',
+                             path.read_text(encoding="utf-8")))
+    have = set(re.sub(r"\\u([0-9a-fA-F]{4})", lambda x: chr(int(x.group(1), 16)), again[0].group(2)))
+    missing = used - have
+    if missing:
+        raise ValueError("字库仍缺字：" + "".join(sorted(missing)))
     return extra
 
 
@@ -127,4 +159,4 @@ def apply(root, sources=None):
     desk_class(root / "CampaignTrade$Desk.smali")
     aocgame(root / "AoCGame.smali")
     if sources:
-        font(root / "LanguageManager.smali", sources)
+        font(root / "LanguageManager.smali", sources, root)
