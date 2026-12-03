@@ -1,0 +1,100 @@
+v399s3 省份资源读取修复 · 验证记录
+
+上一版七项修复 Git dfb0724058a1ebe30057483e63ec502b1a7696d4
+基线 DEX 131c1f80b8dedd011d3eaa405567603329ef5ccf82dfceb1835148cbd0356d1c
+发布 DEX 661dec3a7625207dcd7d7c84e0edf50f9cb795cd7b86e6d525a3e3b29ef9147d · 13,112,908 字节。
+手机 ZIP 只有根目录 classes.dex。两份分卷拼接、ZIP CRC 及 DEX 实际字节全相同。
+AoC2_v399s3_省份资源修复.zip  4,651,207 字节  8346f9fb5b3985f43aea1a95224eddd14fd30f3cbd2480168220979c724ec917
+AoC2_v399s3_省份资源修复.zip.001  3,145,728 字节  9810cc71484f21ec457985c64fbd35f3c82c55cbe85ae60d97475e285075a073
+AoC2_v399s3_省份资源修复.zip.002  1,505,479 字节  14decb807aafabb7ce6283f98c917eae680e93e94fc46f59fb33be3bdc46bd0f
+
+独立结构及几何证据
+全库 9,414 类、55,001 个方法、29,995 个字段。检查 543,897 条调用和 352,936 条字段指令，内部链接违规为 0。旧存档有 462 个可序列化类型、254 个显式 UID，序列化字段变化为 0。
+Embedded DEX pairs match all 196 changed province geometries; 210 unchanged use exact per-province confirmation
+No change to 916 external boundary and obligation entries
+全量变更清单 12 项，3 个新增类、6 个变动方法体、2 个已有方法可见性、1 个缓存字段可见性。
+
+作者两份主档中的省份及六类资源逐行核对
+406 个省号和六维资源逐行相同，210 个矿省轮廓相同，196 个改变。
+钢、油、橡胶、铝、钨、铬原始总量 3562 1784 1869 1596 1733 1461
+
+资源专项：旧版、候选均运行真实 DEX 转译方法，夹具提供地图、绘制和 UI 宿主。
+A→B single save: A's imported survey cleared and all 406 signed B rows restored
+A→B split _1: A's imported survey cleared and all 406 signed B rows restored
+B matching saved edit geometry: slot -1 clears prior steel and -100 becomes 99
+Both DTOs reproduce whole-map zero with legacy edits and no Survey.shape
+Both DTOs reproduce whole-map zero with just one unproved row
+Baseline manual control preserved approved and discarded rows across both save formats
+legacy exact polygon check total=406, distinct=196, sample=[34, 3588, 1275, 110, 1214, 3879, 1636, 3576, 1300, 3874, 3872, 3577, 3589, 3586, 16, 2400, 1203, 1313, 1393, 3567]
+raw lists elements=406, authored signatures=406
+author 6596 resources on verified 4397 geometry
+game-log 资源暂未导入 · 地图布局不匹配 · 原表已保留
+route map=Earth:4397 hash=334f2fdc239896c8 raw=406 effective=0 editor=0 review=true
+filters all/steel/aluminium marker candidates=[0, 0, 0] map fill=[0, 0, 0] editor fill=[0, 0, 0]
+game-log 资源暂未导入 · 地图布局不匹配 · 原表已保留
+route map=Earth:4397 hash=ca93569ed4154da6 raw=406 effective=0 editor=0 review=true
+filters all/steel/aluminium marker candidates=[0, 0, 0] map fill=[0, 0, 0] editor fill=[0, 0, 0]
+route map=Earth:4397 hash=334f2fdc239896c8 raw=406 effective=406 editor=406 review=false
+filters all/steel/aluminium marker candidates=[406, 182, 82] map fill=[406, 182, 82] editor fill=[406, 182, 82]
+game-log 资源暂未导入 · 地图布局不匹配 · 原表已保留
+route map=Earth:4397 hash=ca93569ed4154da6 raw=406 effective=0 editor=0 review=true
+filters all/steel/aluminium marker candidates=[0, 0, 0] map fill=[0, 0, 0] editor fill=[0, 0, 0]
+game-log 资源暂未导入 · 地图布局不匹配 · 原表已保留
+route map=Earth:6596 hash=7e37852b703e1f1a raw=406 effective=0 editor=0 review=true
+filters all/steel/aluminium marker candidates=[0, 0, 0] map fill=[0, 0, 0] editor fill=[0, 0, 0]
+PASS: real map and province card decisions
+A→B single save: A's imported survey cleared and all 406 signed B rows restored
+A→B split _1: A's imported survey cleared and all 406 signed B rows restored
+B matching saved edit geometry: slot -1 clears prior steel and -100 becomes 99
+Both DTOs restore edits with independent proof and retain unknown edits for review
+Both DTOs show 405 proved rows and retain the unmatched row in review
+Automatic partial, discarded row and manual completion survive serialization in both save formats
+legacy exact polygon check total=406, distinct=196, sample=[34, 3588, 1275, 110, 1214, 3879, 1636, 3576, 1300, 3874, 3872, 3577, 3589, 3586, 16, 2400, 1203, 1313, 1393, 3567]
+raw lists elements=406, authored signatures=406
+author 6596 resources on verified 4397 geometry
+route map=Earth:4397 hash=334f2fdc239896c8 raw=406 effective=406 editor=406 review=false
+filters all/steel/aluminium marker candidates=[406, 182, 82] map fill=[406, 182, 82] editor fill=[406, 182, 82]
+game-log 资源暂未导入 · 地图布局不匹配 · 原表已保留
+route map=Earth:4397 hash=ca93569ed4154da6 raw=406 effective=0 editor=0 review=true
+filters all/steel/aluminium marker candidates=[0, 0, 0] map fill=[0, 0, 0] editor fill=[0, 0, 0]
+route map=Earth:4397 hash=334f2fdc239896c8 raw=406 effective=406 editor=406 review=false
+filters all/steel/aluminium marker candidates=[406, 182, 82] map fill=[406, 182, 82] editor fill=[406, 182, 82]
+game-log 资源已显示 405 条已核实记录，另有 1 条待审核 · 原表已保留
+route map=Earth:4397 hash=ca93569ed4154da6 raw=406 effective=405 editor=405 review=true
+filters all/steel/aluminium marker candidates=[405, 182, 81] map fill=[405, 182, 81] editor fill=[405, 182, 81]
+game-log 资源暂未导入 · 地图布局不匹配 · 原表已保留
+route map=Earth:6596 hash=7e37852b703e1f1a raw=406 effective=0 editor=0 review=true
+filters all/steel/aluminium marker candidates=[0, 0, 0] map fill=[0, 0, 0] editor fill=[0, 0, 0]
+PASS: real map and province card decisions
+PASS province resources, campaign saves, production, trade, province details and maps
+
+独立回归：热配对、未就绪几何、两个方向的作者数据和人工选择。
+import sun.misc.Unsafe;
+Verified migration: 4397→6596 through scenario and both save formats, with all 406 real rows, empty/custom/mixed data and mismatched map controls
+Unverifiable signatures, unknown source, existing survey decisions, and reverse migration passed
+Map readiness, duplicate proof, native zero override, stale preview invalidation, and both migrated-save formats passed
+Hot survey pair immediately invalidates its previous automatic preview and preserves the original table
+Matched synthetic geometry, manual edits, both real save round trips and empty-table controls passed.
+
+上一版回归
+7 项 P0/P1、此前 8 项规则与触控、44 组逐一比对 6,596 省、选国缓存及剧本索引 14 组均通过。
+PASS candidate: 44 comparisons covering all 6596 provinces each
+PASS candidate: country picker and cache
+PASS actual Game editor save, repeated save, disk shards and catalogue reload
+PASS critical, previous eight fixes, province ownership and scenario index
+
+手机范围：4,397 省使用实图多边形。6,596 省使用作者主档中的整图及矿区指纹。实际 Android 冷启、手机 GL 渲染与用户自己的存档尚待真机验证。
+
+严格变更清单
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/EarthResourcePairs399s;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/ResourceMigration399s$Check;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/ResourceMigration399s;
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/ResourceDeposits$LegacyReview;-><init>(Lage/of/civilizations2/jakowski/lukasz/Game;Ljava/util/Map;Ljava/util/Map;Ljava/lang/String;ILjava/lang/Runnable;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/ResourceDeposits$LegacyReview;->pair(II)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/ResourceDeposits;->data(Lage/of/civilizations2/jakowski/lukasz/Game;)Ljava/util/Map;
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/ResourceDeposits;->finishRestore(Lage/of/civilizations2/jakowski/lukasz/Game;)Z
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/ResourceDeposits;->invalidateGeometry()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/ResourceDeposits;->legacyPending(Lage/of/civilizations2/jakowski/lukasz/Game;)Z
+changed	replace-field	Lage/of/civilizations2/jakowski/lukasz/ResourceDeposits;->previewRevision:J
+changed	replace-method	Lage/of/civilizations2/jakowski/lukasz/ResourceDeposits;->applyOverrides(Ljava/util/Map;Ljava/util/Map;)Ljava/util/Map;
+changed	replace-method	Lage/of/civilizations2/jakowski/lukasz/ResourceDeposits;->survey(Lage/of/civilizations2/jakowski/lukasz/Game;)Lage/of/civilizations2/jakowski/lukasz/ResourceDeposits$Survey;
