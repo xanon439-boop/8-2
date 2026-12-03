@@ -1,6 +1,7 @@
 package age.of.civilizations2.jakowski.lukasz;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -17,9 +18,22 @@ final class CFG {
     static int PADDING = 8;
     static int BUTTON_HEIGHT = 120;
     static float DENSITY = 2.75f;
+    static BitmapFont fontMain;
+    static int redraws;
+    static int footerMeasures;
     /** 保守字宽：每个字都按一个汉字宽计，英文数字和空格也不例外。 */
-    static int frontTextWidth(String text) { return text.length() * TEXT_HEIGHT; }
-    static void setRender_3(boolean on) {}
+    static int frontTextWidth(String text) {
+        if (text.startsWith("1 座民工")) footerMeasures++;
+        return text.length() * TEXT_HEIGHT;
+    }
+    static void setRender_3(boolean on) { if (on) redraws++; }
+}
+final class MenuSurface {
+    static boolean fail;
+    static float tradeScale400() {
+        if (fail) throw new IllegalStateException("模拟输入布局失败");
+        return 1f;
+    }
 }
 final class AoCGame {
     static int LEFT;

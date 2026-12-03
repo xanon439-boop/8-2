@@ -1,12 +1,17 @@
 package age.of.civilizations2.jakowski.lukasz;
 
+import com.badlogic.gdx.Application;
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import sun.misc.Unsafe;
 
 /**
@@ -29,6 +34,8 @@ public final class DeskProbe {
     private static CampaignTrade.Market market;
     private static Object desk;
     private static Class<?> deskType;
+    private static boolean failNextPreview;
+    private static final LinkedBlockingQueue<Runnable> POSTS = new LinkedBlockingQueue<>();
 
     // ------------------------------------------------------------------ 反射小工具
 
@@ -52,6 +59,13 @@ public final class DeskProbe {
 
     private static void expect(boolean check, String failure) {
         if (!check) throw new AssertionError(failure);
+    }
+
+    private static boolean latestNotice(String part) throws Exception {
+        var feed = (List<?>) get(Ui394.class, null, "feed");
+        if (feed.isEmpty()) return false;
+        Object item = feed.get(0);
+        return ((String) get(item.getClass(), item, "original")).contains(part);
     }
 
     // ------------------------------------------------------------------ 夹具
@@ -84,7 +98,13 @@ public final class DeskProbe {
         try {
             var cached = CampaignTrade.class.getDeclaredField("preview");
             cached.setAccessible(true);
-            if (market != null && cached.get(null) == null) pinPreview();
+            if (market != null && cached.get(null) == null) {
+                if (failNextPreview) {
+                    failNextPreview = false;
+                    throw new IllegalStateException("模拟预测重算失败");
+                }
+                pinPreview();
+            }
         } catch (Exception failure) {
             throw new IllegalStateException(failure);
         }
@@ -96,6 +116,9 @@ public final class DeskProbe {
 
     /** 每次都从零重建：买方 + 五个卖家（其中 6 号没有余量，5 号没有航线）。 */
     private static void fresh() throws Exception {
+        TradeDesk400.close();
+        failNextPreview = false;
+        MenuSurface.fail = false;
         for (int i = 1; i < CFG.game.getCivsSize(); i++) CFG.game.getCiv(i).civGameData.industry = new IndustryRules.Country();
         Game.WAR.clear();
         Game_Calendar.TURN_ID = TURN;
@@ -150,7 +173,7 @@ public final class DeskProbe {
         var constructor = deskType.getDeclaredConstructor(IndustryUi.Panel.class);
         constructor.setAccessible(true);
         desk = constructor.newInstance((Object) null);
-        TradeDesk400.legacyMode = false;
+        TradeDesk400.subpage = 0;
         TradeDesk400.open = false;
         TradeDesk400.tab = 0;
         TradeDesk400.sortMode = 0;
@@ -176,13 +199,6 @@ public final class DeskProbe {
         m.setAccessible(true);
         m.invoke(null, desk);
         expect(TradeDesk400.open, "面板应当打开");
-    }
-
-    private static void legacyMain() throws Exception {
-        TradeDesk400.legacyMode = true;
-        Method m = Trade339.class.getDeclaredMethod("main", deskType);
-        m.setAccessible(true);
-        m.invoke(null, desk);
     }
 
     private static int[] orders(int seller) throws Exception {
@@ -355,79 +371,38 @@ public final class DeskProbe {
         throw new AssertionError("菜单里没有 " + label);
     }
 
-    /** 旧菜单：进钢铁→点卖家→“+1 批”→确认。 */
-    private static void legacyLot(int seller, String action) throws Exception {
-        legacyMain();
-        menuClick("钢铁");
-        menuClick(CFG.game.getCiv(seller).name);
-        menuClick(action);
-        if (OrderMenu.rows.contains("确认")) menuClickExact("确认");
-    }
-
-    private static void lotParity() throws Exception {
+    private static void ordersAndAvailability() throws Exception {
         screen(2400, 1080, 2.75f, 0, 0);
-        // 旧菜单
-        fresh();
-        legacyLot(2, "+1 批");
-        legacyLot(2, "+1 批");
-        legacyLot(3, "+1 批");
-        legacyLot(2, "−1 批");
-        String legacy = snapshot();
-        System.out.println("旧菜单批数：" + legacy);
-        // 面板，走真实触控
         fresh();
         enter();
         tapRow(TradeDeskLayout400.HOT_PLUS, 2);
         tapRow(TradeDeskLayout400.HOT_PLUS, 2);
         tapRow(TradeDeskLayout400.HOT_PLUS, 3);
         tapRow(TradeDeskLayout400.HOT_MINUS, 2);
-        String panel = snapshot();
-        System.out.println("面板批数：  " + panel);
-        expect(legacy.equals(panel), "面板的批数写入必须与旧菜单相同\n" + legacy + "\n" + panel);
+        expect(orders(2)[STEEL] == 1 && orders(3)[STEEL] == 1, "真实工单按供应方分别结算");
         expect(TradeDesk400.sellers.get(rowOf(2)).mine == 1 && TradeDesk400.sellers.get(rowOf(3)).mine == 1,
                 "面板刷新后显示新的批数");
-        // 取消到 0：旧菜单在“全部取消”后订单消失，面板用 − 达到同一结果
         tapRow(TradeDeskLayout400.HOT_MINUS, 2);
         tapRow(TradeDeskLayout400.HOT_MINUS, 3);
-        fresh();
-        legacyLot(2, "+1 批");
-        legacyLot(2, "全部取消");
-        String cancelledLegacy = snapshot();
-        fresh();
-        enter();
-        tapRow(TradeDeskLayout400.HOT_PLUS, 2);
-        tapRow(TradeDeskLayout400.HOT_MINUS, 2);
-        expect(cancelledLegacy.equals(snapshot()), "取消后的订单表必须相同\n" + cancelledLegacy + "\n" + snapshot());
-        // 不可交易：战争国家不能加，旧菜单同样拒绝（不弹出可点的加号）
-        fresh();
+        expect(orders(2) == null && orders(3) == null, "取消到零后真实工单消失");
+
         Game.WAR.add((long) BUYER * 100 + 3);
-        enter();
+        TradeDesk400.rebuild(true);
         var warRow = TradeDesk400.sellers.get(rowOf(3));
-        expect(!warRow.canPlus && "战争中".equals(warRow.reason) && !warRow.tradable, "战争国家灰显并写明原因：" + warRow.reason);
+        expect(!warRow.canPlus && "战争中".equals(warRow.reason) && !warRow.tradable, "战争国灰显并写明原因");
         String before = snapshot();
         tapRow(TradeDeskLayout400.HOT_PLUS, 3);
-        expect(before.equals(snapshot()) && TradeDesk400.liveNotice() != null
-                && TradeDesk400.liveNotice().contains("不可交易"), "战争国家点加号不写入并给出原因");
+        expect(before.equals(snapshot()) && TradeDesk400.liveNotice().contains("不可交易"), "战争期间拒绝增加");
         var noRoute = TradeDesk400.sellers.get(rowOf(5));
-        expect(!noRoute.canPlus && noRoute.route == 0 && "无陆路或海路".equals(noRoute.reason), "无航线的国家灰显：" + noRoute.reason);
+        expect(!noRoute.canPlus && noRoute.route == 0 && "无陆路或海路".equals(noRoute.reason), "无航线的国家灰显");
         expect(TradeDesk400.sellers.stream().noneMatch(r -> r.civ == 6), "没有余量也没有订单的国家不列出");
-        System.out.println("批数写入：与旧菜单一致，战争与无航线灰显");
     }
 
     private static void budgetParity() throws Exception {
         screen(2400, 1080, 2.75f, 0, 0);
         var field = IndustryRules.Country.class.getDeclaredField("autoImportBudgetPlusOne399s");
         field.setAccessible(true);
-        // 旧菜单：减 1、加 1、加 5、减 5、设为 0、不限
-        fresh();
-        List<Integer> legacy = new ArrayList<>();
-        String[] labels = {"减少 1 座", "增加 1 座", "增加 5 座", "减少 5 座", "设为 0 座", "增加 1 座", "不限"};
-        for (String label : labels) {
-            legacyMain();
-            menuClick("自动进口预算 ·");
-            menuClickExact(label);
-            legacy.add(field.getInt(country(BUYER)));
-        }
+        List<Integer> expected = List.of(20, 21, 26, 21, 1, 2, 0);
         // 面板：步进按钮和滑条
         fresh();
         enter();
@@ -447,14 +422,14 @@ public final class DeskProbe {
         panel.add(field.getInt(country(BUYER)));
         sliderTo(TradeDesk400.snap.budgetMax + 1);
         panel.add(field.getInt(country(BUYER)));
-        expect(legacy.equals(panel), "预算写入必须与旧菜单一致：" + legacy + " / " + panel);
+        expect(expected.equals(panel), "预算写入应保留独立的零座和不限：" + panel);
         // 滑条拖动过程只预览，松手才写入
         sliderTo(7, false);
         expect(field.getInt(country(BUYER)) == 0, "拖动中不写入");
         expect(TradeDesk400.sliderPos == 7, "拖动中滑条预览");
         endSlider(7);
         expect(field.getInt(country(BUYER)) == 8, "松手后写入 7 座");
-        System.out.println("预算写入：" + panel + " 与旧菜单一致");
+        System.out.println("预算写入：" + panel);
     }
 
     private static int current() throws Exception {
@@ -466,7 +441,7 @@ public final class DeskProbe {
     private static int sliderX(int pos) {
         var l = TradeDesk400.layout();
         int steps = TradeDesk400.snap.budgetMax + 1;
-        return l.sliderX + Math.round((float) l.sliderW * pos / steps) + (pos == 0 ? 1 : pos == steps ? -1 : 0);
+        return l.sliderCenter(pos, steps);
     }
 
     private static void sliderTo(int pos) {
@@ -512,6 +487,7 @@ public final class DeskProbe {
         expect(TradeDesk400.snap.laws.get(2).current && TradeDesk400.snap.lawHead.contains("有限出口"), "当前法案高亮");
 
         // 不满足条件：封闭经济需要战争
+        String[] reasons = {"政治点数不足，需要 150 PP", "需要处于战争", "需要战时动员或总动员"};
         for (int scenario = 0; scenario < 3; scenario++) {
             fresh();
             nation.civGameData.iEconomyLaw = scenario == 1 ? 2 : 0;
@@ -519,10 +495,9 @@ public final class DeskProbe {
             PoliticalPower.set(BUYER, scenario == 0 ? PRICE - 1 : 2 * PRICE);
             int law = scenario == 0 ? 1 : 3;
             Law341.tradeMenu(BUYER, () -> {});
-            CFG.toast.message = null;
+            expect(OrderMenu.rows.get(law + 2).contains(reasons[scenario]), "独立法案菜单列出真实拒绝原因");
             OrderMenu.onPick.choose(law + 2);
             String stateLegacy = snapshot();
-            String toastLegacy = CFG.toast.message;
             fresh();
             nation.civGameData.iEconomyLaw = scenario == 1 ? 2 : 0;
             nation.war = scenario == 2;
@@ -534,11 +509,8 @@ public final class DeskProbe {
             tap(find(TradeDeskLayout400.HOT_LAW, law));
             expect(TradeDesk400.confirmLaw == -1, "条件不满足时不进入确认状态");
             expect(stateLegacy.equals(snapshot()), "场景 " + scenario + " 的状态必须一致\n" + stateLegacy + "\n" + snapshot());
-            expect(toastLegacy == null ? card.reason == null || true : toastLegacy.equals(TradeDesk400.liveNotice()),
-                    "场景 " + scenario + " 的拒绝原因应与旧菜单提示一致：" + toastLegacy + " / " + TradeDesk400.liveNotice());
-            if (scenario == 0 || scenario == 1) {
-                expect(card.reason != null, "灰显的法案卡片写明原因");
-            }
+            expect(reasons[scenario].equals(card.reason) && reasons[scenario].equals(TradeDesk400.liveNotice()),
+                    "灰显法案卡片与底栏均显示相同原因：" + reasons[scenario]);
         }
         // 当前法案再点一次不扣点数
         fresh();
@@ -554,26 +526,19 @@ public final class DeskProbe {
         System.out.println("贸易法：卡片点击与旧菜单的状态和提示一致");
     }
 
-    private static void autoParity() throws Exception {
+    private static void autoControls() throws Exception {
         screen(2400, 1080, 2.75f, 0, 0);
         fresh();
-        legacyMain();
-        menuClick("自动贸易");
-        String legacyFirst = "manual=" + country(BUYER).tradeManual323;
-        legacyMain();
-        menuClick("自动贸易");
-        legacyMain();
-        menuClick("钢铁");
-        menuClick("自动购买钢铁");
-        String legacyState = snapshot();
-        fresh();
         enter();
+        expect(!country(BUYER).tradeManual323, "默认自动贸易开启");
         tap(find(TradeDeskLayout400.HOT_AUTO, 0));
-        expect(legacyFirst.equals("manual=" + country(BUYER).tradeManual323), "自动贸易开关与旧菜单同向");
+        expect(country(BUYER).tradeManual323, "关闭自动贸易");
+        int mask = country(BUYER).tradeNoAuto324;
+        tap(find(TradeDeskLayout400.HOT_AUTO_RESOURCE, 0));
+        expect(country(BUYER).tradeNoAuto324 == mask, "总开关关闭时不改每种资源偏好");
         tap(find(TradeDeskLayout400.HOT_AUTO, 0));
         tap(find(TradeDeskLayout400.HOT_AUTO_RESOURCE, 0));
-        expect(legacyState.equals(snapshot()), "自动开关写入一致\n" + legacyState + "\n" + snapshot());
-        System.out.println("自动贸易：开关与旧菜单一致");
+        expect(!country(BUYER).tradeManual323 && country(BUYER).tradeNoAuto324 == (mask ^ 1), "恢复自动贸易，可只关闭钢铁");
     }
 
     // ------------------------------------------------------------------ 3. 拦截
@@ -594,7 +559,9 @@ public final class DeskProbe {
         expect(TradeDesk400.down(700, 500, 1) && TradeDesk400.move(701, 501, 1) && TradeDesk400.up(700, 500, 1), "第二指被吞");
         expect(TradeDesk400.scrolled(-1f) && TradeDesk400.cancel(0) && TradeDesk400.keyDown(4) && TradeDesk400.keyDown(131),
                 "滚轮、取消和返回键按下被吞");
-        expect(!TradeDesk400.keyDown(66) && !TradeDesk400.keyUp(66), "其他按键放行");
+        expect(TradeDesk400.keyDown(66) && TradeDesk400.keyUp(66)
+                && TradeDesk400.keyDown(131) && TradeDesk400.keyUp(131) && TradeDesk400.open, "游戏快捷键被挡，F1 不关面板");
+        expect(!TradeDesk400.keyDown(24) && !TradeDesk400.keyUp(24), "音量键仍交给系统");
         // 抬起没有对应按下（例如打开面板的那一次点击）不产生操作
         String before = snapshot();
         expect(TradeDesk400.up(5, 5, 0), "孤立抬起被吞");
@@ -610,7 +577,7 @@ public final class DeskProbe {
         expect(before.equals(snapshot()), "拖动不会误触加号");
         TradeDesk400.scroll = 0;
         // 返回键关闭面板，随后放行
-        expect(TradeDesk400.keyUp(4) && !TradeDesk400.open, "返回键关闭面板");
+        expect(TradeDesk400.keyUp(111) && !TradeDesk400.open, "真实 ESC 键码关闭面板");
         expect(!TradeDesk400.down(5, 5, 0), "关闭后触控放行给地图");
         // 关闭按钮
         enter();
@@ -637,7 +604,7 @@ public final class DeskProbe {
                 TradeDesk400.rebuild(false);
                 Draw.clear();
                 TradeDesk400.draw(new SpriteBatch());
-                expect(TradeDesk400.open && !TradeDesk400.legacyMode, "正常绘制不应回落");
+                expect(TradeDesk400.open && !TradeDesk400.pendingReturn, "正常绘制不应回落");
                 expect(!Draw.texts.isEmpty() && !Draw.rects.isEmpty(), "面板应当画出内容");
                 for (int[] r : Draw.rects) {
                     expect(r[0] >= 0 && r[1] >= 0 && r[0] + r[2] <= CFG.GAME_WIDTH && r[1] + r[3] <= CFG.GAME_HEIGHT,
@@ -671,7 +638,6 @@ public final class DeskProbe {
         Draw.clear();
         TradeDesk400.draw(new SpriteBatch());
         expect(TradeDesk400.snap.figures[STEEL].reserved < 0 && texts("—（旧账）"), "旧账显示 —（旧账）");
-        // 回落：绘制抛异常（运行时异常、链接错误、栈溢出）时，draw 只置标记并停笔，旧菜单在下一次触控才打开
         for (int kind = 1; kind <= 3; kind++) {
             fresh();
             enter();
@@ -682,39 +648,18 @@ public final class DeskProbe {
             } finally {
                 Draw.bomb = 0;
             }
-            expect(TradeDesk400.open && TradeDesk400.pendingFallback && TradeDesk400.legacyMode,
-                    "绘制异常 " + kind + " 只置回落标记，面板仍吞触控");
-            expect(OrderMenu.active == null, "draw 不直接打开旧菜单 " + kind);
+            expect(TradeDesk400.open && TradeDesk400.pendingReturn && OrderMenu.active == null,
+                    "绘制异常在绘制结束后返回入口");
             Draw.clear();
             TradeDesk400.draw(new SpriteBatch());
-            expect(Draw.rects.isEmpty() && Draw.texts.isEmpty(), "回落后 draw 不再作画");
-            expect(TradeDesk400.down(700, 500, 0), "回落由触控触发并吞掉这一次");
-            expect(!TradeDesk400.open && !TradeDesk400.pendingFallback && OrderMenu.active != null
-                    && OrderMenu.title.startsWith("贸易"), "下一次触控打开旧菜单：" + OrderMenu.title);
-            expect(TradeDesk400.move(700, 505, 0) && TradeDesk400.up(700, 505, 0), "同一手势的移动与抬起被吞，不落到旧菜单");
-            expect(!TradeDesk400.down(5, 5, 0), "之后触控照常放行");
-            expect(!TradeDesk400.up(5, 5, 0), "新手势的抬起放行");
+            expect(Draw.rects.isEmpty() && Draw.texts.isEmpty(), "故障期间不继续绘制");
+            expect(TradeDesk400.down(700, 500, 0), "返回前的首个触控由面板消费");
+            expect(!TradeDesk400.open && !TradeDesk400.pendingReturn && OrderMenu.active == null
+                    && latestNotice("暂时无法绘制"), "故障返回入口并显示诊断");
+            expect(TradeDesk400.move(700, 505, 0) && TradeDesk400.up(700, 505, 0), "保护同手势剩余事件");
+            expect(!TradeDesk400.down(5, 5, 0) && !TradeDesk400.up(5, 5, 0), "下一手势归还地图");
         }
-        // 回落标记也可由 route / enter 消化
-        fresh();
-        enter();
-        Draw.bomb = 1;
-        try {
-            TradeDesk400.draw(new SpriteBatch());
-        } finally {
-            Draw.bomb = 0;
-        }
-        OrderMenu.active = null;
-        Method main = Trade339.class.getDeclaredMethod("main", deskType);
-        main.setAccessible(true);
-        main.invoke(null, desk);
-        expect(!TradeDesk400.open && !TradeDesk400.pendingFallback && OrderMenu.active != null, "route 消化回落标记并打开旧菜单");
-        OrderMenu.active = null;
-        main.invoke(null, desk);
-        expect(!TradeDesk400.open && OrderMenu.active != null, "降级后不再弹面板");
-        enter();
-        expect(TradeDesk400.open && !TradeDesk400.pendingFallback, "重新进入顶栏入口恢复面板");
-        System.out.println("绘制：七个标签、四种屏幕全部在屏内，三类异常延迟回落到旧菜单");
+        System.out.println("绘制：七个标签、四种屏幕与三类故障的安全返回");
     }
 
     private static boolean texts(String fragment) {
@@ -765,11 +710,11 @@ public final class DeskProbe {
         // 标签切换复位滚动并换表
         tap(find(TradeDeskLayout400.HOT_TAB, 1));
         expect(TradeDesk400.tab == 1 && TradeDesk400.scroll == 0, "切到石油标签");
-        // “更多”：只列四个旧入口，返回键回到面板
+        // “更多”：三个独立功能，返回同一新版面板
         for (String entry : new String[] {"炼油厂", "按国家浏览"}) {
             tap(find(TradeDeskLayout400.HOT_FOOT, 0));
-            expect(!TradeDesk400.open && "贸易 · 更多".equals(OrderMenu.title) && OrderMenu.rows.size() == 4, "更多菜单：" + OrderMenu.title);
-            expect(OrderMenu.rows.equals(List.of("炼油厂", "按国家浏览", "高级", "旧版菜单")), "更多菜单的四项：" + OrderMenu.rows);
+            expect(!TradeDesk400.open && "贸易 · 更多".equals(OrderMenu.title) && OrderMenu.rows.size() == 3, "更多菜单：" + OrderMenu.title);
+            expect(OrderMenu.rows.equals(List.of("炼油厂", "按国家浏览", "高级")), "更多菜单的三项：" + OrderMenu.rows);
             OrderMenu.back.run();
             expect(TradeDesk400.open, "更多菜单返回后回到面板");
             tap(find(TradeDeskLayout400.HOT_FOOT, 0));
@@ -779,9 +724,11 @@ public final class DeskProbe {
             expect(TradeDesk400.open, entry + " 返回后回到面板");
         }
         tap(find(TradeDeskLayout400.HOT_FOOT, 0));
-        menuClickExact("旧版菜单");
-        expect(!TradeDesk400.open && TradeDesk400.legacyMode && OrderMenu.title.startsWith("贸易"), "旧版菜单入口");
-        System.out.println("排序、滚动、标签与旧菜单入口正确");
+        menuClickExact("高级");
+        expect(!TradeDesk400.open && OrderMenu.rows.stream().anyMatch(row -> row.contains("进口工单")), "高级保留订单");
+        OrderMenu.back.run();
+        expect(TradeDesk400.open, "高级返回同一新版工作台");
+        System.out.println("排序、滚动、标签和三个独立功能入口正确");
     }
 
     private static void figures() throws Exception {
@@ -850,8 +797,7 @@ public final class DeskProbe {
                     enter();
                     var l = TradeDesk400.layout();
                     for (String s : samples) {
-                        TradeDesk400.notice = s;
-                        TradeDesk400.noticeAt = System.currentTimeMillis();
+                        TradeDesk400.notice(s);
                         int width = l.noticeW - l.dp8;
                         expect(TradeDeskView400.wrap(s, width).size() <= TradeDeskLayout400.NOTICE_LINES,
                                 "通知超过两行：" + s + " 宽 " + widthDp + "dp x" + density);
@@ -873,31 +819,19 @@ public final class DeskProbe {
         screen(2400, 1080, 2.75f, 0, 0);
         enter();
         draw();
-        expect(!Draw.texts.isEmpty(), "正常屏幕下面板作画");
-        // 变成另一个放得下的尺寸：重新布局，不回落
+        expect(!Draw.texts.isEmpty() && !TradeDesk400.layout().compact, "正常屏幕保持整屏");
         screen(1280, 720, 2f, 0, 0);
         draw();
-        expect(TradeDesk400.open && !TradeDesk400.pendingFallback && !Draw.texts.isEmpty(), "仍可用的新屏幕继续作画");
-        expect(TradeDesk400.layout().tableW > 0, "布局已按新屏幕重算");
-        // 变成放不下的尺寸：draw 只置标记
-        OrderMenu.active = null;
-        screen(800, 300, 2f, 0, 0);
+        expect(TradeDesk400.open && !TradeDesk400.layout().compact, "640×360dp 保持整屏");
+        screen(800, 420, 2f, 0, 0);
         draw();
-        expect(TradeDesk400.open && TradeDesk400.pendingFallback && TradeDesk400.legacyMode && OrderMenu.active == null
-                && Draw.rects.isEmpty(), "放不下的屏幕：停笔并置回落标记");
-        expect(TradeDesk400.down(100, 100, 0) && !TradeDesk400.open && OrderMenu.active != null, "下一次触控打开旧菜单");
-        TradeDesk400.up(100, 100, 0);
-        // 安全区变化同样触发重算：右侧突然多出巨大的安全区
-        fresh();
+        expect(TradeDesk400.open && TradeDesk400.layout().compact && !Draw.texts.isEmpty(), "缩小进入可操作的紧凑工作台");
+        tap(find(TradeDeskLayout400.HOT_COMPACT_PAGE, 0));
+        expect(find(TradeDeskLayout400.HOT_AUTO, 0).w > 0, "紧凑页能切自动贸易");
         screen(2400, 1080, 2.75f, 0, 0);
-        enter();
         draw();
-        AoCGame.RIGHT = 1700;
-        draw();
-        expect(TradeDesk400.pendingFallback, "安全区变化后放不下也回落");
-        TradeDesk400.close();
-        AoCGame.RIGHT = 0;
-        System.out.println("屏幕变化：重新核对，放不下时延迟回落");
+        expect(TradeDesk400.open && !TradeDesk400.layout().compact, "放大返回常规布局");
+        System.out.println("屏幕变化：常规与紧凑布局切换");
     }
 
     private static void lawProbe() throws Exception {
@@ -1044,14 +978,236 @@ public final class DeskProbe {
         System.out.println("滚动条：宽 " + l.sbW + "px，可拖动，表头显示 第 n–m / 共 k");
     }
 
+    private static void resizeBeforeRelease() throws Exception {
+        screen(2400, 1080, 2.75f, 0, 0);
+        fresh();
+        enter();
+        sliderTo(7, false);
+        String before = snapshot();
+        screen(1280, 720, 2f, 0, 0);
+        endSlider(7);
+        expect(before.equals(snapshot()) && TradeDesk400.sliderPos == -1,
+                "新布局第一帧绘制前的旧滑条抬起不能写入");
+        expect(TradeDesk400.open && !TradeDesk400.pendingReturn, "仍放得下时保持打开");
+        sliderTo(7);
+        expect(country(BUYER).autoImportBudgetPlusOne399s == 8, "新布局的下一次滑条可正常提交");
+    }
+
+    private static void confirmDeskScope() throws Exception {
+        screen(2400, 1080, 2.75f, 0, 0);
+        fresh();
+        PoliticalPower.set(BUYER, 2 * PRICE);
+        enter();
+        tap(find(TradeDeskLayout400.HOT_TAB, TradeDeskLayout400.LAW_TAB));
+        tap(find(TradeDeskLayout400.HOT_LAW, 1));
+        expect(TradeDesk400.confirmLaw == 1, "初次点按进入确认");
+        var constructor = deskType.getDeclaredConstructor(IndustryUi.Panel.class);
+        constructor.setAccessible(true);
+        desk = constructor.newInstance((Object) null);
+        enter();
+        tap(find(TradeDeskLayout400.HOT_LAW, 1));
+        expect(TradeDesk400.confirmLaw == 1 && country(BUYER).tradeLaw341 != 1
+                && PoliticalPower.get(BUYER) == 2 * PRICE, "重新进入贸易时不得承接旧确认");
+        tap(find(TradeDeskLayout400.HOT_LAW, 1));
+        expect(country(BUYER).tradeLaw341 == 1 && PoliticalPower.get(BUYER) == PRICE, "新面板独立完成两次确认");
+    }
+
+    private static void releaseAfterWheel() throws Exception {
+        screen(1280, 720, 2f, 0, 0);
+        fresh();
+        enter();
+        var first = find(TradeDeskLayout400.HOT_PLUS, 0);
+        int x = first.x + first.w / 2;
+        int y = first.y + first.h / 2;
+        String before = snapshot();
+        TradeDesk400.down(x, y, 0);
+        TradeDesk400.scrolled(1f);
+        expect(TradeDesk400.scroll == 1, "滚轮切换了同坐标下的供应国");
+        TradeDesk400.up(x, y, 0);
+        expect(before.equals(snapshot()), "滚轮移动订单行后不得给另一供应国下单");
+    }
+
+    private static void adjustedInputs() throws Exception {
+        screen(1280, 720, 2f, 0, 0);
+        fresh();
+        enter();
+        var plus = find(TradeDeskLayout400.HOT_PLUS, 0);
+        int x = plus.x + plus.w / 2;
+        int y = plus.y + plus.h / 2;
+        String before = snapshot();
+        expect(TradeDesk400.down(x, y, 0, 1) && TradeDesk400.up(x, y, 0, 1), "右键由面板吞掉");
+        expect(TradeDesk400.down(x, y, 0, 2) && TradeDesk400.up(x, y, 0, 2), "中键由面板吞掉");
+        expect(before.equals(snapshot()), "右键和中键不能下单");
+        TradeDesk400.down(x, y, 0);
+        TradeDesk400.cancelInteraction();
+        TradeDesk400.up(x, y, 0);
+        expect(before.equals(snapshot()), "系统取消不能产生订单");
+        TradeDesk400.down(x, y, 1);
+        TradeDesk400.down(x, y, 0);
+        TradeDesk400.close();
+        expect(TradeDesk400.desk == null && TradeDesk400.snap == null && TradeDesk400.sellers.isEmpty()
+                && TradeDesk400.order().isEmpty(), "关闭释放世界、结算账和派生列表");
+        expect(TradeDesk400.move(x, y, 1) && TradeDesk400.up(x, y, 1) && TradeDesk400.cancel(0), "已吞掉的手势仍由面板结束");
+        expect(!TradeDesk400.up(x, y, 0) && !TradeDesk400.up(x, y, 1), "下一独立手势交还地图");
+    }
+
+    private static void freshTradeActions() throws Exception {
+        screen(2400, 1080, 2.75f, 0, 0);
+        fresh();
+        enter();
+        tapRow(TradeDeskLayout400.HOT_PLUS, 2);
+        Game.WAR.add((long) 2 * 100 + BUYER);
+        tapRow(TradeDeskLayout400.HOT_PLUS, 2);
+        expect(orders(2)[STEEL] == 1, "反向战争在显示后变化也不能再下单");
+        tapRow(TradeDeskLayout400.HOT_MINUS, 2);
+        expect(orders(2) == null, "战争期间仍可取消预约");
+
+        fresh();
+        enter();
+        call(desk, "save", new Class<?>[] {String.class, int.class, int.class}, KEYS[2], STEEL, CampaignTrade.MAX_LOTS);
+        TradeDesk400.rebuild(true);
+        tapRow(TradeDeskLayout400.HOT_PLUS, 2);
+        expect(orders(2)[STEEL] == CampaignTrade.MAX_LOTS, "达到旧版上限不能再加");
+        call(desk, "save", new Class<?>[] {String.class, int.class, int.class}, KEYS[2], STEEL, -CampaignTrade.MAX_LOTS - 2);
+        TradeDesk400.rebuild(true);
+        tapRow(TradeDeskLayout400.HOT_MINUS, 2);
+        expect(orders(2)[STEEL] == -CampaignTrade.MAX_LOTS - 1, "允许减历史超界单并保留暂停符号");
+        country(BUYER).materialPaused = true;
+        country(BUYER).tradeManual323 = true;
+        TradeDesk400.rebuild(true);
+        draw();
+        expect(texts("进口已暂停"), "面板显示真实的全国进口暂停");
+        tap(find(TradeDeskLayout400.HOT_AUTO, 0));
+        expect(!country(BUYER).materialPaused && country(BUYER).tradeManual323, "恢复进口保留自动贸易偏好");
+
+        sliderTo(7, false);
+        failNextPreview = true;
+        endSlider(7);
+        expect(country(BUYER).autoImportBudgetPlusOne399s == 8 && TradeDesk400.pendingReturn, "预览失败在已写入之后");
+        TradeDesk400.up(2, 2, 1);
+        expect(!TradeDesk400.open && latestNotice("修改已保存"), "保留预算并明确告知已保存");
+    }
+
+    private static void compactControlsAndRedraw() throws Exception {
+        screen(592, 550, 1f, 0, 0);
+        fresh();
+        int before = CFG.redraws;
+        enter();
+        expect(CFG.redraws > before, "面板打开唤醒按需渲染");
+        draw();
+        expect(texts("卖方甲"), "临界宽度仍能识别国名");
+        CFG.footerMeasures = 0;
+        draw();
+        expect(CFG.footerMeasures == 0, "不重复测相同底栏行宽");
+
+        screen(1280, 720, 2f, 0, 0);
+        draw();
+        var l = TradeDesk400.layout();
+        int steps = TradeDesk400.snap.budgetMax + 1;
+        int x = l.sliderCenter(steps, steps);
+        int y = l.sliderY + l.sliderH / 2;
+        TradeDesk400.down(x, y, 0);
+        TradeDesk400.up(x, y, 0);
+        expect(country(BUYER).autoImportBudgetPlusOne399s == 0, "点不限旋钮中心保持不限");
+        sliderTo(0);
+        expect(country(BUYER).autoImportBudgetPlusOne399s == 1, "滑条可达显式零座");
+        sliderTo(steps);
+        expect(country(BUYER).autoImportBudgetPlusOne399s == 0, "滑条可回到不限");
+        TradeDesk400.scrolled(1);
+        l = TradeDesk400.layout();
+        expect(l.sbX + l.sbW - l.sbTouchX >= l.dp48, "滚动条触区至少 48 dp");
+        x = l.sbX + l.sbW / 2;
+        TradeDesk400.down(x, l.thumbY, 0);
+        expect(TradeDesk400.scroll == 1, "抓住滑块上沿不会跳回首行");
+        TradeDesk400.up(x, l.thumbY, 0);
+
+        tap(find(TradeDeskLayout400.HOT_TAB, TradeDeskLayout400.LAW_TAB));
+        PoliticalPower.set(BUYER, PRICE);
+        POSTS.clear();
+        tap(find(TradeDeskLayout400.HOT_LAW, 1));
+        before = CFG.redraws;
+        Runnable expiry = POSTS.poll(4200, TimeUnit.MILLISECONDS);
+        expect(expiry != null, "不持续绘制时确认到期仍唤醒");
+        expiry.run();
+        expect(!TradeDesk400.confirmLive() && CFG.redraws == before + 1, "确认到期只请求一次重绘");
+        before = CFG.redraws;
+        TradeDesk400.close();
+        expect(CFG.redraws == before + 1, "面板关闭也唤醒按需渲染");
+    }
+
+    private static void compactWorkflowsAndDispose() throws Exception {
+        screen(640, 360, 2f, 0, 0);
+        fresh();
+        enter();
+        draw();
+        expect(TradeDesk400.layout().compact && texts("卖方甲"), "320×180dp 可辨认供应国");
+        tapRow(TradeDeskLayout400.HOT_PLUS, 2);
+        expect(orders(2)[STEEL] == 1, "紧凑卖家页能下真实工单");
+        tap(find(TradeDeskLayout400.HOT_COMPACT_PAGE, 0));
+        tap(find(TradeDeskLayout400.HOT_AUTO, 0));
+        tap(find(TradeDeskLayout400.HOT_COMPACT_SORT, 0));
+        expect(country(BUYER).tradeManual323 && TradeDesk400.sortMode == 1, "短屏可自动控制和排序");
+        tap(find(TradeDeskLayout400.HOT_COMPACT_PAGE, 0));
+        sliderTo(5);
+        expect(country(BUYER).autoImportBudgetPlusOne399s == 6, "紧凑预算页可写入");
+        tap(find(TradeDeskLayout400.HOT_COMPACT_PAGE, 0));
+        draw();
+        expect(texts("总产"), "紧凑概况第一页");
+        tap(find(TradeDeskLayout400.HOT_COMPACT_FIGURE, 0));
+        draw();
+        expect(!texts("总产"), "紧凑概况可翻页");
+        tap(find(TradeDeskLayout400.HOT_COMPACT_PAGE, 0));
+        draw();
+        expect(texts("影响力") && texts("1民工最多"), "紧凑报价仍有影响力、民工换量");
+        tap(find(TradeDeskLayout400.HOT_TAB, TradeDeskLayout400.LAW_TAB));
+        tap(find(TradeDeskLayout400.HOT_COMPACT_PAGE, 0));
+        PoliticalPower.set(BUYER, PRICE);
+        tap(find(TradeDeskLayout400.HOT_LAW, 1));
+        expect(TradeDesk400.confirmLaw == 1, "紧凑法案仍需确认");
+        tap(find(TradeDeskLayout400.HOT_LAW, 1));
+        expect(country(BUYER).tradeLaw341 == 1 && PoliticalPower.get(BUYER) == 0, "紧凑法案走真实政治点流程");
+        TradeDesk400.down(12, 12, 1);
+        TradeDesk400.dispose();
+        expect(TradeDesk400.desk == null && TradeDesk400.snap == null
+                && get(TradeDesk400.class, null, "expiryTimer") == null, "dispose 释放战役和时间任务");
+        expect(!TradeDesk400.up(12, 12, 1), "dispose 同时清理输入捕获");
+    }
+
+    private static void inputAndDataFailure() throws Exception {
+        screen(1280, 720, 2f, 0, 0);
+        fresh();
+        market.results[BUYER] = null;
+        OrderMenu.active = null;
+        var main = Trade339.class.getDeclaredMethod("main", deskType);
+        main.setAccessible(true);
+        main.invoke(null, desk);
+        expect(!TradeDesk400.open && OrderMenu.active == null && latestNotice("待核对"),
+                "国家结果缺失时给诊断并回来源，不弹旧式列表");
+        fresh();
+        enter();
+        MenuSurface.fail = true;
+        try {
+            expect(TradeDesk400.down(300, 250, 0), "输入故障仍会吞掉按下");
+            expect(!TradeDesk400.open && latestNotice("暂时无法操作"), "布局异常可诊断返回");
+            expect(TradeDesk400.move(300, 250, 0) && TradeDesk400.up(300, 250, 0), "故障后的旧移动/抬起不会进地图");
+        } finally {
+            MenuSurface.fail = false;
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        Gdx.app = (Application) Proxy.newProxyInstance(Application.class.getClassLoader(),
+                new Class<?>[] {Application.class}, (self, method, values) -> {
+                    if (method.getName().equals("postRunnable")) POSTS.add((Runnable) values[0]);
+                    return null;
+                });
         layoutChecks();
         fresh();
         figures();
-        lotParity();
+        ordersAndAvailability();
         budgetParity();
         lawParity();
-        autoParity();
+        autoControls();
         blocking();
         drawing();
         sortingAndScroll();
@@ -1061,6 +1217,14 @@ public final class DeskProbe {
         lawConfirm();
         cancelPointer();
         scrollbar();
-        System.out.println("PASS: 贸易整屏面板布局、写入、拦截、绘制与回落");
+        resizeBeforeRelease();
+        confirmDeskScope();
+        releaseAfterWheel();
+        adjustedInputs();
+        freshTradeActions();
+        compactControlsAndRedraw();
+        compactWorkflowsAndDispose();
+        inputAndDataFailure();
+        System.out.println("PASS: 贸易工作台整屏与紧凑布局、写入、拦截、绘制及故障返回");
     }
 }

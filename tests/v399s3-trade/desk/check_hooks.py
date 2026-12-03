@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """核对面板挂钩：每个输入入口的第一条调用都是 TradeDesk400，绘制在 PartyHold.draw 之后，入口改调 enter。"""
 
+import os
 import re
 import subprocess
 import sys
@@ -12,7 +13,8 @@ HOOK = PKG + "TradeDesk400;->"
 
 
 def methods(text):
-    return {m.group(1): m.group(0) for m in re.finditer(r"^\.method [^\n]*? ([\w$<>]+\([^\n]*)\n.*?^\.end method", text, re.M | re.S)}
+    pattern = r"^\.method (?:[^\s(]+ )*([\w$<>]+\([^\n]*)\n.*?^\.end method"
+    return {m.group(1): m.group(0) for m in re.finditer(pattern, text, re.M | re.S)}
 
 
 def first_call(body):
@@ -60,33 +62,44 @@ def check_font(root):
 
 
 def main():
+    if not __debug__:
+        raise SystemExit("挂钩核对需要启用 Python 断言，请移除 PYTHONOPTIMIZE")
     dex = Path(sys.argv[1]).resolve()
     tools = Path(sys.argv[2])
     jars = tools / "jars"
     if not jars.is_dir():
-        print("跳过挂钩核对：找不到 baksmali 工具目录", jars)
-        return
+        raise SystemExit(f"挂钩核对失败：找不到 baksmali 工具目录 {jars}")
+    java_home = os.environ.get("JAVA_HOME")
+    java = str(Path(java_home) / "bin/java") if java_home else "java"
     with tempfile.TemporaryDirectory(prefix="aoc2-desk-hooks-") as work:
-        subprocess.run(["java", "-cp", str(jars / "*"), "com.android.tools.smali.baksmali.Main", "disassemble",
+        subprocess.run([java, "-cp", str(jars / "*"), "com.android.tools.smali.baksmali.Main", "disassemble",
                         "--jobs", "4", str(dex), "-o", work], check=True, stdout=subprocess.DEVNULL)
         root = Path(work) / "age/of/civilizations2/jakowski/lukasz"
         game = (root / "AoCGame.smali").read_text(encoding="utf-8")
         found = methods(game)
         expected = {
-            "touchDown(IIII)Z": "down(III)Z",
+            "touchDown(IIII)Z": "down(IIII)Z",
             "touchDragged(III)Z": "move(III)Z",
-            "touchUp(IIII)Z": "up(III)Z",
+            "touchUp(IIII)Z": "up(IIII)Z",
             "touchCancelled(IIII)Z": "cancel(I)Z",
             "scrolled(FF)Z": "scrolled(F)Z",
             "keyDown(I)Z": "keyDown(I)Z",
             "keyUp(I)Z": "keyUp(I)Z",
+            "keyTyped(C)Z": "modal()Z",
+            "mouseMoved(II)Z": "modal()Z",
         }
         for signature, hook in expected.items():
             body = found[signature]
             call = first_call(body)
             assert HOOK + hook in call, f"{signature} 的第一条调用不是面板：{call}"
             # 返回值为真时立即返回，不再走地图
-            assert re.search(r"move-result v0\n\n\s+if-eqz v0, :\w+\n\n\s+return v0", body), signature
+            assert re.search(r"move-result v0\n\n\s+if-eqz v0, :\w+\n\n\s+"
+                             r"invoke-direct/range .*clearTradeMapMove400\(\)V\n\n\s+return v0", body), signature
+        for signature, hook in (("pause()V", "cancelInteraction()V"), ("resize(II)V", "cancelInteraction()V"),
+                                ("dispose()V", "dispose()V")):
+            assert HOOK + hook in first_call(found[signature]), signature
+        gesture = methods((root / "Gesture379a.smali").read_text(encoding="utf-8"))
+        assert HOOK + "cancelInteraction()V" in first_call(gesture["systemCancel()V"])
         order = [m.start() for m in re.finditer(re.escape(PKG + "PartyHold;->draw("), game)]
         mine = [m.start() for m in re.finditer(re.escape(HOOK + "draw("), game)]
         assert len(order) == 1 and len(mine) == 1 and 0 < mine[0] - order[0] < 400, "面板应紧跟 PartyHold.draw 绘制"
@@ -94,7 +107,13 @@ def main():
             text = (root / f"{name}.smali").read_text(encoding="utf-8")
             assert HOOK + "enter(" in text and PKG + "Trade339;->main(" not in text, name + " 入口应改调 enter"
         trade = (root / "Trade339.smali").read_text(encoding="utf-8")
-        assert ".method static legacy400(" in trade and HOOK + "route(" in trade
+        assert HOOK + "enter(" in first_call(methods(trade)[f"main({PKG}CampaignTrade$Desk;)V"])
+        assert "legacy400(" not in trade and all(not (root / f"Trade339${i}.smali").exists() for i in range(2, 8))
+        desk = methods((root / "CampaignTrade$Desk.smali").read_text(encoding="utf-8"))
+        assert HOOK + "advancedBack(" in desk["overview()V"]
+        assert "refresh400(Z)Z" in desk["refresh()Z"] and "->preview(" in desk["refresh400(Z)Z"]
+        for direction in ("LEFT", "RIGHT", "TOP", "BOT"):
+            assert "MAP_MOVE_" + direction in found["clearTradeMapMove400()V"]
         check_font(root)
         print("挂钩核对通过：触控、滚轮、返回键在地图之前，面板紧随 PartyHold 绘制，入口改调 enter")
 

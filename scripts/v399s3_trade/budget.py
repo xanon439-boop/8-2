@@ -4,7 +4,6 @@ from patch388 import P, method, once
 
 MARKET = P + "CampaignTrade$Market;"
 COUNTRY = P + "IndustryRules$Country;"
-DESK = P + "CampaignTrade$Desk;"
 BUDGET = P + "TradeBudget399s;->"
 
 
@@ -34,11 +33,3 @@ def apply(root):
 .end method
 """
     path.write_text(text, encoding="utf-8")
-
-    path = root / "Trade339.smali"
-    text = path.read_text(encoding="utf-8")
-    def row(body):
-        # 放在六种原料和四档法律之后，保留原菜单的点击顺序。
-        line = '    const-string v0, "\\u8d38\\u6613"'
-        return once(body, line, f"    invoke-static {{p0, v4, v5}}, {BUDGET}row({DESK}Ljava/util/List;Ljava/util/List;)V\n\n" + line)
-    path.write_text(method(text, f"main({DESK})V", row), encoding="utf-8")

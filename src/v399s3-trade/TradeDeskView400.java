@@ -1,5 +1,6 @@
 package age.of.civilizations2.jakowski.lukasz;
 
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import java.util.ArrayList;
@@ -9,6 +10,11 @@ import java.util.List;
  * v400：贸易整屏面板的绘制。所有矩形都来自 TradeDeskLayout400，与触控命中用的是同一份结果。
  */
 final class TradeDeskView400 {
+    private static String footerText;
+    private static int footerWidth;
+    private static int footerTextHeight;
+    private static BitmapFont footerFont;
+    private static List<String> footerLines;
     private static final Color SHADE = new Color(0.03f, 0.04f, 0.035f, 0.985f);
     private static final Color EDGE = new Color(0.72f, 0.60f, 0.36f, 1f);
     private static final Color HEAD = new Color(0.20f, 0.18f, 0.11f, 0.98f);
@@ -27,6 +33,12 @@ final class TradeDeskView400 {
     private static final Color LOW_TINT = new Color(0.30f, 0.11f, 0.09f, 0.98f);
 
     private TradeDeskView400() {}
+
+    static void clearFooter() {
+        footerText = null;
+        footerFont = null;
+        footerLines = null;
+    }
 
     private static void rect(SpriteBatch b, int x, int y, int w, int h, Color c) {
         if (w > 0 && h > 0) IndustryUi$StockCard.rect(b, x, y, w, h, c);
@@ -78,18 +90,14 @@ final class TradeDeskView400 {
     }
 
     private static void flag(SpriteBatch b, int civ, int x, int y, int w, int h) {
-        try {
-            Civilization c = CFG.game.getCiv(civ);
-            if (c.getFlag_IsNull()) c.loadFlag();
-            Image f = c.getFlag();
-            if (f == null) return;
-            rect(b, x - 1, y - 1, w + 2, h + 2, EDGE);
-            b.setColor(Color.WHITE);
-            f.draw(b, x, y - f.getHeight(), w, h);
-            Pick368.flagFrame372(f, b, x, y - f.getHeight(), w, h);
-        } catch (RuntimeException ex) {
-            // 没有国旗时只留名字
-        }
+        Civilization c = CFG.game.getCiv(civ);
+        if (c.getFlag_IsNull()) c.loadFlag();
+        Image f = c.getFlag();
+        if (f == null) return;
+        rect(b, x - 1, y - 1, w + 2, h + 2, EDGE);
+        b.setColor(Color.WHITE);
+        f.draw(b, x, y - f.getHeight(), w, h);
+        Pick368.flagFrame372(f, b, x, y - f.getHeight(), w, h);
     }
 
     static void draw(SpriteBatch b) {
@@ -99,6 +107,11 @@ final class TradeDeskView400 {
         int tab = TradeDesk400.tab;
         // 整屏底板：盖住地图和所有底层按钮
         rect(b, 0, 0, CFG.GAME_WIDTH, CFG.GAME_HEIGHT, SHADE);
+        if (l.compact) {
+            drawCompact(b, l, snap, tab);
+            b.setColor(Color.WHITE);
+            return;
+        }
         drawHeader(b, l, snap, tab);
         if (tab == TradeDeskLayout400.LAW_TAB) {
             drawLaws(b, l, snap);
@@ -108,6 +121,93 @@ final class TradeDeskView400 {
         }
         drawFooter(b, l);
         b.setColor(Color.WHITE);
+    }
+
+    private static void drawCompact(SpriteBatch b, TradeDeskLayout400.Layout l, TradeDeskData400.Snap snap, int tab) {
+        int subpage = TradeDesk400.subpage;
+        int tabs = TradeDeskLayout400.TABS;
+        button(b, hot(l, TradeDeskLayout400.HOT_TAB, (tab + tabs - 1) % tabs), "‹", true, false);
+        button(b, hot(l, TradeDeskLayout400.HOT_TAB, (tab + 1) % tabs), "›", true, false);
+        button(b, hot(l, TradeDeskLayout400.HOT_CLOSE, 0), "关闭", true, false);
+        String page;
+        if (tab == TradeDeskLayout400.LAW_TAB) {
+            page = "贸易法 " + (subpage + 1) + "/" + Law341.TRADE.length;
+            drawLawCard(b, l, snap.laws.get(subpage));
+        } else {
+            String[] pages = {"卖家", "自动", "预算", "概况", "报价"};
+            page = CampaignTrade.NAMES[tab] + " · " + pages[subpage];
+            if (subpage == 0 || subpage == 4) drawCompactSellers(b, l, tab, subpage == 0);
+            else if (subpage == 1) {
+                drawAuto(b, l, snap, tab);
+                button(b, hot(l, TradeDeskLayout400.HOT_COMPACT_SORT, 0),
+                        TradeDesk400.sortMode == 0 ? "按余量" : "按影响", true, false);
+            } else if (subpage == 2) {
+                if (l.sliderY - l.bodyY < CFG.TEXT_HEIGHT) {
+                    page = CampaignTrade.NAMES[tab] + " · " + budgetText(snap);
+                }
+                drawBudget(b, l, snap, l.x0, l.x1 - l.x0, l.sliderY - l.bodyY >= CFG.TEXT_HEIGHT);
+            } else {
+                drawCompactFigures(b, l, snap.figures[tab]);
+            }
+        }
+        button(b, hot(l, TradeDeskLayout400.HOT_COMPACT_PAGE, 0), page + " ›", true, true);
+        drawFooter(b, l);
+    }
+
+    private static void drawCompactSellers(SpriteBatch b, TradeDeskLayout400.Layout l, int tab, boolean orders) {
+        List<TradeDeskData400.Seller> rows = TradeDesk400.sellers;
+        int pad = Math.max(2, CFG.PADDING);
+        int th = CFG.TEXT_HEIGHT;
+        int first = l.firstRow;
+        int last = Math.min(rows.size(), first + l.visibleRows);
+        String sort = TradeDesk400.sortMode == 0 ? "可出口" : "影响力";
+        String range = first < last ? (first + 1) + "–" + last + " / " + rows.size() : "共 " + rows.size();
+        button(b, hot(l, TradeDeskLayout400.HOT_COMPACT_SORT, 0), sort + " · " + range, true, false);
+        if (rows.isEmpty()) text(b, "目前没有国家能卖" + CampaignTrade.NAMES[tab],
+                l.nameX, l.listY, l.tableW - pad * 2, DIM, false);
+        for (int i = first; i < last; i++) {
+            TradeDeskData400.Seller s = rows.get(i);
+            int y = l.listY + (i - first) * l.rowStep;
+            rect(b, l.tableX, y, l.rowW, l.rowH, s.canPlus || s.mine > 0 ? ROW : ROW_OFF);
+            String numbers = orders ? "可出口 " + s.offered + " · 已订 " + s.mine
+                    : "影响力 " + s.influence + " · 1民工最多 " + s.unitsPerFactory;
+            text(b, s.name, l.nameX, y + pad, l.nameW, TEXT, false);
+            if (l.rowH >= th * 2 + pad) text(b, orders && s.reason != null ? s.reason + " · " + numbers : numbers,
+                    l.nameX, y + th + pad, l.nameW, s.canPlus ? DIM : LOW, false);
+            sign(b, hot(l, TradeDeskLayout400.HOT_MINUS, i), false, s.mine > 0);
+            sign(b, hot(l, TradeDeskLayout400.HOT_PLUS, i), true, s.canPlus && s.mine < CampaignTrade.MAX_LOTS);
+        }
+        if (l.thumbH > 0) {
+            rect(b, l.sbX, l.sbY, l.sbW, l.sbH, TRACK);
+            rect(b, l.sbX, l.thumbY, l.sbW, l.thumbH, EDGE);
+        }
+    }
+
+    private static void drawCompactFigures(SpriteBatch b, TradeDeskLayout400.Layout l, TradePanels399s.Figures f) {
+        TradeDeskLayout400.Hot h = hot(l, TradeDeskLayout400.HOT_COMPACT_FIGURE, 0);
+        if (h == null) return;
+        if (f == null) {
+            button(b, h, "本国账目待核对", false, false);
+            return;
+        }
+        frame(b, h.x, h.y, h.w, h.h, EDGE, ROW);
+        String[] values = {
+            "总产 " + f.domestic, "需求 " + f.demand,
+            "法定出口 " + (f.reserved < 0 ? "—（旧账）" : f.reserved),
+            (f.forecast ? "预计出口 " : "实际出口 ") + f.exports,
+            "国产可用 " + f.home, "进口到货 " + f.imports,
+            "进口占用民工 " + f.importFactories, "出口换得民工 " + f.exportFactories
+        };
+        int pad = Math.max(2, CFG.PADDING);
+        int line = CFG.TEXT_HEIGHT + pad;
+        int rows = Math.max(1, (h.h - pad) / line);
+        int pages = (values.length + rows - 1) / rows;
+        int page = TradeDesk400.figurePage % pages;
+        for (int i = 0; i < rows && page * rows + i < values.length; i++) {
+            String value = values[page * rows + i];
+            if (i == 0 && pages > 1) value += " · " + (page + 1) + "/" + pages + " ›";
+            text(b, value, h.x + pad, h.y + pad + i * line, h.w - 2 * pad, TEXT, false);
+        }
     }
 
     private static void drawHeader(SpriteBatch b, TradeDeskLayout400.Layout l, TradeDeskData400.Snap snap, int tab) {
@@ -188,7 +288,7 @@ final class TradeDeskView400 {
             right(b, String.valueOf(s.offered), l.volumeX + l.volumeW, cy, l.volumeW, main);
             right(b, s.mine > 0 ? s.mine + "批" : "0", l.lotsX + l.lotsW, cy, l.lotsW, s.mine > 0 ? GOLD : DIM);
             sign(b, hot(l, TradeDeskLayout400.HOT_MINUS, first + i), false, s.mine > 0);
-            sign(b, hot(l, TradeDeskLayout400.HOT_PLUS, first + i), true, s.canPlus);
+            sign(b, hot(l, TradeDeskLayout400.HOT_PLUS, first + i), true, s.canPlus && s.mine < CampaignTrade.MAX_LOTS);
         }
         if (l.thumbH > 0) {
             // 滚动条：轨道 + 滑块，12 dp 宽，可拖动
@@ -243,24 +343,43 @@ final class TradeDeskView400 {
                         cx, ty + line + fr * line, cw, DIM, false);
             }
         }
-        // 控件
-        int pos = TradeDesk400.sliderPos >= 0 ? TradeDesk400.sliderPos : snap.budget < 0 ? snap.budgetMax + 1 : snap.budget;
+        drawBudget(b, l, snap, cx, cw, true);
+        drawAuto(b, l, snap, tab);
+    }
+
+    private static int budgetPosition(TradeDeskData400.Snap snap) {
+        return TradeDesk400.sliderPos >= 0 ? TradeDesk400.sliderPos : snap.budget < 0 ? snap.budgetMax + 1 : snap.budget;
+    }
+
+    private static String budgetText(TradeDeskData400.Snap snap) {
+        int pos = budgetPosition(snap);
+        return pos > snap.budgetMax ? "不限" : pos + " 座民工";
+    }
+
+    private static void drawBudget(SpriteBatch b, TradeDeskLayout400.Layout l, TradeDeskData400.Snap snap,
+                                   int cx, int cw, boolean label) {
+        int pos = budgetPosition(snap);
         boolean unlimited = pos > snap.budgetMax;
-        text(b, "自动进口预算 · " + (unlimited ? "不限" : pos + " 座民工"), cx, l.budgetLabelY, cw, TEXT, false);
+        if (label) text(b, "自动进口预算 · " + budgetText(snap), cx, l.budgetLabelY, cw, TEXT, false);
         sign(b, hot(l, TradeDeskLayout400.HOT_BUDGET_MINUS, 0), false, true);
         sign(b, hot(l, TradeDeskLayout400.HOT_BUDGET_PLUS, 0), true, true);
         int trackH = Math.max(4, l.sliderH / 8);
         int ty2 = l.sliderY + (l.sliderH - trackH) / 2;
         rect(b, l.sliderX, ty2, l.sliderW, trackH, TRACK);
         int steps = snap.budgetMax + 1;
-        int kx = l.sliderX + (int) ((long) l.sliderW * Math.min(pos, steps) / Math.max(1, steps));
+        int kx = l.sliderCenter(pos, steps);
         if (!unlimited) rect(b, l.sliderX, ty2, kx - l.sliderX, trackH, GOLD);
-        int kw = Math.max(l.dp8, l.dp48 / 4);
+        int kw = l.sliderKnobW();
         int kh = l.sliderH * 3 / 4;
-        int knobX = Math.max(l.sliderX, Math.min(l.sliderX + l.sliderW - kw, kx - kw / 2));
+        int knobX = kx - kw / 2;
         frame(b, knobX, l.sliderY + (l.sliderH - kh) / 2, kw, kh, unlimited ? GOLD : EDGE, unlimited ? BTN_ON : BTN);
-        button(b, hot(l, TradeDeskLayout400.HOT_AUTO, 0), snap.auto ? "自动贸易：开" : "自动贸易：关", true, snap.auto);
-        boolean res = snap.auto;
+    }
+
+    private static void drawAuto(SpriteBatch b, TradeDeskLayout400.Layout l, TradeDeskData400.Snap snap, int tab) {
+        String auto = snap.paused ? (l.compact ? "恢复进口" : "进口已暂停 · 恢复")
+                : snap.auto ? (l.compact ? "自动：开" : "自动贸易：开") : (l.compact ? "自动：关" : "自动贸易：关");
+        button(b, hot(l, TradeDeskLayout400.HOT_AUTO, 0), auto, true, snap.auto && !snap.paused);
+        boolean res = snap.auto && !snap.paused;
         button(b, hot(l, TradeDeskLayout400.HOT_AUTO_RESOURCE, 0),
                 res ? "本项：" + (snap.autoResource[tab] ? "自动" : "手动") : "本项：—", res,
                 res && snap.autoResource[tab]);
@@ -272,36 +391,39 @@ final class TradeDeskView400 {
         int w = l.x1 - l.x0;
         text(b, snap.lawHead, l.x0, l.lawInfoY, w, GOLD, false);
         text(b, snap.lawNote, l.x0, l.lawInfoY + th + pad, w, DIM, false);
-        int line = th + pad;
-        for (TradeDeskData400.Law law : snap.laws) {
-            TradeDeskLayout400.Hot h = hot(l, TradeDeskLayout400.HOT_LAW, law.id);
-            if (h == null) continue;
-            boolean open = law.current || law.reason == null;
-            boolean confirm = TradeDesk400.confirmLaw == law.id && TradeDesk400.confirmLive();
-            Color fill = confirm ? BTN_ON : down(h) && open ? BTN_DOWN : law.current ? HEAD : open ? ROW : ROW_OFF;
-            frame(b, h.x, h.y, h.w, h.h, law.current || confirm ? GOLD : open ? EDGE : TRACK, fill);
-            int x = h.x + l.dp8;
-            int tw = h.w - l.dp8 * 2;
-            int y = h.y + l.dp8;
-            String[] lines = {
-                law.name,
-                "法定出口 " + law.share + "%",
-                "军工船坞建设 " + law.factory,
-                "科研 " + law.research,
-                "条件：" + law.condition,
-                law.current ? "当前实行" : law.reason != null ? law.reason
-                        : confirm ? "再点一次颁布 · 150 政治点" : "点按颁布 · 150 政治点"
-            };
-            Color[] colors = {
-                law.current || confirm ? GOLD : TEXT, TEXT, TEXT, TEXT, DIM,
-                law.current || confirm ? GOLD : law.reason != null ? LOW : GOOD
-            };
-            int fit = Math.max(1, (h.h - l.dp8 * 2 + pad) / line);
-            for (int i = 0; i < lines.length && i < fit; i++) {
-                // 状态行优先：空间不够时把它挪到最后一格
-                int k = i == fit - 1 && fit < lines.length ? lines.length - 1 : i;
-                text(b, lines[k], x, y + i * line, tw, colors[k], false);
-            }
+        for (TradeDeskData400.Law law : snap.laws) drawLawCard(b, l, law);
+    }
+
+    private static void drawLawCard(SpriteBatch b, TradeDeskLayout400.Layout l, TradeDeskData400.Law law) {
+        int pad = Math.max(2, CFG.PADDING);
+        int line = CFG.TEXT_HEIGHT + pad;
+        TradeDeskLayout400.Hot h = hot(l, TradeDeskLayout400.HOT_LAW, law.id);
+        if (h == null) return;
+        boolean open = law.current || law.reason == null;
+        boolean confirm = TradeDesk400.confirmLaw == law.id && TradeDesk400.confirmLive();
+        Color fill = confirm ? BTN_ON : down(h) && open ? BTN_DOWN : law.current ? HEAD : open ? ROW : ROW_OFF;
+        frame(b, h.x, h.y, h.w, h.h, law.current || confirm ? GOLD : open ? EDGE : TRACK, fill);
+        int x = h.x + l.dp8;
+        int tw = h.w - l.dp8 * 2;
+        int y = h.y + l.dp8;
+        String[] lines = {
+            law.name,
+            "法定出口 " + law.share + "%",
+            "军工船坞建设 " + law.factory,
+            "科研 " + law.research,
+            "条件：" + law.condition,
+            law.current ? "当前实行" : law.reason != null ? law.reason
+                    : confirm ? "再点一次颁布 · 150 政治点" : "点按颁布 · 150 政治点"
+        };
+        Color[] colors = {
+            law.current || confirm ? GOLD : TEXT, TEXT, TEXT, TEXT, DIM,
+            law.current || confirm ? GOLD : law.reason != null ? LOW : GOOD
+        };
+        int fit = Math.max(1, (h.h - l.dp8 * 2 + pad) / line);
+        for (int i = 0; i < lines.length && i < fit; i++) {
+            // 状态行优先：空间不够时把它挪到最后一格
+            int k = i > 0 && i == fit - 1 && fit < lines.length ? lines.length - 1 : i;
+            text(b, lines[k], x, y + i * line, tw, colors[k], false);
         }
     }
 
@@ -331,8 +453,16 @@ final class TradeDeskView400 {
         int pad = Math.max(2, CFG.PADDING);
         int w = l.noticeW - l.dp8;
         if (w <= 0) return;
-        List<String> lines = wrap(s, w);
-        int shown = Math.min(TradeDeskLayout400.NOTICE_LINES, lines.size());
+        BitmapFont font = CFG.fontMain;
+        if (!s.equals(footerText) || w != footerWidth || th != footerTextHeight || font != footerFont) {
+            footerText = s;
+            footerWidth = w;
+            footerTextHeight = th;
+            footerFont = font;
+            footerLines = wrap(s, w);
+        }
+        List<String> lines = footerLines;
+        int shown = Math.min(Math.min(TradeDeskLayout400.NOTICE_LINES, lines.size()), (l.noticeH + pad) / (th + pad));
         int total = shown * th + (shown - 1) * pad;
         int y = l.noticeY + Math.max(0, (l.noticeH - total) / 2);
         for (int i = 0; i < shown; i++) {

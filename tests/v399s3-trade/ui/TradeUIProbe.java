@@ -1,9 +1,5 @@
 package age.of.civilizations2.jakowski.lukasz;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
@@ -18,7 +14,6 @@ public final class TradeUIProbe {
     private static CampaignTrade.Market market;
     private static Object desk;
     private static Class<?> deskType;
-    private static int previewRebuilds;
 
     private static void set(Class<?> type, Object target, String name, Object value) throws Exception {
         Field field = type.getDeclaredField(name);
@@ -126,28 +121,31 @@ public final class TradeUIProbe {
     }
 
     private static void mainMenu() throws Exception {
-        // v400 起 Trade339.main 默认打开整屏面板；这里验证的是降级用的原菜单，面板另见 desk/。
-        try {
-            Class.forName(CampaignTrade.class.getPackageName() + ".TradeDesk400").getDeclaredField("legacyMode").set(null, true);
-        } catch (ClassNotFoundException before) {
-            // 旧版 DEX 没有面板
-        }
         var main = Trade339.class.getDeclaredMethod("main", deskType);
         main.setAccessible(true);
         main.invoke(null, desk);
     }
 
+    private static void sellersDirectly() throws Exception {
+        var resource = Trade339.class.getDeclaredMethod("resource", deskType, int.class);
+        resource.setAccessible(true);
+        resource.invoke(null, desk, STEEL);
+    }
+
     private static void mainAndSeller(boolean candidate, int rate) throws Exception {
-        mainMenu();
-        expect(OrderMenu.title.startsWith("贸易"), "Trade home");
-        var steelRow = OrderMenu.rows.get(row("钢铁"));
-        expect(steelRow.contains("100"), "Home has actual steel production");
-        click("钢铁");
+        if (candidate) {
+            sellersDirectly();
+        } else {
+            mainMenu();
+            expect(OrderMenu.title.startsWith("贸易"), "Trade home");
+            var steelRow = OrderMenu.rows.get(row("钢铁"));
+            expect(steelRow.contains("100") && steelRow.contains(" · 出 20"), "Old home has actual steel production and exports");
+            click("钢铁");
+        }
         expect(OrderMenu.title.contains("卖家"), "Steel sellers");
         String sellerRow = OrderMenu.rows.get(row("卖方"));
-        expect(sellerRow.contains("可卖"), "Seller should use real market listing");
+        expect(sellerRow.contains("可卖"), "Seller uses real market listing");
         if (candidate) {
-            expectAmounts(steelRow, 50, 20, 50, false);
             expectAmounts(OrderMenu.rows.get(0), 50, 20, 50, false);
             expectAmounts(sellerRow, 72, 16, 48, true);
             expectSellerPrice(sellerRow, rate);
@@ -155,10 +153,7 @@ public final class TradeUIProbe {
             expect(guide.contains("1 座民工通常可买 8 单位") && guide.contains("同一直属附庸可买 40 单位")
                     && guide.contains("每批最多装 8 单位"), "Seller explains cost and shipping separately: " + guide);
             expect(sellerRow.contains("可卖 56"), "Seller offered 56 separate from sold, reserve and home");
-            expect(steelRow.contains("缺 3") && OrderMenu.rows.get(0).contains("缺 3"),
-                    "Real balance uses domestic 50 and imported 27 against demand 80");
-        } else {
-            expect(steelRow.contains(" · 出 20"), "Old display includes actual export only");
+            expect(OrderMenu.rows.get(0).contains("缺 3"), "Real balance keeps 50 domestic and 27 imported against demand 80");
         }
         click("卖方");
         expect(OrderMenu.title.contains("钢铁") && OrderMenu.title.contains("卖方"), "Seller opens order quantities");
@@ -180,7 +175,6 @@ public final class TradeUIProbe {
             var cached = CampaignTrade.class.getDeclaredField("preview");
             cached.setAccessible(true);
             if (market != null && cached.get(null) == null) {
-                previewRebuilds++;
                 pinPreview();
             }
         } catch (Exception failure) {
@@ -253,7 +247,7 @@ public final class TradeUIProbe {
 
     private static void candidateLaw() throws Exception {
         changeState(0, false, TRADE_LAW_PRICE - 1);
-        openLawThroughHome();
+        openLawDirectly();
         var explanationMenu = OrderMenu.active;
         click("每种国产原料");
         expect(OrderMenu.active != explanationMenu && OrderMenu.title.equals("贸易法"),
@@ -282,17 +276,17 @@ public final class TradeUIProbe {
                 "A formerly enabled choice revalidates PP at selection");
 
         changeState(0, true, TRADE_LAW_PRICE);
-        openLawThroughHome();
+        openLawDirectly();
         expectBlocked("有限出口", "部分动员");
         expectBlocked("封闭经济", "战时动员");
 
         changeState(1, false, 2 * TRADE_LAW_PRICE);
-        openLawThroughHome();
+        openLawDirectly();
         expectBlocked("封闭经济", "战争");
         selectAndConfirm("有限出口", 2, TRADE_LAW_PRICE);
-        expect(OrderMenu.title.startsWith("贸易"), "Success returns to trade");
-        expectAmounts(OrderMenu.rows.get(row("钢铁")), 50, 20, 50, false);
-        click("贸易法：");
+        sellersDirectly();
+        expectAmounts(OrderMenu.rows.get(0), 50, 20, 50, false);
+        openLawDirectly();
         selectAndConfirm("自由贸易", 1, 0);
         expect(Game_Calendar.TURN_ID == TURN, "Two changes completed in the same turn");
 
@@ -334,9 +328,10 @@ public final class TradeUIProbe {
     }
 
     private static void byCountry(int rate) throws Exception {
-        mainMenu();
-        click("按国家浏览");
-        expect(OrderMenu.title.contains("按国家浏览"), "Country browse from trade home");
+        var countries = Trade339.class.getDeclaredMethod("countries", deskType);
+        countries.setAccessible(true);
+        countries.invoke(null, desk);
+        expect(OrderMenu.title.contains("按国家浏览"), "Actual country browse");
         click("卖方");
         expect(OrderMenu.title.contains("可卖原料") && OrderMenu.title.contains("卖方"),
                 "Country browse opens the seller commodities");
@@ -387,11 +382,7 @@ public final class TradeUIProbe {
         engineCountry(BUYER).materialResult = null;
         market.results[BUYER] = preview;
         try {
-            mainMenu();
-            String material = OrderMenu.rows.get(row("钢铁"));
-            expect(material.contains("预计"), "An opening forecast is clearly labeled: " + material);
-            expectAmounts(material, 20, 4, 20, true);
-            click("钢铁");
+            sellersDirectly();
             expect(OrderMenu.rows.get(0).contains("预计"), "The same opening forecast appears inside sellers");
             expectAmounts(OrderMenu.rows.get(0), 20, 4, 20, true);
         } finally {
@@ -400,56 +391,12 @@ public final class TradeUIProbe {
         }
     }
 
-    private static void budgetAction(String label, int savedValue, String display) throws Exception {
-        int budgetIndex = row("自动进口预算 ·");
-        expect(budgetIndex == OrderMenu.rows.size() - 1, "The budget entry is the last row");
-        click("自动进口预算 ·");
-        expect(OrderMenu.title.equals("自动进口预算")
-                && OrderMenu.rows.get(0).contains("手动订单优先"), "Budget opens with its current rules");
-        int priorRefreshes = previewRebuilds;
-        clickExact(label);
-        expect(OrderMenu.title.startsWith("贸易") && OrderMenu.rows.get(row("自动进口预算 ·")).equals("自动进口预算 · " + display + " ›"),
-                "Budget save returns to trade with updated amount");
-        expect(previewRebuilds == priorRefreshes + 1, "Budget save invalidates the forecast once");
-        var field = IndustryRules.Country.class.getDeclaredField("autoImportBudgetPlusOne399s");
-        field.setAccessible(true);
-        expect(field.getInt(engineCountry(BUYER)) == savedValue, "Budget persisted with separate unlimited and zero");
-    }
-
-    private static void expectSavedBudget(int expected) throws Exception {
-        var bytes = new ByteArrayOutputStream();
-        try (var output = new ObjectOutputStream(bytes)) {
-            output.writeObject(engineCountry(BUYER));
-        }
-        try (var input = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-            var reloaded = (IndustryRules.Country) input.readObject();
-            var field = IndustryRules.Country.class.getDeclaredField("autoImportBudgetPlusOne399s");
-            field.setAccessible(true);
-            expect(field.getInt(reloaded) == expected, "Country save/load preserves the selected budget");
-        }
-    }
-
-    private static void budget() throws Exception {
-        mainMenu();
-        expect(OrderMenu.rows.get(row("自动进口预算 ·")).contains("不限"), "Old country defaults to unlimited");
-        budgetAction("减少 1 座", 20, "19 座民工");
-        budgetAction("增加 1 座", 21, "20 座民工");
-        budgetAction("增加 5 座", 26, "25 座民工");
-        expectSavedBudget(26);
-        budgetAction("减少 5 座", 21, "20 座民工");
-        budgetAction("设为 0 座", 1, "0 座民工");
-        budgetAction("减少 5 座", 1, "0 座民工");
-        expectSavedBudget(1);
-        budgetAction("不限", 0, "不限");
-        expectSavedBudget(0);
-    }
-
     private static void oldReceipt() throws Exception {
         var previous = engineCountry(BUYER).materialResult;
         engineCountry(BUYER).materialResult = result(TURN, 100, 27, 20);
         try {
-            mainMenu();
-            String material = OrderMenu.rows.get(row("钢铁"));
+            sellersDirectly();
+            String material = OrderMenu.rows.get(0);
             expect(material.contains("实际出口 20") && material.contains("国产可用 80"),
                     "Older receipt keeps its historical funding and balance: " + material);
             expect(material.contains("法定出口") && !material.contains("法定出口 -1")
@@ -483,11 +430,10 @@ public final class TradeUIProbe {
             subjectPricing();
             openingPreview();
             oldReceipt();
-            budget();
             candidateLaw();
         } else {
             baselineLaw();
         }
-        System.out.println("PASS: real trade home, seller selection and law click policy");
+        System.out.println("PASS: real seller and country pages, ledger and law click policy");
     }
 }

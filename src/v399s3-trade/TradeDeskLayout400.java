@@ -21,6 +21,10 @@ final class TradeDeskLayout400 {
     static final int HOT_BUDGET_SLIDER = 11;
     static final int HOT_LAW = 12;
     static final int HOT_FOOT = 13;
+    static final int HOT_COMPACT_PAGE = 14;
+    static final int HOT_COMPACT_SORT = 15;
+    static final int HOT_COMPACT_FIGURE = 16;
+    static final int COMPACT_RESOURCE_PAGES = 5;
 
     static final int TABS = 7;
     static final int LAW_TAB = 6;
@@ -66,6 +70,8 @@ final class TradeDeskLayout400 {
         int textHeight = 24;
         int padding = 4;
         int tab;
+        boolean compact;
+        int subpage;
         int rowCount;
         int scroll;
 
@@ -75,12 +81,13 @@ final class TradeDeskLayout400 {
             Params p = (Params) o;
             return width == p.width && height == p.height && left == p.left && right == p.right && top == p.top
                     && bottom == p.bottom && density == p.density && textHeight == p.textHeight
-                    && padding == p.padding && tab == p.tab && rowCount == p.rowCount && scroll == p.scroll;
+                    && padding == p.padding && tab == p.tab && rowCount == p.rowCount && scroll == p.scroll
+                    && compact == p.compact && subpage == p.subpage;
         }
 
         @Override
         public int hashCode() {
-            return (((width * 31 + height) * 31 + tab) * 31 + rowCount) * 31 + scroll;
+            return ((((width * 31 + height) * 31 + tab) * 31 + rowCount) * 31 + scroll) * 31 + subpage;
         }
 
         /** 屏幕相关的全部参数是否相同（尺寸、密度、安全区、字高），与标签、行数、滚动无关。 */
@@ -102,6 +109,8 @@ final class TradeDeskLayout400 {
             p.textHeight = textHeight;
             p.padding = padding;
             p.tab = tab;
+            p.compact = compact;
+            p.subpage = subpage;
             p.rowCount = rowCount;
             p.scroll = scroll;
             return p;
@@ -109,6 +118,7 @@ final class TradeDeskLayout400 {
     }
 
     static final class Layout {
+        boolean compact;
         int dp8;
         int dp48;
         // 可用内容区
@@ -154,6 +164,7 @@ final class TradeDeskLayout400 {
         int sbX;
         int sbY;
         int sbW;
+        int sbTouchX;
         int sbH;
         int thumbY;
         int thumbH;
@@ -184,7 +195,24 @@ final class TradeDeskLayout400 {
 
         /** 滚动条可拖动：行数超过可见行数时，轨道及左侧半个间距内都算热区。 */
         boolean scrollbarHit(int x, int y) {
-            return thumbH > 0 && x >= sbX - dp8 / 2 && x < sbX + sbW && y >= sbY && y < sbY + sbH;
+            return thumbH > 0 && x >= sbTouchX && x < sbX + sbW && y >= sbY && y < sbY + sbH;
+        }
+
+        int sliderKnobW() {
+            return Math.min(sliderW, Math.max(dp8, dp48 / 4));
+        }
+
+        int sliderCenter(int pos, int steps) {
+            int knob = sliderKnobW();
+            return sliderX + knob / 2 + (int) Math.round((sliderW - knob) * (double) pos / steps);
+        }
+
+        int sliderPosition(int x, int steps) {
+            int knob = sliderKnobW();
+            int span = sliderW - knob;
+            if (span <= 0) return 0;
+            long relative = (long) x - sliderX - knob / 2;
+            return (int) Math.max(0, Math.min(steps, Math.round(relative * (double) steps / span)));
         }
 
         /** 把滑块中心拖到 y 时对应的首行。 */
@@ -218,6 +246,7 @@ final class TradeDeskLayout400 {
         int h = p.height - Math.max(0, p.top) - Math.max(0, p.bottom) - m * 2;
         if (w < touch * (TABS + 1) + m * TABS || h < touch * 5 + m * 4) return false;
         Params probe = p.copy();
+        probe.compact = false;
         probe.tab = 0;
         probe.rowCount = 99;
         probe.scroll = 0;
@@ -225,6 +254,7 @@ final class TradeDeskLayout400 {
         int th = Math.max(8, p.textHeight);
         int pad = Math.max(2, p.padding);
         if (l.visibleRows < 2 || l.cardH < touch * 2 + m * 3 + th + pad) return false;
+        if (l.nameW - l.flagW - 2 * pad < th * 4 || l.sliderW <= l.sliderKnobW()) return false;
         if (l.noticeW < dp(p.density, NOTICE_MIN_DP) || l.noticeH < NOTICE_LINES * (th + pad)) return false;
         probe.tab = LAW_TAB;
         return lawFits(compute(probe));
@@ -251,6 +281,7 @@ final class TradeDeskLayout400 {
     }
 
     static Layout compute(Params p) {
+        if (p.compact) return compact(p);
         Layout r = new Layout();
         int m = dp(p.density, 8);
         int touch = dp(p.density, 48);
@@ -295,6 +326,109 @@ final class TradeDeskLayout400 {
         return r;
     }
 
+    /** 窄窗按资源和功能分页，每页保留真实业务控件。 */
+    private static Layout compact(Params p) {
+        Layout r = new Layout();
+        r.compact = true;
+        int fullTouch = dp(p.density, 48);
+        int margin = dp(p.density, 4);
+        r.x0 = Math.max(0, p.left) + margin;
+        r.x1 = Math.max(r.x0 + 1, p.width - Math.max(0, p.right) - margin);
+        r.y0 = Math.max(0, p.top) + margin;
+        r.y1 = Math.max(r.y0 + 1, p.height - Math.max(0, p.bottom) - margin);
+        int w = r.x1 - r.x0;
+        int h = r.y1 - r.y0;
+        int gap = Math.min(margin, Math.min(w / 20, h / 16));
+        int chrome = Math.max(1, Math.min(fullTouch, (h - gap * 2) / 3));
+        int edge = Math.max(1, Math.min(fullTouch, (w - gap * 3) / 4));
+        r.dp8 = dp(p.density, 8);
+        r.dp48 = fullTouch;
+        r.headerH = chrome;
+        r.footH = chrome;
+        r.footY = r.y1 - chrome;
+        int prev = (p.tab + TABS - 1) % TABS;
+        int next = (p.tab + 1) % TABS;
+        r.hots.add(new Hot(HOT_TAB, prev, r.x0, r.y0, edge, chrome));
+        r.hots.add(new Hot(HOT_COMPACT_PAGE, 0, r.x0 + edge + gap, r.y0, w - edge * 3 - gap * 3, chrome));
+        r.hots.add(new Hot(HOT_TAB, next, r.x1 - edge * 2 - gap, r.y0, edge, chrome));
+        r.hots.add(new Hot(HOT_CLOSE, 0, r.x1 - edge, r.y0, edge, chrome));
+        r.bodyY = r.y0 + chrome + gap;
+        r.bodyH = Math.max(0, r.footY - gap - r.bodyY);
+        int more = Math.min(w, Math.max(edge, Math.min(dp(p.density, 80), w / 3)));
+        r.hots.add(new Hot(HOT_FOOT, 0, r.x0, r.footY, more, chrome));
+        r.noticeX = r.x0 + more + gap;
+        r.noticeY = r.footY;
+        r.noticeW = Math.max(0, r.x1 - r.noticeX);
+        r.noticeH = chrome;
+        if (p.tab == LAW_TAB) {
+            r.hots.add(new Hot(HOT_LAW, p.subpage, r.x0, r.bodyY, w, r.bodyH));
+        } else if (p.subpage == 0 || p.subpage == 4) {
+            compactSellers(r, p, w, gap, fullTouch, p.subpage == 0);
+        } else if (p.subpage == 1) {
+            int third = (w - gap * 2) / 3;
+            int button = Math.min(fullTouch, r.bodyH);
+            r.hots.add(new Hot(HOT_AUTO, 0, r.x0, r.bodyY, third, button));
+            r.hots.add(new Hot(HOT_AUTO_RESOURCE, 0, r.x0 + third + gap, r.bodyY, third, button));
+            r.hots.add(new Hot(HOT_COMPACT_SORT, 0, r.x0 + 2 * (third + gap), r.bodyY,
+                    w - 2 * (third + gap), button));
+        } else if (p.subpage == 2) {
+            int button = Math.min(fullTouch, r.bodyH);
+            int side = Math.min(fullTouch, (w - gap * 2) / 3);
+            int y = r.bodyY + r.bodyH - button;
+            r.cardX = r.x0;
+            r.cardW = w;
+            r.budgetLabelY = r.bodyY;
+            r.sliderX = r.x0 + side + gap;
+            r.sliderY = y;
+            r.sliderW = w - 2 * (side + gap);
+            r.sliderH = button;
+            r.hots.add(new Hot(HOT_BUDGET_MINUS, 0, r.x0, y, side, button));
+            r.hots.add(new Hot(HOT_BUDGET_SLIDER, 0, r.sliderX, y, r.sliderW, button));
+            r.hots.add(new Hot(HOT_BUDGET_PLUS, 0, r.x1 - side, y, side, button));
+        } else {
+            r.hots.add(new Hot(HOT_COMPACT_FIGURE, 0, r.x0, r.bodyY, w, r.bodyH));
+        }
+        return r;
+    }
+
+    private static void compactSellers(Layout r, Params p, int width, int gap, int touch, boolean orders) {
+        int heading = r.bodyH >= touch * 2 + gap ? touch : 0;
+        r.tableX = r.x0;
+        r.tableY = r.bodyY;
+        r.tableW = width;
+        r.tableH = r.bodyH;
+        r.tableHeadH = heading;
+        if (heading > 0) r.hots.add(new Hot(HOT_COMPACT_SORT, 0, r.x0, r.bodyY, width, heading));
+        r.listY = r.tableY + heading;
+        r.listH = Math.max(0, r.tableH - heading);
+        r.rowH = Math.min(touch, r.listH);
+        r.rowStep = Math.max(1, r.rowH + gap);
+        r.visibleRows = r.rowH == 0 ? 0 : (r.listH + gap) / r.rowStep;
+        r.firstRow = Math.max(0, Math.min(p.scroll, p.rowCount - r.visibleRows));
+        int button = Math.min(touch, (width - gap * 3) / 4);
+        r.sbW = Math.min(dp(p.density, 8), button);
+        r.sbH = r.listH;
+        r.sbY = r.listY;
+        r.sbX = r.x1 - r.sbW;
+        r.sbTouchX = r.x1 - (width >= touch * 5 ? touch : r.sbW);
+        if (p.rowCount > r.visibleRows && r.visibleRows > 0) {
+            r.thumbH = Math.min(r.sbH, Math.max(dp(p.density, 24), r.sbH * r.visibleRows / p.rowCount));
+            r.thumbY = r.sbY + (r.sbH - r.thumbH) * r.firstRow / (p.rowCount - r.visibleRows);
+        }
+        int right = r.thumbH > 0 ? r.sbTouchX - gap : r.x1;
+        r.plusX = right - button;
+        r.minusX = r.plusX - gap - button;
+        r.nameX = r.x0 + gap;
+        r.nameW = Math.max(0, (orders ? r.minusX : right) - gap - r.nameX);
+        r.rowW = right - r.x0;
+        int shown = Math.min(r.visibleRows, Math.max(0, p.rowCount - r.firstRow));
+        for (int i = 0; orders && i < shown; i++) {
+            int y = r.listY + i * r.rowStep;
+            r.hots.add(new Hot(HOT_MINUS, r.firstRow + i, r.minusX, y, button, r.rowH));
+            r.hots.add(new Hot(HOT_PLUS, r.firstRow + i, r.plusX, y, button, r.rowH));
+        }
+    }
+
     private static void lawPage(Layout r, Params p, int width, int th, int pad) {
         int m = r.dp8;
         int touch = r.dp48;
@@ -316,10 +450,14 @@ final class TradeDeskLayout400 {
     private static void resourcePage(Layout r, Params p, int width, int th, int pad) {
         int m = r.dp8;
         int touch = r.dp48;
-        boolean wide = width >= dp(p.density, 560);
+        int minimumTable = touch * 4 + dp(p.density, 28) + touch + m * 7
+                + Math.max(th, dp(p.density, 24)) + 2 * pad + th * 4;
+        int cardLimit = width - minimumTable - m;
+        int cardWidth = Math.min(cardLimit, Math.min(dp(p.density, 280), Math.round(width * 0.36f)));
+        boolean wide = cardWidth >= dp(p.density, 190);
         int controls = touch * 2 + m + th + pad;
         if (wide) {
-            r.cardW = Math.max(dp(p.density, 210), Math.min(dp(p.density, 280), Math.round(width * 0.36f)));
+            r.cardW = cardWidth;
             r.cardX = r.x1 - r.cardW;
             r.cardY = r.bodyY;
             r.cardH = r.bodyH;
@@ -353,19 +491,20 @@ final class TradeDeskLayout400 {
         r.firstRow = Math.max(0, Math.min(p.scroll, maxFirst));
         r.sbW = dp(p.density, 12);
         r.sbX = r.tableX + r.tableW - r.sbW;
+        r.sbTouchX = r.tableX + r.tableW - touch;
         r.sbY = r.listY;
         r.sbH = r.listH;
-        r.rowW = Math.max(0, r.sbX - m / 2 - r.tableX);
+        r.rowW = Math.max(0, r.sbTouchX - m / 2 - r.tableX);
         if (p.rowCount > r.visibleRows && r.visibleRows > 0 && r.sbH > 0) {
             r.thumbH = Math.min(r.sbH, Math.max(dp(p.density, 32), r.sbH * r.visibleRows / p.rowCount));
             int maxScroll = p.rowCount - r.visibleRows;
             r.thumbY = r.sbY + (r.sbH - r.thumbH) * r.firstRow / maxScroll;
         }
-        r.plusX = r.sbX - m - touch;
+        r.plusX = r.sbTouchX - m - touch;
         r.minusX = r.plusX - m - touch;
-        r.lotsW = dp(p.density, 36);
+        r.lotsW = dp(p.density, 28);
         r.lotsX = r.minusX - m - r.lotsW;
-        r.volumeW = dp(p.density, 64);
+        r.volumeW = touch;
         r.volumeX = r.lotsX - m - r.volumeW;
         r.influenceW = touch;
         r.influenceX = r.volumeX - m - r.influenceW;
