@@ -48,14 +48,15 @@ def assemble(args, work, source, patch_source, java_files, obsolete):
     baksmali = "com.android.tools.smali.baksmali.Main"
     run(java, "-cp", jars, baksmali, "disassemble", "--jobs", "4", base, "-o", smali)
     patch_source(smali)
-    run(sys.executable, "-B", ROOT / "scripts/gpt378a/gen_stubs.py", smali, api)
-    src = ROOT / "src/java" / PKG
-    run(jdk / "bin/javac", "--release", "8", "-Xlint:-options", "-encoding", "UTF-8", "-cp", api,
-        "-d", classes, *(src / name for name in java_files))
-    run(java, "-cp", args.tools / "jars/r8-8.5.35.jar", "com.android.tools.r8.D8", "--release",
-        "--min-api", "19", "--lib", jdk, "--classpath", api, "--output", dex,
-        *sorted(classes.rglob("*.class")))
-    run(java, "-cp", jars, baksmali, "disassemble", "--jobs", "4", dex / "classes.dex", "-o", overlay)
+    if java_files:
+        run(sys.executable, "-B", ROOT / "scripts/gpt378a/gen_stubs.py", smali, api)
+        src = ROOT / "src/java" / PKG
+        run(jdk / "bin/javac", "--release", "8", "-Xlint:-options", "-encoding", "UTF-8", "-cp", api,
+            "-d", classes, *(src / name for name in java_files))
+        run(java, "-cp", args.tools / "jars/r8-8.5.35.jar", "com.android.tools.r8.D8", "--release",
+            "--min-api", "19", "--lib", jdk, "--classpath", api, "--output", dex,
+            *sorted(classes.rglob("*.class")))
+        run(java, "-cp", jars, baksmali, "disassemble", "--jobs", "4", dex / "classes.dex", "-o", overlay)
     for pattern in obsolete:
         for old in (smali / PKG).glob(pattern):
             old.unlink()

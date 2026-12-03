@@ -1,0 +1,334 @@
+v399s3 剧本、存档与回合七项修复 · 离线验收
+
+基线提交 dde9d675e30bcce7c2a5a195aebca6942d21c523
+基线 DEX c2e5d7e67282a1ed4a8b098439e8acb4e3171debb9be071616de73e94a868f07
+本版 DEX 131c1f80b8dedd011d3eaa405567603329ef5ccf82dfceb1835148cbd0356d1c · 13,096,400 字节。
+单包和两段分卷顺序拼接的内容逐字节相同，ZIP CRC 和根目录的 classes.dex 已核对。
+AoC2_v399s3_P0与P1七项修复.zip  4,640,035 字节  96c9203fefa68f731a5e463ad5003d38e5e7f652950d9a87b5cd8c1411b78776
+AoC2_v399s3_P0与P1七项修复.zip.001  3,145,728 字节  9c303a2f86626b0f32e838623b581ab36a7618da9c62eb82f6749c299dfce36b
+AoC2_v399s3_P0与P1七项修复.zip.002  1,494,307 字节  335dbc03bc9a4c1ced5233917ff94cf090ace77d048cf074788379d9105314a8
+
+结构与存档兼容
+本次涉及 42 个类，严格变更清单 92 项。包括 12 个新类、8 个新增字段、15 个新增方法、50 个原方法体、6 个带声明改动的原方法、1 个原字段声明。
+全库 9,411 个类、54,975 个方法、29,974 个字段。543,736 条调用和 352,849 条字段指令，内部链接违规 0 项。462 个原有可序列化类型中的 254 个显式 UID 保持一致，三个存档类型合计增加七个可兼容字段。
+九项新增外部直接 API 和四行已审核过的边界变化均已比对。外部运行时行为仍需要设备验证。
+
+行为验证使用真实临时文件系统、多进程中断和游戏 DEX 转译出的实际目标方法。部分游戏世界对象由测试夹具提供。和约故障注入覆盖原生履约入口和完成点。未在 Android 真机上进行 ART 冷启、物理断电和完整战役验证。
+
+P0-02 剧本覆盖保存
+PASS native saves, controlled disk failures, retry and source precedence
+PASS cold startup recovered before crash
+PASS cold startup recovered before crash
+PASS cold startup recovered after crash
+PASS cold startup recovered after crash
+PASS cold startup recovered before crash after corruption
+PASS old generation recovered despite missing record
+PASS old generation recovered despite corrupt record
+PASS corrupt pending first save is isolated and rollback preserves a healthy save on the same map
+PASS candidate scenario editor transaction
+
+P0-03 战役存档
+new generations recovered before/after both directory moves and index publication
+v1 partially published roll-forward, intact-old rollback and mixed damaged isolation
+native delete detached-slot rollback and published-index cleanup
+corrupt isolation record retains original row index through real rows/load/save/delete
+first publication hides only its own slot with both manifests corrupt
+first publication hides only its own slot with both manifests missing
+POSIX write denial preserves healthy reads and later rollback
+
+P0-03 独立隔离核验
+PASS corrupted or missing archived metadata keeps healthy save indexes 0 and 2 and blocks only DamagedCampaign
+
+P1-01 三日普通事件
+BASELINE skipped Jan 2 and wrote a genuine pre-patch _11 stream
+PATCHED opening, skipped dates, month/year/negative era, late conditions, repeat and dedup, new/old save, krdef separation all passed
+
+P1-02 战役身份
+BASELINE: both real loader slices reload research and read election metadata with the previous identity
+PASS: both baseline serialized formats, switching KR ↔ ordinary, and legacy same-tag ambiguity
+PASS: actual saved province buffs use their original source; own snapshot and explicit editor still win
+PASS: hidden internal vs local with same tag, saved opening snapshot and both cold round trips
+PASS: missing tag, missing installed scenario, new selection, and map mismatch
+
+P1-07 运输和撤退
+scheduler: country1 1000 troops, 4 ships, 2 deliveries, 1 retreats
+current: country1 1000 troops, 4 ships, 2 deliveries, 1 retreats
+archived: country1 1000 troops, 4 ships, 2 deliveries, 1 retreats
+final archive approval: country1 1000 troops, 4 ships, 2 deliveries, 1 retreats
+PASS old null, migrated format, per-country receipt and no port
+
+P1-10 并行战争和约
+Baseline reproduces mismatched pending war after index shift and enters settlement for a closed WAR_TAG
+Direct, viewed and AI responses, shifted/ended wars, ownership and vassal checks, forced equipment/DMZ, both-side reentry, concurrency and injected native/post-commit failures passed
+
+P1-12 世界紧张度来源
+purchase immediate and zero-day completion
+real project tick and reservation
+legal negative project reward and actor attribution
+event option, nested purchase, restored event, focus completion reward
+project and event sources restored after interpreter exceptions
+calendar event paths, AI option, project follow-up, and Record399e provenance
+formal declaration ledger callback preserved
+P1-12 fixture passed
+
+上一版和地块归属回归
+PASS advisor hire, reload, clamp, dismissal and PP gain
+PASS price, inventory boundary, stale display, cooldown and denied purchase
+PASS baseline AI reproduces partial delivery at full cost
+PASS shore support at 0%, 25%, 100%, mixed fleets and valid-control constraints
+PASS queued march equipment recheck, both rough legs, threshold and direct comparison
+PASS active loss, save/reload, six-hop disconnection, restored at distance 5
+PASS paused loss, save/reload, six-hop disconnection, restored at distance 5
+PASS paused loss, save/reload, six-hop disconnection, restored at distance 0
+PASS native search at ordinary and six-province distances
+PASS completed stages and explicit pause
+PASS legacy followFront wrapper and real marshal projection
+PASS fallback and marine order dispatch
+PASS baseline front-plan regression
+BASELINE: cancellation leaves the previous pointer at (590, 240)
+Baseline: exact Android CANCEL path leaves second pointer at 590,200
+PASS advisor hire, reload, clamp, dismissal and PP gain
+PASS price, inventory boundary, stale display, cooldown and denied purchase
+PASS real AI route uses the same full-delivery rule
+PASS exact rollback, player diagnostics, ordinary refusal and AI exception propagation
+PASS concurrent execution accepts exactly one order
+PASS shore support at 0%, 25%, 100%, mixed fleets and valid-control constraints
+PASS queued march equipment recheck, both rough legs, threshold and direct comparison
+PASS active loss, save/reload, six-hop disconnection, restored at distance 5
+PASS paused loss, save/reload, six-hop disconnection, restored at distance 5
+PASS paused loss, save/reload, six-hop disconnection, restored at distance 0
+PASS native search at ordinary and six-province distances
+PASS direct live refresh result with preserved plan
+PASS completed stages and explicit pause
+PASS legacy followFront wrapper and real marshal projection
+PASS fallback and marine order dispatch
+PASS candidate front-plan regression
+PASS: command/department/map and panel capture cancelled across context change
+PASS: next finger pans and next double touch uses new coordinates
+PASS: cancel clears contacts with no map or menu
+Candidate: one CANCEL, no replayed UP/order, preserved selection and prior draft, fresh single-finger pan and two-finger pinch, normal UP once, same-frame FIFO, null processor also clears.
+BASELINE reproduced ban bypass and unrelated row deletion
+PATCHED passed 8 queue cases
+PASS candidate: 44 comparisons covering all 6596 provinces each
+1 YUN_家 领土：17 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+1 YUN_家 领土：17 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+1 YUN_家 领土：17 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+PASS negative control: same-country live count 28, cached display 17
+1 YUN_家 领土：28 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+1 YUN_家 领土：28 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+PASS switch country forced reread of replaced native civilization data
+1 YUN_家 领土：28 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+PASS same-country cache refresh after scenario change and switch back
+4 YUN_家 领土：17 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+4 YUN_家 领土：28 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+4 FRA_工 领土：114 省 · 人口 38.9M · 第 78 位 / 工厂：民用 0 · 军用 0
+PASS candidate migration, cache invalidation, and same-country repaint
+PASS candidate: country picker and cache
+PASS first save, editor reread, cold reread
+PASS repair on disk, duplicate pruning, idempotence, unrelated scenario preserved
+PASS same-tag local override, descending years and synchronized source metadata
+PASS incomplete local override diagnosed and retained, with internal fallback until repaired
+PASS Android local physical file precedence despite classpath-style fallback
+PASS desktop file discovery retains directory semantics
+PASS empty editor catalog, startup/map-switch failure, duplicate and internal-only catalogs
+PASS map-root isolation and fresh source flags
+PASS malformed, empty, absent and unreadable metadata report without half-registration
+PASS unreadable local index reports without partial catalog writes
+PASS real Game startup, stable same-year order, remapped selection and map default
+PASS failed index migration preserves readable entries and source, explicit save fails, retry repairs it
+PASS exact directory names with surrounding spaces and local-only maps
+PASS actual Game editor save, repeated save, disk shards and catalogue reload
+PASS critical, previous eight fixes, province ownership and scenario index
+
+全 DEX 链接统计
+DEX SHA-256 131c1f80b8dedd011d3eaa405567603329ef5ccf82dfceb1835148cbd0356d1c
+DEX tables {'strings': 55593, 'types': 10044, 'protos': 10244, 'fields': 30162, 'methods': 57775, 'classes': 9411}
+Smali files and definitions 9411 9411
+Method and field definitions 54975 29974
+Duplicate definitions []
+Absent object type IDs 394
+DEX member ID coverage field matched 30162 ids 30162 unseen 0 not in DEX 0
+DEX member ID coverage method matched 57775 ids 57775 unseen 0 not in DEX 0
+Hierarchy edges {'super': 9411, 'interface': 3673}
+External hierarchy targets and edges 78 2262
+Internal hierarchy violations 0
+Abstract implementation checks {'known obligation of concrete class': 6046, 'class implementation found': 6014, 'implementation may come from external superclass': 9, 'internal implementation candidate missing or ambiguous': 23}
+Final method override candidates 0
+Occurrence field iget 54877
+Occurrence field iget-boolean 4618
+Occurrence field iget-byte 11
+Occurrence field iget-char 25
+Occurrence field iget-object 71054
+Occurrence field iget-short 8
+Occurrence field iget-wide 3472
+Occurrence field iput 17332
+Occurrence field iput-boolean 3781
+Occurrence field iput-byte 31
+Occurrence field iput-char 11
+Occurrence field iput-object 17562
+Occurrence field iput-short 12
+Occurrence field iput-wide 1593
+Occurrence field noninstruction 4
+Occurrence field sget 71583
+Occurrence field sget-boolean 2286
+Occurrence field sget-byte 4
+Occurrence field sget-object 94039
+Occurrence field sget-wide 991
+Occurrence field sput 2688
+Occurrence field sput-boolean 1081
+Occurrence field sput-byte 4
+Occurrence field sput-object 5253
+Occurrence field sput-wide 533
+Occurrence method invoke-direct 68512
+Occurrence method invoke-interface 62687
+Occurrence method invoke-static 88648
+Occurrence method invoke-super 2610
+Occurrence method invoke-virtual 321279
+Occurrence method noninstruction 3536
+Reference counts (occurrences, distinct owner+signature)
+field direct resolution 351586 26374
+field external owner 442 62
+field inherited resolution 825 126
+method direct resolution 373315 33528
+method external ancestor 95 21
+method external owner 172163 1987
+method inherited resolution 1699 783
+Executable reference counts (occurrences, distinct owner+signature)
+Instructions method 543736
+Instructions field 352849
+field direct resolution 351586 26374
+field external owner 438 58
+field inherited resolution 825 126
+method direct resolution 369779 33376
+method external ancestor 95 21
+method external owner 172163 1987
+method inherited resolution 1699 783
+Executable occurrences flagged 0
+Type descriptor occurrences and distinct 1666110 9805
+External type descriptors Android API 120 18060
+External type descriptors Android or app dependency 2 32
+External type descriptors runtime API 272 518005
+External owner executable symbols field {'runtime API': 40, 'Android API': 18}
+External owner executable symbols method {'Android API': 632, 'runtime API': 1342, 'Android or app dependency': 13}
+
+存档序列化布局
+compatible added serial field	Lage/of/civilizations2/jakowski/lukasz/Events_GameData;->ordinaryEventsCheckedThrough:Ljava/lang/Long;	.field private static final serialVersionUID:J
+compatible added serial field	Lage/of/civilizations2/jakowski/lukasz/Save_GameData;->scenarioMap399s:Ljava/lang/String;	.field private static final serialVersionUID:J
+compatible added serial field	Lage/of/civilizations2/jakowski/lukasz/Save_GameData;->scenarioOpening399s:I	.field private static final serialVersionUID:J
+compatible added serial field	Lage/of/civilizations2/jakowski/lukasz/Save_GameData;->scenarioSource399s:I	.field private static final serialVersionUID:J
+compatible added serial field	Lage/of/civilizations2/jakowski/lukasz/Save_GameData_1;->scenarioMap399s:Ljava/lang/String;	.field private static final serialVersionUID:J
+compatible added serial field	Lage/of/civilizations2/jakowski/lukasz/Save_GameData_1;->scenarioOpening399s:I	.field private static final serialVersionUID:J
+compatible added serial field	Lage/of/civilizations2/jakowski/lukasz/Save_GameData_1;->scenarioSource399s:I	.field private static final serialVersionUID:J
+Existing serializable types 462, explicit UID 254, added fields 7
+
+外部 API 增量
+Direct external executable symbols 2045 -> 2054
++	Ljava/io/DataOutputStream;->close()V
++	Ljava/io/File;->toPath()Ljava/nio/file/Path;
++	Ljava/io/IOException;->addSuppressed(Ljava/lang/Throwable;)V
++	Ljava/lang/Exception;->addSuppressed(Ljava/lang/Throwable;)V
++	Ljava/lang/System;->getProperty(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
++	Ljava/nio/channels/FileChannel;->close()V
++	Ljava/nio/channels/FileChannel;->force(Z)V
++	Ljava/nio/channels/FileChannel;->open(Ljava/nio/file/Path;[Ljava/nio/file/OpenOption;)Ljava/nio/channels/FileChannel;
++	Ljava/nio/file/StandardOpenOption;->READ:Ljava/nio/file/StandardOpenOption;
+
+边界身份差异
++	1	EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/nio/file/StandardOpenOption;
++	1	EXTERNAL_TYPE	runtime API	Ljava/nio/file/OpenOption;
++	1	EXTERNAL_TYPE	runtime API	Ljava/nio/file/Path;
++	1	EXTERNAL_TYPE	runtime API	Ljava/nio/file/StandardOpenOption;
+
+全量成员差异
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/CampaignIdentity399s$$ExternalSyntheticBackport0;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/CampaignIdentity399s$Identity;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/CampaignIdentity399s;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/CampaignSlot399;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/DeferredTransportRetreat;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/DirectorySync399s$DesktopSync;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/DirectorySync399s;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/KrTensionSource;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/OrdinaryEventWindow399;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/PeaceIdentity399;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/ScenarioGeneration399s$Transaction;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/ScenarioGeneration399s;
+changed	add-field	Lage/of/civilizations2/jakowski/lukasz/Events_GameData;->ordinaryEventsCheckedThrough:Ljava/lang/Long;
+changed	add-field	Lage/of/civilizations2/jakowski/lukasz/Game;->campaignIdentity399s:Lage/of/civilizations2/jakowski/lukasz/CampaignIdentity399s$Identity;
+changed	add-field	Lage/of/civilizations2/jakowski/lukasz/Save_GameData;->scenarioMap399s:Ljava/lang/String;
+changed	add-field	Lage/of/civilizations2/jakowski/lukasz/Save_GameData;->scenarioOpening399s:I
+changed	add-field	Lage/of/civilizations2/jakowski/lukasz/Save_GameData;->scenarioSource399s:I
+changed	add-field	Lage/of/civilizations2/jakowski/lukasz/Save_GameData_1;->scenarioMap399s:Ljava/lang/String;
+changed	add-field	Lage/of/civilizations2/jakowski/lukasz/Save_GameData_1;->scenarioOpening399s:I
+changed	add-field	Lage/of/civilizations2/jakowski/lukasz/Save_GameData_1;->scenarioSource399s:I
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/DiplomacyManager;->acceptPeaceNative399(II)V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/DiplomacyManager;->declinePeaceNative399(II)V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/DiplomacyManager;->sendPeaceNative399(ZILage/of/civilizations2/jakowski/lukasz/PeaceTreaty_GameData;)V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/Game;->removeWarNative399(I)V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/NavalSettlement;->retreatReady(Lage/of/civilizations2/jakowski/lukasz/Game;I)Z
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/NavalSettlement;->retreatReceiptReady(Ljava/util/BitSet;I)Z
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/PartyElections;->resetCalendar399s()V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/PendingTurnReplay;->replayRetreatCountry(Lage/of/civilizations2/jakowski/lukasz/ReleaseState$Work;ILage/of/civilizations2/jakowski/lukasz/DivisionModel$State;)V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/PendingTurnReplay;->retryTransportRetreats(Lage/of/civilizations2/jakowski/lukasz/ReleaseState$Work;Ljava/util/BitSet;I)V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/PendingTurnReplay;->waitingForTransport(Lage/of/civilizations2/jakowski/lukasz/ReleaseState$Work;I)Z
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/PhaseSettlement;->settleArmyPhaseWithTransports(Lage/of/civilizations2/jakowski/lukasz/Game;Ljava/util/BitSet;Ljava/util/BitSet;IZLjava/util/BitSet;Z)Z
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/PhaseSettlement;->settleRetreats(Lage/of/civilizations2/jakowski/lukasz/Game;ILjava/util/BitSet;Z)V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/SaveDisk399s;->recoverLegacy()V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/ScenarioIndex399s;->readInfoFile(Ljava/lang/String;Lcom/badlogic/gdx/files/FileHandle;)Lage/of/civilizations2/jakowski/lukasz/CFG$Data_Scenario_Info;
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/ScenarioIndex399s;->registerIndex(Ljava/lang/String;Ljava/lang/String;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/AI_Style;->respondToMessages(I)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CFG;->dialog_True()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Calendar398k;->official()Z
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Calendar398k;->scan(Lage/of/civilizations2/jakowski/lukasz/EventsManager;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignRules;->apply(ILjava/lang/String;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/DiplomacyManager;->acceptPeaceTreaty(ILjava/lang/String;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/DiplomacyManager;->declinePeaceTreaty(ILjava/lang/String;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/DiplomacyManager;->sendPeaceTreaty(ZILage/of/civilizations2/jakowski/lukasz/PeaceTreaty_GameData;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Event_Decision;->executeDecision()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Game;->disposeMapData()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Game;->loadSavedGame(I)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Game;->loadSavedGame_NEW(I)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Game;->loadScenario(Z)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Game;->removeWarData(I)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Game;->saveScenarioResult399s()Z
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Game;->saveScenario_Info()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Game;->setScenarioID(I)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Game;->updateDaultScenarioID_ForMap()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Game_Calendar;->updateDateNextTurn()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Game_NewGame;->newGame()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Game_NewGame;->newRandomGame()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Kr398g;->launch(ILjava/lang/String;Ljava/util/List;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/KrCalendar398i;->allow(Lage/of/civilizations2/jakowski/lukasz/Event_GameData;)Z
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/KrCalendar398i;->nativeAllow()Z
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Message_PeaceTreaty;->onAction(I)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/PBManager;->loadScenarioBuffs()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/PBManager;->saveSelectionIdentity()Z
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/PBManager;->scenarioTag()Ljava/lang/String;
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/PBSaveData;->restore()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/PartyElections;->openingDate(Lage/of/civilizations2/jakowski/lukasz/Game;I)I
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/PendingTurnReplay;->lambda$0(Lage/of/civilizations2/jakowski/lukasz/ReleaseState$Work;ILage/of/civilizations2/jakowski/lukasz/DivisionModel$State;Z[Z)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/PendingTurnReplay;->replay(Lage/of/civilizations2/jakowski/lukasz/ReleaseState$Work;ILage/of/civilizations2/jakowski/lukasz/NavalSettlement$Blocked;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/PhaseSettlement;->advance(Z)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/PhaseSettlement;->settleArmyPhase(Lage/of/civilizations2/jakowski/lukasz/Game;Ljava/util/BitSet;Ljava/util/BitSet;IZ)Z
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Projects398k;->tick(ILage/of/civilizations2/jakowski/lukasz/Kr398g$State;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Research;->focusReward(ILjava/lang/String;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/SaveDisk399s;->mkdir(Ljava/io/File;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/SaveDisk399s;->prepare(Ljava/lang/String;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/SaveDisk399s;->recover()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/SaveStore399s;->commit()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/SaveStore399s;->delete(I)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/SaveStore399s;->rows()[Ljava/lang/String;
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Save_GameData;->buildData()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Save_GameData_1;->buildData()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/ScenarioEvents399s;->write()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/ScenarioIndex399s;->read()Lage/of/civilizations2/jakowski/lukasz/ScenarioIndex399s$Rows;
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/ScenarioIndex399s;->row(Ljava/lang/String;Ljava/lang/String;ZZ)Lage/of/civilizations2/jakowski/lukasz/ScenarioIndex399s$Row;
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/TensionBalance;->scriptOperation(Ljava/lang/String;DIZ)Z
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/WarDiplomacyRules;->onPeaceTreatySent(Lage/of/civilizations2/jakowski/lukasz/PeaceTreaty_GameData;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/WarRepair195;->pendingTreaty(I)Z
+changed	replace-field	Lage/of/civilizations2/jakowski/lukasz/PBManager;->sLoadedTag:Ljava/lang/String;
+changed	replace-method	Lage/of/civilizations2/jakowski/lukasz/Game;->saveScenarioFiles399s()V
+changed	replace-method	Lage/of/civilizations2/jakowski/lukasz/SaveDisk399s;->digestFile(Ljava/io/File;)[B
+changed	replace-method	Lage/of/civilizations2/jakowski/lukasz/SaveDisk399s;->sha256()Ljava/security/MessageDigest;
+changed	replace-method	Lage/of/civilizations2/jakowski/lukasz/SaveStore399s;->raw()Ljava/lang/String;
+changed	replace-method	Lage/of/civilizations2/jakowski/lukasz/ScenarioIndex399s;->readInfo(Ljava/lang/String;Ljava/lang/String;Z)Lage/of/civilizations2/jakowski/lukasz/CFG$Data_Scenario_Info;
+changed	replace-method	Lage/of/civilizations2/jakowski/lukasz/ScenarioIndex399s;->updateIndex()V
