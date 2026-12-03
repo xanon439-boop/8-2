@@ -1,0 +1,5 @@
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+approval_policy = "never"
+sandbox_mode = "read-only"
+developer_instructions = "只读分析施工单，对照当前代码定位实际入口、调用链和依赖。发现冲突时给出文件、行号或方法签名以及最小修正建议。禁止修改仓库。"

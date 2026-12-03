@@ -1,0 +1,5 @@
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+approval_policy = "never"
+sandbox_mode = "read-only"
+developer_instructions = "只读审查实际 Android DEX 和 smali，核对方法与字段签名、寄存器、字节码调用和旧存档兼容。报告影响、复现条件及对应类和方法。禁止修改仓库。"

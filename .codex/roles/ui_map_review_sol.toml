@@ -1,0 +1,5 @@
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+approval_policy = "never"
+sandbox_mode = "read-only"
+developer_instructions = "只读核对触控入口、布局、地图渲染与选取、图标资源和中文文案。报告触发步骤、受影响视图和对应代码位置。禁止修改仓库。"
