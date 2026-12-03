@@ -2,7 +2,9 @@
 
 简体中文。基于 Age of Civilizations II 安卓版，向钢铁雄心4看齐，剧本参照凯撒帝国（KR 1.7.1）。
 
-当前开发版本为 **v399s3 · 剧本与配置文件优先（安卓启动修复）**。已装 `3750828`、启动时看到 `Game_Scenarios` 校验失败的玩家，可用小补丁更新 APK 的 `classes.dex`。首次安装使用包含 DEX 和配套数据的完整包。[安卓启动修复与升级步骤](release/v399s3-file-authority/安卓启动修复.md) · [完整补丁、分卷与剧本修改清单](release/v399s3-file-authority/安装与修改清单.md)
+当前开发版本为 **v399s3 · 剧本编辑器与制作台互通**。已安装完整文件版游戏的玩家，可用新的单 DEX 增量更新 APK 的 `classes.dex`。首次安装请先备齐包含 DEX 和配套数据的完整文件版，再应用此增量。[安装与双向编辑](release/v399s3-editor-interop/安装与双向编辑.md)
+
+上一套 **v399s3 · 剧本与配置文件优先（安卓启动修复）** 中，已装 `3750828`、启动时看到 `Game_Scenarios` 校验失败的玩家，可用对应的小补丁更新 APK 的 `classes.dex`。[安卓启动修复与升级步骤](release/v399s3-file-authority/安卓启动修复.md) · [完整补丁、分卷与剧本修改清单](release/v399s3-file-authority/安装与修改清单.md)
 
 此前的 **v399s3 · 新版贸易面板修复** 已包含在本版中。顶栏「贸易」和生产页进入同一个新版主页。普通横屏可直接比较卖家，窄窗口使用紧凑布局。「更多」保留炼油厂、按国家浏览和高级订单。本次修复覆盖禁运后的订单、批数上限、预算误写、触控和省电重绘。
 
@@ -14,7 +16,7 @@
 
 ## 目录
 
-- `release/classes.dex`：当前版本的游戏代码，按原路径覆盖到安装包。
+- `release/classes.dex` 是上一套文件版的游戏 DEX 基线。本次互通版的单 DEX 增量见上方安装说明。
 - `assets/map/Earth/scenarios/kaissreich/` 存放当前 KR 剧本，含开局、国家归属、国策、事件和铁路。改好该目录后即可重新打包。
 - `assets/frontline/` 提供通用国策、政治、科研、将领、资源等共享配置。`focus392/` 包含国策显示索引及 30 张图集。
 - `src/java/`：Claude 写或改的类源码（`Res322` 六种资源、`Kr322` KR 坐标资源、`Trade323` 新贸易界面、`EndTurn325` 按钮样式、`Navy320` 开局海军）。

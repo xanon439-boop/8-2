@@ -13,6 +13,14 @@ class CFG {
 class AoCMap {
     String path = "Earth/";
 
+    int getActiveMapID() {
+        return 0;
+    }
+
+    int getNumOfMaps() {
+        return 1;
+    }
+
     String getFile_ActiveMap_Path() {
         return path;
     }
@@ -20,6 +28,7 @@ class AoCMap {
 
 class Game {
     int scenarioId;
+    CampaignIdentity399s.Identity campaignIdentity399s;
     final Game_Scenarios scenarios = new Game_Scenarios();
     final Civilization civ = new Civilization();
 

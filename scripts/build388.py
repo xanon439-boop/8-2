@@ -51,10 +51,13 @@ def assemble(args, work, source, patch_source, java_files, obsolete):
     if java_files:
         run(sys.executable, "-B", ROOT / "scripts/gpt378a/gen_stubs.py", smali, api)
         src = ROOT / "src/java" / PKG
-        run(jdk / "bin/javac", "--release", "8", "-Xlint:-options", "-encoding", "UTF-8", "-cp", api,
+        compile_only = getattr(args, "compile_only", ())
+        classpath = os.pathsep.join(str(path) for path in (api, *compile_only))
+        run(jdk / "bin/javac", "--release", "8", "-Xlint:-options", "-encoding", "UTF-8", "-cp", classpath,
             "-d", classes, *(src / name for name in java_files))
+        d8_classpath = [value for path in (api, *compile_only) for value in ("--classpath", path)]
         run(java, "-cp", args.tools / "jars/r8-8.5.35.jar", "com.android.tools.r8.D8", "--release",
-            "--min-api", "19", "--lib", jdk, "--classpath", api, "--output", dex,
+            "--min-api", "19", "--lib", jdk, *d8_classpath, "--output", dex,
             *sorted(classes.rglob("*.class")))
         run(java, "-cp", jars, baksmali, "disassemble", "--jobs", "4", dex / "classes.dex", "-o", overlay)
     for pattern in obsolete:
