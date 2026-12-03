@@ -118,15 +118,15 @@ def patch_game_load(body):
 .end method
 
 .method public final tryLoadScenario(Z)Z
-    .registers 11
+    .registers 3
 
-    iget-object v8, p0, {GAME}->gameScenarios:{SCENARIOS}
+    iget-object v0, p0, {GAME}->gameScenarios:{SCENARIOS}
 
-    invoke-static {{p0, v8}}, {FILES}->loadSelected({GAME}{SCENARIOS}){FILL}
+    invoke-static {{p0, v0}}, {FILES}->loadSelected({GAME}{SCENARIOS}){FILL}
 
-    move-result-object v8
+    move-result-object v0
 
-    if-nez v8, :scenario_map_files_ready
+    if-nez v0, :scenario_map_files_ready
 
     invoke-static {{p0}}, {FILES}->restoreSelectedRow({GAME})V
 
@@ -135,16 +135,38 @@ def patch_game_load(body):
     return v0
 
     :scenario_map_files_ready
-""")
-    body = once(body, f"    invoke-virtual {{v0, p1}}, {SCENARIOS}->loadCivilizations(Z){LIST}",
-                f"    invoke-virtual {{v0, p1, v8}}, {SCENARIOS}->loadCivilizations(Z{FILL}){LIST}")
-    tail = "    return-void\n.end method"
-    position = body.rindex(tail)
-    return body[:position] + f"""    invoke-static {{p0}}, {FILES}->rememberLoaded({GAME})V
+
+    invoke-direct {{p0, p1, v0}}, {GAME}->loadPreparedScenario(Z{FILL})V
 
     const/4 v0, 0x1
 
     return v0
+.end method
+
+.method final loadStartupScenario(Z)V
+    .registers 3
+
+    iget-object v0, p0, {GAME}->gameScenarios:{SCENARIOS}
+
+    invoke-static {{p0, v0}}, {FILES}->loadStartupSelected({GAME}{SCENARIOS}){FILL}
+
+    move-result-object v0
+
+    invoke-direct {{p0, p1, v0}}, {GAME}->loadPreparedScenario(Z{FILL})V
+
+    return-void
+.end method
+
+.method private final loadPreparedScenario(Z{FILL})V
+    .registers 11
+""")
+    body = once(body, f"    invoke-virtual {{v0, p1}}, {SCENARIOS}->loadCivilizations(Z){LIST}",
+                f"    invoke-virtual {{v0, p1, p2}}, {SCENARIOS}->loadCivilizations(Z{FILL}){LIST}")
+    tail = "    return-void\n.end method"
+    position = body.rindex(tail)
+    return body[:position] + f"""    invoke-static {{p0}}, {FILES}->rememberLoaded({GAME})V
+
+    return-void
 .end method"""
 
 
@@ -153,7 +175,11 @@ LOAD_CALL = re.compile(r"^    invoke-virtual \{([vp]\d+), ([vp]\d+)\}, "
 
 
 def guard_callers(root):
-    main_menu = {"Menu_InitGame", "Menu_LoadMap", "Menu_Load_GeneratePreDefinedBorders"}
+    startup = root / "Menu_InitGame.smali"
+    edit(startup, lambda source: method(source, "loadAssets()V", lambda body: once(
+        body, f"    invoke-virtual {{v7, v8}}, {GAME}->loadScenario(Z)V",
+        f"    invoke-virtual {{v7, v8}}, {GAME}->loadStartupScenario(Z)V")))
+    main_menu = {"Menu_LoadMap", "Menu_Load_GeneratePreDefinedBorders"}
     for path in sorted(root.glob("*.smali")):
         before = path.read_text(encoding="utf-8")
         if not LOAD_CALL.search(before):

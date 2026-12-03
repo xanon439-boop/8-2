@@ -9,6 +9,13 @@ class CFG {
     static Toast toast = new Toast();
     static MenuManager menuManager;
     static boolean LOGS;
+    static String sLoading;
+    static int GAME_WIDTH = 1280;
+    static int GAME_HEIGHT = 720;
+
+    static boolean isDesktop() {
+        return false;
+    }
 
     static void exceptionStack(Throwable throwable) {
         throw new AssertionError(throwable);
@@ -24,6 +31,14 @@ class AoCMap {
 
     String getFile_ActiveMap_Path() {
         return path;
+    }
+
+    int getActiveMapID() {
+        return 0;
+    }
+
+    int getMapNumOfProvinces(int map) {
+        return 6596;
     }
 }
 

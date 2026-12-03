@@ -26,6 +26,7 @@ assets/map/Earth/scenarios/kaissreich/kaissreich_Zetvl
 assets/map/Earth/scenarios/kaissreich/preview.png
 scripts/build_kr_file_authority.py
 scripts/check_kr_scenario.py
+scripts/collect_android_startup.py
 scripts/install_kaissreich_owners.py
 scripts/kr_file_authority/MigrateOpening.java
 scripts/kr_file_authority/bundles.py
@@ -80,6 +81,7 @@ tests/v399s3-file-authority/formations/Models.java
 tests/v399s3-file-authority/formations/Weave.java
 tests/v399s3-file-authority/formations/run.sh
 tests/v399s3-file-authority/mapdata/ActualGameFailureProbe.java
+tests/v399s3-file-authority/mapdata/ColdStartupFailureProbe.java
 tests/v399s3-file-authority/mapdata/HeadlessBoundary.java
 tests/v399s3-file-authority/mapdata/README.md
 tests/v399s3-file-authority/mapdata/dex/CivilizationPathRegisters.java
@@ -120,6 +122,8 @@ release/v399s3-file-authority/分卷/AoC2_v399s3_剧本与配置文件优先.zip
 release/v399s3-file-authority/安卓启动修复.md
 release/v399s3-file-authority/安装与修改清单.md
 release/v399s3-file-authority/完整改动代码.md
+release/v399s3-file-authority/本次启动修复完整代码.md
 release/v399s3-file-authority/源码与回归.zip
 release/v399s3-file-authority/独立核验.zip
+release/v399s3-file-authority/读取安卓退出原因.zip
 release/v399s3-file-authority/验证记录.md

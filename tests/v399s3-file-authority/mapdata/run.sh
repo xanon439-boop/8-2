@@ -17,3 +17,4 @@ if (( $# == 3 )); then
 fi
 "$javac" -encoding UTF-8 -cp "$game" -d "$scratch" "$here"/*.java
 "$java" -Xverify:all -cp "$scratch:$game" age.of.civilizations2.jakowski.lukasz.ActualGameFailureProbe "$data" "$scratch"
+"$java" -Xverify:all -cp "$scratch:$game" age.of.civilizations2.jakowski.lukasz.ColdStartupFailureProbe "$data" "$scratch"

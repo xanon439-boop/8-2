@@ -42,19 +42,35 @@ final class ScenarioMapFiles {
     }
 
     static FillData loadSelected(Game game, Game_Scenarios scenarios) {
+        return loadSelected(game, scenarios, false);
+    }
+
+    static FillData loadStartupSelected(Game game, Game_Scenarios scenarios) {
+        return loadSelected(game, scenarios, true);
+    }
+
+    private static FillData loadSelected(Game game, Game_Scenarios scenarios, boolean startup) {
         FileHandle file = null;
+        String requested = "当前剧本";
         try {
             int row = game.getScenarioID();
             String tag = scenarios.getScenarioTag(row);
             String base = "map/" + CFG.map.getFile_ActiveMap_Path() + "scenarios/" + tag + "/" + tag;
             boolean internal = scenarios.getScenarioIsInternal(row);
+            String location = internal ? "Internal " : "Local ";
+            requested = location + base;
             file = internal ? Gdx.files.internal(base) : Gdx.files.local(base);
             Object value = decode(file);
             if (!(value instanceof Scenario_GameData)) throw new IOException("文件格式不是剧本主档");
             Scenario_GameData data = (Scenario_GameData) value;
+            requested = location + base + "_PD";
             file = internal ? Gdx.files.internal(base + "_PD") : Gdx.files.local(base + "_PD");
             return new FillData(data, loadProvinceFile(game, file, data));
         } catch (IOException | ClassNotFoundException | RuntimeException failure) {
+            if (startup) {
+                throw new IllegalStateException("无法载入剧本 · " + requested + " · " + failure.getMessage(),
+                        failure);
+            }
             String source = file == null ? "当前剧本" : file.type() + " " + file.path();
             report(source + " " + failure);
             if (CFG.toast != null) CFG.toast.setInView("无法载入剧本 · " + failure.getMessage());
