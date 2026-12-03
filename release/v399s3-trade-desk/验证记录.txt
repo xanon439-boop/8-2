@@ -1,0 +1,17 @@
+v399s3 钢4式贸易整屏面板 / 发布验证
+
+源码提交 d7c5ebc。基线 DEX（v399s3 钢4贸易版）cfee769cee40be7e2ff662dfc004c46c19b76de6df43e82543533cc0457e929d。
+新 DEX 6ed66f1a84b29ba6058c7d3badd360c6a53791802885ff77280d69757bb9e78b，13,162,692 字节。由 HEAD 源码两次独立构建，逐字节一致。release/classes.dex 与其相同。
+
+AoC2_v399s3_钢4贸易面板补丁.zip   4,674,226 字节   SHA-256 121fafcabc3f960738f68cfb7e6e1c883da77c74706599e679fc54193a95b474
+AoC2_v399s3_钢4贸易面板补丁.zip.001   3,145,728 字节   SHA-256 32b0c6f1e91f435cdf2bae841b276d6bb96d8169fe85baa267a92bd6465bd0f8
+AoC2_v399s3_钢4贸易面板补丁.zip.002   1,528,498 字节   SHA-256 2d8a964df2037290d7d6741e0db6c14115b6f30ee5a2bbbfb22563e8d62e5a9d
+
+ZIP 的 CRC 通过，唯一条目为根目录 classes.dex，与 release/classes.dex 逐字节一致。两卷拼接后与整包逐字节相同。
+
+回归：LC_ALL=C.UTF-8 bash tests/v399s3-trade/run.sh（候选为新 DEX，JDK 21，dex2jar 依赖），退出码 0，末行：
+PASS v399s3 原料贸易、UI、整屏面板、跨版存档及 130 买家压力
+
+受影响类：AoCGame、CampaignTrade、CampaignTrade$Desk、LanguageManager、Top397w、Trade339、TradeBudget399s、TradeLaw399s、TradePanels399s，以及新增的 TradeDesk*400 类。
+
+未在真机验证：Android 安装与冷启动、整屏面板的触控与滚动、最窄屏与横竖屏切换、字库显示（无方块）、绘制出错后回退旧菜单、长期战役表现。以上请按修改清单中的手机验收步骤核对。
