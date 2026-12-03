@@ -154,9 +154,56 @@ final class TradeDeskView400 {
         drawFooter(b, l);
     }
 
-    /** “实到 4/32”：账页里该卖家的到货单位数 / 订单上限（批数 × 每批 8 单位）；账页为预测时写“预计到货”。 */
-    private static String arrivalText(TradeDeskData400.Seller s) {
-        return (s.forecast ? "预计到货 " : "实到 ") + s.arrived + "/" + (long) s.mine * TradeDeskData400.LOT_UNITS;
+    /**
+     * “实到 4/32”：账页里该卖家的到货单位数 / 订单上限（批数 × 每批 8 单位，直属附庸也是 8）；账页为预测时写“预计”。
+     * 实到超过手动上限说明含自动补单，只写“实到 N（含自动）”。
+     */
+    static String arrivalText(TradeDeskData400.Seller s) {
+        long cap = (long) s.mine * TradeDeskData400.LOT_UNITS;
+        String head = s.forecast ? "预计 " : "实到 ";
+        if (s.arrived > cap) return head + s.arrived + "（含自动）";
+        return head + s.arrived + "/" + cap;
+    }
+
+    /**
+     * 已订卖家行第二行按列宽取用：宽度够就用完整的 orderLine；窄屏（472 dp）一行放不下时依次去掉路线、
+     * “1民工=N”（N≠8 时尽量保留），最后只留瓶颈（按每字一个汉字宽估算，保证压缩比不低于 0.6）。
+     */
+    static String fitOrderLine(TradeDeskData400.Seller s, int width) {
+        int budget = (int) (width / (0.6 * CFG.TEXT_HEIGHT));
+        String full = orderLine(s);
+        if (full.length() <= budget) return full;
+        String units = s.unitsPerFactory != TradeDeskData400.LOT_UNITS ? "1民工=" + s.unitsPerFactory + " · " : "";
+        String noRoute = units + arrivalText(s) + (s.limit != null ? " · " + s.limit : "");
+        // 直属附庸的“1民工=40”必须保留，这一档允许压到 0.4
+        if (noRoute.length() <= budget || (!units.isEmpty() && noRoute.length() <= (int) (width / (0.4 * CFG.TEXT_HEIGHT)))) {
+            return noRoute;
+        }
+        String plain = arrivalText(s) + (s.limit != null ? " · " + s.limit : "");
+        if (plain.length() <= budget) return plain;
+        if (s.limit != null && s.limit.length() <= budget) return s.limit;
+        return s.limit != null ? s.limit : arrivalText(s);
+    }
+
+    /** 已订卖家行第二行：路线 · [1民工=N（N≠8）] · 实到 · 瓶颈。 */
+    static String orderLine(TradeDeskData400.Seller s) {
+        StringBuilder sb = new StringBuilder(s.route == 1 ? "陆" : s.route == 2 ? "海" : "无路");
+        if (s.unitsPerFactory != TradeDeskData400.LOT_UNITS) sb.append(" · 1民工=").append(s.unitsPerFactory);
+        sb.append(" · ").append(arrivalText(s));
+        if (s.limit != null) sb.append(" · ").append(s.limit);
+        return sb.toString();
+    }
+
+    /** 概况的民工行；直属附庸按 40 单位成块摊分，本项数会出现 0 但有到货，所以只写合计。 */
+    private static String workersText(TradePanels399s.Figures f, boolean narrow) {
+        boolean subject = false;
+        for (TradeDeskData400.Seller s : TradeDesk400.sellers) {
+            if (s.mine > 0 && s.unitsPerFactory != TradeDeskData400.LOT_UNITS) subject = true;
+        }
+        if (subject) return (narrow ? "民工 合计 " : "占用民工 进口合计 ") + f.importFactories
+                + (narrow ? " · 出口换 " : " · 出口换 ") + f.exportFactories;
+        return narrow ? "民工 本项 " + f.importHere + "/合计 " + f.importFactories + " · 出口换 " + f.exportFactories
+                : "占用民工 本项 " + f.importHere + " / 进口合计 " + f.importFactories + " · 出口换 " + f.exportFactories;
     }
 
     private static void drawCompactSellers(SpriteBatch b, TradeDeskLayout400.Layout l, int tab, boolean orders) {
@@ -175,11 +222,15 @@ final class TradeDeskView400 {
             int y = l.listY + (i - first) * l.rowStep;
             rect(b, l.tableX, y, l.rowW, l.rowH, s.canPlus || s.mine > 0 ? ROW : ROW_OFF);
             String numbers = orders ? "可出口 " + s.offered + " · 已订 " + s.mine
-                    + (s.mine > 0 ? " · " + arrivalText(s) + (s.limit != null ? " · " + s.limit : "") : "")
                     : "影响力 " + s.influence + " · 1民工最多 " + s.unitsPerFactory;
+            String second = orders && s.reason != null ? s.reason + " · " + numbers : numbers;
+            // 已订的紧凑行只写“实到 x/y”和短瓶颈，不叠加长句
+            if (orders && s.mine > 0 && s.tradable) {
+                second = arrivalText(s) + (s.limit != null ? " · " + s.limit : "");
+            }
             text(b, s.name, l.nameX, y + pad, l.nameW, TEXT, false);
-            if (l.rowH >= th * 2 + pad) text(b, orders && s.reason != null ? s.reason + " · " + numbers : numbers,
-                    l.nameX, y + th + pad, l.nameW, s.canPlus ? DIM : LOW, false);
+            if (l.rowH >= th * 2 + pad) text(b, second,
+                    l.nameX, y + th + pad, l.nameW, s.canPlus && !(s.limit != null && !s.limitSoft) ? DIM : LOW, false);
             sign(b, hot(l, TradeDeskLayout400.HOT_MINUS, i), false, s.mine > 0);
             sign(b, hot(l, TradeDeskLayout400.HOT_PLUS, i), true, s.canPlus && s.mine < CampaignTrade.MAX_LOTS);
         }
@@ -201,8 +252,8 @@ final class TradeDeskView400 {
             "总产 " + f.domestic, "需求 " + f.demand,
             "法定出口 " + (f.reserved < 0 ? "—（旧账）" : f.reserved),
             (f.forecast ? "预计出口 " : "实际出口 ") + f.exports,
-            "国产可用 " + f.home, "进口到货 " + f.imports,
-            "本项进口民工 " + f.importHere + " / 合计 " + f.importFactories, "出口换得民工 " + f.exportFactories
+            "国产可用 " + f.home, (f.forecast ? "预计 " : "实到 ") + f.imports,
+            workersText(f, true)
         };
         int pad = Math.max(2, CFG.PADDING);
         int line = CFG.TEXT_HEIGHT + pad;
@@ -282,11 +333,9 @@ final class TradeDeskView400 {
             String line2;
             Color c2 = DIM;
             if (live || (s.tradable && s.mine > 0)) {
-                String arrival = arrivalText(s);
-                line2 = s.mine > 0 && s.limit != null ? arrival + " · " + s.limit
-                        : (s.route == 1 ? "陆路" : s.route == 2 ? "海运" : "无路线") + " · 1民工=" + s.unitsPerFactory
-                        + (s.mine > 0 ? " · " + arrival : "");
-                if (s.mine > 0 && s.limit != null) c2 = LOW;
+                line2 = s.mine > 0 ? fitOrderLine(s, tw)
+                        : (s.route == 1 ? "陆路" : s.route == 2 ? "海运" : "无路线") + " · 1民工=" + s.unitsPerFactory;
+                if (s.mine > 0 && s.limit != null && !s.limitSoft) c2 = LOW;
             } else {
                 line2 = s.reason == null ? "暂不可交易" : s.reason;
                 c2 = LOW;
@@ -330,7 +379,7 @@ final class TradeDeskView400 {
         if (f == null) {
             if (rowsFit > 0) text(b, "本国账目待核对", cx, ty + line, cw, DIM, false);
         } else if (rowsFit > 0) {
-            String[] names = {"总产", "需求", "法定出口", f.forecast ? "预计出口" : "实际出口", "国产可用", "进口到货"};
+            String[] names = {"总产", "需求", "法定出口", f.forecast ? "预计出口" : "实际出口", "国产可用", f.forecast ? "预计" : "实到"};
             String[] values = {
                 String.valueOf(f.domestic), String.valueOf(f.demand),
                 f.reserved < 0 ? "—（旧账）" : String.valueOf(f.reserved), String.valueOf(f.exports),
@@ -349,8 +398,9 @@ final class TradeDeskView400 {
             }
             int fr = names.length / 2;
             if (fr < rowsFit) {
-                text(b, "民工 本项 " + f.importHere + " / 合计进口 " + f.importFactories + " · 出口换得 " + f.exportFactories,
-                        cx, ty + line + fr * line, cw, DIM, false);
+                String workers = workersText(f, false);
+                if (CFG.frontTextWidth(workers) > cw) workers = workersText(f, true);
+                text(b, workers, cx, ty + line + fr * line, cw, DIM, false);
             }
         }
         drawBudget(b, l, snap, cx, cw, true);
@@ -457,7 +507,7 @@ final class TradeDeskView400 {
     private static void drawFooter(SpriteBatch b, TradeDeskLayout400.Layout l) {
         button(b, hot(l, TradeDeskLayout400.HOT_FOOT, 0), "更多", true, false);
         String n = TradeDesk400.status();
-        String s = n != null ? n : "每批 8 单位为上限，实际到货受民工、船位、损耗与缺口限制；手动订单优先";
+        String s = n != null ? n : "每批 8 单位为上限（直属附庸 1 座民工=40）；实际到货受民工、船位、损耗限制";
         Color c = n != null ? GOLD : DIM;
         int th = CFG.TEXT_HEIGHT;
         int pad = Math.max(2, CFG.PADDING);

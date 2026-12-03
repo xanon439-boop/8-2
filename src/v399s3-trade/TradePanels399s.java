@@ -36,7 +36,7 @@ final class TradePanels399s {
         int home;
         boolean forecast;
         int importFactories;
-        /** 本原料占用的进口民工（Result.importLotsByMaterial[raw]）。 */
+        /** 本原料占用的进口民工，单位是民工座（Result.importLotsByMaterial[raw]）。 */
         int importHere;
         int exportFactories;
     }

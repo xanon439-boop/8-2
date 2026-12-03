@@ -38,11 +38,12 @@ final class TradeDeskData400 {
         boolean forecast;
         /** 到货少于订单上限时的主要瓶颈；没有短缺或无法判断时为 null。 */
         String limit;
+        /** 缺口已满不是瓶颈，界面用灰色。 */
+        boolean limitSoft;
     }
 
     /** 每批运输单位上限（与 TradeDesk400.setLots 的 8 单位一致）。 */
     static final int LOT_UNITS = 8;
-    static final String LIMIT_GENERIC = "到货受民工、船位、损耗限制";
 
     static final class Law {
         int id;
@@ -159,27 +160,43 @@ final class TradeDeskData400 {
         row.forecast = r.turn > d.turn;
         int[] got = (int[]) r.deliveries.get(row.key);
         row.arrived = got != null && raw < got.length ? Math.max(0, got[raw]) : 0;
-        row.limit = limit(d, mk, row, raw, r, got);
+        limit(d, mk, row, raw, got);
     }
 
-    private static String limit(CampaignTrade$Desk d, CampaignTrade$Market mk, Seller row, int raw,
-                                CampaignTrade$Result r, int[] got) {
-        if (row.mine <= 0 || (long) row.arrived >= (long) row.mine * LOT_UNITS) return null;
-        if (!row.tradable) return LIMIT_GENERIC;
+    /**
+     * 瓶颈短语（带“现：”的是按当前市场现算，与上期账页可能不同期）。预测账页、已达上限、实到超过手动上限（含自动补单）
+     * 以及判断不了时都不显示；海损没有可靠的按卖家记录，不猜。
+     */
+    private static void limit(CampaignTrade$Desk d, CampaignTrade$Market mk, Seller row, int raw, int[] got) {
+        row.limit = null;
+        row.limitSoft = false;
+        if (row.mine <= 0 || row.forecast || (long) row.arrived >= (long) row.mine * LOT_UNITS) return;
+        if (!row.tradable) {
+            row.limit = row.reason;
+            return;
+        }
+        if (got == null) {
+            row.limit = "待下次结算";
+            return;
+        }
         String status = null;
         try {
-            status = mk.purchaseOffer(d.civ, row.civ, raw, 0, mk.factories[d.civ], mk.surplus(row.civ, raw)).status;
+            int need = 0;
+            CampaignTrade$Result now = mk.results[d.civ];
+            if (now != null) need = Math.max(0, -now.balance(raw));
+            status = mk.purchaseOffer(d.civ, row.civ, raw, need, mk.factories[d.civ], mk.surplus(row.civ, raw)).status;
         } catch (RuntimeException e) {
             status = null;
         }
         if (status != null) {
-            if (status.contains("没有空闲民工")) return "民工已用完";
-            if (status.contains("需求已满足")) return "已满足缺口";
-            if (status.contains("船") || status.contains("泊位")) return "船位/泊位不足";
+            if (status.contains("没有空闲民工")) row.limit = "现：民工用尽";
+            else if (status.contains("船") || status.contains("泊位")) row.limit = "现：船位不足";
+            else if (status.contains("需求已满足")) {
+                row.limit = "现：缺口已满";
+                row.limitSoft = true;
+            }
         }
-        if (row.offered <= 0) return "卖家可出口不足";
-        if (!row.forecast && got == null) return "下回合生效（新订单）";
-        return LIMIT_GENERIC;
+        if (row.limit == null && row.offered <= 0) row.limit = "现：出口不足";
     }
 
     private static boolean atWar(CampaignTrade$Desk d, int seller) {
