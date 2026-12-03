@@ -35,7 +35,8 @@ bash "$suite/budget/run.sh" "$after" "$deps" legacy-read "$work/old-country.bin"
 bash "$suite/embargo/run.sh" "$before" "$deps" baseline
 bash "$suite/embargo/run.sh" "$after" "$deps" check
 bash "$suite/ui/run.sh" "$after" candidate
+bash "$suite/desk/run.sh" "$after" "$candidate"
 JAVA_TOOL_OPTIONS="-DverifyConvoyBonus=true -DverifySubjectPacked=true -DverifySubjectValidation=true -DverifyBudget=true" \
     bash "$suite/receipts/run.sh" "$before" "$after"
 bash "$suite/pressure/run.sh" "$after"
-printf '%s\n' 'PASS v399s3 原料贸易、UI、跨版存档及 130 买家压力'
+printf '%s\n' 'PASS v399s3 原料贸易、UI、整屏面板、跨版存档及 130 买家压力'

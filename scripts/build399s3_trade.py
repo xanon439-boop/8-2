@@ -10,7 +10,7 @@ from zipfile import ZipFile, is_zipfile
 
 from build388 import assemble
 from patch388 import PKG
-from v399s3_trade import budget, convoys, influence, law, market, panels, subject
+from v399s3_trade import budget, convoys, desk, influence, law, market, panels, subject
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "release/v399s3-resources/AoC2_v399s3_省份资源修复.zip"
@@ -31,6 +31,8 @@ def main():
         baseline = args.base.read_bytes()
     if sha256(baseline).hexdigest() != BASE_SHA:
         raise ValueError("需要 v399s3 的省份资源修复版")
+    sources = sorted((ROOT / "src/v399s3-trade").glob("TradeDesk*400.java"))
+
     def patch(tree):
         root = tree / PKG
         market.apply(root)
@@ -40,6 +42,7 @@ def main():
         convoys.apply(root)
         budget.apply(root)
         subject.apply(root)
+        desk.apply(root, sources)
     with TemporaryDirectory(prefix="aoc2-v399s3-trade-") as folder:
         assemble(args, Path(folder), baseline, patch, sorted((ROOT / "src/v399s3-trade").glob("*.java")), [])
 

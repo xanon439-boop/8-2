@@ -126,6 +126,12 @@ public final class TradeUIProbe {
     }
 
     private static void mainMenu() throws Exception {
+        // v400 起 Trade339.main 默认打开整屏面板；这里验证的是降级用的原菜单，面板另见 desk/。
+        try {
+            Class.forName(CampaignTrade.class.getPackageName() + ".TradeDesk400").getDeclaredField("legacyMode").set(null, true);
+        } catch (ClassNotFoundException before) {
+            // 旧版 DEX 没有面板
+        }
         var main = Trade339.class.getDeclaredMethod("main", deskType);
         main.setAccessible(true);
         main.invoke(null, desk);

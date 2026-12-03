@@ -24,7 +24,35 @@ final class TradeBudget399s {
         }
     }
 
-    private static String amount(IndustryRules$Country country) {
+    static final int NONE = Integer.MIN_VALUE;
+
+    /** 菜单行对应的新预算（-1 为不限）；行号不认识时返回 NONE。整屏面板的步进按钮也走这里。 */
+    static int step(CampaignTrade$Desk desk, int row) {
+        // 从“不限”调低时，以本国当期能投入进口的民工为起点。
+        int current = current(desk);
+        switch (row) {
+            case 1: return current + 1;
+            case 2: return current + 5;
+            case 3: return Math.max(0, current - 1);
+            case 4: return Math.max(0, current - 5);
+            case 5: return 0;
+            case 6: return -1;
+            default: return NONE;
+        }
+    }
+
+    static int current(CampaignTrade$Desk desk) {
+        int setting = desk.country.autoImportBudgetPlusOne399s;
+        return setting == 0 ? desk.market.initialFactories[desk.civ] : setting - 1;
+    }
+
+    /** 写入预算并让预测失效；值 -1 表示不限。 */
+    static void store(CampaignTrade$Desk desk, int next) {
+        desk.country.autoImportBudgetPlusOne399s = next + 1;
+        CampaignTrade.invalidateMarketPolicy399s();
+    }
+
+    static String amount(IndustryRules$Country country) {
         int setting = country.autoImportBudgetPlusOne399s;
         return setting == 0 ? "不限" : (setting - 1) + " 座民工";
     }
@@ -45,22 +73,12 @@ final class TradeBudget399s {
         rows.add("设为 0 座");
         rows.add("不限");
         OrderMenu.show("自动进口预算", rows, row -> {
-            IndustryRules$Country country = desk.country;
-            int setting = country.autoImportBudgetPlusOne399s;
-            // 从“不限”调低时，以本国当期能投入进口的民工为起点。
-            int current = setting == 0 ? desk.market.initialFactories[desk.civ] : setting - 1;
-            int next;
-            switch (row) {
-                case 1: next = current + 1; break;
-                case 2: next = current + 5; break;
-                case 3: next = Math.max(0, current - 1); break;
-                case 4: next = Math.max(0, current - 5); break;
-                case 5: next = 0; break;
-                case 6: next = -1; break;
-                default: edit(desk); return;
+            int next = step(desk, row);
+            if (next == NONE) {
+                edit(desk);
+                return;
             }
-            country.autoImportBudgetPlusOne399s = next + 1;
-            CampaignTrade.invalidateMarketPolicy399s();
+            store(desk, next);
             Trade339.main(desk);
         }, () -> Trade339.main(desk));
     }

@@ -49,17 +49,31 @@ final class TradeLaw399s {
         return rows;
     }
 
+    /** 供菜单和整屏面板共用：返回 null 表示这部法律现在可以颁布。 */
+    static String reason(int civ, int law) {
+        return law == Law341.trade(civ) ? null : unavailable(civ, law);
+    }
+
+    /** 菜单和整屏面板共用的换法入口：成功返回 null，否则返回拒绝原因，状态保持不变。 */
+    static String trySet(int civ, int law) {
+        if (law < 0 || law >= Law341.TRADE.length) throw new IllegalArgumentException("贸易法 " + law);
+        if (law == Law341.trade(civ)) return "已是当前贸易法";
+        String reason = unavailable(civ, law);
+        if (reason != null) return reason;
+        return enact(civ, law) ? null : "政治点数不足，需要 150 PP";
+    }
+
     static void choose(int civ, int row, Runnable back) {
         int law = row - 2;
         if (law < 0 || law >= Law341.TRADE.length || law == Law341.trade(civ)) {
             Law341.tradeMenu(civ, back);
             return;
         }
-        String reason = unavailable(civ, law);
+        String reason = trySet(civ, law);
         if (reason != null) {
             Law341.toast(reason);
             Law341.tradeMenu(civ, back);
-        } else if (enact(civ, law) && back != null) {
+        } else if (back != null) {
             back.run();
         }
     }

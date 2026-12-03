@@ -26,6 +26,33 @@ final class TradePanels399s {
         return "陆路 · 1 民工最多 " + SubjectTrade399s.unitsPerFactory(buyer, seller) + " 单位";
     }
 
+    /** 面板用的数值：与上面几行文案取同一份账，旧账的法定出口记为 -1。 */
+    static final class Figures {
+        int domestic;
+        int demand;
+        int imports;
+        int reserved;
+        int exports;
+        int home;
+        boolean forecast;
+        int importFactories;
+        int exportFactories;
+    }
+
+    static Figures figures(CampaignTrade$Desk desk, CampaignTrade$Result result, int raw) {
+        Figures f = new Figures();
+        f.forecast = result.turn > desk.turn;
+        f.domestic = result.domestic[raw];
+        f.demand = result.demand[raw];
+        f.imports = result.imports[raw];
+        f.reserved = result.marketReserve399s(raw);
+        f.exports = result.exports[raw];
+        f.home = result.homeOutput399s(raw);
+        f.importFactories = result.importFactories;
+        f.exportFactories = result.exportFactories;
+        return f;
+    }
+
     private static void split(StringBuilder text, CampaignTrade$Result result, int raw, boolean forecast) {
         int reserved = result.marketReserve399s(raw);
         text.append("\n法定出口 ");
