@@ -1,0 +1,126 @@
+v399s3 钢4贸易 / 正式发布验证
+
+基线提交 3f7d28c634cfd3d01c3e6864737f3ec627211ac3，基线 DEX 661dec3a7625207dcd7d7c84e0edf50f9cb795cd7b86e6d525a3e3b29ef9147d。
+发布 DEX cfee769cee40be7e2ff662dfc004c46c19b76de6df43e82543533cc0457e929d，13,133,288 字节。两份独立构建逐字节相同。
+
+AoC2_v399s3_钢4贸易补丁.zip   4,658,380 字节   SHA-256 94fb0f7ec095aa7195910852be810c8fe0b96921b6919117e31d850adc2d9d4f
+AoC2_v399s3_钢4贸易补丁.zip.001   3,145,728 字节   SHA-256 de060f544601df939fb4c1cf23371bf285e2f252f8be0eb0db8c5b5b4e87559a
+AoC2_v399s3_钢4贸易补丁.zip.002   1,512,652 字节   SHA-256 937005374ed682588e26a48aefef0e5794f58fd228450fe68a991ab0329f527d
+
+- 98 项逐成员白名单全部满足，9,394 个范围外类的完整反汇编逐字节一致。发布 DEX 有 9,437 个类、55,140 个方法和 30,038 个字段定义。
+- 57,942 个方法 ID 和 30,226 个字段 ID 全覆盖。544,399 条方法指令和 353,303 条字段指令未见内部链接、继承错误或重复。原有 916 条外部边界均保留。已审新增两条外部边界记录，分别是附庸账校验引入的 `InvalidObjectException` 类型和构造器所属类型。直接调用新增两个平台构造器 `ArithmeticException()` 和 `InvalidObjectException(String)`。
+- 462 个既有序列化类型、254 个显式 UID 保持一致，增加四个字段。国家 `readObject` 单独为旧档设置预算默认值 0，贸易结果 `readObject` 只增加新附庸账验证，保留原始修复入口。
+- 真实 `IndustrySettlement$Receipt` 和 `IndustryRules$Country` 以基线和正式 JAR 跨版本写读五步通过。旧预算保持不限、旧运输快照为 0、旧资源预留和附庸货账为空。新档保持预留量、运输加成、预算和有效附庸货账；预览复制不共享附庸账 Map。空卖方、错误数字类型、负值和超限货账均被拒绝，正常档仍可重读。
+- 真实市场读数和 UI 回调测试通过，覆盖四档贸易法与 150 PP、六类资源、预算 0/2/不限的手单优先与补货、宗藩累计折扣、零预算下消费已付尾量、陆海运输、贸易影响竞价、战争禁运、港口与民工。宗主与直属附庸按每 40 单位累计计算真实民工成本，运输仍以每批 8 单位计算。130 个陆路和 130 个海路买家、港口耗尽后保留真实缓存的离线回归通过。
+- 科研、军工、建设和船厂倍率，以及运输船真实队列与 ETA 已跑通。满利用率单坞 20 期按 1.15 倍完成 92 艘。上版 Earth 两版之间 406 省资源迁移、混合保留、迟到几何与热配对回归仍通过。
+
+真实 DEX 转译和序列化在离线 JVM 上运行，使用测试地图实例和菜单宿主。Android 真机安装、画面与长期战役表现仍待实机核对。
+
+仓库与共享目录的安装 ZIP SHA-256 均为 `94fb0f7ec095aa7195910852be810c8fe0b96921b6919117e31d850adc2d9d4f`。两个 ZIP 的 CRC 通过，唯一条目为根目录的 `classes.dex`，内容与仓库发布 DEX 和官方构建逐字节一致。各自的 `.001` 和 `.002` 重组后与完整 ZIP 字节相同。完整门禁以审阅后的 API 和外部边界清单从官方文件重跑，退出码为 0。
+
+本仓库统一回归还验证了外交禁运两方与互相解禁：49.9 PP 拒绝、50.0 正好通过；AI 保留 100 PP；派遣武官仍为 25 PP。普通卖家两处报价为 8、直属附庸为 40。
+实际国别配给：130 名买家竞争 910 单位钢，高低两组各 65 国，分别获得 780 和 130，国家轮转顺序不改变该结果。
+桌面 JVM 人工压力用例：纯自动陆运结算暖机 82–101 ms，上个发布版 15–21 ms。混合海运与早期影响力实现做同场景比较，航线缓存清空 130 → 0 次，装入 3,120 → 1,560 次，真实成交量相同。耗时与地图、设备、负载有关，不代表手机完整回合。
+
+上一版资源回归：两套原作者剧本的 406 个资源省、旧战役读写、贸易与工业读数、资源视图及省份详情全部通过。
+
+受影响完整类文件 43，白名单成员变动 98 项。
+
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/ConvoyTrade399s;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/SubjectTrade399s;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeBudget399s$$ExternalSyntheticLambda0;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeBudget399s$$ExternalSyntheticLambda1;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeBudget399s$$ExternalSyntheticLambda2;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeBudget399s;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeInfluence399s$$ExternalSyntheticBackport0;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeInfluence399s$$ExternalSyntheticLambda1;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeInfluence399s$$ExternalSyntheticLambda2;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeInfluence399s$$ExternalSyntheticLambda3;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeInfluence399s$$ExternalSyntheticLambda4;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeInfluence399s$Bid$$ExternalSyntheticLambda0;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeInfluence399s$Bid$$ExternalSyntheticLambda1;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeInfluence399s$Bid;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeInfluence399s$Clearing$$ExternalSyntheticLambda0;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeInfluence399s$Clearing;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeInfluence399s$Probe$$ExternalSyntheticLambda0;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeInfluence399s$Probe$$ExternalSyntheticLambda1;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeInfluence399s$Probe;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeInfluence399s;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeLaw399s;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradeMarket399s;
+changed	add-class	Lage/of/civilizations2/jakowski/lukasz/TradePanels399s;
+changed	add-field	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->influence399s:Lage/of/civilizations2/jakowski/lukasz/TradeInfluence399s$Clearing;
+changed	add-field	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Result;->convoyOutputBonus:D
+changed	add-field	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Result;->reservedExport399s:[I
+changed	add-field	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Result;->subjectPacked399s:Ljava/util/Map;
+changed	add-field	Lage/of/civilizations2/jakowski/lukasz/IndustryRules$Country;->autoImportBudgetPlusOne399s:I
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->activeForInfluence399s(I)Z
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->allocateBeforeInfluence399s()V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->autoBeforeBudget399s(I)V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Result;->homeOutput399s(I)I
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Result;->marketReserve399s(I)I
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade;->invalidateMarketPolicy399s()V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/Law341$1;-><init>(ILjava/lang/Runnable;)V
+changed	add-method	Lage/of/civilizations2/jakowski/lukasz/SpiritRules;->addBeforeMarket399s(Lage/of/civilizations2/jakowski/lukasz/Civilization;Lage/of/civilizations2/jakowski/lukasz/CivBonus_GameData;)Z
+changed	remove-field	Lage/of/civilizations2/jakowski/lukasz/Law341$1;->val$cd:I
+changed	remove-field	Lage/of/civilizations2/jakowski/lukasz/Law341$1;->val$cur:I
+changed	remove-method	Lage/of/civilizations2/jakowski/lukasz/Law341$1;-><init>(IIILjava/lang/Runnable;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->additionalPurchase(IIILage/of/civilizations2/jakowski/lukasz/TradeRoutes$Route;Lage/of/civilizations2/jakowski/lukasz/TradeRoutes$Route;III)I
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->allocate()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->auto(I)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->chooseContract(IIILjava/util/List;Ljava/util/List;IILage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market$ContractPlan;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->commit(Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market$Shipment;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->contracts(IZ)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->fillStockpile(IZ)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->fits(Ljava/util/List;Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market$Shipment;)Z
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->offerStatus(IIILage/of/civilizations2/jakowski/lukasz/TradeRoutes$Route;Lage/of/civilizations2/jakowski/lukasz/TradeRoutes$Route;)Ljava/lang/String;
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->purchaseOffer(IIIIII)Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market$SellerOffer;
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->quote0(IIIII)Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market$Shipment;
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->quoteCargo(IIILage/of/civilizations2/jakowski/lukasz/TradeRoutes$Route;IIIILjava/util/Map;J)Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market$Shipment;
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->searchAuto(IILjava/util/List;Ljava/util/List;IILage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market$AutoChoice;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->sellers0(IIZ)Ljava/util/List;
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->surplus(II)I
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->work(Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market$Shipment;)I
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Result;->copyForExports()Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Result;
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Result;->readObject(Ljava/io/ObjectInputStream;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Result;->stocked(I)D
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade;->hasReliableOil(I)Z
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade;->readFactoryWork(ILage/of/civilizations2/jakowski/lukasz/CampaignTrade$Result;Lage/of/civilizations2/jakowski/lukasz/IndustryRules$Country;Ljava/util/Map;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade;->readNavalWork(ILage/of/civilizations2/jakowski/lukasz/CampaignTrade$Result;Lage/of/civilizations2/jakowski/lukasz/IndustryRules$Country;I)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Civilization;->setPuppetOfCivID(I)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Civilization;->setRelation(IF)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Dip345$10;->run()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Dip345;->aiEmbargo(Lage/of/civilizations2/jakowski/lukasz/Game;ILage/of/civilizations2/jakowski/lukasz/IndustryRules$Country;)Z
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Dip345;->embargoRow(Lage/of/civilizations2/jakowski/lukasz/Dip345$Builder;II)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Equipment;->productionFactor(I)D
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/IndustryRules$Country;->readObject(Ljava/io/ObjectInputStream;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/IndustryRules;->factorySpeed(I)D
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Law341$1;->choose(I)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Law341;-><clinit>()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Law341;->ai(Lage/of/civilizations2/jakowski/lukasz/Game;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Law341;->cooldown(I)I
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Law341;->exportShareFor(II)D
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Law341;->setTrade(II)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Law341;->tradeMenu(ILjava/lang/Runnable;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Occ340;->factory(Lage/of/civilizations2/jakowski/lukasz/IndustryRules$Site;I)D
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/ProductionDesk;->output(I)D
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Shipyards398z;->forecast(Lage/of/civilizations2/jakowski/lukasz/ProductionDesk$Context;Ljava/util/List;IIDDD)[I
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Shipyards398z;->rate(Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Result;)D
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Shipyards398z;->settle(ILage/of/civilizations2/jakowski/lukasz/NavalRules$SavedState;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/SpiritRules;->add(Lage/of/civilizations2/jakowski/lukasz/Civilization;Lage/of/civilizations2/jakowski/lukasz/CivBonus_GameData;)Z
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/SpiritRules;->remove(Lage/of/civilizations2/jakowski/lukasz/Civilization;Lage/of/civilizations2/jakowski/lukasz/CivBonus_GameData;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/SpiritRules;->update(Lage/of/civilizations2/jakowski/lukasz/Civilization;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Trade323;->detail(Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Desk;I)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Trade339$19;->run()V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Trade339;->main(Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Desk;)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Trade339;->market(Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Desk;)Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Trade339;->resource(Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Desk;I)V
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Trade359;->factor(II)F
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Trade359;->label(Ljava/lang/String;I)Ljava/lang/String;
+changed	replace-body	Lage/of/civilizations2/jakowski/lukasz/Trade359;->share(III)I
+changed	replace-field	Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;->routeCache:Ljava/util/Map;
+changed	replace-field	Lage/of/civilizations2/jakowski/lukasz/Dip345;->EMBARGO_PP:I
+changed	replace-field	Lage/of/civilizations2/jakowski/lukasz/Law341;->COOLDOWN:I
+changed	replace-field	Lage/of/civilizations2/jakowski/lukasz/TradeRoutes;->berthRoutes:Ljava/util/Map;
+changed	replace-field	Lage/of/civilizations2/jakowski/lukasz/TradeRoutes;->forecastCharts:Ljava/util/Map;
+changed	replace-field	Lage/of/civilizations2/jakowski/lukasz/TradeRoutes;->shortestBerthRoutes:Ljava/util/Map;
