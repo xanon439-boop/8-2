@@ -82,6 +82,7 @@ tests/v399s3-file-authority/formations/run.sh
 tests/v399s3-file-authority/mapdata/ActualGameFailureProbe.java
 tests/v399s3-file-authority/mapdata/HeadlessBoundary.java
 tests/v399s3-file-authority/mapdata/README.md
+tests/v399s3-file-authority/mapdata/dex/CivilizationPathRegisters.java
 tests/v399s3-file-authority/mapdata/run.sh
 tests/v399s3-file-authority/opening/Models.java
 tests/v399s3-file-authority/opening/OpeningProbe.java
@@ -109,12 +110,14 @@ tools/jser.py
 发行文件
 release/classes.dex
 release/v399s3-file-authority/AoC2_v399s3_剧本与配置文件优先.zip
+release/v399s3-file-authority/AoC2_v399s3_安卓启动修复_仅DEX.zip
 release/v399s3-file-authority/SHA256SUMS.txt
 release/v399s3-file-authority/kaissreich_6596_文件化完整剧本.zip
 release/v399s3-file-authority/修改文件清单.txt
 release/v399s3-file-authority/分卷/AoC2_v399s3_剧本与配置文件优先.zip.001
 release/v399s3-file-authority/分卷/AoC2_v399s3_剧本与配置文件优先.zip.002
 release/v399s3-file-authority/分卷/AoC2_v399s3_剧本与配置文件优先.zip.003
+release/v399s3-file-authority/安卓启动修复.md
 release/v399s3-file-authority/安装与修改清单.md
 release/v399s3-file-authority/完整改动代码.md
 release/v399s3-file-authority/源码与回归.zip

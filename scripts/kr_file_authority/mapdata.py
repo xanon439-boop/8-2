@@ -34,7 +34,14 @@ def patch_load(body):
     end = f"    invoke-static {{v6}}, {P}HubSupply;->stage({DATA})V"
     begin = body.index(start)
     finish = body.index(end, begin)
-    body = body[:begin] + f"""    move-object/from16 v7, p2
+    separators = [line for line in body[begin:finish].splitlines()
+                  if line.strip() == 'const-string v10, "/"']
+    if len(separators) != 1:
+        raise ValueError("无法唯一定位文明文件路径使用的分隔符寄存器")
+    separator = separators[0]
+    body = body[:begin] + f"""{separator}
+
+    move-object/from16 v7, p2
 
     :try_start_15d
     iget-object v6, v7, {FILL}->main:{DATA}

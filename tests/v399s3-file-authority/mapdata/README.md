@@ -23,7 +23,16 @@ python3 -B scripts/install_kaissreich_owners.py \
 ```sh
 python3 -B -m unittest discover -s tests/kaissreich-owners -v
 bash tests/v399s3-file-authority/mapdata/run.sh /path/to/candidate.jar \
-  release/kaissreich-6596/kaissreich_6596_完整剧本.zip
+  release/kaissreich-6596/kaissreich_6596_完整剧本.zip \
+  /path/to/candidate/classes.dex
+```
+
+提供原始 DEX 时，测试使用构建工具链的 dexlib2 检查 `loadCivilizations` 三处文明路径拼接。每处调用的分隔符必须是 Java 字符串，且所有可达定义均为 `/`。也可直接用同一命令核对旧版和修复版的 DEX。
+
+```sh
+java -cp "${AOC2_TOOLCHAIN:-/workspace/aoc2-toolchain}/jars/*" \
+  tests/v399s3-file-authority/mapdata/dex/CivilizationPathRegisters.java \
+  /path/to/classes.dex
 ```
 
 既有 `tests/v399s3-kr-owners/run.sh` 继续验证 6,596 个地块的选国、编辑、填满地图及国家概览缓存。`tests/v399s3-resources/run.sh` 验证两代存档、同图资源生产、跨图明确确认，以及资源地图和省份卡片。
