@@ -53,6 +53,7 @@ class YunnanRegression {
     }
 
     static boolean candidate;
+    static boolean fileAuthority;
 
     record Source(Path dir, String kind) {}
 
@@ -126,6 +127,7 @@ class YunnanRegression {
             }
         } else if (source.kind.equals("partial")) {
             values.set(1822, 0);
+            values.set(5097, 0);
             for (int i = CUT; i < SIZE; i++) if (i != TEST_TAIL) values.set(i, 0);
             // A player's altered border in an appended province.
             values.set(TEST_TAIL, 127);
@@ -208,13 +210,14 @@ class YunnanRegression {
             throw new AssertionError(label + " Yunnan list mismatches painted provinces");
         checks++;
         System.out.printf(
-                "%s Yunnan=%d tail=%d 1822=%d 4373=%d 5468=%d 5101=%d fileIO=%s%n",
+                "%s Yunnan=%d tail=%d 1822=%d 4373=%d 5468=%d 5097=%d 5101=%d fileIO=%s%n",
                 label,
                 yunnan,
                 extra,
                 expected.get(1822),
                 expected.get(TEST_OLD),
                 expected.get(TEST_TAIL),
+                expected.get(5097),
                 expected.get(5101),
                 sources);
     }
@@ -265,6 +268,10 @@ class YunnanRegression {
             throws Exception {
         mount(local, internal);
         var scenario = setup(map, tag, useInternal);
+        if (fileAuthority) {
+            checkSelectedFiles(scenario, useInternal ? internal : local, map, tag, useInternal, editor);
+            return;
+        }
         boolean migrate =
                 candidate
                         && map.equals(TARGET_MAP)
@@ -310,6 +317,43 @@ class YunnanRegression {
         check(label + " refill", want, true);
     }
 
+    static void checkSelectedFiles(Game_Scenarios scenario, Source selected, String map, String tag,
+                                   boolean internal, boolean editor) throws Exception {
+        String label = "file-authority " + map + tag + " " + selected.kind + " editor=" + editor;
+        var expected = owners(selected, map, tag);
+        boolean valid = expected.size() == SIZE && MATCH_SHAPE.equals(CFG.map.shape) && map.equals(TARGET_MAP);
+        sources.clear();
+        var cache = field(Pick368.class, "cacheCiv");
+        cache.setInt(null, 74);
+        if (!valid) {
+            // A wrong layout or a short file has to fail before writing any province.
+            CFG.game.getProvince(5097).setCivID_LoadScenario(1);
+            var actual = scenario.loadCivilizations(editor);
+            if (!actual.isEmpty()) throw new AssertionError(label + " left a selectable roster");
+            checkSources(label + " rejected load", map, tag, internal);
+            if (CFG.game.getProvince(5097).getCivID() != 1) throw new AssertionError(label + " changed current world");
+            sources.clear();
+            scenario.enableFillTheMap();
+            checkSources(label + " rejected refill", map, tag, internal);
+            if (CFG.game.getProvince(5097).getCivID() != 1) throw new AssertionError(label + " changed current world on refill");
+            checks += 2;
+            return;
+        }
+        CFG.game.civilizations = scenario.loadCivilizations(editor);
+        if (cache.getInt(null) != -1) throw new AssertionError(label + " left stale picker data");
+        checkSources(label + " load", map, tag, internal);
+        mirrorCivLists();
+        check(label + " load", expected, true);
+        markCapitalsForDisable();
+        scenario.disableFillTheMap();
+        sources.clear();
+        cache.setInt(null, 74);
+        scenario.enableFillTheMap();
+        if (cache.getInt(null) != -1) throw new AssertionError(label + " left stale picker data on refill");
+        checkSources(label + " refill", map, tag, internal);
+        check(label + " refill", expected, true);
+    }
+
     static void checkSources(String label, String map, String tag, boolean internal) {
         String root = (internal ? "internal" : "local") + ":" + relative(map, tag);
         if (!sources.equals(List.of(root, root + "_PD")))
@@ -326,11 +370,11 @@ class YunnanRegression {
         var scenario = setup(TARGET_MAP, TARGET, false);
         mount(future, future);
         CFG.game.civilizations = scenario.loadCivilizations(false);
-        for (int id : new int[] {1822, TEST_TAIL})
+        for (int id : new int[] {1822, 5097, TEST_TAIL})
             CFG.game.getProvince(id).setCivID_LoadScenario(0);
         var pd = new Scenario_GameData_Province2();
         pd.buildProvinceOwners();
-        if (candidate) {
+        if (candidate && !fileAuthority) {
             Class<?> repair =
                     Class.forName("age.of.civilizations2.jakowski.lukasz.KrScenarioOwners");
             Method mark =
@@ -353,6 +397,12 @@ class YunnanRegression {
     public static void main(String[] args) throws Exception {
         Path zip = Path.of(args[0]), root = Path.of(args[1]);
         candidate = args[2].equals("candidate");
+        try {
+            Class.forName("age.of.civilizations2.jakowski.lukasz.ScenarioMapFiles");
+            fileAuthority = true;
+        } catch (ClassNotFoundException historical) {
+            fileAuthority = false;
+        }
         var fixed = new Source(root.resolve("fixed"), "fixed");
         var old = new Source(root.resolve("old"), "old");
         var partial = new Source(root.resolve("partial"), "partial");

@@ -1,11 +1,14 @@
 package age.of.civilizations2.jakowski.lukasz;
 
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.files.FileHandle;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -20,6 +23,7 @@ import sun.misc.Unsafe;
 public final class ResourceRegression {
     private static final int STEEL = 0;
     private static final Unsafe UNSAFE = unsafe();
+    private static boolean fileAuthority;
 
     private static Unsafe unsafe() {
         try {
@@ -225,12 +229,55 @@ public final class ResourceRegression {
     }
 
     private static void expectedLegacy(Game game, Scenario_GameData source, boolean fixed, String description) {
-        if (!fixed) {
+        if (!fixed || fileAuthority) {
             pending(game, source, description);
             return;
         }
         table(game, source.resourceDeposits, description);
         check(!game.resourceRestorePending && !game.resourceReviewRequired, description + " complete migration");
+    }
+
+    private static void explicitLegacyReview(Game game, Scenario_GameData source) throws Exception {
+        pending(game, source, "cross-layout old save before explicit review");
+        var migration = Class.forName("age.of.civilizations2.jakowski.lukasz.ResourceMigration399s");
+        var suggest = migration.getDeclaredMethod("suggested", Game.class, int.class, int.class);
+        suggest.setAccessible(true);
+        int changed = 34;
+        check(!((Boolean) suggest.invoke(null, game, changed, changed)), "missing external pairing file should not suggest changed geometry");
+        var invalidate = migration.getDeclaredMethod("invalidate");
+        invalidate.setAccessible(true);
+        invalidate.invoke(null);
+        var kind = com.badlogic.gdx.Files.class;
+        Path file = Path.of(System.getProperty("kr.migration.file"));
+        int[] reads = {0};
+        Gdx.files = (com.badlogic.gdx.Files) Proxy.newProxyInstance(kind.getClassLoader(), new Class<?>[] {kind},
+                (proxy, method, args) -> {
+                    check(method.getName().equals("internal") && args[0].equals("frontline/migration/earth-resource-pairs.tsv"),
+                            "migration uses only the explicit geometry pairing asset");
+                    reads[0]++;
+                    return new FileHandle(file.toFile());
+                });
+        table(game, Map.of(), "no migration before opening resource review");
+        check(reads[0] == 0, "ordinary resource display read the external migration asset");
+        var geometry = ResourceDeposits.class.getDeclaredMethod("geometryKey", Game.class, int.class);
+        geometry.setAccessible(true);
+        var type = Class.forName(ResourceDeposits.class.getName() + "$LegacyReview");
+        var constructor = type.getDeclaredConstructor(Game.class, Map.class, Map.class, String.class, int.class, Runnable.class);
+        constructor.setAccessible(true);
+        Map<Integer, int[]> original = game.resourceDeposits;
+        var review = constructor.newInstance(game, original, new LinkedHashMap<>(original), geometry.invoke(null, game, 1), 0, null);
+        var target = type.getDeclaredField("target");
+        target.setAccessible(true);
+        var suggested = (Map<?, ?>) target.get(review);
+        check(suggested.size() == original.size() && suggested.get(changed).equals(changed), "every verified row is offered with the correct destination");
+        check(reads[0] == 1, "explicit review should read the migration asset once");
+        table(game, Map.of(), "opening review leaves all old rows unapplied");
+        var apply = type.getDeclaredMethod("apply", int.class);
+        apply.setAccessible(true);
+        apply.invoke(review, 0);
+        table(game, source.resourceDeposits, "confirmed external geometry pairs preserve all original amounts");
+        check(!game.resourceRestorePending && !game.resourceReviewRequired, "all cross-layout save rows confirmed");
+        Gdx.files = null;
     }
 
     private static void reviewedSaves(Game game, Scenario_GameData legacy, boolean fixed) throws Exception {
@@ -258,13 +305,17 @@ public final class ResourceRegression {
         try (var input = new ObjectInputStream(Files.newInputStream(single))) {
             load(game, (Save_GameData) input.readObject());
         }
-        expectedLegacy(game, legacy, true, "pending monolithic save written by baseline DEX");
+        if (fileAuthority) explicitLegacyReview(game, legacy);
+        else expectedLegacy(game, legacy, true, "pending monolithic save written by baseline DEX");
         game = map(6596);
         try (var input = new ObjectInputStream(Files.newInputStream(split))) {
             load(game, (Save_GameData_1) input.readObject());
         }
-        expectedLegacy(game, legacy, true, "pending split save written by baseline DEX");
-        System.out.println("Both actual pending save forms written by the baseline DEX restored all 406 rows.");
+        if (fileAuthority) explicitLegacyReview(game, legacy);
+        else expectedLegacy(game, legacy, true, "pending split save written by baseline DEX");
+        System.out.println(fileAuthority
+                ? "Both pending save formats imported all 406 original rows only after explicit resource review."
+                : "Both actual pending save forms written by the baseline DEX restored all 406 rows.");
     }
 
     private static void bundledCases(Scenario_GameData legacy, Scenario_GameData authored, boolean fixed) throws Exception {
@@ -285,6 +336,11 @@ public final class ResourceRegression {
         var legacyEditedSave = allocate(Save_GameData_1.class);
         store(legacyEditedSave);
         check(((int[]) legacyEditedSave.resourceDeposits.get(3944))[STEEL] == 17, "true saved manual edit present");
+        if (fileAuthority) {
+            game = map(4397);
+            load(game, roundTrip(legacySave(authored), Save_GameData.class));
+            explicitLegacyReview(game, authored);
+        }
 
         FixtureGeometry.use(authored.depositsMapKey);
         check(FixtureGeometry.signedProvinceCount() == 406, "author fixture signature coverage");
@@ -299,10 +355,10 @@ public final class ResourceRegression {
 
         game = newGame(legacy, 6596);
         expectedLegacy(game, legacy, fixed, "legacy scenario on expanded Earth");
-        visible(game, 3944, fixed ? expectedSample : new int[6]);
+        visible(game, 3944, fixed && !fileAuthority ? expectedSample : new int[6]);
         reviewedSaves(game, legacy, fixed);
         CFG.game = game;
-        statistics(game, 3944, fixed ? expectedSample : new int[6]);
+        statistics(game, 3944, fixed && !fileAuthority ? expectedSample : new int[6]);
         game = map(6596);
         load(game, roundTrip(legacySave(legacy), Save_GameData.class));
         expectedLegacy(game, legacy, fixed, "legacy monolithic save on expanded Earth");
@@ -312,7 +368,11 @@ public final class ResourceRegression {
 
         game = map(6596);
         load(game, roundTrip(legacyEditedSave, Save_GameData_1.class));
-        if (fixed) {
+        if (fileAuthority) {
+            var saved = scenario(legacyEditedSave.resourceDeposits, legacyEditedSave.resourceMapSignature);
+            explicitLegacyReview(game, saved);
+            check(((int[]) ResourceYield.perTurn(game).get(3944))[STEEL] == 85, "confirmed 4397 saved edit remains effective on 6596");
+        } else if (fixed) {
             check(((int[]) ResourceYield.perTurn(game).get(3944))[STEEL] == 85, "actual 4397 saved edit remains effective on 6596");
             check(ResourceYield.perTurn(game).size() == 406, "actual edit migration preserves unchanged provinces");
         } else {
@@ -331,12 +391,21 @@ public final class ResourceRegression {
         expectedLegacy(game, empty, fixed, "legacy explicitly empty scenario");
         game = newGame(scenario(null, null), 6596);
         table(game, Map.of(), "unsigned absent table never refilled");
+        if (fileAuthority) {
+            game = newGame(scenario(new LinkedHashMap<>(), null), 6596);
+            table(game, Map.of(), "valid empty selected source never refilled");
+            check(!game.resourceRestorePending && !game.resourceReviewRequired, "unsigned explicit empty table is usable");
+            game = newGame(scenario(editedValues, authored.depositsMapKey), 6596);
+            table(game, editedValues, "signed custom selected source preserves zero amounts and removed provinces");
+            game = newGame(scenario(editedValues, null), 6596);
+            table(game, editedValues, "unsigned custom selected source preserves zero amounts and removed provinces");
+        }
 
         var mixedValues = new LinkedHashMap<>(legacy.resourceDeposits);
         mixedValues.put(6590, new int[]{0, 0, 123, 0, 0, 0});
         var mixed = scenario(mixedValues, legacy.depositsMapKey);
         game = newGame(mixed, 6596);
-        if (fixed) {
+        if (fixed && !fileAuthority) {
             table(game, legacy.resourceDeposits, "proved rows retained in mixed table");
             check(game.resourceRestorePending && game.resourceReviewRequired, "mixed table review remains");
             check(Arrays.equals((int[]) game.resourceDeposits.get(6590), (int[]) mixedValues.get(6590)), "unproved row remains in original");
@@ -362,14 +431,22 @@ public final class ResourceRegression {
         game = newGame(authored, 6596);
         pending(game, authored, "author scenario on synthetic same-count geometry");
 
-        System.out.printf("%s: 4397→6596 through scenario and both save formats, with all %d real rows, empty/custom/mixed data and mismatched map controls%n",
-            fixed ? "Verified migration" : "Reproduced zero yield", legacy.resourceDeposits.size());
+        String result = fileAuthority ? "Verified both authored layouts and explicit old-save review in both directions"
+                : fixed ? "Verified historical automatic migration" : "Reproduced historical zero yield";
+        System.out.printf("%s, with all %d real rows, empty/custom/mixed data and mismatched map controls%n",
+                result, legacy.resourceDeposits.size());
     }
 
     public static void main(String[] args) throws Exception {
         Scenario_GameData legacy = readScenario(Path.of(args[0]));
         Scenario_GameData authored = readScenario(Path.of(args[1]));
         check(args[2].equals("baseline") || args[2].equals("fixed"), "baseline/fixed mode");
+        try {
+            Class.forName("age.of.civilizations2.jakowski.lukasz.ScenarioMapFiles");
+            fileAuthority = true;
+        } catch (ClassNotFoundException historical) {
+            fileAuthority = false;
+        }
         bundledCases(legacy, authored, args[2].equals("fixed"));
         Game game;
         game = map(6596);

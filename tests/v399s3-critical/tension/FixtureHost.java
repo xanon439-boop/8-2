@@ -6,6 +6,7 @@ import java.util.Map;
 // Desktop substitutes for the campaign host and asset source. The interpreters,
 // project queue, effect dispatch, and tension ledger come from the supplied DEX.
 final class CFG {
+    static AoCMap map;
     static Game game = new Game();
     static EventsManager eventsManager = new EventsManager();
     static void exceptionStack(Throwable error) { throw new AssertionError(error); }

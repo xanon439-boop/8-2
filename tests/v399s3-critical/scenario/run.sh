@@ -7,6 +7,7 @@ if [[ $# != 3 || ($1 != baseline && $1 != candidate) ]]; then
 fi
 source_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 index_tests=$(cd -- "$source_dir/../../v399s3-p0-01" && pwd)
+export AOC2_FIXTURE_ASSETS=${AOC2_FIXTURE_ASSETS:-$(cd -- "$source_dir/../../.." && pwd)/assets}
 game=$(realpath -- "$2")
 tools=$(realpath -- "$3")
 jdk=${JAVA_HOME:?Set JAVA_HOME to JDK 21}

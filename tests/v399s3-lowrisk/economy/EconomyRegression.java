@@ -1,8 +1,11 @@
 package age.of.civilizations2.jakowski.lukasz;
 
+import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -111,13 +114,13 @@ public final class EconomyRegression {
         check(cooldown() == cooldown, message + " cooldown");
     }
 
-    private static void testWarSupport() {
+    private static void testWarSupport(Path advisorCatalog) throws IOException {
         reset(0, INITIAL_PP);
         var civ = CFG.game.civ;
-        Advisors.loadFromJson(Advisors.DEFAULT_JSON);
+        Advisors.loadFromJson(Files.readString(advisorCatalog));
         WarSupportRules.setBase(civ, 65);
         int initialGain = PoliticalPower.baseGain390(COUNTRY);
-        check(Advisors.equip(COUNTRY, 0, "adv_propagandist"), "equip the built-in propagandist");
+        check(Advisors.equip(COUNTRY, 0, "adv_propagandist"), "equip the official catalog propagandist");
         check(Math.abs(Advisors.warSupportBonus(COUNTRY) - 0.14) < 0.0001, "real advisor total");
         check(WarSupportRules.base(civ) == 65, "base value stays independent");
         check(WarSupportRules.value(civ) == (patched ? 79 : 65), "effective war support");
@@ -325,7 +328,7 @@ public final class EconomyRegression {
 
     public static void main(String[] args) throws Exception {
         patched = args[0].equals("candidate");
-        testWarSupport();
+        testWarSupport(Path.of(args[1]));
         testQuotesAndApply();
         testAi();
         testFailures();

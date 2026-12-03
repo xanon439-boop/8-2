@@ -2,18 +2,21 @@
 
 简体中文。基于 Age of Civilizations II 安卓版，向钢铁雄心4看齐，剧本参照凯撒帝国（KR 1.7.1）。
 
-当前开发版本为 **v399s3 · 新版贸易面板修复**。顶栏「贸易」和生产页进入同一个新版主页。普通横屏可直接比较卖家，窄窗口使用紧凑布局。「更多」保留炼油厂、按国家浏览和高级订单。本次修复覆盖禁运后的订单、批数上限、预算误写、触控和省电重绘。
+当前开发版本为 **v399s3 · 剧本与配置文件优先**。本版将 KR 开局、国策、事件档案和通用名册中的可编辑数据交回文件控制，需同时安装 DEX 和配套数据。[完整补丁、分卷、逐项修改及手机验收](release/v399s3-file-authority/安装与修改清单.md)
+
+此前的 **v399s3 · 新版贸易面板修复** 已包含在本版中。顶栏「贸易」和生产页进入同一个新版主页。普通横屏可直接比较卖家，窄窗口使用紧凑布局。「更多」保留炼油厂、按国家浏览和高级订单。本次修复覆盖禁运后的订单、批数上限、预算误写、触控和省电重绘。
 
 本版沿用的资源基线为 **v399s3 · 省份资源恢复**，以用户提供的“陆军行军与燃油效率调整”版为底包，包含此前的 P0/P1、地图归属与触控修复。本次修复 Earth 4,397 省与 6,596 省两版之间的剧本与存档资源读取，并让同图中已确认的资源省在其余记录待审核时正常显示。原作者边界下，云南在 1936 年选国页应为 28 省，1984 号省应显示每回合铝 150、钨 95。4 倍地图的高程资源路径为 `assets/map/backgrounds/AoC2_3D/elevation.bin`，预期大小为 1,032,833 字节，CRC32 为 `8044214b`。
 
-[当前补丁与分卷下载](release/v399s3-trade-arrival/修改清单与手机验收.md) · [本次分级审计与手机验收](release/v399s3-trade-desk-fixes/修改清单与手机验收.md) · [Claude 原贸易面板](release/v399s3-trade-desk/修改清单与手机验收.md) · [钢4原料贸易](release/v399s3-trade/修改清单与手机验收.md) · [省份资源恢复](release/v399s3-resources/修改清单与手机验收.md) · [七项 P0/P1 修复](release/v399s3-critical/修改清单与手机验收.md) · [八项规则与触控修复](release/v399s3-lowrisk/修改清单与手机验收.md) · [开局归属修复](release/v399s3-kr-owners/安装与手机验收.md) · [P0-01 剧本索引修复](release/v399s3-p0-01/修改清单与手机验收.md) · [v399s3 原始 ZIP](release/v399s3/AoC2_v399s3_陆军行军与燃油效率调整.zip)
+[上一版贸易到货补丁](release/v399s3-trade-arrival/修改清单与手机验收.md) · [本次分级审计与手机验收](release/v399s3-trade-desk-fixes/修改清单与手机验收.md) · [Claude 原贸易面板](release/v399s3-trade-desk/修改清单与手机验收.md) · [钢4原料贸易](release/v399s3-trade/修改清单与手机验收.md) · [省份资源恢复](release/v399s3-resources/修改清单与手机验收.md) · [七项 P0/P1 修复](release/v399s3-critical/修改清单与手机验收.md) · [八项规则与触控修复](release/v399s3-lowrisk/修改清单与手机验收.md) · [开局归属修复](release/v399s3-kr-owners/安装与手机验收.md) · [P0-01 剧本索引修复](release/v399s3-p0-01/修改清单与手机验收.md) · [v399s3 原始 ZIP](release/v399s3/AoC2_v399s3_陆军行军与燃油效率调整.zip)
 
-《世界大战的遗产》的完整剧本数据和各地对照见[上一版资源补丁记录](release/kaissreich-6596/安装与验收.md)。本版游戏在读取剧本时即可补齐旧归属。
+《世界大战的遗产》在新开局时直接读取所选剧本的完整归属表，玩家设置的中立省也会保留。旧版 4,397 项归属表需要在对应的 Earth 6,596 剧本副本中通过 `scripts/install_kaissreich_owners.py --extend-short` 离线补齐。[本版安装与验收](release/v399s3-file-authority/安装与修改清单.md) · [作者原始归属对照](release/kaissreich-6596/安装与验收.md)
 
 ## 目录
 
 - `release/classes.dex`：当前版本的游戏代码，按原路径覆盖到安装包。
-- `assets/frontline/` 提供 v392 的国策、政治、科研、将领、资源等 12 份历史配置。`focus392/` 包含国策显示索引及 30 张图集，安装 v392 时一并覆盖。
+- `assets/map/Earth/scenarios/kaissreich/` 存放当前 KR 剧本，含开局、国家归属、国策、事件和铁路。改好该目录后即可重新打包。
+- `assets/frontline/` 提供通用国策、政治、科研、将领、资源等共享配置。`focus392/` 包含国策显示索引及 30 张图集。
 - `src/java/`：Claude 写或改的类源码（`Res322` 六种资源、`Kr322` KR 坐标资源、`Trade323` 新贸易界面、`EndTurn325` 按钮样式、`Navy320` 开局海军）。
 - `scripts/`：对原版 DEX 的补丁脚本与构建脚本（`patch322.py`、`patch323.py`、`build322.sh` 等）。
 - `tools/`：反汇编分析、调用解析检查（`resolve.py`）等工具。

@@ -10,8 +10,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 class CFG {
     static Game game;
     static AoCMap map = new AoCMap();
+    static Toast toast;
     static Ideologies_Manager ideologiesManager = new Ideologies_Manager();
     static int TEXT_HEIGHT = 20;
+    static boolean RANDOM_FILL, RANDOM_PLACMENT, SANDBOX_MODE, TOTAL_WAR_MODE;
 
     static Object deserialize(byte[] bytes) throws IOException, ClassNotFoundException {
         try (ObjectInputStream stream = new ObjectInputStream(new ByteArrayInputStream(bytes))) {
@@ -21,6 +23,7 @@ class CFG {
 }
 
 class Civilization {
+    final Save_Civ_GameData civGameData = new Save_Civ_GameData();
     final List<Integer> lProvinces = new ArrayList<>();
     int iNumOfProvinces;
     final int id;
@@ -64,9 +67,17 @@ class Civilization {
     }
 }
 
+class Save_Civ_GameData {
+    ScenarioSetup.Data scenarioInitialSetup;
+}
+
 class ResourceDeposits {
     static String stableGeometry(Game game) {
         return "afe27708bf02fd6";
+    }
+
+    static String mapKey(Game game) {
+        return "Earth:" + game.getProvincesSize();
     }
 }
 
@@ -77,6 +88,14 @@ class Province {
 }
 
 class AoCMap {
+    public int getActiveMapID() {
+        return 0;
+    }
+
+    public int getNumOfMaps() {
+        return 1;
+    }
+
     public String getFile_ActiveMap_Path() {
         return "Earth/";
     }
@@ -118,8 +137,16 @@ class Game {
 }
 
 class Game_Scenarios {
+    final List<String> lScenarios_TagsList =
+            List.of("unused", "first", "second", "another", "kaissreich");
+    final List<Boolean> isInternal = List.of(true, true, true, true, true);
+
     public String getScenarioTag(int id) {
-        return "kaissreich";
+        return lScenarios_TagsList.get(id);
+    }
+
+    public boolean getScenarioIsInternal(int id) {
+        return isInternal.get(id);
     }
 }
 
@@ -163,9 +190,15 @@ class KrOpeningPopulation {
     }
 }
 
+class Stats398e {
+    static int custom(Civilization c) {
+        throw new AssertionError();
+    }
+}
+
 class Pick368 {
     static int cacheCiv = -1, cacheScenario = -1, scenarioLoaded = -1, page, wrapWidth, bookPage;
-    static boolean krPreview, details, pressed, loaded;
+    static boolean krPreview, populationPreview, details, pressed, loaded;
     static Game loadedGame;
     static Object loadedMap;
     static JsonValue cfg, cacheInfo;

@@ -92,12 +92,20 @@ public final class ScenarioIndexRegression {
         Fixture(Path root) throws Exception {
             internal = Files.createDirectories(root.resolve("internal"));
             local = Files.createDirectories(root.resolve("local"));
+            Path external = Files.createDirectories(root.resolve("external"));
+            String officialAssets = System.getenv("AOC2_FIXTURE_ASSETS");
+            if (officialAssets != null) {
+                Path bundledConfig = Files.createDirectories(internal.resolve("frontline"));
+                Path research = bundledConfig.resolve("research.json");
+                if (!Files.exists(research)) Files.copy(Path.of(officialAssets, "frontline", "research.json"), research);
+            }
             Gdx.files = (com.badlogic.gdx.Files) Proxy.newProxyInstance(
                 com.badlogic.gdx.Files.class.getClassLoader(),
                 new Class<?>[]{com.badlogic.gdx.Files.class},
                 (proxy, method, arguments) -> switch (method.getName()) {
                     case "internal" -> new RootHandle(internal, (String) arguments[0], com.badlogic.gdx.Files.FileType.Internal, internal, classpathFallbacks);
                     case "local" -> new RootHandle(local, (String) arguments[0], com.badlogic.gdx.Files.FileType.Local, internal, classpathFallbacks);
+                    case "external" -> new RootHandle(external, (String) arguments[0], com.badlogic.gdx.Files.FileType.External, internal, classpathFallbacks);
                     case "getLocalStoragePath" -> local.toString() + "/";
                     case "isLocalStorageAvailable" -> true;
                     default -> throw new AssertionError("Unexpected Files call " + method.getName());

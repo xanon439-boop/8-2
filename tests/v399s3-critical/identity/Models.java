@@ -52,6 +52,7 @@ class Game_Calendar {
 class Kr398g {
     static Map<String, Map<String, Object>> table(String key) {
         if (!key.equals("guardResearchProjects")) throw new AssertionError(key);
+        if (IdentityRegression.fileAuthority) return IdentityRegression.selectedGuardTable(key);
         return Map.of("kr_test_recipe", Map.of("name", "KR only"));
     }
 }

@@ -1307,6 +1307,60 @@ public final class DeskProbe {
         System.out.println("到货说明：实到/瓶颈/本项民工/默认提示在宽屏、窄屏与紧凑布局均显示");
     }
 
+    @SuppressWarnings("unchecked")
+    private static void seaArrivalLimit() throws Exception {
+        var row = arrivalCase(new int[] {2400, 1080, 275}, 0);
+        var route = new TradeRoutes.Route(11, 22, 12, 0);
+        var cache = (Map<String, Object>) get(CampaignTrade.Market.class, market, "routeCache");
+        cache.put(BUYER + "/2/false/", route);
+        var routes = (TradeRoutes) get(CampaignTrade.Market.class, market, "routes");
+        var rooms = (Map<Integer, Integer>) get(TradeRoutes.class, routes, "portRoom");
+        rooms.put(11, 8);
+        rooms.put(22, 8);
+        var ships = (int[]) get(CampaignTrade.Market.class, market, "ships");
+        ships[BUYER] = 20;
+        for (String name : new String[] {"海角", "船桥", "泊位城"}) {
+            SeaMap.portName = name;
+            var offer = market.purchaseOffer(BUYER, 2, STEEL, 80, market.factories[BUYER], row.offered);
+            expect(offer.status.contains(name) && offer.bookable && offer.capacity >= 32,
+                    "真实报价包含港名且有足够运力：" + offer.status);
+            TradeDesk400.rebuild(true);
+            row = TradeDesk400.sellers.get(rowOf(2));
+            expect(row.arrived == 4 && row.limit == null, "海运港名不能触发船位短缺：" + name + " / " + row.limit);
+        }
+
+        ships[BUYER] = 0;
+        TradeDesk400.rebuild(true);
+        row = TradeDesk400.sellers.get(rowOf(2));
+        expect("现：船位不足".equals(row.limit), "没有空闲船时提示当前船位不足：" + row.limit);
+
+        ships[BUYER] = 20;
+        rooms.put(11, 0);
+        set(TradeRoutes.class, routes, "ports", java.util.Collections.nCopies(CFG.game.getCivsSize(), List.of()));
+        TradeDesk400.rebuild(true);
+        row = TradeDesk400.sellers.get(rowOf(2));
+        expect("现：船位不足".equals(row.limit), "没有可用泊位时提示当前船位不足：" + row.limit);
+
+        rooms.put(11, 8);
+        var current = result(TURN + 1, 100, 27, 20);
+        reserve(current, BUYER);
+        market.results[BUYER] = current;
+        TradeDesk400.rebuild(true);
+        row = TradeDesk400.sellers.get(rowOf(2));
+        expect(row.arrived == 4 && row.limitSoft && "现：缺口已满".equals(row.limit),
+                "当前缺口已满用弱提示，上期仍为实到 4：" + row.limit);
+
+        var noStock = result(TURN + 1, 0, 0, 0);
+        reserve(noStock, 2);
+        market.results[2] = noStock;
+        TradeDesk400.rebuild(true);
+        row = TradeDesk400.sellers.get(rowOf(2));
+        expect(row.arrived == 4 && row.offered == 0 && "现：出口不足".equals(row.limit),
+                "卖家缺货按当前库存诊断：" + row.limit);
+        expect(orders(2)[STEEL] == 4 && ships[BUYER] == 20 && rooms.get(11) == 8,
+                "诊断不消耗订单、船位或港口运力");
+    }
+
     private static void inputAndDataFailure() throws Exception {
         screen(1280, 720, 2f, 0, 0);
         fresh();
@@ -1339,6 +1393,7 @@ public final class DeskProbe {
         fresh();
         figures();
         arrivalNotes();
+        seaArrivalLimit();
         ordersAndAvailability();
         budgetParity();
         lawParity();
@@ -1361,5 +1416,14 @@ public final class DeskProbe {
         compactWorkflowsAndDispose();
         inputAndDataFailure();
         System.out.println("PASS: 贸易工作台整屏与紧凑布局、写入、拦截、绘制及故障返回");
+    }
+}
+
+/** 保留真实报价与航线标签，仅模拟港口编辑器保存的名称。 */
+final class SeaMap {
+    static String portName = "海角";
+
+    static String place(int id) {
+        return id == 11 ? portName : "对岸";
     }
 }

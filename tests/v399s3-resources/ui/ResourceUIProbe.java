@@ -27,7 +27,7 @@ final class Game {
     Map<Integer, int[]> resourceDeposits;
     Map<Integer, int[]> resourceEdits148;
     String resourceMapSignature;
-    boolean resourceRestorePending, resourceReviewRequired;
+    boolean resourceRestorePending, resourceReviewRequired, resourceScenarioSource;
     ReleaseState releaseState162;
     final AtomicBoolean isProvinceLoading2 = new AtomicBoolean();
     final List<Province> provinces;
@@ -178,6 +178,13 @@ public final class ResourceUIProbe {
         Path kr = Path.of(args[0]);
         ImageManager.assets = Path.of(args[2]);
         boolean baseline = args[3].equals("baseline");
+        boolean fileAuthority;
+        try {
+            Class.forName("age.of.civilizations2.jakowski.lukasz.ScenarioMapFiles");
+            fileAuthority = true;
+        } catch (ClassNotFoundException historical) {
+            fileAuthority = false;
+        }
         Scenario_GameData scenario = (Scenario_GameData) model(kr, "kaissreich/kaissreich");
         Scenario_GameData_Province2 owners = (Scenario_GameData_Province2) model(kr, "kaissreich/kaissreich_PD");
         List<Province> olderMap = new ArrayList<>();
@@ -200,7 +207,7 @@ public final class ResourceUIProbe {
                 + ", sample=" + wrong.stream().limit(20).toList());
         System.out.println("raw lists elements=" + scenario.resourceDeposits.size() + ", authored signatures=" + authored.size());
         System.out.println("author 6596 resources on verified 4397 geometry");
-        check(legacy, scenario, baseline ? 0 : 406);
+        check(legacy, scenario, baseline || fileAuthority ? 0 : 406);
 
         var altered = new ArrayList<>(olderMap);
         var row = altered.get(1984);

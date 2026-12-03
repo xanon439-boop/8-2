@@ -29,6 +29,7 @@ class Game {
     String resourceMapSignature;
     boolean resourceRestorePending;
     boolean resourceReviewRequired;
+    boolean resourceScenarioSource;
     ReleaseState releaseState162;
     BitSet maintenancePending;
     Map<?, ?> maintenanceDebt;

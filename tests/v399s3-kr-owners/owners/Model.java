@@ -8,6 +8,7 @@ import java.util.*;
 class CFG {
     static Game game;
     static AoCMap map = new AoCMap();
+    static Toast toast;
     static boolean FILL_THE_MAP, LOGS;
     static int FOG_OF_WAR;
 

@@ -1,5 +1,6 @@
 package age.of.civilizations2.jakowski.lukasz;
 
+import com.badlogic.gdx.Files;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.utils.JsonReader;
@@ -17,47 +18,55 @@ final class Navy320 {
     private static boolean loaded;
     private static final Map<String, JsonValue> COUNTRIES = new HashMap<String, JsonValue>();
 
-    private static String readFile() {
-        try {
-            if (Gdx.files == null) return null;
-            FileHandle f = Gdx.files.external("AoC2_Frontline/opening_navy.json");
-            if (f != null && f.exists()) return f.readString("UTF-8");
-        } catch (RuntimeException ex) {
-            // 继续尝试安装包
-        }
-        try {
-            if (Gdx.files == null) return null;
-            FileHandle f = Gdx.files.internal("frontline/opening_navy.json");
-            if (f != null && f.exists()) return f.readString("UTF-8");
-        } catch (RuntimeException ex) {
-            // 沿用原有开局
-        }
-        return null;
+    private static FileHandle readFile(Files files) {
+        FileHandle external = files.external("AoC2_Frontline/opening_navy.json");
+        if (external != null && external.exists()) return external;
+        FileHandle local = files.local("frontline/opening_navy.json");
+        if (local != null && local.exists()) return local;
+        return files.internal("frontline/opening_navy.json");
     }
 
     private static synchronized void load() {
-        if (loaded) return;
+        Files files = Gdx.files;
+        if (loaded || files == null) return;
         loaded = true;
+        FileHandle selected = null;
         try {
-            String text = readFile();
-            if (text == null) return;
-            JsonValue root = new JsonReader().parse(text);
-            JsonValue list = root == null ? null : root.get("countries");
-            if (list == null || !list.isObject()) return;
-            for (JsonValue c = list.child(); c != null; c = c.next()) {
-                if (c.name() != null && c.isObject()) COUNTRIES.put(c.name().toUpperCase(Locale.ROOT), c);
+            selected = readFile(files);
+            if (selected == null || !selected.exists()) return;
+            JsonValue root = new JsonReader().parse(selected.readString("UTF-8"));
+            JsonValue list = root == null || !root.isObject() ? null : root.get("countries");
+            if (list == null || !list.isObject()) throw new IllegalArgumentException("countries 必须为 JSON 对象");
+            for (JsonValue country = list.child(); country != null; country = country.next()) {
+                String tag = country.name();
+                if (tag == null || tag.isEmpty() || !country.isObject()) {
+                    throw new IllegalArgumentException("无效的国家配置：" + tag);
+                }
+                checkCounts(country.get("ships"), tag, "ships");
+                JsonValue lines = country.get("lines");
+                if (lines != null) checkCounts(lines, tag, "lines");
+                JsonValue dockyards = country.get("dockyards");
+                if (dockyards != null) dockyards.asInt();
+                COUNTRIES.put(tag.toUpperCase(Locale.ROOT), country);
             }
         } catch (RuntimeException ex) {
             COUNTRIES.clear();
+            String source = selected == null ? "opening_navy.json" : selected.type() + " " + selected.path();
+            String message = "配置无法读取 · " + source + " · " + ex.getMessage();
+            System.err.println(message);
+            try {
+                SystemEvents.log(message);
+            } catch (RuntimeException ignored) {
+                // 日志失败不影响开局
+            }
         }
     }
 
-    private static boolean kaiserreich() {
-        try {
-            return "kaissreich".equals(CFG.game.getGameScenarios().getScenarioTag(CFG.game.getScenarioID()));
-        } catch (RuntimeException ex) {
-            return false;
+    private static void checkCounts(JsonValue values, String tag, String field) {
+        if (values == null || !values.isArray() || values.size != 4) {
+            throw new IllegalArgumentException(tag + " 的 " + field + " 必须填写四项");
         }
+        for (int i = 0; i < 4; i++) values.getInt(i);
     }
 
     static void opening(int civ, NavalRules$SavedState s) {
@@ -70,15 +79,7 @@ final class Navy320 {
             tag = tag.toUpperCase(Locale.ROOT);
             JsonValue c = COUNTRIES.get(tag);
             if (s.reserve == null || s.reserve.length < 4 || s.lines == null || s.lines.length < 4) return;
-            if (c == null) {
-                // v321b：KR 剧本里表中没有的国家，KR 原版就没有海军和船坞，清零默认海军。
-                if (kaiserreich()) {
-                    Arrays.fill(s.reserve, 0);
-                    Arrays.fill(s.lines, 0);
-                    s.dockyards = 0;
-                }
-                return;
-            }
+            if (c == null) return;
             // v321b：开局船坞完全按 KR 数值，不再按港口数×4 截断；无港口国家仍为 0。
             int dockyards = NavalRules.countPorts(civ) > 0 ? Math.max(0, Math.min(60, c.getInt("dockyards", 0))) : 0;
             if (s.reserve == null || s.reserve.length < 4 || s.lines == null || s.lines.length < 4) return;

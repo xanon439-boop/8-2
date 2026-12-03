@@ -17,6 +17,8 @@ if [[ $game == *.dex ]]; then
     game=$out/game.jar
 fi
 javac -cp "$game" -d "$out/classes" "$script_dir/CFG.java" "$script_dir/AoCMap.java" "$script_dir/FixtureGeometry.java" "$script_dir/ResourceRegression.java" "$script_dir/platform/android/app/Activity.java"
-javac -cp "$dex2jar/*" -d "$out/weaver" "$script_dir/WeaveGeometry.java"
+javac -cp "$dex2jar/*" -d "$out/weaver" "$script_dir/WeaveGeometry.java" "$script_dir/../saves/WeaveReview.java"
 java -cp "$dex2jar/*:$out/weaver" WeaveGeometry "$game" "$out/classes"
-java -Xverify:all -cp "$out/classes:$game${ANDROID_JAR:+:$ANDROID_JAR}" age.of.civilizations2.jakowski.lukasz.ResourceRegression "$old" "$author" "$mode"
+java -cp "$dex2jar/*:$out/weaver" WeaveReview "$game" "$out/classes"
+java -Dkr.migration.file="$script_dir/../../../assets/frontline/migration/earth-resource-pairs.tsv" -Xverify:all \
+    -cp "$out/classes:$game${ANDROID_JAR:+:$ANDROID_JAR}" age.of.civilizations2.jakowski.lukasz.ResourceRegression "$old" "$author" "$mode"

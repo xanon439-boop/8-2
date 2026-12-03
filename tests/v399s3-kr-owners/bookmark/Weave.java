@@ -11,8 +11,7 @@ public class Weave {
             Map.of(
                     "Civilization", List.of("getNumOfProvinces", "addProvince_Just"),
                     "Pick368", List.of("load", "cache", "people", "factories0", "find", "find1"),
-                    "Kr373", List.of("prepareUiRows373"),
-                    "KrOpeningPopulation", List.of("targetFor"));
+                    "Kr373", List.of("prepareUiRows373"));
 
     static ClassNode read(byte[] bytes) {
         ClassNode node = new ClassNode();
@@ -34,11 +33,20 @@ public class Weave {
             // The transplanted cache method uses this exact nested type.
             String partyState = PACKAGE + "PartyPolitics$State.class";
             Files.write(root.resolve(partyState), read(archive, partyState));
-            for (var item : METHODS.entrySet()) {
+            boolean fileOpening = archive.getEntry(PACKAGE + "ScenarioOpeningFiles.class") != null;
+            var methods = new LinkedHashMap<>(METHODS);
+            methods.put("KrOpeningPopulation", List.of(fileOpening ? "enabled" : "targetFor"));
+            if (fileOpening) methods.put("Stats398e", List.of("custom"));
+            for (var item : methods.entrySet()) {
                 String name = PACKAGE + item.getKey() + ".class";
                 Path target = root.resolve(name);
                 ClassNode facade = read(Files.readAllBytes(target));
                 ClassNode real = read(read(archive, name));
+                if (fileOpening && item.getKey().equals("Pick368")) {
+                    FieldNode bookmark = real.fields.stream().filter(field -> field.name.equals("bookmarkFile"))
+                            .findFirst().orElseThrow();
+                    facade.fields.add(bookmark);
+                }
                 for (String method : item.getValue()) {
                     MethodNode placeholder =
                             facade.methods.stream()

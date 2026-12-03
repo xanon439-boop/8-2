@@ -153,7 +153,7 @@ final class TradeDeskData400 {
         return out;
     }
 
-    /** 只读：到货数取自本国账页的 deliveries；瓶颈取自 purchaseOffer 的状态文字，不改任何订单或账目。 */
+    /** 只读：实到取自本国账页的 deliveries，瓶颈按当前市场判断。 */
     private static void arrival(CampaignTrade$Desk d, CampaignTrade$Market mk, Seller row, int raw) {
         CampaignTrade$Result r = TradePanels399s.ledger(d);
         if (r == null) return;
@@ -171,32 +171,36 @@ final class TradeDeskData400 {
         row.limit = null;
         row.limitSoft = false;
         if (row.mine <= 0 || row.forecast || (long) row.arrived >= (long) row.mine * LOT_UNITS) return;
-        if (!row.tradable) {
+        if (!row.tradable && (row.war || row.embargo || row.route == 0 || row.offered > 0)) {
             row.limit = row.reason;
             return;
         }
         if (got == null) {
-            row.limit = "待下次结算";
+            row.limit = row.tradable ? "待下次结算" : row.reason;
             return;
         }
-        String status = null;
-        try {
-            int need = 0;
-            CampaignTrade$Result now = mk.results[d.civ];
-            if (now != null) need = Math.max(0, -now.balance(raw));
-            status = mk.purchaseOffer(d.civ, row.civ, raw, need, mk.factories[d.civ], mk.surplus(row.civ, raw)).status;
-        } catch (RuntimeException e) {
-            status = null;
+        if (row.offered <= 0) {
+            row.limit = "现：出口不足";
+            return;
         }
-        if (status != null) {
-            if (status.contains("没有空闲民工")) row.limit = "现：民工用尽";
-            else if (status.contains("船") || status.contains("泊位")) row.limit = "现：船位不足";
-            else if (status.contains("需求已满足")) {
-                row.limit = "现：缺口已满";
-                row.limitSoft = true;
+        TradeRoutes$Route route = mk.routeInfo(d.civ, row.civ, raw);
+        TradeRoutes$Route usable = mk.usableRoute(d.civ, row.civ, raw, route);
+        if (usable == null) {
+            if (route != null && route != TradeRoutes.LAND && !mk.supplyUnavailable
+                    && (mk.ships[d.civ] < route.hulls() || mk.routes.room(route) <= 0)) {
+                row.limit = "现：船位不足";
             }
+            return;
         }
-        if (row.limit == null && row.offered <= 0) row.limit = "现：出口不足";
+        if (!SubjectTrade399s.canAfford(mk, d.civ, row.civ, mk.factories[d.civ])) {
+            row.limit = "现：民工用尽";
+            return;
+        }
+        CampaignTrade$Result now = mk.results[d.civ];
+        if (now != null && now.balance(raw) >= 0) {
+            row.limit = "现：缺口已满";
+            row.limitSoft = true;
+        }
     }
 
     private static boolean atWar(CampaignTrade$Desk d, int seller) {

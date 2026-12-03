@@ -14,6 +14,61 @@ public final class IdentityRegression {
     static final String KR = "kaissreich";
     private static Path fixture;
     private static Method opening;
+    static boolean fileAuthority;
+
+    static boolean hasFileAuthority() {
+        try {
+            Class.forName("age.of.civilizations2.jakowski.lukasz.ScenarioMapFiles", false,
+                    IdentityRegression.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException oldRuntime) {
+            return false;
+        }
+    }
+
+    static Path eventFile(String source, String map, String tag) {
+        return fixture.resolve(source).resolve("map").resolve(map).resolve("scenarios")
+                .resolve(tag).resolve("events").resolve(tag + "_E");
+    }
+
+    static void events(String source, String tag, String recipe) throws Exception {
+        Path file = eventFile(source, "Earth/", tag);
+        java.nio.file.Files.createDirectories(file.getParent());
+        var stored = new Events_GameData();
+        if (recipe != null) {
+            stored.krContent398j = """
+                    {"guardResearchProjects":{"%s":{"name":"%s"}}}
+                    """.formatted(recipe, recipe);
+        }
+        write(file, stored);
+    }
+
+    @SuppressWarnings("unchecked")
+    static java.util.Map<String, java.util.Map<String, Object>> selectedGuardTable(String key) {
+        var id = CFG.game.campaignIdentity399s;
+        if (id == null || id.tag == null || id.tag.isEmpty()) return java.util.Map.of();
+        String source;
+        if (id.source == CampaignIdentity399s.INTERNAL) source = "internal";
+        else if (id.source == CampaignIdentity399s.LOCAL) source = "local";
+        else return java.util.Map.of();
+        Path file = eventFile(source, id.map, id.tag);
+        if (!java.nio.file.Files.isRegularFile(file)) return java.util.Map.of();
+        try {
+            var content = ((Events_GameData) read(file)).krContent398j;
+            if (content == null) return java.util.Map.of();
+            var tables = (java.util.Map<?, ?>) PolicyFixes.parse(content);
+            return (java.util.Map<String, java.util.Map<String, Object>>) tables.get(key);
+        } catch (Exception error) {
+            throw new AssertionError(file.toString(), error);
+        }
+    }
+
+    static void expectGuard(String name) {
+        if (!fileAuthority) return;
+        require(ResearchSettlement.projects.size() == 1, "one guard recipe from current fragment");
+        var project = (java.util.Map<?, ?>) ResearchSettlement.projects.get(0);
+        require(name.equals(project.get("name")), "guard fragment supplied " + project.get("name") + " want " + name);
+    }
 
     static void require(boolean condition, String label) {
         if (!condition) throw new AssertionError(label);
@@ -110,10 +165,17 @@ public final class IdentityRegression {
 
     static void candidate(Path dir) throws Exception {
         wire(dir);
+        fileAuthority = hasFileAuthority();
         scenarioFile("internal", "ordinary", 14441111);
         scenarioFile("internal", KR, 19360101);
         scenarioFile("local", KR, 19360102);
         scenarioFile("local", "local-only", 17500708);
+        if (fileAuthority) {
+            events("internal", "ordinary", null);
+            events("internal", KR, "bundled-recipe");
+            events("local", KR, "override-recipe");
+            events("local", "local-only", "renamed-recipe");
+        }
         buff(Path.of("internal/map/Earth/scenarios/kaissreich/kaissreich_PB"), "bundled");
         buff(Path.of("local/map/Earth/scenarios/kaissreich/kaissreich_PB"), "override");
         buff(Path.of("local/map/Earth/scenarios/local-only/local-only_PB"), "editor");
@@ -132,7 +194,7 @@ public final class IdentityRegression {
         require(CFG.game.campaignIdentity399s.source == CampaignIdentity399s.INTERNAL, "infer only installed internal");
         require(!Pick368.loaded && Pick368.cacheCiv == -1, "picker cache invalidation");
         CFG.game.observeModern(modern);
-        verify(true, KR, 0, 19600101);
+        verify(!fileAuthority, KR, 0, 19600101);
         require(CFG.game.campaignIdentity399s.source == CampaignIdentity399s.UNKNOWN,
                 "old save without source remains ambiguous for same-tag files");
         require(messages.stream().anyMatch(item -> item.contains("无法唯一确定")), "ambiguity surfaced");
@@ -145,6 +207,7 @@ public final class IdentityRegression {
         modern.scenarioOpening399s = 0;
         CFG.game.observeModern(modern);
         verify(true, KR, 0, 19360101);
+        expectGuard("bundled-recipe");
         require(CFG.game.campaignIdentity399s.source == CampaignIdentity399s.INTERNAL
                 && !CFG.game.getGameScenarios().getScenarioIsInternal(0), "override never rewrites catalog");
         PBManager.bEditorActive = true;
@@ -163,6 +226,7 @@ public final class IdentityRegression {
         modern.scenarioOpening399s = 19360103;
         CFG.game.observeModern(modern);
         verify(true, KR, 0, 19360103);
+        expectGuard("override-recipe");
         PBSaveData.restore();
         expectBuff("override");
         System.out.println("PASS: actual saved province buffs use their original source; own snapshot and explicit editor still win");
@@ -173,6 +237,7 @@ public final class IdentityRegression {
         CFG.game = new Game();
         CFG.game.observeModern((Save_GameData_1) read(dir.resolve("patched-modern-format")));
         verify(true, KR, 0, 19360103);
+        expectGuard("override-recipe");
         require(CFG.game.campaignIdentity399s.source == CampaignIdentity399s.LOCAL, "cold load restores saved local source");
         var legacyRoundTrip = new Save_GameData();
         CampaignIdentity399s.capture(legacyRoundTrip);
@@ -180,6 +245,7 @@ public final class IdentityRegression {
         CFG.game = new Game();
         CFG.game.observeLegacy((Save_GameData) read(dir.resolve("patched-legacy-format")));
         verify(true, KR, 0, 19360103);
+        expectGuard("override-recipe");
         require(CFG.game.campaignIdentity399s.source == CampaignIdentity399s.LOCAL, "old save model retains local source");
         System.out.println("PASS: hidden internal vs local with same tag, saved opening snapshot and both cold round trips");
 
@@ -200,6 +266,11 @@ public final class IdentityRegression {
         CampaignIdentity399s.recordStart(CFG.game);
         require(CampaignIdentity399s.tag(CFG.game).equals("local-only")
                 && CampaignIdentity399s.openingDate(CFG.game) == 17500708, "ordinary selection and opening");
+        if (fileAuthority) {
+            ResearchSettlement.reloadCatalog();
+            expectGuard("renamed-recipe");
+            System.out.println("PASS: guard research follows installed event fragments across ordinary, renamed, internal and local selections");
+        }
         modern.scenarioMap399s = "Wrong/";
         int reloads = ResearchSettlement.reloadCount;
         try {

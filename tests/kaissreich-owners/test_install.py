@@ -35,12 +35,12 @@ class InstallTest(unittest.TestCase):
                     archive.extract(member, root)
         return root
 
-    def install(self, *roots):
+    def install(self, *roots, options=()):
         command = [sys.executable, "-B", str(REPO / "scripts/install_kaissreich_owners.py"),
                    "--source", str(SOURCE)]
         for root in roots:
             command.extend(("--scenarios", str(root)))
-        return subprocess.run(command, capture_output=True, text=True)
+        return subprocess.run([*command, *options], capture_output=True, text=True)
 
     def test_new_scenario_and_index(self):
         root = self.root("APK assets")
@@ -55,11 +55,9 @@ class InstallTest(unittest.TestCase):
         source_sha = "77974e04f05e1e2f44834ab3615b313962e028e2b03d8f17e4328e2b05762440"
         self.assertEqual(source_sha, hashlib.sha256((root / "kaissreich/kaissreich_PD").read_bytes()).hexdigest())
 
-    def test_merges_old_and_full_tables_without_changing_main(self):
+    def test_explicit_migrations_preserve_other_neutral_rows_and_main(self):
         legacy = self.root("APK assets", populated=True)
         modern = self.root("device local", populated=True)
-        legacy_main = legacy / "kaissreich/kaissreich"
-        legacy_main.write_bytes((REPO / "release/kaissreich/kaissreich").read_bytes())
         legacy_owners = list(self.owners[:installer.LEGACY_COUNT])
         legacy_owners[0] = 2
         legacy_owners[1822] = 0
@@ -67,6 +65,7 @@ class InstallTest(unittest.TestCase):
         modern_owners[1] = 2
         modern_owners[1822] = 0
         modern_owners[4397] = 0
+        modern_owners[5097] = 0
         modern_owners[5000] = 1
         cases = {
             legacy: (legacy_owners, legacy_owners[:1822] + [1] + legacy_owners[1823:] + self.owners[4397:]),
@@ -82,6 +81,12 @@ class InstallTest(unittest.TestCase):
                        if file.is_file() and file.name != installer.OWNER_FILE}
 
         run = self.install(*cases)
+        self.assertEqual(1, run.returncode)
+        self.assertIn("--extend-short", run.stderr)
+        for root in cases:
+            self.assertEqual(before[root], (root / "kaissreich/kaissreich_PD").read_bytes())
+        options = ("--extend-short", "--repair-neutral", "1822", "--repair-neutral", "4397")
+        run = self.install(*cases, options=options)
         self.assertEqual(0, run.returncode, run.stderr)
         for root, (_, expected) in cases.items():
             path = root / "kaissreich/kaissreich_PD"
@@ -91,9 +96,58 @@ class InstallTest(unittest.TestCase):
             self.assertEqual(before[root], backups[0].read_bytes())
         self.assertEqual(other_files, {file: file.read_bytes() for file in other_files})
         before = {file: file.stat().st_mtime_ns for file in self.workspace.rglob("*") if file.is_file()}
-        run = self.install(*cases)
+        run = self.install(*cases, options=options)
         self.assertEqual(0, run.returncode, run.stderr)
         self.assertEqual(before, {file: file.stat().st_mtime_ns for file in before})
+
+    def test_wrong_map_main_is_preserved_even_with_explicit_migration(self):
+        root = self.root("Earth 4397", populated=True)
+        main = root / "kaissreich/kaissreich"
+        main.write_bytes((REPO / "release/kaissreich/kaissreich").read_bytes())
+        path = root / "kaissreich/kaissreich_PD"
+        before = installer.owner_stream(self.owners[:installer.LEGACY_COUNT])
+        path.write_bytes(before)
+        run = self.install(root, options=("--extend-short",))
+        self.assertEqual(1, run.returncode)
+        self.assertIn("Earth 4397", run.stderr)
+        self.assertEqual(before, path.read_bytes())
+        self.assertFalse(list(path.parent.glob("*.bak")))
+
+    def test_full_table_without_editor_marker_is_used_as_written(self):
+        root = self.root("custom", populated=True)
+        path = root / "kaissreich/kaissreich_PD"
+        owners = list(self.owners)
+        for province in (1822, 5097):
+            self.assertGreater(owners[province], 0)
+            owners[province] = 0
+        before = installer.owner_stream(owners)
+        path.write_bytes(before)
+        run = self.install(root)
+        self.assertEqual(0, run.returncode, run.stderr)
+        self.assertEqual(before, path.read_bytes())
+        self.assertFalse(list(path.parent.glob("*.bak")))
+
+    def test_explicit_migration_matches_reordered_country_slots(self):
+        root = self.root("reordered", populated=True)
+        main = root / "kaissreich/kaissreich"
+        first, second = self.tags[73], self.tags[126]
+
+        def encoded(tag):
+            raw = tag.encode("utf-8")
+            return b"\x74" + len(raw).to_bytes(2, "big") + raw
+
+        source = main.read_bytes()
+        self.assertEqual(1, source.count(encoded(first)))
+        self.assertEqual(1, source.count(encoded(second)))
+        placeholder = b"\x00ROSTER_SWAP\x00"
+        main.write_bytes(source.replace(encoded(first), placeholder).replace(encoded(second), encoded(first))
+                         .replace(placeholder, encoded(second)))
+        remapped = [127 if owner == 74 else 74 if owner == 127 else owner for owner in self.owners]
+        path = root / "kaissreich/kaissreich_PD"
+        path.write_bytes(installer.owner_stream(remapped[:installer.LEGACY_COUNT]))
+        run = self.install(root, options=("--extend-short",))
+        self.assertEqual(0, run.returncode, run.stderr)
+        self.assertEqual(remapped, installer.read_owners(path.read_bytes(), len(self.tags), path))
 
     def test_mismatched_roster_prevents_writes_to_all_roots(self):
         fresh = self.root("fresh")
@@ -129,7 +183,7 @@ class InstallTest(unittest.TestCase):
         index.write_bytes(padded)
         owners = root / "kaissreich/kaissreich_PD"
         owners.write_bytes(installer.owner_stream(self.owners[:4397]))
-        run = self.install(root)
+        run = self.install(root, options=("--extend-short",))
         self.assertEqual(0, run.returncode, run.stderr)
         self.assertEqual(padded, index.read_bytes())
         self.assertEqual(self.donor_bytes, owners.read_bytes())
@@ -160,7 +214,7 @@ class InstallTest(unittest.TestCase):
                 (scenario / name).write_bytes(archive.read(f"kaissreich/{name}"))
         path = scenario / installer.OWNER_FILE
         path.write_bytes(installer.owner_stream(self.owners[:installer.LEGACY_COUNT]))
-        run = self.install(root)
+        run = self.install(root, options=("--extend-short",))
         self.assertEqual(0, run.returncode, run.stderr)
         self.assertEqual(self.donor_bytes, path.read_bytes())
         self.assertFalse((scenario / "kaissreich_A").exists())

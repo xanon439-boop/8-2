@@ -160,12 +160,25 @@ def owner_source(archive, members):
     return tags, owners, data
 
 
-def check_roster(installed, expected, path):
+def donor_slots(installed, expected, path):
     if len(installed) != len(expected):
         raise ValueError(f"{path} 的国家槽位数量与 ZIP 不同")
-    for index, (local, donor) in enumerate(zip(installed, expected), 1):
-        if local != donor and frozenset((local, donor)) not in GOVERNMENT_VARIANTS:
-            raise ValueError(f"{path} 的国家槽位 {index} 不匹配（现有 {local}，ZIP {donor}）")
+    variants = {tag: min(group) for group in GOVERNMENT_VARIANTS for tag in group}
+    current = {}
+    for slot, tag in enumerate(installed, 1):
+        key = variants.get(tag, tag)
+        if key in current:
+            raise ValueError(f"{path} 的国家槽位有重复标签 {tag}")
+        current[key] = slot
+    mapping = [0]
+    for tag in expected:
+        key = variants.get(tag, tag)
+        if key not in current:
+            raise ValueError(f"{path} 的国家槽位缺少 ZIP 标签 {tag}")
+        mapping.append(current[key])
+    if len(set(mapping)) != len(mapping):
+        raise ValueError(f"{path} 的国家槽位无法一一对应")
+    return mapping
 
 
 def safe_file(path):
@@ -189,7 +202,7 @@ def index_with_tag(root, original):
     return body + delimiter + tag + b";" + tail
 
 
-def plan_install(root, tags, donor, donor_bytes):
+def plan_install(root, tags, donor, donor_bytes, extend_short=False, repair_neutral=()):
     scenario = root / TAG
     index = root / INDEX
     if index.exists() or index.is_symlink():
@@ -207,9 +220,14 @@ def plan_install(root, tags, donor, donor_bytes):
             safe_file(scenario / name)
     main = scenario / TAG
     installed, map_key = scenario_roster(main.read_bytes(), main)
-    if map_key not in ("", EARTH_KEY, LEGACY_EARTH_KEY):
+    if map_key == LEGACY_EARTH_KEY:
+        raise ValueError(f"{main} 使用 Earth 4397。请将旧归属表复制到独立的 Earth 6596 剧本目录进行迁移")
+    if map_key not in ("", EARTH_KEY):
         raise ValueError(f"{main} 使用另一张地图（{map_key}）")
-    check_roster(installed, tags, main)
+    slots = donor_slots(installed, tags, main)
+    if slots != list(range(len(slots))):
+        donor = [slots[slot] for slot in donor]
+        donor_bytes = owner_stream(donor)
     path = scenario / OWNER_FILE
     if not os.path.lexists(path):
         return old_index, new_index, None, donor_bytes, len(donor)
@@ -217,15 +235,15 @@ def plan_install(root, tags, donor, donor_bytes):
     before = path.read_bytes()
     table = read_object(before, OWNER_CLASS, path)
     owners = owner_values(table, len(tags), path)
-    # The v399s3 editor marks full tables so its intentional neutral provinces survive repair.
-    if len(owners) == PROVINCE_COUNT and table.fields.get("krOwnersEdited"):
-        return old_index, new_index, before, before, 0
+    if len(owners) == LEGACY_COUNT:
+        if not extend_short:
+            raise ValueError(f"{path} 有 {LEGACY_COUNT} 个归属。确认主档已使用 Earth 6596 后，加 --extend-short 追加新地块")
+        if map_key != EARTH_KEY:
+            raise ValueError(f"{main} 未声明 Earth 6596 几何指纹，无法迁移短表")
     merged = owners + donor[len(owners):]
-    for province in range(LEGACY_COUNT, PROVINCE_COUNT):
+    for province in repair_neutral:
         if merged[province] == 0:
             merged[province] = donor[province]
-    if merged[LAND_GAP] == 0:
-        merged[LAND_GAP] = donor[LAND_GAP]
     count = sum(left != right for left, right in zip(owners, merged)) + len(merged) - len(owners)
     if not count:
         updated = before
@@ -330,8 +348,13 @@ def main():
     parser.add_argument("--source", type=Path, required=True, help="修好的完整 kaissreich 剧本 ZIP")
     parser.add_argument("--scenarios", type=Path, action="append", required=True,
                         help="实际 map/Earth/scenarios 目录，可重复传入本地和 APK assets 路径")
+    parser.add_argument("--extend-short", action="store_true", help="为匹配的 Earth 6596 主档追加短归属表缺少的地块")
+    parser.add_argument("--repair-neutral", type=int, action="append", default=[], metavar="PROVINCE",
+                        help="显式使用作者归属修复指定的中立地块，可重复传入")
     args = parser.parse_args()
     try:
+        if any(province < 0 or province >= PROVINCE_COUNT for province in args.repair_neutral):
+            raise ValueError(f"地块编号须介于 0 至 {PROVINCE_COUNT - 1}")
         roots = []
         for directory in args.scenarios:
             root = directory.resolve(strict=True)
@@ -342,7 +365,8 @@ def main():
         with zipfile.ZipFile(args.source) as archive:
             members = zip_members(archive)
             tags, donors, donor_bytes = owner_source(archive, members)
-            plans = [plan_install(root, tags, donors, donor_bytes) for root in roots]
+            plans = [plan_install(root, tags, donors, donor_bytes, args.extend_short, args.repair_neutral)
+                     for root in roots]
             for root, plan in zip(roots, plans):
                 apply_install(root, archive, members, plan)
     except (OSError, ValueError, zipfile.BadZipFile) as exc:

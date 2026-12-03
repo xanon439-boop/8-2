@@ -102,6 +102,78 @@ public class BookmarkTest {
         if (!condition) throw new AssertionError(message);
     }
 
+    static boolean fileOpening() {
+        try {
+            Class.forName("age.of.civilizations2.jakowski.lukasz.ScenarioOpeningFiles");
+            return true;
+        } catch (ClassNotFoundException historical) {
+            return false;
+        }
+    }
+
+    static boolean testSelectedAuthority(Path workspace, Path shortPath, Scenario_GameData main,
+                                         byte[] fullData, World world, int yunnan, int france) throws Exception {
+        Class<?> files;
+        try {
+            files = Class.forName("age.of.civilizations2.jakowski.lukasz.ScenarioMapFiles");
+        } catch (ClassNotFoundException historical) {
+            return false;
+        }
+        var load = files.getDeclaredMethod("loadSelected", Game.class, Game_Scenarios.class);
+        load.setAccessible(true);
+        Path mainPath = workspace.resolve("selected-main");
+        Path ownersPath = workspace.resolve("selected_PD");
+        Path bookmarkPath = workspace.resolve("selected_BOOKMARK.json");
+        boolean fileOpening = fileOpening();
+        if (fileOpening) {
+            openingSetup(main, yunnan).population398e = 7_100_000;
+            java.nio.file.Files.writeString(bookmarkPath, "{\"marker\":\"selected fixture\"}");
+        }
+        try (ObjectOutputStream stream = new ObjectOutputStream(java.nio.file.Files.newOutputStream(mainPath))) {
+            stream.writeObject(main);
+        }
+        java.nio.file.Files.write(ownersPath, fullData);
+        Path[] chosen = {shortPath};
+        Gdx.files = (Files) java.lang.reflect.Proxy.newProxyInstance(Files.class.getClassLoader(),
+                new Class<?>[] {Files.class}, (proxy, method, args) -> {
+                    String path = (String) args[0];
+                    Path file = path.endsWith("_PD") ? chosen[0] : path.endsWith("_BOOKMARK.json") ? bookmarkPath : mainPath;
+                    return new FileHandle(file.toFile());
+                });
+        same(load.invoke(null, CFG.game, CFG.game.scenarios) == null, "short table should fail before applying owners");
+        chosen[0] = ownersPath;
+        var loaded = load.invoke(null, CFG.game, CFG.game.scenarios);
+        same(loaded != null, "selected complete file should validate");
+        var owners = loaded.getClass().getDeclaredField("owners");
+        owners.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        var exact = (List<Integer>) owners.get(loaded);
+        same(exact.equals(world.owners()), "selected file should be used verbatim");
+        CFG.game.civs = apply(new World(world.tags(), exact));
+        Civilization country = CFG.game.getCiv(yunnan);
+        if (fileOpening) {
+            var definition = loaded.getClass().getDeclaredField("main");
+            definition.setAccessible(true);
+            country.civGameData.scenarioInitialSetup = openingSetup((Scenario_GameData) definition.get(loaded), yunnan);
+            Pick368.load();
+            same(Pick368.cfg != null && Pick368.cfg.getString("marker").equals("selected fixture"),
+                    "selected bookmark file did not reach the picker");
+            same(Pick368.populationPreview && Pick368.people(country).equals("7.1M"),
+                    "picker ignored the population from the selected serialized scenario");
+        }
+        capture(yunnan, 28);
+        if (fileOpening) same(Kr373.rows.stream().anyMatch(row -> row.contains("人口 7.1M")),
+                "country overview ignored the population from the selected serialized scenario");
+        capture(france, 114);
+        return true;
+    }
+
+    static ScenarioSetup.Data openingSetup(Scenario_GameData main, int civ) throws Exception {
+        var opening = Scenario_GameData.class.getDeclaredField("initialCountrySetup");
+        opening.setAccessible(true);
+        return (ScenarioSetup.Data) ((List<?>) opening.get(main)).get(civ - 1);
+    }
+
     public static void main(String[] args) throws Exception {
         boolean candidate = args[0].equals("candidate");
         Path workspace = Path.of(args[2]);
@@ -139,6 +211,13 @@ public class BookmarkTest {
         Pick368.load();
         same(Pick368.scenarioLoaded == 1, "initial actual load");
         capture(yunnan, 17);
+        if (fileOpening()) {
+            same(Pick368.people(CFG.game.getCiv(yunnan)).equals("0"),
+                    "blank scenario population should keep the native total");
+        } else {
+            same(Pick368.people(CFG.game.getCiv(yunnan)).equals("19.0M"),
+                    "historical picker should use the archived population table");
+        }
         String[] first = Pick368.cacheRows;
         capture(yunnan, 17);
         same(first == Pick368.cacheRows, "same scenario and civ must hit cache");
@@ -187,6 +266,11 @@ public class BookmarkTest {
             capture(yunnan, 17);
             String[] before = Pick368.cacheRows;
             int scenarioBefore = Pick368.scenarioLoaded;
+            if (testSelectedAuthority(workspace, shortPath, main, fullData, fullWorld, yunnan, france)) {
+                same(Pick368.scenarioLoaded == scenarioBefore && Pick368.cacheRows != before,
+                        "same country and scenario refreshed after validating the selected complete file");
+                return;
+            }
             FileHandle file = new SelectedOwners(shortPath);
             var readOwners =
                     Class.forName("age.of.civilizations2.jakowski.lukasz.KrScenarioOwners")

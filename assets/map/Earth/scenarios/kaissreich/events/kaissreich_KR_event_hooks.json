@@ -1,0 +1,25 @@
+{
+  "missionCompletion399g": {
+    "RUS_land_reform_in_progress": [
+      [
+        [
+          "ideology",
+          "国"
+        ],
+        "russia_events.256"
+      ],
+      [
+        [
+          "always",
+          true
+        ],
+        "russia_democratic_events.21"
+      ]
+    ]
+  },
+  "leaderPartyBindings399h": {
+    "GBR_*": "社自贸保威家",
+    "GER_wilhelm_*": "社自贸保威家国",
+    "RUS_vasily_maklakov": "贸"
+  }
+}
