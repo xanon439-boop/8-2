@@ -80,7 +80,10 @@ def scenario_roster(data, label):
 
 
 def read_owners(data, tag_count, label):
-    root = read_object(data, OWNER_CLASS, label)
+    return owner_values(read_object(data, OWNER_CLASS, label), tag_count, label)
+
+
+def owner_values(root, tag_count, label):
     items = array_list(root, "lProvinceOwners", label)
     if len(items) not in (LEGACY_COUNT, PROVINCE_COUNT):
         raise ValueError(f"{label} 有 {len(items)} 个归属，须为 {LEGACY_COUNT} 或 {PROVINCE_COUNT}")
@@ -212,7 +215,11 @@ def plan_install(root, tags, donor, donor_bytes):
         return old_index, new_index, None, donor_bytes, len(donor)
     safe_file(path)
     before = path.read_bytes()
-    owners = read_owners(before, len(tags), path)
+    table = read_object(before, OWNER_CLASS, path)
+    owners = owner_values(table, len(tags), path)
+    # The v399s3 editor marks full tables so its intentional neutral provinces survive repair.
+    if len(owners) == PROVINCE_COUNT and table.fields.get("krOwnersEdited"):
+        return old_index, new_index, before, before, 0
     merged = owners + donor[len(owners):]
     for province in range(LEGACY_COUNT, PROVINCE_COUNT):
         if merged[province] == 0:

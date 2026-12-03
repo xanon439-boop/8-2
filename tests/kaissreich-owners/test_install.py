@@ -108,6 +108,20 @@ class InstallTest(unittest.TestCase):
         self.assertIn("国家槽位", run.stderr)
         self.assertEqual([], list(fresh.iterdir()))
 
+    def test_keeps_neutral_provinces_from_marked_editor_save(self):
+        root = self.root("edited", populated=True)
+        path = root / "kaissreich/kaissreich_PD"
+        before = (Path(__file__).parent / "fixtures/edited-neutral_PD").read_bytes()
+        owners = installer.read_owners(before, len(self.tags), path)
+        for province in (1822, 5468):
+            self.assertEqual(0, owners[province])
+            self.assertGreater(self.owners[province], 0)
+        path.write_bytes(before)
+        run = self.install(root)
+        self.assertEqual(0, run.returncode, run.stderr)
+        self.assertEqual(before, path.read_bytes())
+        self.assertFalse(list(path.parent.glob("*.bak")))
+
     def test_repair_reuses_original_zip_bytes_and_keeps_padded_index(self):
         root = self.root("padded", populated=True)
         index = root / installer.INDEX

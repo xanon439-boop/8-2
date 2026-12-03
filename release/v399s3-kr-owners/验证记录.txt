@@ -1,0 +1,165 @@
+v399s3 · Earth 6596 开局归属修复核验
+
+成品与基础数据
+
+P0-01 基础 DEX    13045328 字节    054c805d3228a959afc81eaf536f5d43270e32ed285ab7df83a76c39776cafb4
+本次发布 DEX      13053956 字节    d3e8c85372c867e9f127cec6c68e64569f93e43de2eeb8d5ea8acc6f589b8da1
+手机补丁 ZIP       4619268 字节    18f32f3a03c0e0a9e85503a633d5be90d4b8a9c11614950133a7211b6b180297
+作者剧本主文件                    6780776715467eb9b5230e80a5cb62c9de239142c4cfef5213616de1de495f3c
+成品剧本归属表                    77974e04f05e1e2f44834ab3615b313962e028e2b03d8f17e4328e2b05762440
+
+归属与界面
+
+检查了原有的开局/编辑加载和“重新填满地图”两处入口。每份 DEX 在 22 组输入上各执行加载与重填，共 44 次，每次比对 6,596 个省的控制方和法理归属。
+短表对照由作者表取前 4,397 项制成。它能复现截图里的云南 17 省。没有读取用户手机上的实际文件。
+选国页验证使用来自 DEX 的 Civilization、Pick368 及 Kr373 的领土计数、缓存和概况文本方法。原版可以在实时 28 省时继续显示 17 省；本版重读归属就会使同国同剧本的缓存更新。
+开局世界的夹具建出 6,596 个省，并提供从剧本主文件读取的目标几何标识及一个不相符的标识。游戏原有的省份赋值和 Java 归属序列化在 JVM 中运行。没有 Android 设备、完整安装包或 Earth 几何图集，未在真机重算指纹、触控选省或渲染截图。
+
+作者数据逐省核对
+
+Published donor baseline: all 2199 tail entries nonneutral, 83 country tags; YUN_家 ID 74 has 17 prefix + 11 tail = 28; tail IDs [5423, 5450, 5468, 5507, 5566, 5570, 5578, 5662, 5674, 5726, 5942]
+Candidate donor table matches every published owner tag at IDs 4397..6595.
+
+离线开局、编辑器与选国文字，可用 tests/v399s3-kr-owners/run.sh 复跑
+
+baseline
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=fixed selected=local editor=false load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=fixed selected=local editor=false refill Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=fixed internal=old selected=local editor=false load Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=fixed internal=old selected=local editor=false refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=local editor=false load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=local editor=false refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=internal editor=false load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=internal editor=false refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=reordered internal=reordered selected=local editor=false load Yunnan=17 tail=0 1822=0 4373=127 5468=0 5101=0 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=reordered internal=reordered selected=local editor=false refill Yunnan=17 tail=0 1822=0 4373=127 5468=0 5101=0 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=partial internal=redirect selected=local editor=false load Yunnan=15 tail=1 1822=0 4373=1 5468=127 5101=0 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=partial internal=redirect selected=local editor=false refill Yunnan=27 tail=2199 1822=1 4373=74 5468=1 5101=127 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=redirect internal=partial selected=internal editor=false load Yunnan=15 tail=1 1822=0 4373=1 5468=127 5101=0 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=redirect internal=partial selected=internal editor=false refill Yunnan=15 tail=1 1822=0 4373=1 5468=127 5101=0 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/different shape=afe27708bf02fd6 local=old internal=old selected=local editor=false load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/Earth/scenarios/different/different, local:map/Earth/scenarios/different/different_PD]
+Earth/different shape=afe27708bf02fd6 local=old internal=old selected=local editor=false refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/Earth/scenarios/different/different, internal:map/Earth/scenarios/different/different_PD]
+other6596/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=local editor=false load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/other6596/scenarios/kaissreich/kaissreich, local:map/other6596/scenarios/kaissreich/kaissreich_PD]
+other6596/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=local editor=false refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/other6596/scenarios/kaissreich/kaissreich, internal:map/other6596/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=future internal=future selected=local editor=false load Yunnan=27 tail=2198 1822=0 4373=74 5468=0 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=future internal=future selected=local editor=false refill Yunnan=27 tail=2198 1822=0 4373=74 5468=0 5101=127 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=334f2fdc239896c8 local=old internal=old selected=local editor=false load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=334f2fdc239896c8 local=old internal=old selected=local editor=false refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=fixed selected=local editor=true load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=fixed selected=local editor=true refill Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=fixed internal=old selected=local editor=true load Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=fixed internal=old selected=local editor=true refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=local editor=true load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=local editor=true refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=internal editor=true load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=internal editor=true refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=reordered internal=reordered selected=local editor=true load Yunnan=17 tail=0 1822=0 4373=127 5468=0 5101=0 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=reordered internal=reordered selected=local editor=true refill Yunnan=17 tail=0 1822=0 4373=127 5468=0 5101=0 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=partial internal=redirect selected=local editor=true load Yunnan=15 tail=1 1822=0 4373=1 5468=127 5101=0 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=partial internal=redirect selected=local editor=true refill Yunnan=27 tail=2199 1822=1 4373=74 5468=1 5101=127 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=redirect internal=partial selected=internal editor=true load Yunnan=15 tail=1 1822=0 4373=1 5468=127 5101=0 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=redirect internal=partial selected=internal editor=true refill Yunnan=15 tail=1 1822=0 4373=1 5468=127 5101=0 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/different shape=afe27708bf02fd6 local=old internal=old selected=local editor=true load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/Earth/scenarios/different/different, local:map/Earth/scenarios/different/different_PD]
+Earth/different shape=afe27708bf02fd6 local=old internal=old selected=local editor=true refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/Earth/scenarios/different/different, internal:map/Earth/scenarios/different/different_PD]
+other6596/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=local editor=true load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/other6596/scenarios/kaissreich/kaissreich, local:map/other6596/scenarios/kaissreich/kaissreich_PD]
+other6596/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=local editor=true refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/other6596/scenarios/kaissreich/kaissreich, internal:map/other6596/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=future internal=future selected=local editor=true load Yunnan=27 tail=2198 1822=0 4373=74 5468=0 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=future internal=future selected=local editor=true refill Yunnan=27 tail=2198 1822=0 4373=74 5468=0 5101=127 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=334f2fdc239896c8 local=old internal=old selected=local editor=true load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=334f2fdc239896c8 local=old internal=old selected=local editor=true refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+PASS baseline: 44 comparisons covering all 6596 provinces each
+PASS negative control: same-country live count 28, cached display 17
+PASS switch country forced reread of replaced native civilization data
+PASS same-country cache refresh after scenario change and switch back
+PASS baseline: country picker and cache
+
+candidate
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=fixed selected=local editor=false load Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=fixed selected=local editor=false refill Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=fixed internal=old selected=local editor=false load Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=fixed internal=old selected=local editor=false refill Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=local editor=false load Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=local editor=false refill Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=internal editor=false load Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=internal editor=false refill Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=reordered internal=reordered selected=local editor=false load Yunnan=28 tail=2199 1822=1 4373=127 5468=127 5101=74 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=reordered internal=reordered selected=local editor=false refill Yunnan=28 tail=2199 1822=1 4373=127 5468=127 5101=74 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=partial internal=redirect selected=local editor=false load Yunnan=25 tail=2199 1822=1 4373=1 5468=127 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=partial internal=redirect selected=local editor=false refill Yunnan=25 tail=2199 1822=1 4373=1 5468=127 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=redirect internal=partial selected=internal editor=false load Yunnan=25 tail=2199 1822=1 4373=1 5468=127 5101=127 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=redirect internal=partial selected=internal editor=false refill Yunnan=25 tail=2199 1822=1 4373=1 5468=127 5101=127 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/different shape=afe27708bf02fd6 local=old internal=old selected=local editor=false load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/Earth/scenarios/different/different, local:map/Earth/scenarios/different/different_PD]
+Earth/different shape=afe27708bf02fd6 local=old internal=old selected=local editor=false refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/Earth/scenarios/different/different, internal:map/Earth/scenarios/different/different_PD]
+other6596/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=local editor=false load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/other6596/scenarios/kaissreich/kaissreich, local:map/other6596/scenarios/kaissreich/kaissreich_PD]
+other6596/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=local editor=false refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/other6596/scenarios/kaissreich/kaissreich, internal:map/other6596/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=future internal=future selected=local editor=false load Yunnan=27 tail=2198 1822=0 4373=74 5468=0 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=future internal=future selected=local editor=false refill Yunnan=27 tail=2198 1822=0 4373=74 5468=0 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=334f2fdc239896c8 local=old internal=old selected=local editor=false load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=334f2fdc239896c8 local=old internal=old selected=local editor=false refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=fixed selected=local editor=true load Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=fixed selected=local editor=true refill Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=fixed internal=old selected=local editor=true load Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=fixed internal=old selected=local editor=true refill Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=local editor=true load Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=local editor=true refill Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=internal editor=true load Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=internal editor=true refill Yunnan=28 tail=2199 1822=1 4373=74 5468=74 5101=127 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=reordered internal=reordered selected=local editor=true load Yunnan=28 tail=2199 1822=1 4373=127 5468=127 5101=74 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=reordered internal=reordered selected=local editor=true refill Yunnan=28 tail=2199 1822=1 4373=127 5468=127 5101=74 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=partial internal=redirect selected=local editor=true load Yunnan=25 tail=2199 1822=1 4373=1 5468=127 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=partial internal=redirect selected=local editor=true refill Yunnan=25 tail=2199 1822=1 4373=1 5468=127 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=redirect internal=partial selected=internal editor=true load Yunnan=25 tail=2199 1822=1 4373=1 5468=127 5101=127 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=redirect internal=partial selected=internal editor=true refill Yunnan=25 tail=2199 1822=1 4373=1 5468=127 5101=127 fileIO=[internal:map/Earth/scenarios/kaissreich/kaissreich, internal:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/different shape=afe27708bf02fd6 local=old internal=old selected=local editor=true load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/Earth/scenarios/different/different, local:map/Earth/scenarios/different/different_PD]
+Earth/different shape=afe27708bf02fd6 local=old internal=old selected=local editor=true refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/Earth/scenarios/different/different, internal:map/Earth/scenarios/different/different_PD]
+other6596/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=local editor=true load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/other6596/scenarios/kaissreich/kaissreich, local:map/other6596/scenarios/kaissreich/kaissreich_PD]
+other6596/kaissreich shape=afe27708bf02fd6 local=old internal=old selected=local editor=true refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[internal:map/other6596/scenarios/kaissreich/kaissreich, internal:map/other6596/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=future internal=future selected=local editor=true load Yunnan=27 tail=2198 1822=0 4373=74 5468=0 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=afe27708bf02fd6 local=future internal=future selected=local editor=true refill Yunnan=27 tail=2198 1822=0 4373=74 5468=0 5101=127 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=334f2fdc239896c8 local=old internal=old selected=local editor=true load Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+Earth/kaissreich shape=334f2fdc239896c8 local=old internal=old selected=local editor=true refill Yunnan=17 tail=0 1822=0 4373=74 5468=0 5101=0 fileIO=[local:map/Earth/scenarios/kaissreich/kaissreich, local:map/Earth/scenarios/kaissreich/kaissreich_PD]
+PASS candidate: 44 comparisons covering all 6596 provinces each
+PASS negative control: same-country live count 28, cached display 17
+PASS switch country forced reread of replaced native civilization data
+PASS same-country cache refresh after scenario change and switch back
+4 YUN_家 领土：17 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+4 YUN_家 领土：28 省 · 人口 19.0M · 第 73 位 / 工厂：民用 3 · 军用 2
+4 FRA_工 领土：114 省 · 人口 38.9M · 第 78 位 / 工厂：民用 0 · 军用 0
+PASS candidate migration, cache invalidation, and same-country repaint
+PASS candidate: country picker and cache
+
+保存片段与旧版本读回
+
+从发布 DEX 的 Game.saveScenarioFiles399s 提取完整 _PD 写入段，调用实际 markEdited、buildProvinceOwners 和序列化类，磁盘环境与地图状态由夹具提供。旧版读取器单独加载，保留同一张表中的全部归属。
+tag=kaissreich flags=false/false shape=afe27708bf02fd6 marker=true size=6596 id4397=0 id5000=74 UID=0
+tag=kaissreich flags=true/false shape=afe27708bf02fd6 marker=false size=6596 id4397=0 id5000=74 UID=0
+tag=kaissreich flags=false/true shape=afe27708bf02fd6 marker=false size=6596 id4397=0 id5000=74 UID=0
+tag=kaissreich flags=false/false shape=other marker=false size=6596 id4397=0 id5000=74 UID=0
+tag=other flags=false/false shape=afe27708bf02fd6 marker=false size=6596 id4397=0 id5000=74 UID=0
+old DTO preserved 6596 owners, id4397=0 id5000=74, UID=0, no marker field
+
+DEX 全库静态复核
+
+类 9395 → 9398，方法 ID 57549 → 57563，字段 ID 30083 → 30096。对比基线只动了 3 个原有方法体，新增 3 个类和 1 个 DTO 字段，原方法签名保持一致。检查得到的可执行引用异常为 0，外部接口的验证仍以实际运行环境为准。
+Android 相对文件路径与真实 DEX 相符。Menu_LoadMap.loadMap 与 Menu_InitGame.loadAssets 进入 loadScenario 前已经发布地图省数。地图形状计算读取本版既有的海陆标记和省份几何。
+
+原 P0-01 剧本索引与实际编辑器保存回归
+
+PASS first save, editor reread, cold reread
+PASS repair on disk, duplicate pruning, idempotence, unrelated scenario preserved
+PASS same-tag local override, descending years and synchronized source metadata
+PASS incomplete local override diagnosed and retained, with internal fallback until repaired
+PASS Android local physical file precedence despite classpath-style fallback
+PASS desktop file discovery retains directory semantics
+PASS empty editor catalog, startup/map-switch failure, duplicate and internal-only catalogs
+PASS map-root isolation and fresh source flags
+PASS malformed, empty, absent and unreadable metadata report without half-registration
+PASS unreadable local index reports without partial catalog writes
+PASS real Game startup, stable same-year order, remapped selection and map default
+PASS failed index migration preserves readable entries and source, explicit save fails, retry repairs it
+PASS exact directory names with surrounding spaces and local-only maps
+PASS actual Game editor save, repeated save, disk shards and catalogue reload
+
+本地安装工具
+
+8 项 unittest 通过。包含 6,596 项新编辑器标记文件的回归，以逐字节对比核对 1822 和 5468 的中立、整个已存归属表及备份行为。
