@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
-from check_kr_scenario import Report, check_definitions, json_data, serial_data
+from check_kr_scenario import Report, check_definitions, check_focus_file, json_data, serial_data
 from kr_file_authority.bundles import properties
 
 
@@ -40,6 +40,16 @@ class Formats(unittest.TestCase):
         check_definitions(report, rows, "test")
         self.assertEqual({row[1] for row in report.findings}, {"test/D"})
         self.assertEqual({row[0] for row in report.findings}, {"Error/P0", "Warning/P1"})
+
+    def test_legacy_focus_records_are_checked_within_their_own_list(self):
+        node = {"id": "same", "name": "同名历史节点", "turns": 2}
+        data = {"trees": {"any": [node]}, "legacyFocuses": [node]}
+        report = Report()
+        self.assertEqual(check_focus_file(report, data, "test"), 1)
+        self.assertEqual(report.findings, [])
+        data["legacyFocuses"] = [node, node]
+        check_focus_file(report, data, "test")
+        self.assertIn("test/legacyFocuses", report.findings[0][1])
 
 
 if __name__ == "__main__":

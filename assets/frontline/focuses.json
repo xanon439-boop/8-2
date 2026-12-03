@@ -1769,5 +1769,1001 @@
         ]
       }
     ]
-  }
+  },
+  "legacyFocuses": [
+    {
+      "id": "gen_council",
+      "name": "国家施政会议",
+      "image": "focuses/pol_1.png",
+      "turns": 6,
+      "col": 1,
+      "row": 0,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": "会议通过了本届施政纲要。各部门将按共同的优先顺序推进工作。",
+      "effects": {
+        "pp": 60,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_governance",
+      "name": "重整地方行政",
+      "image": "focuses/pol_2.png",
+      "turns": 12,
+      "col": 1,
+      "row": 1,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_council"
+      ],
+      "effects": {
+        "pp": 35,
+        "happiness": 3.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_security",
+      "name": "设立对外联络处",
+      "image": "focuses/pol_liberty.png",
+      "turns": 12,
+      "col": 0,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_governance"
+      ],
+      "mutuallyExclusive": [
+        "gen_mobilize"
+      ],
+      "statEffects": "politics.neighborRelations add 5",
+      "effects": {
+        "pp": 35,
+        "happiness": 4.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_mobilize",
+      "name": "独立动员纲领",
+      "image": "focuses/pol_order.png",
+      "turns": 12,
+      "col": 2,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_governance"
+      ],
+      "mutuallyExclusive": [
+        "gen_security"
+      ],
+      "effects": {
+        "pp": 30,
+        "warSupport": 5.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_welfare",
+      "name": "平民救济预算",
+      "image": "focuses/pol_welfare.png",
+      "turns": 6,
+      "col": 0,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_security"
+      ],
+      "effects": {
+        "happiness": 5.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_coordination",
+      "name": "联合防务标准",
+      "image": "focuses/pol_liberty.png",
+      "turns": 12,
+      "col": 1,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_security"
+      ],
+      "statEffects": "rate.recovery add 5",
+      "effects": {
+        "supply": 120.0,
+        "warSupport": 4.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_reserves",
+      "name": "整编国民预备队",
+      "image": "focuses/pol_youth.png",
+      "turns": 12,
+      "col": 2,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_mobilize"
+      ],
+      "effects": {
+        "manpowerPct": 0.006,
+        "warSupport": 4.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_recovery",
+      "name": "民生复苏契约",
+      "image": "focuses/pol_prosper.png",
+      "turns": 12,
+      "col": 0,
+      "row": 4,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_welfare",
+        "gen_industry_survey"
+      ],
+      "effects": {
+        "civilFactories": 1,
+        "happiness": 4.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_civil_defense",
+      "name": "民防与物资储备",
+      "image": "focuses/pol_prosper.png",
+      "turns": 12,
+      "col": 1,
+      "row": 4,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_coordination"
+      ],
+      "statEffects": "stock.support add 60",
+      "effects": {
+        "pp": 30,
+        "supply": 240.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_mobilization_charter",
+      "name": "战备总动员法",
+      "image": "focuses/pol_rearm.png",
+      "turns": 12,
+      "col": 2,
+      "row": 4,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_reserves",
+        "gen_army_review"
+      ],
+      "statConditions": "country.mobilizationReadiness >= 25",
+      "effects": {
+        "manpowerPct": 0.008,
+        "tension": 1.0,
+        "warSupport": 7.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_joint_security",
+      "name": "共同防御预案",
+      "image": "focuses/pol_liberty.png",
+      "turns": 12,
+      "col": 1,
+      "row": 5,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_civil_defense",
+        "gen_army_staff"
+      ],
+      "statEffects": "rate.recovery add 5",
+      "effects": {
+        "pp": 40,
+        "warSupport": 6.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_defense_budget",
+      "name": "紧急军备预算",
+      "image": "focuses/pol_hegemon.png",
+      "turns": 12,
+      "col": 2,
+      "row": 5,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_mobilization_charter",
+        "gen_industry_arsenal"
+      ],
+      "effects": {
+        "militaryFactories": 1,
+        "infantryGear": 120.0,
+        "tension": 1.5,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_survey",
+      "name": "编制工业发展计划",
+      "image": "focuses/ind_1.png",
+      "turns": 6,
+      "col": 4,
+      "row": 0,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "effects": {
+        "pp": 20,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_works",
+      "name": "基础建设拨款",
+      "image": "focuses/ind_infra.png",
+      "turns": 12,
+      "col": 3,
+      "row": 1,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_industry_survey"
+      ],
+      "effects": {
+        "civilFactories": 1,
+        "supply": 90.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_tools",
+      "name": "统一机床标准",
+      "image": "focuses/ind_2.png",
+      "turns": 12,
+      "col": 4,
+      "row": 1,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_industry_survey"
+      ],
+      "statEffects": "research.boost_industry1 add 6",
+      "effects": {
+        "civilFactories": 1,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_arsenal",
+      "name": "扩建国家兵工厂",
+      "image": "focuses/ind_arsenal.png",
+      "turns": 12,
+      "col": 5,
+      "row": 1,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_industry_survey"
+      ],
+      "effects": {
+        "militaryFactories": 1,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_regions",
+      "name": "扶持地方工坊",
+      "image": "focuses/ind_1.png",
+      "turns": 12,
+      "col": 3,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_industry_works"
+      ],
+      "effects": {
+        "civilFactories": 1,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_rails",
+      "name": "修整干线运输",
+      "image": "focuses/ind_infra.png",
+      "turns": 12,
+      "col": 4,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_industry_works",
+        "gen_industry_tools"
+      ],
+      "statEffects": "stock.trucks add 75",
+      "effects": {
+        "supply": 200.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_mass",
+      "name": "推广标准化量产",
+      "image": "focuses/ind_mass.png",
+      "turns": 12,
+      "col": 5,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_industry_arsenal",
+        "gen_industry_tools"
+      ],
+      "effects": {
+        "militaryFactories": 1,
+        "infantryGear": 120.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_disperse",
+      "name": "建设分散式兵工网",
+      "image": "focuses/ind_total.png",
+      "turns": 12,
+      "col": 5,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_industry_mass",
+        "gen_industry_rails"
+      ],
+      "statConditions": "factories.military >= 2",
+      "effects": {
+        "militaryFactories": 1,
+        "supply": 150.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_spares",
+      "name": "建设战略备件仓",
+      "image": "focuses/ind_arsenal.png",
+      "turns": 6,
+      "col": 4,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_industry_rails"
+      ],
+      "statEffects": "stock.support add 60;stock.trucks add 45",
+      "effects": {
+        "supply": 160.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_science_fund",
+      "name": "国家科研拨款",
+      "image": "focuses/ind_tech.png",
+      "turns": 6,
+      "col": 7,
+      "row": 0,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "statEffects": "research.boost add 6",
+      "effects": {
+        "pp": 15,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_science_schools",
+      "name": "整合工科院校",
+      "image": "focuses/ind_tech.png",
+      "turns": 12,
+      "col": 7,
+      "row": 1,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_science_fund"
+      ],
+      "statEffects": "rate.research add 5",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_science_chair",
+      "name": "设立联合研究院",
+      "image": "focuses/ind_tech.png",
+      "turns": 12,
+      "col": 7,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_science_schools",
+        "gen_industry_tools"
+      ],
+      "statConditions": "factories.civilian >= 2;research.slots < 4",
+      "statEffects": "research.slots add 1;research.boost add 4",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_science_industry",
+      "name": "组织工业试验组",
+      "image": "focuses/ind_elite.png",
+      "turns": 6,
+      "col": 6,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_science_schools"
+      ],
+      "statEffects": "research.boost_industry1 add 9",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_science_army",
+      "name": "组织军事试验组",
+      "image": "focuses/mil_armor.png",
+      "turns": 6,
+      "col": 8,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_science_schools"
+      ],
+      "statEffects": "research.boost_rifle1 add 7;research.boost_armor1 add 5",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_science_network",
+      "name": "建立国家实验室网",
+      "image": "focuses/ind_tech.png",
+      "turns": 12,
+      "col": 7,
+      "row": 4,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_science_industry",
+        "gen_science_army",
+        "gen_industry_regions"
+      ],
+      "statConditions": "factories.civilian >= 4;research.slots < 4",
+      "statEffects": "research.slots add 1;research.boost add 6",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_review",
+      "name": "陆军整备评估",
+      "image": "focuses/mil_1.png",
+      "turns": 6,
+      "col": 10,
+      "row": 0,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "effects": {
+        "infantryGear": 120.0,
+        "supply": 90.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_equipment",
+      "name": "统一步兵装备",
+      "image": "focuses/mil_1.png",
+      "turns": 12,
+      "col": 9,
+      "row": 1,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_review"
+      ],
+      "statEffects": "research.boost_rifle1 add 8",
+      "effects": {
+        "infantryGear": 180.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_staff",
+      "name": "建立参谋训练班",
+      "image": "focuses/mil_doctrine.png",
+      "turns": 12,
+      "col": 10,
+      "row": 1,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_review"
+      ],
+      "statEffects": "research.boost_plan1 add 7",
+      "effects": {
+        "pp": 20,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_logistics",
+      "name": "整编陆军运输队",
+      "image": "focuses/mil_motor.png",
+      "turns": 12,
+      "col": 11,
+      "row": 1,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_review"
+      ],
+      "statEffects": "stock.trucks add 80",
+      "effects": {
+        "supply": 160.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_guns",
+      "name": "下放炮兵观察组",
+      "image": "focuses/mil_2.png",
+      "turns": 12,
+      "col": 9,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_equipment"
+      ],
+      "statEffects": "stock.support add 40",
+      "effects": {
+        "artilleryGear": 110.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_defense",
+      "name": "纵深防御学说",
+      "image": "focuses/mil_cavalry.png",
+      "turns": 12,
+      "col": 10,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_staff"
+      ],
+      "mutuallyExclusive": [
+        "gen_army_maneuver"
+      ],
+      "statEffects": "rate.recovery add 12",
+      "effects": {
+        "infantryGear": 100.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_maneuver",
+      "name": "协同机动学说",
+      "image": "focuses/mil_motor.png",
+      "turns": 12,
+      "col": 11,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_staff"
+      ],
+      "mutuallyExclusive": [
+        "gen_army_defense"
+      ],
+      "statEffects": "rate.recovery add 10",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_defense_end",
+      "name": "梯次预备防线",
+      "image": "focuses/mil_final.png",
+      "turns": 12,
+      "col": 10,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_defense",
+        "gen_army_guns"
+      ],
+      "statEffects": "rate.recovery add 5",
+      "effects": {
+        "supply": 200.0,
+        "warSupport": 4.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_armor",
+      "name": "组建装甲协同队",
+      "image": "focuses/mil_armor.png",
+      "turns": 12,
+      "col": 11,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_maneuver",
+        "gen_army_logistics"
+      ],
+      "statConditions": "factories.military >= 1",
+      "statEffects": "research.boost_armor1 add 8;rate.breakthrough add 10",
+      "effects": {
+        "armorGear": 125.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_supply",
+      "name": "野战补给储备",
+      "image": "focuses/ind_arsenal.png",
+      "turns": 6,
+      "col": 12,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_logistics"
+      ],
+      "statEffects": "stock.trucks add 45",
+      "effects": {
+        "supply": 230.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_review",
+      "name": "沿海防务考察",
+      "image": "focuses/gen_navy.png",
+      "turns": 6,
+      "col": 1,
+      "row": 7,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "statConditions": "navy.portAccess >= 1",
+      "statEffects": "research.boost_dock1 add 5",
+      "effects": {
+        "pp": 20,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_yards",
+      "name": "扩充沿海修造坞",
+      "image": "focuses/gen_navy.png",
+      "turns": 12,
+      "col": 1,
+      "row": 8,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_navy_review"
+      ],
+      "statConditions": "navy.portAccess >= 1;navy.freeDockSites >= 1",
+      "effects": {
+        "dockyards": 1,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_officers",
+      "name": "海军参谋训练",
+      "image": "focuses/gen_navy.png",
+      "turns": 6,
+      "col": 2,
+      "row": 8,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_navy_review"
+      ],
+      "statConditions": "navy.portAccess >= 1",
+      "statEffects": "research.boost_dock1 add 6;rate.navalWidth add 10",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_escort",
+      "name": "远洋护航纲领",
+      "image": "focuses/gen_navy.png",
+      "turns": 12,
+      "col": 0,
+      "row": 9,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_navy_yards"
+      ],
+      "mutuallyExclusive": [
+        "gen_navy_denial"
+      ],
+      "statConditions": "navy.portAccess >= 1;navy.operationalDocks >= 1",
+      "statEffects": "rate.sailing add 5",
+      "effects": {
+        "destroyers": 1,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_denial",
+      "name": "近海拒止纲领",
+      "image": "focuses/gen_navy.png",
+      "turns": 12,
+      "col": 1,
+      "row": 9,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_navy_yards"
+      ],
+      "mutuallyExclusive": [
+        "gen_navy_escort"
+      ],
+      "statConditions": "navy.portAccess >= 1;navy.operationalDocks >= 1",
+      "statEffects": "reserve.submarine add 1;research.boost_dock1 add 6",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_refit",
+      "name": "标准化船坞生产流程",
+      "image": "focuses/gen_navy.png",
+      "turns": 12,
+      "col": 2,
+      "row": 9,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_navy_yards",
+        "gen_navy_officers"
+      ],
+      "statConditions": "navy.portAccess >= 1;navy.operationalDocks >= 1",
+      "statEffects": "rate.navalOutput add 8",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_escort_end",
+      "name": "预备护航驱逐舰",
+      "image": "focuses/gen_navy.png",
+      "turns": 12,
+      "col": 0,
+      "row": 10,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_navy_escort",
+        "gen_navy_officers"
+      ],
+      "statConditions": "navy.portAccess >= 1;navy.operationalDocks >= 1",
+      "statEffects": "rate.sailing add 5;navy.commandSpirit set 1",
+      "effects": {
+        "destroyers": 2,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_denial_end",
+      "name": "常备近海潜艇队",
+      "image": "focuses/gen_navy.png",
+      "turns": 12,
+      "col": 1,
+      "row": 10,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_navy_denial",
+        "gen_navy_officers"
+      ],
+      "statConditions": "navy.portAccess >= 1;navy.operationalDocks >= 1",
+      "statEffects": "reserve.submarine add 2;navy.commandSpirit set 1",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_expansion",
+      "name": "国营造舰扩建计划",
+      "image": "focuses/gen_navy.png",
+      "turns": 12,
+      "col": 2,
+      "row": 10,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_navy_refit",
+        "gen_industry_tools"
+      ],
+      "statConditions": "navy.portAccess >= 1;navy.operationalDocks >= 1;navy.freeDockSites >= 1",
+      "statEffects": "rate.navalOutput add 5",
+      "effects": {
+        "dockyards": 1,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_rule_democratic",
+      "name": "施政纲领：议会协商",
+      "image": "focuses/pol_liberty.png",
+      "turns": 8,
+      "col": 0,
+      "row": 6,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_governance"
+      ],
+      "mutuallyExclusive": [
+        "gen_rule_communist",
+        "gen_rule_fascist",
+        "gen_rule_nonaligned"
+      ],
+      "statEffects": "party.drift.current_incumbent add 0.04;rate.research add 4",
+      "effects": {
+        "pp": 35,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_rule_communist",
+      "name": "施政纲领：劳工协商",
+      "image": "focuses/pol_welfare.png",
+      "turns": 9,
+      "col": 1,
+      "row": 6,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_governance"
+      ],
+      "mutuallyExclusive": [
+        "gen_rule_democratic",
+        "gen_rule_fascist",
+        "gen_rule_nonaligned"
+      ],
+      "statEffects": "party.drift.current_incumbent add 0.04",
+      "effects": {
+        "pp": 15,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_rule_fascist",
+      "name": "施政纲领：集中动员",
+      "image": "focuses/pol_order.png",
+      "turns": 10,
+      "col": 2,
+      "row": 6,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_governance"
+      ],
+      "mutuallyExclusive": [
+        "gen_rule_democratic",
+        "gen_rule_communist",
+        "gen_rule_nonaligned"
+      ],
+      "statEffects": "party.drift.current_incumbent add 0.04",
+      "effects": {
+        "pp": 12,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_rule_nonaligned",
+      "name": "施政纲领：行政整合",
+      "image": "focuses/pol_prosper.png",
+      "turns": 7,
+      "col": 3,
+      "row": 6,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_governance"
+      ],
+      "mutuallyExclusive": [
+        "gen_rule_democratic",
+        "gen_rule_communist",
+        "gen_rule_fascist"
+      ],
+      "statEffects": "party.drift.current_incumbent add 0.04",
+      "effects": {
+        "pp": 25,
+        "claimTag": ""
+      }
+    }
+  ]
 }

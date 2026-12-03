@@ -74,6 +74,7 @@ tests/v399s3-file-authority/focus/Host.java
 tests/v399s3-file-authority/focus/gdx/com/badlogic/gdx/graphics/Texture.java
 tests/v399s3-file-authority/focus/gdx/com/badlogic/gdx/graphics/g2d/SpriteBatch.java
 tests/v399s3-file-authority/focus/run.sh
+tests/v399s3-file-authority/focus/tools/ExportD9LegacyFocus.java
 tests/v399s3-file-authority/formations/FormationNames.java
 tests/v399s3-file-authority/formations/Models.java
 tests/v399s3-file-authority/formations/Weave.java
@@ -115,6 +116,7 @@ release/v399s3-file-authority/分卷/AoC2_v399s3_剧本与配置文件优先.zip
 release/v399s3-file-authority/分卷/AoC2_v399s3_剧本与配置文件优先.zip.002
 release/v399s3-file-authority/分卷/AoC2_v399s3_剧本与配置文件优先.zip.003
 release/v399s3-file-authority/安装与修改清单.md
+release/v399s3-file-authority/完整改动代码.md
 release/v399s3-file-authority/源码与回归.zip
 release/v399s3-file-authority/独立核验.zip
 release/v399s3-file-authority/验证记录.md

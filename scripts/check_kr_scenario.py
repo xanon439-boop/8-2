@@ -144,6 +144,23 @@ def check_definitions(report, rows, path, focus=False):
         report.check(False, path + "/" + key, "前置依赖不可达", "Warning/P1")
 
 
+def check_focus_file(report, data, path):
+    if not isinstance(data, dict) or not isinstance(data.get("trees"), dict):
+        raise ValueError(path + " 的 trees 必须为国策树对象")
+    trees = data["trees"]
+    for tag, rows in trees.items():
+        if not isinstance(rows, list):
+            raise ValueError(path + "/" + tag + " 必须为国策列表")
+        check_definitions(report, rows, path + "/" + tag, True)
+    if "legacyFocuses" in data:
+        archived = data["legacyFocuses"]
+        if isinstance(archived, list):
+            check_definitions(report, archived, path + "/legacyFocuses", True)
+        else:
+            report.check(False, path + "/legacyFocuses", "旧档国策必须为列表")
+    return sum(len(nodes) for nodes in trees.values())
+
+
 def check_configs(report, files):
     known = {"admirals": "admirals", "advisors": "advisors", "generals": "generals", "parties": "parties"}
     for name, key in known.items():
@@ -159,8 +176,7 @@ def check_configs(report, files):
     for row in files["kr_resources"]["deposits"]:
         report.check(nonnegative(row["amounts"], 6), "kr_resources.json/%s" % row["state"], "资源应为六项非负数")
     check_definitions(report, files["research"]["projects"], "research.json")
-    for tag, rows in files["focuses"]["trees"].items():
-        check_definitions(report, rows, "focuses.json/" + tag, True)
+    check_focus_file(report, files["focuses"], "focuses.json")
 
 
 def check_events(report, definitions, civs, provinces):
@@ -251,10 +267,8 @@ def check_scenario(report, objects, docs, tag):
         if marker["focuses"] is True:
             report.check(tag + "_FOCUSES.json" in docs, tag + "_CONTENT.json/focuses", "声明的国策文件缺失")
     if tag + "_FOCUSES.json" in docs:
-        trees = docs[tag + "_FOCUSES.json"]["trees"]
-        for name, nodes in trees.items():
-            check_definitions(report, nodes, tag + "_FOCUSES.json/" + name, True)
-        report.counts["scenario_focus_nodes"] = sum(len(nodes) for nodes in trees.values())
+        path = tag + "_FOCUSES.json"
+        report.counts["scenario_focus_nodes"] = check_focus_file(report, docs[path], path)
 
 
 def check(report, archive, apk):

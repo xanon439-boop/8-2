@@ -8,10 +8,32 @@ TREES = P + "FocusTrees;"
 ICONS = P + "FocusIcons399n;"
 HANDLE = "Lcom/badlogic/gdx/files/FileHandle;"
 STRING = "Ljava/lang/String;"
+JSON = "Lcom/badlogic/gdx/utils/JsonValue;"
+MAP = "Ljava/util/Map;"
 LEGACY = P + "FocusLegacy321;->nodes()Ljava/util/Map;"
 
 
+def patch_install(body):
+    body = once(body, "    .registers 9\n", "    .registers 10\n")
+    body = once(
+        body,
+        "    move-result-object v0\n\n    .line 66",
+        "    move-result-object v0\n\n    move-object v8, v0\n\n    .line 66",
+    )
+    body = once(body, "    .line 82\n    const-class v0", f"""    invoke-static {{v8, v1}}, {AUTH}->prepareLegacy({JSON}{MAP}){MAP}
+
+    move-result-object v8
+
+    .line 82
+    const-class v0""")
+    publication = f"    sput-object v1, {TREES}->TREES:{MAP}"
+    return once(body, publication, f"    sput-object v8, {AUTH}->legacy:{MAP}\n\n{publication}")
+
+
 def patch_source(text):
+    text = method(text, f"install({STRING})V", patch_install)
+    text = once(text, f".method private static value({JSON})Ljava/lang/Object;",
+                f".method static value({JSON})Ljava/lang/Object;")
     signature = f"source(I){HANDLE}"
     text = method(text, signature, lambda body: once(body, "    .registers 3\n", f"""    .registers 3
 
@@ -36,7 +58,11 @@ def patch_source(text):
 
     :focus_global_source
 """))
-    return method(text, "load()V", lambda body: once(body, "    .registers 3\n", f"""    .registers 3
+    return method(text, "load()V", patch_load_source)
+
+
+def patch_load_source(body):
+    body = once(body, "    .registers 3\n", f"""    .registers 4
 
     invoke-static {{}}, {AUTH}->load()Z
 
@@ -47,7 +73,28 @@ def patch_source(text):
     return-void
 
     :focus_global_load
-"""))
+""")
+    body = once(body, "    :catch_60\n    move-exception v1\n", f"""    :catch_60
+    move-exception v1
+
+    invoke-virtual {{v1}}, Ljava/lang/RuntimeException;->getMessage(){STRING}
+
+    move-result-object v3
+""")
+    message = r'    const-string v1, " focuses.json \u8bfb\u53d6\u6216\u683c\u5f0f\u9519\u8bef"'
+    append = message + f"\n\n    invoke-virtual {{v2, v1}}, Ljava/lang/StringBuilder;->append({STRING})Ljava/lang/StringBuilder;"
+    return once(body, append + "\n\n    move-result-object v1", f"""{append}
+
+    if-eqz v3, :focus_shared_warning
+
+    const-string v1, "："
+
+    invoke-virtual {{v2, v1}}, Ljava/lang/StringBuilder;->append({STRING})Ljava/lang/StringBuilder;
+
+    invoke-virtual {{v2, v3}}, Ljava/lang/StringBuilder;->append({STRING})Ljava/lang/StringBuilder;
+
+    :focus_shared_warning
+    move-object v1, v2""")
 
 
 def patch_trees(text):
@@ -229,6 +276,7 @@ def apply(root):
         modified[path] = updated
     for path, updated in modified.items():
         path.write_text(updated, encoding="utf-8")
+    (root / "FocusLegacy321.smali").unlink()
 
 
 def patch_legacy(text):

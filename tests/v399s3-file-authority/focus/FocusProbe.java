@@ -5,8 +5,12 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.List;
@@ -125,6 +129,60 @@ public final class FocusProbe {
         save.invoke(null, new Stats398e.Session(), "德国", "ger", "改动", "edited", original, "root", 1);
         check(node("ger", "edited").prereq.isEmpty(), "editor saves and reloads selected file");
         check(!original.equals(file.readString("UTF-8")), "selected file contains the editor change");
+    }
+
+    private static void verifyLegacySave() throws Exception {
+        String savedId = "gen_rule_democratic";
+        var old = new IndustryRules.Country();
+        old.persistedActiveFocus = savedId;
+        old.persistedFocusProgress = 2;
+        old.persistedCompletedFocuses = List.of("gen_council");
+        old.focusRewardId = "in-progress/" + savedId;
+        ByteArrayOutputStream save = new ByteArrayOutputStream();
+        try (ObjectOutputStream output = new ObjectOutputStream(save)) {
+            output.writeObject(old);
+        }
+        CFG.game.civ.civGameData = new Save_Civ_GameData();
+        try (ObjectInputStream input = new ObjectInputStream(new ByteArrayInputStream(save.toByteArray()))) {
+            CFG.game.civ.civGameData.industry = (IndustryRules.Country) input.readObject();
+        }
+        FocusTrees.resetSession();
+        var resumed = FocusTrees.state(1);
+        check(savedId.equals(resumed.activeId) && resumed.progress == 2 && resumed.completed.contains("gen_council"),
+                "serialized legacy country restores active focus and completed history");
+        List<FocusTrees.Node> resume = Focus321.generic(1, nodes("any"));
+        var saved = FocusTrees.findNode(resume, savedId);
+        check(saved != null && saved.pp == 35 && saved.statEffects.contains("rate.research add 4"),
+                "active legacy reward reads the compatibility list");
+
+        FileHandle local = Gdx.files.local("frontline/focuses.json");
+        FileHandle external = Gdx.files.external(LEGACY_SCOPE);
+        String defaults = Gdx.files.internal("frontline/focuses.json").readString("UTF-8");
+        write(local, defaults.replace("\"pp\": 35,", "\"pp\": 135,"));
+        FocusTrees.reload();
+        saved = FocusTrees.findNode(Focus321.generic(1, nodes("any")), savedId);
+        check(saved.pp == 135, "local author changes the active legacy reward");
+
+        write(external, defaults.replace("\"pp\": 35,", "\"pp\": 235,"));
+        FocusTrees.reload();
+        saved = FocusTrees.findNode(Focus321.generic(1, nodes("any")), savedId);
+        check(saved.pp == 235, "external compatibility definitions take priority over the local file");
+        write(external, "{\"trees\":{},\"legacyFocuses\":[{\"id\":\"dup\",\"name\":\"一\"},{\"id\":\"dup\",\"name\":\"二\"}]}");
+        FocusTrees.reload();
+        check(FocusSource399s.warning != null && FocusSource399s.warning.contains("legacyFocuses")
+                && ScenarioFocusAuthority.legacyNodes().get(savedId).pp == 235,
+                "invalid compatibility definition reports the field and keeps the previous valid source");
+
+        write(external, "{\"trees\":{\"any\":[{\"id\":\"kr_generic_army_effort\",\"name\":\"测试\"}],"
+                + "\"__v147_generic\":[{\"id\":\"gen_rule_democratic\",\"name\":\"旧树\"}]},\"legacyFocuses\":[]}");
+        FocusTrees.reload();
+        check(FocusSource399s.warning == null && ScenarioFocusAuthority.legacyNodes().isEmpty(),
+                "an explicit empty compatibility list is authoritative");
+        check(FocusTrees.findNode(Focus321.generic(1, nodes("any")), savedId) == null
+                && savedId.equals(resumed.activeId), "clearing definitions keeps save state without reviving cards");
+        java.nio.file.Files.delete(external.file().toPath());
+        java.nio.file.Files.delete(local.file().toPath());
+        FocusTrees.reload();
     }
 
     public static void main(String[] args) throws Exception {
@@ -253,8 +311,13 @@ public final class FocusProbe {
         check(nodes("any").size() == 39 && nodes("ger").isEmpty()
                 && nodes("__v146_generic").size() == 24 && nodes("__v147_generic").size() == 46,
                 "installed shared defaults are generic plus both old save trees");
+        check(ScenarioFocusAuthority.legacyNodes().size() == 50, "all shared archival definitions available from file");
+        verifyLegacySave();
         select(0);
         check(nodes("ger").size() == 440, "packaged KR reloads independently");
+        check(ScenarioFocusAuthority.legacyNodes().size() == 46
+                && !ScenarioFocusAuthority.legacyNodes().containsKey("gen_rule_democratic"),
+                "declared scenario uses its own compatible tree and does not read shared archival cards");
         System.out.println("PASS selected focus data, editor save, stock trees, clock, and scoped atlas");
     }
 }

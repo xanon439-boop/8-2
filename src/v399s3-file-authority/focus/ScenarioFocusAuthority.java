@@ -6,6 +6,7 @@ import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,7 @@ final class ScenarioFocusAuthority {
     private static volatile FileHandle selected;
     private static FileHandle declaration;
     private static volatile boolean authoritative;
+    static volatile Map<String, FocusTrees$Node> legacy = Collections.emptyMap();
 
     private ScenarioFocusAuthority() {}
 
@@ -157,13 +159,40 @@ final class ScenarioFocusAuthority {
         return (authoritative && atlas.exists()) || !file.exists() ? atlas : file;
     }
 
-    @SuppressWarnings("unchecked")
     static Map<String, FocusTrees$Node> legacyNodes() {
-        if (!authoritative) return FocusLegacy321.nodes();
-        List<FocusTrees$Node> legacy = (List<FocusTrees$Node>) FocusTrees.TREES.get("__v147_generic");
-        if (legacy == null || legacy.isEmpty()) return Collections.emptyMap();
+        return legacy;
+    }
+
+    static Map<String, FocusTrees$Node> prepareLegacy(JsonValue root, Map<String, List<FocusTrees$Node>> trees) {
+        JsonValue authored = root.get("legacyFocuses");
+        if (authored == null) return indexLegacy(trees.get("__v147_generic"));
+        if (!authored.isArray()) throw new IllegalArgumentException("legacyFocuses 必须为国策列表");
+
+        Map<String, Object> definitions = Collections.singletonMap("__v147_generic", FocusSource399s.value(authored));
+        Map<String, List<FocusTrees$Node>> parsed = new LinkedHashMap<>();
+        FocusTrees.build399s(definitions, parsed);
+        Map<String, FocusTrees$Node> nodes = indexLegacy(parsed.get("__v147_generic"));
+        HashSet<String> seen = new HashSet<>();
+        int row = 0;
+        for (JsonValue entry = authored.child; entry != null; entry = entry.next) {
+            String id = entry.isObject() ? entry.getString("id", null) : null;
+            FocusTrees$Node node = nodes.get(id);
+            if (node == null || !seen.add(id)) {
+                throw new IllegalArgumentException("legacyFocuses[" + row + "] 国策无效或 ID 重复：" + id);
+            }
+            node.autoCol = entry.getInt("autoCol", node.autoCol);
+            node.autoRow = entry.getInt("autoRow", node.autoRow);
+            JsonValue result = entry.get("resultText");
+            if (result != null) node.resultText = result.isNull() ? null : result.asString();
+            row++;
+        }
+        return nodes;
+    }
+
+    private static Map<String, FocusTrees$Node> indexLegacy(List<FocusTrees$Node> definitions) {
+        if (definitions == null || definitions.isEmpty()) return Collections.emptyMap();
         Map<String, FocusTrees$Node> nodes = new LinkedHashMap<>();
-        for (FocusTrees$Node node : legacy) nodes.put(node.id, node);
+        for (FocusTrees$Node node : definitions) nodes.put(node.id, node);
         return nodes;
     }
 }
