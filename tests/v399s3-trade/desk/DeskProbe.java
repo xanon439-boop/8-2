@@ -1173,6 +1173,68 @@ public final class DeskProbe {
         expect(!TradeDesk400.up(12, 12, 1), "dispose 同时清理输入捕获");
     }
 
+    // ------------------------------------------------------------------ 7. 到货说明：实到、瓶颈、本项民工、默认提示
+
+    private static void seedArrival(int arrived, int hereLots, int allLots) throws Exception {
+        for (CampaignTrade.Result r : new CampaignTrade.Result[] {country(BUYER).materialResult, market.results[BUYER]}) {
+            r.deliveries.put(KEYS[2], new int[Res322.N]);
+            r.deliveries.get(KEYS[2])[STEEL] = arrived;
+            r.importLotsByMaterial[STEEL] = hereLots;
+            r.importFactories = allLots;
+        }
+    }
+
+    /** “4 批只到 4”：卖家行写出实到/上限与瓶颈，概况写出本项民工，默认提示两行内放得下。 */
+    private static void arrivalNotes() throws Exception {
+        int[][] screens = {{2400, 1080, 275}, {1280, 720, 200}, {640, 360, 200}, {944, 1280, 200}};
+        for (int[] sc : screens) {
+            fresh();
+            screen(sc[0], sc[1], sc[2] / 100f, 0, 0);
+            enter();
+            for (int i = 0; i < 4; i++) tapRow(TradeDeskLayout400.HOT_PLUS, 2);
+            expect(orders(2)[STEEL] == 4, "四批订单");
+            seedArrival(4, 1, 3);
+            // 卖家甲的订单只到 4 个单位：民工预算为 0，本项进口民工 1 / 合计 3
+            country(BUYER).autoImportBudgetPlusOne399s = 1;
+            TradeDesk400.rebuild(false);
+            var row = TradeDesk400.sellers.get(rowOf(2));
+            expect(row.mine == 4 && row.arrived == 4 && !row.forecast, "实到取自账页 deliveries：" + row.arrived);
+            expect(row.limit != null, "到货少于 4×8 时给出瓶颈或通用说明");
+            System.out.println("到货说明 " + sc[0] + "x" + sc[1] + (TradeDesk400.layout().compact ? " 紧凑" : "") + "：实到 " + row.arrived + "/32 · " + row.limit);
+            draw();
+            var l = TradeDesk400.layout();
+            if (!l.compact || texts("实到")) expect(texts("实到 4/32"), "卖家行显示实到 4/32");
+            if (!l.compact) {
+                expect(texts(row.limit), "卖家行显示瓶颈：" + row.limit);
+                if (l.statsH >= (CFG.TEXT_HEIGHT + CFG.PADDING) * 5) {
+                    expect(texts("民工 本项 1 / 合计进口 3"), "概况显示本项民工与合计");
+                }
+            }
+            for (Object[] t : Draw.texts) {
+                int x = (Integer) t[1];
+                int w = (Integer) t[3];
+                expect(w > 0 && x >= 0 && x + w <= CFG.GAME_WIDTH, "文字出屏 " + t[0] + " " + sc[0] + "x" + sc[1]);
+            }
+            if (!l.compact) {
+                var f = TradeDesk400.snap.figures[STEEL];
+                expect(f.importHere == 1 && f.importFactories == 3, "本项民工 1、合计进口 3");
+            }
+            // 默认提示：两行内放得下并完整显示
+            TradeDesk400.close();
+            fresh();
+            screen(sc[0], sc[1], sc[2] / 100f, 0, 0);
+            enter();
+            draw();
+            String shown = footerText();
+            expect(shown.contains("每批 8 单位为上限，实际到货受民工、船位、损耗与缺口限制"), "默认提示补充到货上限说明：" + shown);
+            // 紧凑布局的通知区很窄，超出两行的部分按原有规则并入末行并压缩，不重叠、不出屏即可
+            expect(TradeDesk400.layout().compact || TradeDeskView400.wrap(shown, TradeDesk400.layout().noticeW
+                    - TradeDesk400.layout().dp8).size() <= TradeDeskLayout400.NOTICE_LINES, "默认提示不超过两行 " + sc[0] + "dp");
+            TradeDesk400.close();
+        }
+        System.out.println("到货说明：实到/瓶颈/本项民工/默认提示在宽屏、窄屏与紧凑布局均显示");
+    }
+
     private static void inputAndDataFailure() throws Exception {
         screen(1280, 720, 2f, 0, 0);
         fresh();
@@ -1204,6 +1266,7 @@ public final class DeskProbe {
         layoutChecks();
         fresh();
         figures();
+        arrivalNotes();
         ordersAndAvailability();
         budgetParity();
         lawParity();

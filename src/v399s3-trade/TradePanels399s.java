@@ -36,6 +36,8 @@ final class TradePanels399s {
         int home;
         boolean forecast;
         int importFactories;
+        /** 本原料占用的进口民工（Result.importLotsByMaterial[raw]）。 */
+        int importHere;
         int exportFactories;
     }
 
@@ -49,6 +51,7 @@ final class TradePanels399s {
         f.exports = result.exports[raw];
         f.home = result.homeOutput399s(raw);
         f.importFactories = result.importFactories;
+        f.importHere = raw < result.importLotsByMaterial.length ? result.importLotsByMaterial[raw] : 0;
         f.exportFactories = result.exportFactories;
         return f;
     }
