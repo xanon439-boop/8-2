@@ -10,3 +10,14 @@ python3 .codex/run_agent.py code_executor_sol '按施工单修改指定文件并
 ```
 
 按原有命名、指定步骤和代码风格执行施工单，遇到语法冲突或致命错误时先暂停并指出问题。交付完整函数或文件，并用不超过三行确认修改项。
+
+## Claude 子代理
+
+Claude Code 的主代理从 `.claude/agents/` 调度与上述相同的六个角色，全部使用 Sonnet 模型。所有文件修改都通过 `code-executor` 子代理完成，其余五个为只读审查或核验角色；提交和推送由主代理负责。
+
+- `read-only-analyst`：只读分析施工单、现有入口、依赖与冲突。
+- `dex-review`：审查 DEX、smali、方法签名、寄存器与旧存档序列化兼容。
+- `gameplay-review`：审查游戏规则、数值和结算。
+- `ui-map-review`：审查触控、布局、地图、图标和中文文案。
+- `release-check`：独立核验回归、安装路径和发布产物（SHA-256、ZIP 分卷、DEX）。
+- `code-executor`：按用户需求和 Claude 施工单修改指定文件并验证，唯一的写入角色。
