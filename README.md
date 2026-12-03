@@ -2,9 +2,9 @@
 
 简体中文。基于 Age of Civilizations II 安卓版，向钢铁雄心4看齐，剧本参照凯撒帝国（KR 1.7.1）。
 
-当前开发底包为 **v399s3**。后续修改以仓库中的 `release/classes.dex` 为准。用户提供的原始 ZIP 仅含根目录的 `classes.dex`，安装时用它替换现有 v399s3 安装包的同名文件，并继续使用 v399s3 原有资源。4 倍地图对应的高程资源路径为 `assets/map/backgrounds/AoC2_3D/elevation.bin`，预期大小为 1,032,833 字节，CRC32 为 `8044214b`。
+当前开发版本为 **v399s3 P0-01**，以用户提供的“陆军行军与燃油效率调整”版为底包。仓库的 `release/classes.dex` 已包含首个自建剧本保存和旧索引迁移修复。补丁用于替换原 v399s3 APK 根目录的 DEX，安装继续使用该版原有资源。4 倍地图的高程资源路径为 `assets/map/backgrounds/AoC2_3D/elevation.bin`，预期大小为 1,032,833 字节，CRC32 为 `8044214b`。
 
-[v399s3 原始 ZIP](release/v399s3/AoC2_v399s3_陆军行军与燃油效率调整.zip)
+[安装补丁、源码与手机验收](release/v399s3-p0-01/修改清单与手机验收.md) · [v399s3 原始 ZIP](release/v399s3/AoC2_v399s3_陆军行军与燃油效率调整.zip)
 
 ## 目录
 

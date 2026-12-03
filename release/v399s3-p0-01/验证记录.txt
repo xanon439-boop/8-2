@@ -1,0 +1,41 @@
+v399s3 P0-01 剧本索引修复验证记录
+
+比较对象
+原始输入为用户提供的 AoC2_v399s3_陆军行军与燃油效率调整.zip 中的 classes.dex。两个 DEX 的文件头版本均为 035，已校验文件长度、内部 SHA-1 和 Adler32。
+原始 DEX  13,041,568 字节  SHA-256 60f819aeda36504ac6b12dc71d0cdbe16a5bc068ab9f2955ca0faa96def3e591
+修复 DEX  13,045,328 字节  SHA-256 054c805d3228a959afc81eaf536f5d43270e32ed285ab7df83a76c39776cafb4
+
+原版复现
+同一地图内有一个内置剧本和一个自建剧本。初次登记后，令游戏沿编辑回读和启动回读两条入口分别重新加载，均复现索引越界。
+Baseline cold=false reproduced defect java.lang.IndexOutOfBoundsException: Index 1 out of bounds for length 1
+Baseline cold=true reproduced defect java.lang.IndexOutOfBoundsException: Index 1 out of bounds for length 1
+
+修复后实测
+用 dex2jar 2.4.28 转译最终 DEX，在 JDK 21 上打开 -Xverify:all，使用真实临时文件和来自游戏的 Game、Game_Scenarios、ScenarioEvents399s、EventsManager、SaveSafe 及 libGDX 的文件和 JSON 实现。测试夹具提供 Android 图形环境之外的应用上下文和文件根目录。只读目录用普通用户的真实权限复现。
+PASS first save, editor reread, cold reread
+PASS repair on disk, duplicate pruning, idempotence, unrelated scenario preserved
+PASS same-tag local override, descending years and synchronized source metadata
+PASS incomplete local override diagnosed and retained, with internal fallback until repaired
+PASS Android local physical file precedence despite classpath-style fallback
+PASS desktop file discovery retains directory semantics
+PASS empty editor catalog, startup/map-switch failure, duplicate and internal-only catalogs
+PASS map-root isolation and fresh source flags
+PASS malformed, empty, absent and unreadable metadata report without half-registration
+PASS unreadable local index reports without partial catalog writes
+PASS real Game startup, stable same-year order, remapped selection and map default
+PASS failed index migration preserves readable entries and source, explicit save fails, retry repairs it
+PASS exact directory names with surrounding spaces and local-only maps
+PASS actual Game editor save, repeated save, disk shards and catalogue reload
+
+完整编辑流程
+对同一自建剧本两次调用 Game.saveScenarioResult399s()，其中含一个省、一个有效文明和一个事件。每次保存后重新调用 Game.initGameScenarios()，验证目录、当前选择和 11 项行数据，用游戏原有的 UTF8ObjectOutputStream 和 UTF8ObjectInputStream 写出并读回省份归属及修改后的中文事件名，并检查必需文件及内置索引。两次保存后，本地索引始终只有一个自建标签。图形相关构造由测试夹具代替。
+
+独立 DEX 复核
+带调试信息反汇编后，原有 9,391 个类中只改动了 Game.setScenarioID(I)V、Game_Scenarios.loadGame_Scenarios(Z)V、ScenarioEvents399s.updateIndex()V 三个方法体。三处原有签名、访问标志与方法注解保留。新增 ScenarioIndex399s 与内部 Row、Rows、LocalIndex 四个类。
+方法 ID 从 57,525 增至 57,549，字段 ID 从 30,063 增至 30,083。所有 542,011 条方法调用和 352,355 条字段访问已静态检索，未发现可确定的内部引用异常。基线中依赖外部 Android 实现或需运行时判定的项不受本次变更影响。
+
+可重建性
+在新目录解压交付源码包，使用包内原始 v399s3 ZIP 和构建输入、JDK 21、smali/baksmali 3.0.4、R8 8.5.35 重新生成 DEX。与补丁中的 classes.dex 逐字节比较相同。
+
+手机验收
+当前交付物是 v399s3 的 DEX 替换包。环境中没有完整签名 APK 或 Android 真机，未执行 ART 安装、真实冷启动或触屏验收。具体步骤见《修改清单与手机验收》。
