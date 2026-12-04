@@ -26,7 +26,7 @@ def ordered(body, *markers):
         offset = next_offset + len(marker)
 
 
-def check(root):
+def check(root, screen2=False):
     launch = method(root, ROOT + "AndroidLauncher", "onCreate(Landroid/os/Bundle;)V")
     ordered(launch, "Landroid/os/Build$VERSION;->SDK_INT:I", "0x1c", "if-lt", "layoutInDisplayCutoutMode:I",
             "0x1", "iput", "layoutInDisplayCutoutMode:I", "->setAttributes(")
@@ -46,9 +46,19 @@ def check(root):
         dispatch = method(root, ROOT + "AoCGame", member)
         ordered(dispatch, "HudInput399s;->route(IIII)Z", "move-result", "if-eqz", "return")
     print("PASS built SDK cutout guard, surface-before-create dimensions, frame and touch integration")
+    if screen2:
+        menu_draw = "draw(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;IIZ)V"
+        background = "CFG_Zetvl;->drawBG(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;I)V"
+        ordered(method(root, ROOT + "Menu_Main", menu_draw), background, "->setColor(", background)
+        ordered(method(root, ROOT + "Menu_zLoadingScreen", menu_draw), background, "->drawTNOLoadingscreen(")
+        shared = method(root, ROOT + "CFG_Zetvl", "drawBG(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;I)V")
+        ordered(shared, "ScreenBackground;->draw(", "return-void")
+        print("PASS main-menu layers and loading-screen background use the shipped cover calculation")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("smali_root", type=Path, help="baksmali output root containing age/ and com/")
-    check(parser.parse_args().smali_root)
+    parser.add_argument("--screen2", action="store_true", help="also verify the shared menu and loading-screen cover hook")
+    arguments = parser.parse_args()
+    check(arguments.smali_root, arguments.screen2)

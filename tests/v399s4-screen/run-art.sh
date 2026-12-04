@@ -18,13 +18,20 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir "$work/classes" "$runtime/test"
-"${java_bin}javac" --release 11 -encoding UTF-8 -cp "$1:$2" -d "$work/classes" "$root/ScreenGeometry.java"
+probe=age.of.civilizations2.jakowski.lukasz.ScreenGeometry
+motion_mode=motion
+sources=("$root/ScreenGeometry.java")
+if [[ "${SCREEN_PATCH_LEVEL:-1}" == 2 ]]; then
+    sources+=("$root/Screen2Geometry.java")
+    probe=age.of.civilizations2.jakowski.lukasz.Screen2Geometry
+    motion_mode=sdk
+fi
+"${java_bin}javac" --release 11 -encoding UTF-8 -cp "$1:$2" -d "$work/classes" "${sources[@]}"
 mapfile -t classes < <(find "$work/classes" -type f -name '*.class' | sort)
 "${java_bin}java" -cp "$D8_JAR" com.android.tools.r8.D8 --min-api 28 --release --output "$runtime/test" "${classes[@]}"
 cp "$3" "$runtime/base.dex"
 cp "$4" "$runtime/game.dex"
 guest="/data/${runtime##*/}"
-probe=age.of.civilizations2.jakowski.lukasz.ScreenGeometry
 "$ART_RUNTIME/enter-art.sh" /system/bin/dalvikvm64 -Xverify:all -cp "$guest/test/classes.dex:$guest/base.dex" "$probe" baseline
 "$ART_RUNTIME/enter-art.sh" /system/bin/dalvikvm64 -Xverify:all -cp "$guest/test/classes.dex:$guest/game.dex" "$probe"
 if [[ -n "${SCREEN_ADB_SERIAL:-}" ]]; then
@@ -37,5 +44,9 @@ if [[ -n "${SCREEN_ADB_SERIAL:-}" ]]; then
     device_tmp=$("${adb[@]}" shell mktemp -d /data/local/tmp/screen-regression.XXXXXXXX | tr -d '\r')
     "${adb[@]}" push "$runtime/test/classes.dex" "$device_tmp/probe.dex"
     "${adb[@]}" push "$runtime/game.dex" "$device_tmp/game.dex"
-    "${adb[@]}" shell "CLASSPATH=$device_tmp/probe.dex:$device_tmp/game.dex app_process /system/bin $probe motion"
+    if [[ "${SCREEN_PATCH_LEVEL:-1}" == 2 ]]; then
+        "${adb[@]}" push "$runtime/base.dex" "$device_tmp/base.dex"
+        "${adb[@]}" shell "CLASSPATH=$device_tmp/probe.dex:$device_tmp/base.dex app_process /system/bin $probe baseline-sdk"
+    fi
+    "${adb[@]}" shell "CLASSPATH=$device_tmp/probe.dex:$device_tmp/game.dex app_process /system/bin $probe $motion_mode"
 fi

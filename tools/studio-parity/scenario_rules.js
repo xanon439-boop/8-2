@@ -217,14 +217,18 @@ function studioSynchronizeEventSummary(zip, selected, snapshots, map, tag, copy)
 async function studioRuleFullExport(source, dialog) {
   const intent = await studioHandoffIntent(source);
   const root = intent ? studioHandoffRoot(source.map, source.tag) : source.folder || source.tag + '/';
-  const files = new Map(source.entries.map(entry => [root + entry.name.slice(source.folder.length), entry]));
+  const files = new Map();
+  for (const entry of source.entries) {
+    const path = root + studioScenarioArchivePath(entry.name.slice(source.folder.length), source.tag);
+    if (files.has(path)) throw Error('剧本文件重名 · ' + path);
+    files.set(path, entry);
+  }
   for (const doc of provinceProject.docs.values()) {
     if (doc.readOnly || doc.map !== source.map || doc.scenario !== source.tag) continue;
     if (source.synthetic || !doc.original || !sameBytes(doc.bytes, doc.original)) files.set(root + doc.name, doc.bytes);
   }
   const infoPath = root + studioName('_INFO.json', source.tag);
   const eventPath = root + studioName('events/_E', source.tag);
-  const originalEventPath = root + source.tag + '_E';
   for (const [suffix, edited] of [['_FOCUSES.json', editedF], ['events/_E', editedE]]) {
     const doc = studioDoc(suffix);
     if (!doc?.bytes) continue;
@@ -238,17 +242,15 @@ async function studioRuleFullExport(source, dialog) {
     if (changed) {
       const bytes = suffix === '_FOCUSES.json' ? studioEncoder.encode(focusJSON(F)) : exportEvent(M);
       files.set(root + doc.name, bytes);
-      if (suffix === 'events/_E') files.delete(originalEventPath);
     }
   }
-  const finalEventPath = files.has(eventPath) ? eventPath : originalEventPath;
-  const serializedEvent = files.get(finalEventPath);
+  const serializedEvent = files.get(eventPath);
   const originalInfo = files.get(infoPath);
   if (serializedEvent && originalInfo) {
     const read = async entry => entry instanceof Uint8Array ? entry : new Uint8Array(await entry.async('uint8array'));
     const [events, info] = await Promise.all([read(serializedEvent), read(originalInfo)]);
     const count = studioNativeEventCount(events);
-    files.set(finalEventPath, events);
+    files.set(eventPath, events);
     files.set(infoPath, studioSettingsData.patchMetadata(info, new Map([['iEventSize', count]])));
   }
   let total = 0;

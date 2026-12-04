@@ -137,8 +137,9 @@ const studioSettingsData = (() => {
   }
   function globalRules(graph) {
     const root = graph.root;
-    const table = has(root, 'initialCountrySetup') && get(root, 'initialCountrySetup');
-    const first = table && list(table)[0];
+    if (!has(root, 'initialCountrySetup')) return null;
+    const table = get(root, 'initialCountrySetup');
+    const first = table ? list(table)[0] : null;
     return has(first, 'globalRules') ? get(first, 'globalRules') : null;
   }
   function ruleValue(object, spec) {

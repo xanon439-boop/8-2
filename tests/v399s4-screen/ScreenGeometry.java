@@ -32,13 +32,13 @@ import java.util.Arrays;
 import java.util.List;
 
 public final class ScreenGeometry {
-    private static final List<Rectangle> bands = new ArrayList<>();
+    static final List<Rectangle> bands = new ArrayList<>();
     private static Rectangle applied;
     private static int width, height, bufferWidth, bufferHeight;
-    private static boolean scissor;
-    private static int cleared;
+    static boolean scissor;
+    static int cleared;
 
-    private static final class TestCamera extends Camera {
+    static final class TestCamera extends Camera {
         @Override public void update() {}
         @Override public void update(boolean updateFrustum) {}
     }
@@ -52,15 +52,15 @@ public final class ScreenGeometry {
                 (target, method, args) -> callback.invoke(method.getName(), args)));
     }
 
-    private static void check(boolean condition, String message) {
+    static void check(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);
     }
 
-    private static void equality(Object actual, Object expected, String label) {
+    static void equality(Object actual, Object expected, String label) {
         check(expected.equals(actual), label + " expected=" + expected + " actual=" + actual);
     }
 
-    private static void platform() {
+    static void platform() {
         Gdx.app = fake(Application.class, (name, args) -> {
             if (name.equals("getType")) return Application.ApplicationType.Android;
             if (name.equals("getGraphics")) return Gdx.graphics;
@@ -114,7 +114,7 @@ public final class ScreenGeometry {
         return new Rectangle((Integer)values[0], (Integer)values[1], (Integer)values[2], (Integer)values[3]);
     }
 
-    private static void size(int w, int h, int density) {
+    static void size(int w, int h, int density) {
         width = w;
         height = h;
         bufferWidth = w * density;
@@ -125,7 +125,7 @@ public final class ScreenGeometry {
         MenuSurface.resize(view, width, height, l, t, r, b);
     }
 
-    private static void exactViewport(Viewport view, int l, int t, int r, int b, String label) {
+    static void exactViewport(Viewport view, int l, int t, int r, int b, String label) {
         int w = width - l - r, h = height - t - b;
         equality(new Rectangle(view.getScreenX(), view.getScreenY(), view.getScreenWidth(), view.getScreenHeight()),
                 new Rectangle(l, b, w, h), label + " viewport");
@@ -135,7 +135,7 @@ public final class ScreenGeometry {
         equality(view.getWorldHeight(), (float)CFG.GAME_HEIGHT, label + " logical height");
     }
 
-    private static void inside(int x, int y, int logicalX, int logicalY, String label) {
+    static void inside(int x, int y, int logicalX, int logicalY, String label) {
         check(MenuSurface.begin(0, x, y), label + " accepted");
         check(MenuSurface.active(0), label + " active");
         equality(MenuSurface.x(x), (float)logicalX, label + " x");
@@ -146,7 +146,7 @@ public final class ScreenGeometry {
         check(!MenuSurface.active(0), label + " released");
     }
 
-    private static void fourCorners(int l, int t, int r, int b, String label) {
+    static void fourCorners(int l, int t, int r, int b, String label) {
         int lastX = width - r - 1, lastY = height - b - 1;
         // Android integer touch coordinates refer to pixel centers at this test sampling scale.
         int x = (lastX - l) * CFG.GAME_WIDTH / (width - l - r);
@@ -175,7 +175,7 @@ public final class ScreenGeometry {
         System.out.println("PASS " + label + " and four touch corners");
     }
 
-    private static void clippedScissors(Viewport view) {
+    static void clippedScissors(Viewport view) {
         size(1280, 588, 1);
         CFG.GAME_WIDTH = 1248;
         CFG.GAME_HEIGHT = 576;
@@ -202,13 +202,13 @@ public final class ScreenGeometry {
         System.out.println("PASS real clipping for partial, rejected and inverted rectangles plus nested game scissors");
     }
 
-    private static void seed(Object target, String member, Object value) throws Exception {
+    static void seed(Object target, String member, Object value) throws Exception {
         Field field = target.getClass().getDeclaredField(member);
         field.setAccessible(true);
         field.set(target, value);
     }
 
-    private static <T> T instanceWithoutPlatformConstructor(Class<T> type) throws Exception {
+    static <T> T instanceWithoutPlatformConstructor(Class<T> type) throws Exception {
         Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
         Field field = unsafeClass.getDeclaredField("theUnsafe");
         field.setAccessible(true);
@@ -216,7 +216,7 @@ public final class ScreenGeometry {
         return type.cast(unsafeClass.getMethod("allocateInstance", Class.class).invoke(unsafe, type));
     }
 
-    private static DefaultAndroidInput nativeInput(List<Object> queued, int[] pointerIds, boolean[] touched) throws Exception {
+    static DefaultAndroidInput nativeInput(List<Object> queued, int[] pointerIds, boolean[] touched) throws Exception {
         DefaultAndroidInput input = instanceWithoutPlatformConstructor(DefaultAndroidInput.class);
         seed(input, "realId", pointerIds);
         seed(input, "touched", touched);
@@ -281,20 +281,20 @@ public final class ScreenGeometry {
         System.out.println("PASS input capture and cancellation on changed insets, split-screen and platform cancel");
     }
 
-    private static Object resolvedWindow(int... sample) throws Exception {
+    static Object resolvedWindow(int... sample) throws Exception {
         Method method = Margin358.class.getDeclaredMethod("fromWindow", int.class, int.class, int.class, int.class,
                 int.class, int.class, int.class, int.class, int.class, int.class);
         Object[] args = Arrays.stream(sample).boxed().toArray();
         return method.invoke(null, args);
     }
 
-    private static Object invokeMargin(String name, Class<?>[] types, Object... arguments) throws Exception {
+    static Object invokeMargin(String name, Class<?>[] types, Object... arguments) throws Exception {
         Method method = Margin358.class.getDeclaredMethod(name, types);
         method.setAccessible(true);
         return method.invoke(null, arguments);
     }
 
-    private static void measuredWindow(View view, Object measured, Object baseline) throws Exception {
+    static void measuredWindow(View view, Object measured, Object baseline) throws Exception {
         Class<?> type = Class.forName(Margin358.class.getName() + "$WindowWatch");
         Constructor<?> constructor = type.getDeclaredConstructor(View.class);
         constructor.setAccessible(true);
@@ -306,7 +306,7 @@ public final class ScreenGeometry {
         window.set(null, watch);
     }
 
-    private static void initialViewport(Object measured, Object surface, int orientation, int fallbackW, int fallbackH) throws Exception {
+    static void initialViewport(Object measured, Object surface, int orientation, int fallbackW, int fallbackH) throws Exception {
         Class<?> bounds = surface.getClass();
         Object baseline = invokeMargin("initialBounds", new Class<?>[] {bounds, int.class}, surface, orientation);
         View nativeView = instanceWithoutPlatformConstructor(Class.forName(
@@ -402,7 +402,7 @@ public final class ScreenGeometry {
         System.out.println("PASS real Android " + Build.VERSION.SDK_INT + " WindowInsets, cutout, waterfall and asymmetric corners");
     }
 
-    private static void motion(AndroidTouchHandler handler, DefaultAndroidInput input, int action, int x, int y) {
+    static void motion(AndroidTouchHandler handler, DefaultAndroidInput input, int action, int x, int y) {
         MotionEvent event = MotionEvent.obtain(1, 2, action, x, y, 0);
         try { handler.onTouch(event, input); }
         finally { event.recycle(); }

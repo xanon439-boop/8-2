@@ -8,6 +8,10 @@ const studioAdditional = new Set([
   '_D', '_W', '_HRE', '_Zetvl', '_PB', '_INFO.json', 'preview.png',
   '_PROVINCES.json', '_RAIL.json', '_BOOKMARK.json', '_COMMANDERS.json', '_CONTENT.json', '_RULES.json', '_COMPAT.json', '_RESEARCH.json', '_NAVY.json', '_ECONOMY.json'
 ]);
+const studioFlatEventFiles = new Set([
+  '_E', '_E.json', '_KR399f.json', '_KR399g.json', '_KR_event_archive.json',
+  '_KR_event_hooks.json', '_equivalent_events.json'
+]);
 const studioJavaTypes = {
   ...studioCoreNames, '_D':'Scenario_GameData_Diplomacy2', '_W':'Scenario_WastelandProvinces_GameData',
   '_HRE':'HolyRomanEmpire_GameData', '_Zetvl':'Save_Scenarios_Zetvl', '_PB':'ProvinceBuffs_GameData'
@@ -24,6 +28,88 @@ function studioSuffix(name, tag) {
 }
 function studioKey(suffix) {
   return studioCoreNames[suffix] || 'studio:' + suffix;
+}
+function studioScenarioArchivePath(name,tag) {
+  return name.startsWith(tag)&&studioFlatEventFiles.has(name.slice(tag.length))?'events/'+name:name;
+}
+function studioDiscoverScenarioProjects(entries) {
+  const projects=new Map();
+  const anchors=['','_PD','_C','_A','_CONTENT.json','_FOCUSES.json','_INFO.json'];
+  function add(entry,tag,folder,map,key) {
+    if(!safePart(tag)||map&&!safePart(map))throw Error('地图或剧本目录名无效 · '+entry.name);
+    const id=folder+'|'+tag;
+    if(!projects.has(id))projects.set(id,{id,tag,folder,map,docs:{}});
+    const project=projects.get(id);
+    if(project.docs[key])throw Error('剧本文件重名 · '+entry.name);
+    project.docs[key]=entry;
+  }
+  function keyOf(name,tag) {
+    if(name===tag+'_E'||name==='events/'+tag+'_E')return 'E';
+    return anchors.find(suffix=>name===tag+suffix);
+  }
+  for(const entry of entries) {
+    const name=entry.name;
+    const scoped=/(?:^|\/)(?:map\/([^/]+)\/|(Earth)\/)?scenarios\/([^/]+)\/(.+)$/.exec(name);
+    if(scoped) {
+      const [,map,earth,tag,tail]=scoped;
+      const key=keyOf(tail,tag);
+      if(key!==undefined)add(entry,tag,name.slice(0,-tail.length),map||earth||'',key);
+      continue;
+    }
+    const leaf=name.slice(name.lastIndexOf('/')+1);
+    const loose=/^(.+)(_FOCUSES\.json|_CONTENT\.json|_INFO\.json|_PD|_E)$/.exec(leaf);
+    if(!loose)continue;
+    const [,tag,key]=loose;
+    let folder=name.slice(0,-leaf.length);
+    if(key==='_E')folder=folder.replace(/(?:^|\/)events\/$/,match=>match.startsWith('/')?'/':'');
+    add(entry,tag,folder,'',key==='_E'?'E':key);
+  }
+  return [...projects.values()];
+}
+
+function studioScenarioVisibleEntries(entries,project,projects) {
+  return entries.filter(entry=>{
+    if(/(?:^|\/)scenarios\/[^/]+\//.test(entry.name)&&
+       (!project.folder||!entry.name.startsWith(project.folder)))return false;
+    return !projects.some(other=>{
+      if(other===project)return false;
+      if(other.folder===project.folder) {
+        if(!entry.name.startsWith(other.folder))return false;
+        const name=studioScenarioArchivePath(entry.name.slice(other.folder.length),other.tag);
+        const suffix=studioSuffix(name,other.tag);
+        return suffix!==undefined&&studioHandoffSuffix(suffix);
+      }
+      return other.folder&&entry.name.startsWith(other.folder)&&
+        (!entry.name.startsWith(project.folder)||other.folder.length>project.folder.length);
+    });
+  });
+}
+
+async function studioCollectScenarioArt(entries,project,scope,focus) {
+  const scopedMedia=[],aliases=new Map();
+  const originalArt=entries.flatMap(entry=>{
+    const local=scope?.map&&entry.name.startsWith(project.folder);
+    let path=entry.name;
+    if(local) {
+      const relative=path.slice(project.folder.length);
+      const art=cleanArtPath(path);
+      const shared=!project.folder&&art&&(path===art||path==='assets/'+art)&&!art.includes('/scenarios/');
+      if(!shared)path=scopeRoot(scope.map,scope.tag)+relative;
+      if(relative==='preview.png'&&!hasScenarioPreviewIcon(focus))return [];
+      const media=/^studio-assets\/((?:frontline\/(?:focuses|focus392)|game\/(?:leaders|leadersIMG)|(?:gfx|UI)\/events)\/.+)$/.exec(relative)?.[1];
+      if(media&&cleanArtPath(media)) {
+        scopedMedia.push({path:media,size:entry._data?.uncompressedSize||0,entry});
+        const localPath=cleanArtPath(path);
+        if(localPath)aliases.set(localPath,media);
+        return [];
+      }
+    }
+    return [{path,size:entry._data?.uncompressedSize||0,entry}];
+  });
+  const art=await collectArt([...originalArt,...scopedMedia],item=>item.entry.async('uint8array'));
+  const files=new Map(art.files);
+  for(const [path,key] of aliases)if(files.has(key))files.set(path,files.get(key));
+  return {...art,files:[...files]};
 }
 const studioHandoffName='studio-project.json';
 const studioHandoffKind='aoc2-studio-project';
@@ -118,11 +204,15 @@ async function studioRestoreProjectArchive(file, source) {
   const zip = await JSZip.loadAsync(new Uint8Array(await file.arrayBuffer()));
   const entry = zip.file(source.folder + source.tag);
   if (!entry || !zip.file(source.folder + source.tag + '_PD')) throw Error('已关联原包缺少主档或省份归属');
+  const entries=Object.values(zip.files).filter(entry=>!entry.dir&&!entry.name.startsWith('__MACOSX/'));
+  const projects=studioDiscoverScenarioProjects(entries);
+  const project=projects.find(candidate=>candidate.folder===source.folder&&candidate.tag===source.tag);
+  const selected=project?studioScenarioVisibleEntries(entries,project,projects):entries;
   return {map:source.map, tag:source.tag, folder:source.folder, main:await entry.async('uint8array'),
-    entries:studioProjectArchiveEntries(Object.values(zip.files),source.folder)};
+    entries:studioProjectArchiveEntries(selected,source.folder)};
 }
 projectAPI.restoreProjectArchive=studioRestoreProjectArchive;
-async function studioExtraFiles(project, entries, read, docs, scope) {
+async function studioExtraFiles(project, entries, read, docs, scope, archiveEntries) {
   if (!scope) return;
   if (!project.map && project.docs['']) {
     const main = docs.find(([key])=>key==='Scenario_GameData')?.[1];
@@ -130,8 +220,9 @@ async function studioExtraFiles(project, entries, read, docs, scope) {
       const root = Wire.parse(main.bytes).root;
       const field = root.parts.find(p=>Object.hasOwn(p.vals,'depositsMapKey'));
       const hint = field?.vals.depositsMapKey?.s?.split(':');
-      if (hint?.length > 1 && safePart(hint[0])) {
-        scope.map = project.map = hint[0];
+      const map=hint?.length>1&&safePart(hint[0]) ? hint[0] : project.docs._PD ? 'Earth' : '';
+      if (map) {
+        scope.map = project.map = map;
         for (const [,doc] of docs) doc.map = project.map;
       }
     }
@@ -149,7 +240,7 @@ async function studioExtraFiles(project, entries, read, docs, scope) {
       continue;
     }
     if (!entry.name.startsWith(project.folder)) continue;
-    const name = entry.name.slice(project.folder.length);
+    const name = studioScenarioArchivePath(entry.name.slice(project.folder.length),project.tag);
     const suffix = studioSuffix(name,project.tag);
     if (!suffix || !(studioAdditional.has(suffix) || /^events\/_[A-Za-z0-9_-]+\.json$/.test(suffix))) continue;
     const key = studioKey(suffix);
@@ -161,7 +252,7 @@ async function studioExtraFiles(project, entries, read, docs, scope) {
     }
     docs.push([key,{name,bytes,original:bytes,saved:bytes,map:scope.map,scenario:scope.tag}]);
   }
-  try {await studioRestoreHandoff(project,entries,docs,scope);}
+  try {await studioRestoreHandoff(project,archiveEntries,docs,scope);}
   catch(error) {
     scope.handoffWarning='交接记录与文件不同，已按实际剧本打开。首次创建需重新关联原模板。'+error.message;
   }

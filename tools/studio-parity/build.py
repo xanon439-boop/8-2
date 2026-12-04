@@ -32,8 +32,29 @@ def edit(source, old, new):
 
 
 def add_files(source):
-    source = edit(source, "  const art=await collectArt(entries.filter(",
-                  "  await studioExtraFiles(o,entries,read,docs,scope);\n  const art=await collectArt(entries.filter(")
+    first = "  const base=e=>e.name.split('/').pop(),projects=new Map();"
+    last = "  if(!o)return null;"
+    if source.count(first) != 1 or source.count(last) != 1:
+        raise ValueError("找不到唯一的剧本 ZIP 识别入口")
+    start = source.index(first)
+    stop = source.index(last, start) + len(last)
+    source = source[:start] + """  const options=studioDiscoverScenarioProjects(archiveEntries);
+  if(!options.length){
+   const tag=file.name.replace(/\\.zip$/i,'');
+   if(!safePart(tag))throw Error('剧本名称无效');
+   options.push({tag,folder:'',docs:{}});
+  }
+  const o=options.length===1?options[0]:await choose(options);
+  if(!o)return null;
+  const entries=studioScenarioVisibleEntries(archiveEntries,o,options);""" + source[stop:]
+    source = edit(source, "const z=await JSZip.loadAsync(file),entries=Object.values(z.files).filter(",
+                  "const z=await JSZip.loadAsync(file),archiveEntries=Object.values(z.files).filter(")
+    source = edit(source, """  const art=await collectArt(entries.filter(e=>(!e.name.includes('/scenarios/')||e.name.startsWith(o.folder))
+   &&(e.name!==o.folder+'preview.png'||hasScenarioPreviewIcon(f))).map(e=>({path:e.name,size:e._data?.uncompressedSize||0,entry:e})),r=>r.entry.async('uint8array'));const leaders=art.leaders;""",
+                  """  await studioExtraFiles(o,entries,read,docs,scope,archiveEntries);
+  const art=await studioCollectScenarioArt(entries,o,scope,f);const leaders=art.leaders;""")
+    source = edit(source, "E: event?.name === folder + 'events/' + tag + '_E' ? 'original'",
+                  "E: [folder + 'events/' + tag + '_E', folder + tag + '_E'].includes(event?.name) ? 'original'")
     source = edit(source, "  return {scope,baselines:zipBaselines(o,entry,o.docs.E)", """  const sourceMain=docs.find(([key])=>key==='Scenario_GameData')?.[1];
   if(scope&&sourceMain&&docs.some(([key])=>key==='Scenario_GameData_Province2')){
    projectHost.scenarioRuleExportSource={map:scope.map,tag:scope.tag,folder:o.folder,main:sourceMain.original,
