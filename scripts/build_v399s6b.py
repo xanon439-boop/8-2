@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从固定的 v399s6a 发行 DEX 构建 v399s6b（全局触控与 HUD 小修）。"""
+"""从固定的 v399s6a 发行 DEX 构建 v399s6b（全局触控与 HUD 小修、钢4式外交整屏面板）。"""
 
 import argparse
 import hashlib
@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from build388 import ROOT, assemble
+import v399s6b_dip
 import v399s6b_ui
 
 
@@ -30,9 +31,15 @@ def main():
         parser.error("需要 Android SDK 的 android.jar")
     args.compile_only = (args.android_jar.resolve(),)
     args.declared_exceptions = True
-    sources = [ROOT / path for path in v399s6b_ui.SOURCES]
+    sources = [ROOT / path for path in v399s6b_ui.SOURCES + v399s6b_dip.SOURCES]
+    dip_sources = [ROOT / path for path in v399s6b_dip.SOURCES]
+
+    def patch(tree):
+        v399s6b_ui.apply(tree)
+        v399s6b_dip.apply(tree, dip_sources)
+
     with TemporaryDirectory(prefix="aoc2-v399s6b-") as stage:
-        assemble(args, Path(stage), original, v399s6b_ui.apply, sources, [])
+        assemble(args, Path(stage), original, patch, sources, [])
 
 
 if __name__ == "__main__":
