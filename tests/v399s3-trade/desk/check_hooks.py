@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""核对面板挂钩：每个输入入口的第一条调用都是 TradeDesk400，绘制在 PartyHold.draw 之后，入口改调 enter。"""
+"""核对面板挂钩：输入入口的 TradeDesk400 钩子存在，且在 Designer/地图处理之前（触控入口的第一条调用可以是 v399s4 起的 HudInput399s.route，其余入口第一条仍是 TradeDesk400）；绘制在 PartyHold.draw 之后，入口改调 enter。"""
 
 import os
 import re
@@ -10,6 +10,10 @@ from pathlib import Path
 
 PKG = "Lage/of/civilizations2/jakowski/lukasz/"
 HOOK = PKG + "TradeDesk400;->"
+HUD_ROUTE = PKG + "HudInput399s;->route(IIII)Z"
+TOUCH = ("touchDown(IIII)Z", "touchDragged(III)Z", "touchUp(IIII)Z")
+# 触控钩子之后才允许出现的地图一侧调用。
+MAP_SIDE = ("Designer398s;->", "MapPinch385;->", "Touch;->", "Dept397y;->", "PartyHold;->")
 
 
 def methods(text):
@@ -91,15 +95,34 @@ def main():
         for signature, hook in expected.items():
             body = found[signature]
             call = first_call(body)
-            assert HOOK + hook in call, f"{signature} 的第一条调用不是面板：{call}"
+            if signature in TOUCH:
+                # v399s4 起第一条是 HudInput399s.route（地图模式条）；面板钩子必须紧随其后且早于任何地图一侧处理。
+                assert HUD_ROUTE in call, f"{signature} 的第一条调用应为 HudInput399s.route：{call}"
+                hook_at = body.find(HOOK + hook)
+                assert hook_at > 0, f"{signature} 缺少面板钩子 {hook}"
+                for side in MAP_SIDE:
+                    at = body.find(PKG + side)
+                    assert at < 0 or at > hook_at, f"{signature} 的 {side} 先于面板钩子执行"
+            else:
+                assert HOOK + hook in call, f"{signature} 的第一条调用不是面板：{call}"
             # 返回值为真时立即返回，不再走地图
-            assert re.search(r"move-result v0\n\n\s+if-eqz v0, :\w+\n\n\s+"
+            # touchCancelled 在面板结果与判断之间多一句 v399s6a 的 HudInput399s.cancelPointer399s6a。
+            assert re.search(r"move-result v0\n\n(?:\s+invoke-static \{p3\}, \S+cancelPointer399s6a\(I\)V\n\n)?"
+                             r"\s+if-eqz v0, :\w+\n\n\s+"
                              r"invoke-direct/range .*clearTradeMapMove400\(\)V\n\n\s+return v0", body), signature
-        for signature, hook in (("pause()V", "cancelInteraction()V"), ("resize(II)V", "cancelInteraction()V"),
-                                ("dispose()V", "dispose()V")):
+        for signature, hook in (("pause()V", "cancelInteraction()V"), ("dispose()V", "dispose()V")):
             assert HOOK + hook in first_call(found[signature]), signature
+        # v399s4 起 resize 先交给 Margin358.resize，取消经 MenuSurface -> HudInput399s.cancel -> TradeDesk400.cancelInteraction。
+        assert PKG + "Margin358;->resize(" in first_call(found["resize(II)V"]), "resize 应先走 Margin358.resize"
+        surface = (root / "MenuSurface.smali").read_text(encoding="utf-8")
+        assert PKG + "HudInput399s;->cancel()V" in surface, "MenuSurface 尺寸变化应调用 HudInput399s.cancel"
+        hud = methods((root / "HudInput399s.smali").read_text(encoding="utf-8"))
+        assert HOOK + "cancelInteraction()V" in hud["cancel()V"], "HudInput399s.cancel 应取消面板手势"
         gesture = methods((root / "Gesture379a.smali").read_text(encoding="utf-8"))
-        assert HOOK + "cancelInteraction()V" in first_call(gesture["systemCancel()V"])
+        # v399s6 起第一条是 HudInput399s.clearPointers399s6，面板取消紧随其后，仍在清理其余手势状态之前。
+        cancel = gesture["systemCancel()V"]
+        assert HOOK + "cancelInteraction()V" in cancel and cancel.index(HOOK + "cancelInteraction()V") < cancel.index(
+            PKG + "Gesture379a;->pointers"), "systemCancel 应先取消面板手势"
         order = [m.start() for m in re.finditer(re.escape(PKG + "PartyHold;->draw("), game)]
         mine = [m.start() for m in re.finditer(re.escape(HOOK + "draw("), game)]
         assert len(order) == 1 and len(mine) == 1 and 0 < mine[0] - order[0] < 400, "面板应紧跟 PartyHold.draw 绘制"

@@ -38,13 +38,14 @@ public final class HudDeskProbe {
 
         // (a) libGDX 的 touchCancelled 现在放掉被取消指针的 HUD 捕获位，其他指针不受影响。
         manager.setVisible_InGame_MapModes(true);
-        require(HudInput399s.route(0, 50, 50, 0) && HudInput399s.route(0, 50, 50, 1), "两个指针都被模式条捕获");
-        require(mask("captured") == 3 && mask("outside") == 3, "捕获位 0b11");
+        // v399s6b 起条外的 0 号指针先待定、第二指放行给双指缩放，所以这里让 0 号指针按在条内、1 号指针按在条外。
+        require(HudInput399s.route(0, 1100, 500, 0) && HudInput399s.route(0, 50, 50, 1), "两个指针都被模式条捕获");
+        require(mask("captured") == 3 && mask("outside") == 2, "捕获位 0b11，条外位 0b10");
         game.touchCancelled(0, 0, 1, 0);
         System.out.printf("pointer 1 cancelled captured=%d outside=%d%n", mask("captured"), mask("outside"));
-        require(mask("captured") == (baseline ? 3 : 1) && mask("outside") == (baseline ? 3 : 1), "取消 1 号指针只清 1 号位");
+        require(mask("captured") == (baseline ? 3 : 1) && mask("outside") == (baseline ? 2 : 0), "取消 1 号指针只清 1 号位");
         game.touchCancelled(0, 0, 0, 0);
-        require(mask("captured") == (baseline ? 3 : 0) && mask("outside") == (baseline ? 3 : 0), "取消 0 号指针后全部放掉");
+        require(mask("captured") == (baseline ? 3 : 0) && mask("outside") == (baseline ? 2 : 0), "取消 0 号指针后全部放掉");
         game.touchCancelled(0, 0, 40, 0);
         require(true, "超出 32 的指针号不抛异常");
         manager.setVisible_InGame_MapModes(false);

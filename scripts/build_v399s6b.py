@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""从固定的 v399s6a 发行 DEX 构建 v399s6b（全局触控与 HUD 小修）。"""
+
+import argparse
+import hashlib
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from build388 import ROOT, assemble
+import v399s6b_ui
+
+
+BASE = ROOT / "release/v399s6a/classes.dex"
+DIGEST = "2597c67870237d975bbf8072206b2e824fe735c9a83557f6532a430af07cfb3a"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base", type=Path, default=BASE)
+    parser.add_argument("--android-jar", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--tools", type=Path, default=Path(os.getenv("AOC2_TOOLCHAIN", "/workspace/aoc2-toolchain")))
+    parser.add_argument("--jdk", type=Path)
+    args = parser.parse_args()
+    original = args.base.read_bytes()
+    if hashlib.sha256(original).hexdigest() != DIGEST:
+        parser.error("基础游戏 DEX 的 SHA-256 与 v399s6a 发行版不符")
+    if not args.android_jar.is_file():
+        parser.error("需要 Android SDK 的 android.jar")
+    args.compile_only = (args.android_jar.resolve(),)
+    args.declared_exceptions = True
+    sources = [ROOT / path for path in v399s6b_ui.SOURCES]
+    with TemporaryDirectory(prefix="aoc2-v399s6b-") as stage:
+        assemble(args, Path(stage), original, v399s6b_ui.apply, sources, [])
+
+
+if __name__ == "__main__":
+    main()

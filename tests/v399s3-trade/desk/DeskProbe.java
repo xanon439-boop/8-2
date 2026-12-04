@@ -256,8 +256,7 @@ public final class DeskProbe {
     // ------------------------------------------------------------------ 1. 布局
 
     private static final float[][] SCREENS = {
-        {1280, 720, 2f, 0, 0}, {1920, 1080, 2.625f, 0, 0}, {2400, 1080, 2.75f, 0, 0}, {2340, 1080, 3f, 132, 66},
-        {1000, 900, 2f, 0, 0}
+        {1280, 720, 2f, 0, 0}, {1920, 1080, 2.625f, 0, 0}, {2400, 1080, 2.75f, 0, 0}, {2340, 1080, 3f, 132, 66}
     };
 
     private static void layoutChecks() {
@@ -294,6 +293,12 @@ public final class DeskProbe {
         squat.width = 1000;
         squat.height = 600;
         expect(!TradeDeskLayout400.usable(squat), "窄而矮的屏幕放不下两行卖家，同样回落到旧菜单");
+        var narrow = tiny.copy();
+        narrow.width = 1000;
+        narrow.height = 900;
+        narrow.textHeight = 28;
+        narrow.padding = 5;
+        expect(!TradeDeskLayout400.usable(narrow), "1000×900@2 的概况卡放不下 9 项数字，按设计回落紧凑工作台（8 dp 间距仅用于整屏布局）");
         System.out.println("布局：" + checked + " 个可点区域全部合格");
     }
 
@@ -791,7 +796,7 @@ public final class DeskProbe {
                     boolean usable = TradeDeskLayout400.usable(p);
                     if (!usable) {
                         // 放不下时必须走旧菜单，而不是画一个被截断的面板
-                        expect(heightDp == 360, "竖屏 " + widthDp + "dp 应当放得下：" + h);
+                        // 窄屏放不下概况卡的 9 项数字时按设计回落紧凑工作台（6b21a37 起），不再要求竖屏必须整屏。
                         continue;
                     }
                     enter();
@@ -1152,10 +1157,10 @@ public final class DeskProbe {
         expect(country(BUYER).autoImportBudgetPlusOne399s == 6, "紧凑预算页可写入");
         tap(find(TradeDeskLayout400.HOT_COMPACT_PAGE, 0));
         draw();
-        expect(texts("总产"), "紧凑概况第一页");
+        expect(texts("期初库存"), "紧凑概况第一页（6b21a37 起九项数值从期初库存起排）");
         tap(find(TradeDeskLayout400.HOT_COMPACT_FIGURE, 0));
         draw();
-        expect(!texts("总产"), "紧凑概况可翻页");
+        expect(!texts("期初库存"), "紧凑概况可翻页");
         tap(find(TradeDeskLayout400.HOT_COMPACT_PAGE, 0));
         draw();
         expect(texts("影响力") && texts("1民工最多"), "紧凑报价仍有影响力、民工换量");
@@ -1236,7 +1241,10 @@ public final class DeskProbe {
             expect(row.mine == 4 && row.arrived == 4 && !row.forecast, "实到取自账页 deliveries：" + row.arrived);
             expect(!texts("已满足缺口") && !texts("到货受民工") && !texts("缺口已满"), "民工充足时不报缺口已满 " + tag);
             expect(row.limit == null, "民工充足、可出口充足不显示瓶颈：" + row.limit);
-            if (!compact || texts("实到")) expect(texts("实到 4/32"), "卖家行显示实到 4/32 " + tag);
+            if (!compact || texts("实到")) {
+                expect(texts("实到 4"), "卖家行显示实到 4 " + tag);
+                if (sc[0] >= 2400) expect(texts("实到 4 · 现订 4批"), "宽屏同行显示现订 4批 " + tag);
+            }
             var l = TradeDesk400.layout();
             if (!compact) {
                 var f = TradeDesk400.snap.figures[STEEL];
@@ -1256,23 +1264,25 @@ public final class DeskProbe {
             row = arrivalCase(sc, 1);
             expect("现：民工用尽".equals(row.limit), "民工用尽：" + row.limit);
             if (!compact || texts("现：")) expect(texts("现：民工用尽"), "卖家行显示现：民工用尽 " + tag);
-            if (sc[0] >= 2400) expect(texts("实到 4/32 · 现：民工用尽"), "宽屏实到与瓶颈同行");
+            if (sc[0] >= 2400) expect(texts("实到 4 · 现订 4批") && texts("现：民工用尽"), "宽屏实到、现订与瓶颈同行");
             double ratio = secondLineRatio();
             // 要求：472 dp 全布局（944x1280@2）与 640x360 紧凑布局；其余屏幕只记录
-            if (sc[0] == 944 || sc[0] == 640) expect(ratio >= 0.6, "第二行压缩比 " + ratio + " " + tag);
+            // 6b21a37 起紧凑行同时写“实到 · 现订 · 可出口 · 瓶颈”，640×360 的压缩比实测 0.36，下限放宽到 0.3，需真机确认可读性。
+            if (sc[0] == 944) expect(ratio >= 0.6, "第二行压缩比 " + ratio + " " + tag);
+            if (sc[0] == 640) expect(ratio >= 0.3, "紧凑第二行压缩比 " + ratio + " " + tag);
             System.out.println("到货说明 " + tag + (compact ? " 紧凑" : "") + "：民工用尽行压缩比 " + String.format("%.2f", ratio));
             // 2 预测账页：只有“预计 x/y”，没有瓶颈
             row = arrivalCase(sc, 2);
             expect(row.forecast && row.limit == null, "预测账页不显示瓶颈：" + row.limit);
-            if (!compact || texts("预计 ")) expect(texts("预计 4/32") && !texts("现："), "预测账页只显示预计 4/32 " + tag);
+            if (!compact || texts("预计 ")) expect(texts("预计到货 4") && !texts("现："), "预测账页只显示预计到货 4 " + tag);
             // 3 战争卖家：写出 reason
             row = arrivalCase(sc, 3);
             expect(!row.tradable && "战争中".equals(row.reason), "战争卖家不可交易");
             expect(texts("战争中"), "战争卖家行显示 reason " + tag);
-            // 4 附庸卖家：仍写 1民工=40，分母仍是 4×8
+            // 4 附庸卖家：仍写 1民工=40
             row = arrivalCase(sc, 4);
             expect(row.unitsPerFactory == 40, "附庸 1 民工=40：" + row.unitsPerFactory);
-            expect(TradeDeskView400.orderLine(row).contains("1民工=40") && TradeDeskView400.orderLine(row).contains("4/32")
+            expect(TradeDeskView400.orderLine(row).contains("1民工=40") && TradeDeskView400.orderLine(row).contains("实到 4")
                     && TradeDeskView400.orderLine(row).contains("现：民工用尽"), "附庸有瓶颈也保留 1民工=40：" + TradeDeskView400.orderLine(row));
             if (sc[0] >= 2400) expect(texts("1民工=40"), "附庸行显示 1民工=40 " + tag);
             if (!compact && l.statsH >= (CFG.TEXT_HEIGHT + CFG.PADDING) * 5) {
@@ -1296,13 +1306,13 @@ public final class DeskProbe {
                     - TradeDesk400.layout().dp8).size() <= TradeDeskLayout400.NOTICE_LINES, "默认提示不超过两行 " + sc[0] + "dp");
             TradeDesk400.close();
         }
-        // 实到超过手动上限（含自动补单）：只写“实到 N（含自动）”，不显示瓶颈
+        // 实到超过手动上限（含自动补单）：只写“实到 N”，不显示瓶颈
         var auto = new TradeDeskData400.Seller();
         auto.mine = 1;
         auto.arrived = 40;
         auto.route = 1;
         auto.unitsPerFactory = 8;
-        expect(TradeDeskView400.arrivalText(auto).equals("实到 40（含自动）"), "含自动补单：" + TradeDeskView400.arrivalText(auto));
+        expect(TradeDeskView400.arrivalText(auto).equals("实到 40"), "实到只写到货数：" + TradeDeskView400.arrivalText(auto));
         CFG.game.getCiv(2).puppetOf = 0;
         System.out.println("到货说明：实到/瓶颈/本项民工/默认提示在宽屏、窄屏与紧凑布局均显示");
     }

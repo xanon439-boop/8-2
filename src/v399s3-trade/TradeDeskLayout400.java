@@ -260,7 +260,7 @@ final class TradeDeskLayout400 {
         Layout l = compute(probe);
         int th = Math.max(8, p.textHeight);
         int pad = Math.max(2, p.padding);
-        if (l.visibleRows < 2 || l.statsH < (FIGURE_VALUES / 2 + 2) * (th + pad)) return false;
+        if (l.visibleRows < 2 || l.statsH < (FIGURE_VALUES / 2 + 1) * (th + pad) + th) return false;
         if (l.nameW - l.flagW - 2 * pad < th * 4 || l.sliderW <= l.sliderKnobW()) return false;
         if (l.noticeW < dp(p.density, NOTICE_MIN_DP) || l.noticeH < NOTICE_LINES * (th + pad)) return false;
         probe.tab = LAW_TAB;
@@ -475,7 +475,8 @@ final class TradeDeskLayout400 {
             r.tableW = r.cardX - m - r.x0;
             r.tableH = r.bodyH;
         } else {
-            int want = controls + m * 2 + (th + pad) * 5;
+            // 九项数字需要 5 行加末行文字高度，再加概况卡内的 3 处 4 dp 间隙。
+            int want = controls + (th + pad) * 5 + th + dp(p.density, 4) * 3;
             r.cardW = width;
             r.cardX = r.x0;
             // 表格先保证表头加两行，其余给概况卡；高度不够时 usable() 会拒绝这种屏幕。
@@ -538,7 +539,7 @@ final class TradeDeskLayout400 {
         int half = (cw - m) / 2;
         r.hots.add(new Hot(HOT_AUTO, 0, cx, autoY, half, touch));
         r.hots.add(new Hot(HOT_AUTO_RESOURCE, 0, cx + half + m, autoY, cw - half - m, touch));
-        int budgetY = autoY - cardGap - touch;
+        int budgetY = autoY - m - touch;
         r.hots.add(new Hot(HOT_BUDGET_MINUS, 0, cx, budgetY, touch, touch));
         r.hots.add(new Hot(HOT_BUDGET_PLUS, 0, cx + cw - touch, budgetY, touch, touch));
         r.sliderX = cx + touch + m;
@@ -547,7 +548,7 @@ final class TradeDeskLayout400 {
         r.sliderH = touch;
         r.hots.add(new Hot(HOT_BUDGET_SLIDER, 0, r.sliderX, r.sliderY, r.sliderW, r.sliderH));
         r.budgetLabelY = budgetY - th - pad;
-        r.statsY = r.cardY + m;
+        r.statsY = r.cardY + cardGap;
         r.statsH = Math.max(0, r.budgetLabelY - cardGap - r.statsY);
     }
 }

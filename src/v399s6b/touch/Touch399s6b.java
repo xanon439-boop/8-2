@@ -1,0 +1,279 @@
+package age.of.civilizations2.jakowski.lukasz;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+
+/**
+ * v399s6b：全局触控与 HUD 小修。
+ *  1. dp 换算与 48 dp 触控下限（沿用贸易面板的密度换算，保证各面板同一把尺子）；
+ *  2. 地图模式条打开时，条外手势先记为待定：轻点才关条，拖动或第二指放行给地图；
+ *  3. 点击容差不小于 8 dp；
+ *  4. 集团军详情：面板外轻点先关详情、返回键先关详情、面板内触控不穿透；
+ *  5. 非下令阶段的提醒块画成禁用态。
+ * 只改交互，不读写任何存档字段。
+ */
+final class Touch399s6b {
+    private Touch399s6b() {}
+
+    /** 单元测试注入：大于 0 时直接作为密度，不读取 CFG 与 MenuSurface。 */
+    static float densityOverride;
+
+    private static final int KEY_BACK = 4;
+    private static final int KEY_ESCAPE = 131;
+    private static final Color DISABLED = new Color(0f, 0f, 0f, 0.5f);
+
+    // ------------------------------------------------------------------ dp 换算
+
+    static float density() {
+        if (densityOverride > 0f) return Math.max(1f, densityOverride);
+        return Math.max(1f, CFG.DENSITY * MenuSurface.tradeScale400());
+    }
+
+    static int dp(int n) {
+        return Math.round(n * density());
+    }
+
+    /** 最小触控边长 48 dp。 */
+    static int touch() {
+        return dp(48);
+    }
+
+    /** 高度或宽度不得小于 48 dp。 */
+    static int atLeastTouch(int value) {
+        return Math.max(value, touch());
+    }
+
+    /** 点击容差不得小于 8 dp。 */
+    static int slop(int original) {
+        return Math.max(original, dp(8));
+    }
+
+    /** 部门页签条的总宽：八个页签各不小于 48 dp，最宽留出十分之一给标题。 */
+    static int strip(int total, int original, int pad) {
+        int need = 8 * touch() + 7 * pad;
+        return Math.max(original, Math.min(need, total * 9 / 10));
+    }
+
+    // ------------------------------------------------------------------ 地图模式条
+
+    private static final int NONE = 0;
+    private static final int PENDING = 1;
+    private static final int PASS = 2;
+
+    private static int mode = NONE;
+    private static int downX, downY;
+    private static boolean primaryDown, replayNeeded, replaying;
+
+    /** 返回 0 交给原有逻辑，1 吞掉，2 放行给地图。 */
+    static int gate(int action, int x, int y, int pointer) {
+        if (replaying) return 2;
+        MenuManager manager = CFG.menuManager;
+        if (manager == null || pointer < 0 || pointer >= 32) return 0;
+        boolean modes = manager == HudInput399s.modeOwner && HudInput399s.mapModes(manager);
+        if (mode != NONE && !modes) mode = NONE;
+        if (mode != NONE) {
+            if (pointer != 0) {
+                if (action != 0 && (HudInput399s.captured & (1 << pointer)) != 0) return 0;
+                if (mode == PASS && !primaryDown && action == 0) {
+                    mode = NONE;
+                    return 0;
+                }
+                if (mode == PENDING && action == 0) release();
+                return 2;
+            }
+            if (action != 0) {
+                if (mode == PENDING) {
+                    if (action == 1 && moved(x, y)) {
+                        release();
+                        return 2;
+                    }
+                    if (action == 2) mode = NONE;
+                    return 0;
+                }
+                if (action == 2) primaryDown = false;
+                return 2;
+            }
+            mode = NONE;
+        }
+        if (action == 0 && pointer == 0 && modes && !manager.getDialogMenu().getVisible()
+                && !manager.getKeyboard().getVisible() && outside(manager, x, y)) {
+            mode = PENDING;
+            downX = x;
+            downY = y;
+            replayNeeded = false;
+        }
+        return 0;
+    }
+
+    private static boolean outside(MenuManager manager, int x, int y) {
+        SliderMenu menu = manager.getInGame_MapModes();
+        return x < menu.getPosX() || x >= menu.getPosX() + menu.getWidth()
+                || y < menu.getPosY() || y >= menu.getPosY() + menu.getHeight();
+    }
+
+    private static boolean moved(int x, int y) {
+        int slop = slop(FieldTouch.slop());
+        return Math.abs(x - downX) > slop || Math.abs(y - downY) > slop;
+    }
+
+    /** 待定手势转为地图手势：撤掉 HUD 的捕获位，并让 AoCGame 补发一次按下。 */
+    private static void release() {
+        mode = PASS;
+        primaryDown = true;
+        replayNeeded = true;
+        HudInput399s.captured &= ~1;
+        HudInput399s.outside &= ~1;
+    }
+
+    /** 手势已转给地图时，菜单管理器不再替模式条吞掉后续事件。 */
+    static boolean passing() {
+        return mode == PASS;
+    }
+
+    /** AoCGame.touchDown / touchDragged 在 HUD 放行后调用：补发被推迟的主指按下。 */
+    static void replay(AoCGame game) {
+        if (!replayNeeded) return;
+        replayNeeded = false;
+        replaying = true;
+        try {
+            game.touchDown(downX, downY, 0, 0);
+        } finally {
+            replaying = false;
+        }
+    }
+
+    static boolean replayPending() {
+        return replayNeeded;
+    }
+
+    // ------------------------------------------------------------------ 集团军详情
+
+    /** 与集团军详情和命令栏交互的全部入口；离线测试替换为桩。 */
+    static class Army {
+        boolean visible() { return Army378.detailVisible(); }
+        boolean open() { return Army378.detail != 0; }
+        boolean inside(int x, int y) {
+            return x >= Army378Detail.px && x < Army378Detail.px + Army378Detail.pw
+                    && y >= Army378Detail.py && y < Army378Detail.py + Army378Detail.ph;
+        }
+        boolean down(int x, int y, int pointer) { return Army379.down(x, y, pointer) || Army378Input.down(x, y, pointer); }
+        boolean move(int x, int y, int pointer) { return Army379.move(x, y, pointer) || Army378Input.move(x, y, pointer); }
+        boolean up(int x, int y, int pointer) { return Army379.up(x, y, pointer) || Army378Input.up(x, y, pointer); }
+        void close() { Army378.detail = 0; }
+        void dropPress() {
+            PartyHold.cancel();
+            FieldTouch.cancel();
+        }
+    }
+
+    static Army army = new Army();
+    private static boolean armyOutside, armySwallow, armyClose, backCaptured;
+    private static int armyX, armyY;
+
+    static boolean armyDown(int x, int y, int pointer) {
+        armyOutside = armySwallow = armyClose = false;
+        boolean live = pointer == 0 && army.visible();
+        if (army.down(x, y, pointer)) return true;
+        if (!live) return false;
+        if (army.inside(x, y)) {
+            armySwallow = true;
+            return true;
+        }
+        armyOutside = true;
+        armyX = x;
+        armyY = y;
+        return false;
+    }
+
+    static boolean armyMove(int x, int y, int pointer) {
+        if (pointer != 0) armyOutside = false;
+        else if (armySwallow) return true;
+        else if (armyOutside && !within(x, y)) armyOutside = false;
+        return army.move(x, y, pointer);
+    }
+
+    static boolean armyUp(int x, int y, int pointer) {
+        if (pointer == 0 && armySwallow) {
+            armySwallow = false;
+            return true;
+        }
+        if (pointer == 0 && armyOutside) {
+            armyOutside = false;
+            armyClose = army.visible() && within(x, y);
+        }
+        return army.up(x, y, pointer);
+    }
+
+    private static boolean within(int x, int y) {
+        int slop = slop(FieldTouch.slop());
+        return Math.abs(x - armyX) <= slop && Math.abs(y - armyY) <= slop;
+    }
+
+    /** Touch.actionUp 在菜单没有接手之后、地图抬起之前调用：轻点面板外只关详情，不再传给地图。 */
+    static boolean closeDetailOnTap() {
+        if (!armyClose) return false;
+        armyClose = false;
+        if (!army.open()) return false;
+        army.close();
+        army.dropPress();
+        return true;
+    }
+
+    static boolean keyDown(int keycode) {
+        if (keycode != KEY_BACK && keycode != KEY_ESCAPE) return false;
+        backCaptured = army.open() && army.visible();
+        return backCaptured;
+    }
+
+    static boolean keyUp(int keycode) {
+        if (keycode != KEY_BACK && keycode != KEY_ESCAPE) return false;
+        boolean captured = backCaptured;
+        backCaptured = false;
+        if (!captured) return false;
+        if (army.open()) army.close();
+        return true;
+    }
+
+    // ------------------------------------------------------------------ 取消与复位
+
+    /** 系统取消某个指针：主指的待定与关闭状态一并作废。 */
+    static void cancelPointer(int pointer) {
+        if (pointer != 0) return;
+        reset();
+    }
+
+    static void reset() {
+        mode = NONE;
+        primaryDown = replayNeeded = false;
+        armyOutside = armySwallow = armyClose = false;
+    }
+
+    // ------------------------------------------------------------------ 贸易面板
+
+    /**
+     * 卖家行第二行压缩后若丢掉了瓶颈原因或直属附庸的“1民工=40”，按原有优先级补回：
+     * 附庸行允许压到 0.4 保留 1民工=N，其余先“实到 · 瓶颈”，再窄只留瓶颈。
+     */
+    static String fitLimit(TradeDeskData400$Seller seller, int width, String fitted) {
+        String limit = seller.limit;
+        boolean units = seller.unitsPerFactory != TradeDeskData400.LOT_UNITS;
+        boolean lacksLimit = limit != null && !fitted.contains(limit);
+        boolean lacksUnits = units && !fitted.contains("1民工=");
+        if (!lacksLimit && !lacksUnits) return fitted;
+        String arrival = TradeDeskView400.arrivalText(seller);
+        String full = arrival + (units ? " · 1民工=" + seller.unitsPerFactory : "") + (limit == null ? "" : " · " + limit);
+        if (units && CFG.frontTextWidth(full) * 0.4 <= width) return full;
+        if (limit == null) return fitted;
+        String shortLine = arrival + " · " + limit;
+        return CFG.frontTextWidth(shortLine) * 0.6 <= width ? shortLine : limit;
+    }
+
+    // ------------------------------------------------------------------ 提醒块
+
+    /** 非下令阶段提醒块只供查看：整块压暗。 */
+    static void dimAlert(Alert352 alert, SpriteBatch batch, int translateX, int translateY) {
+        if (alert == null || !alert.getVisible() || Alert352.orders()) return;
+        IndustryUi$StockCard.rect(batch, alert.getPosX() + translateX, alert.getPosY() + translateY,
+                alert.getWidth(), alert.getHeight(), DISABLED);
+    }
+}
