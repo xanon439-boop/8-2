@@ -14,6 +14,7 @@ APK = ROOT / "release/v399s3-editor-interop/剧本制作台_模组兼容版.apk"
 SOURCE = ROOT / "tools/studio-parity/settings.js"
 SCENARIO_RULES = ROOT / "tools/studio-parity/scenario_rules.js"
 PRESETS = ROOT / "tools/studio-parity/global_presets.js"
+NAVIGATION = ROOT / "tools/studio-parity/navigation.js"
 SCENARIO = ROOT / "assets/map/Earth/scenarios/kaissreich"
 
 
@@ -26,7 +27,11 @@ def helpers():
     if not embedded:
         raise AssertionError("Original workbench Wire codec is missing")
     events = base64.b64decode(embedded.group(1)).decode("utf-8")
-    return events[events.index("const Wire="):events.index("function fileModel")]
+    navigation = NAVIGATION.read_text(encoding="utf-8")
+    return (
+        events[events.index("const Wire="):events.index("function fileModel")]
+        + navigation[navigation.index("function studioEditorCountry"):navigation.index("function studioCountryLinks")]
+    )
 
 
 PROBE = r"""
@@ -56,8 +61,10 @@ class Element {
     this.textContent = text;
     this.children = [];
     this.attributes = {};
+    this.dataset = {};
   }
   setAttribute(key, value) { this.attributes[key] = value; }
+  closest(selector) { return selector === 'dialog.studio-parity' ? this : null; }
   get value() { return this.wireValue ?? this.options[0]?.value ?? ''; }
   set value(value) { this.wireValue = String(value ?? ''); }
   get options() { return this.tag === 'select' ? this.children : []; }
@@ -99,6 +106,10 @@ async function probe() {
   assert.deepEqual(availableAges.options.map(option=>option.textContent),ageNames);
   assert.equal(globalPresetData.gameJSON(new TextEncoder().encode('{Name:"https://example.org/,]",}')).Name,
     'https://example.org/,]');
+  const minimal = '{Data_Scenario_Info:[{Year:1440, // 旧版作者资料\n' +
+    'extension:{id:900719925474099312345, label:Legacy text,},},],}';
+  assert.equal(new TextDecoder().decode(data.patchMetadata(new TextEncoder().encode(minimal),
+    new Map([['iEventSize', 0]]))), minimal.replace('Legacy text,},', 'Legacy text,}, "iEventSize": 0,'));
   field(settings, '剧本名称').value = '  开局验证  ';
   field(settings, '作者').value = '制作者';
   field(settings, 'Wiki').value = 'https://example.org/wiki';

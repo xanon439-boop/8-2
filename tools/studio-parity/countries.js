@@ -354,7 +354,7 @@ function studioCountries(panel, section) {
     btn(panel,'打开国策画布',()=>projectHost.go('focus'));
     return;
   }
-  let current=1;
+  let current=studioEditorCountry(panel,of(studioGraph('').root,'lCivsTags').map(tag=>tag.s));
   const governments=new Map([['','无后缀']]);
   function governmentChoices(doc) {
     if (!Array.isArray(doc.Government)) fail('政府文件缺少 Government 列表。');
@@ -385,6 +385,7 @@ function studioCountries(panel, section) {
       if (!governments.has(suffix)) governments.set(suffix,suffix);
     }
     current=Math.min(Math.max(1,current),tags.length);
+    studioSetEditorCountry(panel,tags[current-1].s);
     const chosen=studioCountryBase(tags[current-1].s);
     const picker=select(panel,'剧本国家',tags.map((tag,index)=>[index+1,tag.s+' #'+(index+1)]));
     picker.value=String(current);

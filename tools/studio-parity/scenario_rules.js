@@ -187,32 +187,73 @@ const studioRuleFiles = (() => {
 })();
 
 function studioRuleExportFor(scope) {
-  const source = projectHost.scenarioRuleExportSource;
+  const source = projectHost.projects?.source?.() || projectHost.scenarioRuleExportSource;
   return source && scope?.map === source.map && scope.tag === source.tag &&
-    sameBytes(studioDoc('')?.original, source.main) ? source : null;
+    (source.synthetic || sameBytes(studioDoc('')?.original, source.main)) ? source : null;
+}
+
+function studioNativeEventCount(bytes) {
+  const root = Wire.parse(bytes).root;
+  if (root.d?.name !== P + 'Events_GameData' || !get(root, 'lEvents')) {
+    throw Error('事件分片缺少原生事件列表');
+  }
+  return of(root, 'lEvents').length;
+}
+
+function studioSynchronizeEventSummary(zip, selected, snapshots, map, tag, copy) {
+  const eventIndex = selected.findIndex(row => row.k === 'E');
+  const doc = studioDoc('_INFO.json');
+  if (eventIndex < 0 || !doc?.bytes) return;
+  const chosen = selected.find(row => row.doc === doc);
+  const base = chosen ? doc.bytes : doc.saved || doc.original || doc.bytes;
+  const count = studioNativeEventCount(snapshots[eventIndex].snapshot);
+  const bytes = studioSettingsData.patchMetadata(base, new Map([['iEventSize', count]]));
+  if (bytes === base) return;
+  const path = chosen?.path || scopeRoot(map, tag) + studioName('_INFO.json', tag);
+  zip.file(path, bytes);
+  if (!chosen) selected.push({doc, path});
 }
 
 async function studioRuleFullExport(source, dialog) {
-  const root = source.folder || source.tag + '/';
+  const intent = await studioHandoffIntent(source);
+  const root = intent ? studioHandoffRoot(source.map, source.tag) : source.folder || source.tag + '/';
   const files = new Map(source.entries.map(entry => [root + entry.name.slice(source.folder.length), entry]));
   for (const doc of provinceProject.docs.values()) {
     if (doc.readOnly || doc.map !== source.map || doc.scenario !== source.tag) continue;
-    if (!doc.original || !sameBytes(doc.bytes, doc.original)) files.set(root + doc.name, doc.bytes);
+    if (source.synthetic || !doc.original || !sameBytes(doc.bytes, doc.original)) files.set(root + doc.name, doc.bytes);
   }
+  const infoPath = root + studioName('_INFO.json', source.tag);
+  const eventPath = root + studioName('events/_E', source.tag);
+  const originalEventPath = root + source.tag + '_E';
   for (const [suffix, edited] of [['_FOCUSES.json', editedF], ['events/_E', editedE]]) {
     const doc = studioDoc(suffix);
     if (!doc?.bytes) continue;
     const original = doc.original;
-    let changed = edited;
-    if (!edited && original && !sameBytes(original, doc.bytes)) {
+    let changed = edited || source.synthetic;
+    if (!changed && original && !sameBytes(original, doc.bytes)) {
       changed = suffix === '_FOCUSES.json'
         ? JSON.stringify(globalPresetData.gameJSON(original)) !== currentJSON()
         : !sameBytes(exportEvent(fileModel(original, schema), true), doc.bytes);
     }
-    if (changed) files.set(root + doc.name, doc.bytes);
+    if (changed) {
+      const bytes = suffix === '_FOCUSES.json' ? studioEncoder.encode(focusJSON(F)) : exportEvent(M);
+      files.set(root + doc.name, bytes);
+      if (suffix === 'events/_E') files.delete(originalEventPath);
+    }
+  }
+  const finalEventPath = files.has(eventPath) ? eventPath : originalEventPath;
+  const serializedEvent = files.get(finalEventPath);
+  const originalInfo = files.get(infoPath);
+  if (serializedEvent && originalInfo) {
+    const read = async entry => entry instanceof Uint8Array ? entry : new Uint8Array(await entry.async('uint8array'));
+    const [events, info] = await Promise.all([read(serializedEvent), read(originalInfo)]);
+    const count = studioNativeEventCount(events);
+    files.set(finalEventPath, events);
+    files.set(infoPath, studioSettingsData.patchMetadata(info, new Map([['iEventSize', count]])));
   }
   let total = 0;
   const zip = new JSZip();
+  const checksums = Object.create(null);
   for (const [path, file] of files) {
     if (!dialog.open) return null;
     if (path.split('/').some(part => !part || part === '.' || part === '..') || path.includes('\\')) {
@@ -225,8 +266,42 @@ async function studioRuleFullExport(source, dialog) {
     const bytes = file instanceof Uint8Array ? file : new Uint8Array(await file.async('uint8array'));
     if (bytes.length !== size) throw Error('剧本文件数据长度不符 · ' + path);
     zip.file(path, bytes);
+    if (intent) checksums[path] = await studioExchangeDigest(bytes);
   }
+  if (intent) zip.file(studioHandoffName, JSON.stringify({format:studioHandoffKind,version:1,map:source.map,
+    tag:source.tag,intent,files:checksums},null,2));
   return zip.generateAsync({type: 'blob', compression: 'DEFLATE'});
+}
+
+async function studioFullScenarioExport(checked = false, options = {}) {
+  const scope = options.scope || projectScope;
+  if (!checked && projectHost.creatorChecks) {
+    options.dialog?.close();
+    return projectHost.creatorChecks.open(window, {export:true, target:'full'});
+  }
+  let dialog = options.dialog;
+  if (!dialog) {
+    const alreadyOpen = document.querySelector('dialog[data-studio-full-export][open]');
+    if (alreadyOpen) return;
+    dialog = popupStudio('导出完整剧本 ZIP');
+    dialog.dataset.studioFullExport = '';
+  }
+  const notice = options.notice || el('p', dialog);
+  notice.setAttribute('role', 'status');
+  try {
+    projectHost.creatorChecks?.assertExport(window);
+    const source = studioRuleExportFor(scope);
+    if (!source) throw Error('完整导出需要本次打开的原始剧本 ZIP');
+    notice.className = '';
+    notice.textContent = '正在生成完整剧本 ZIP…';
+    const blob = await studioRuleFullExport(source, dialog);
+    if (blob && dialog.open && scope === projectScope) {
+      await globalDeliver(blob, source.tag + '_完整剧本.zip', notice, dialog);
+    }
+  } catch (error) {
+    notice.className = 'error';
+    notice.textContent = error.message;
+  }
 }
 
 function studioScenarioRules(panel) {
@@ -283,14 +358,7 @@ function studioScenarioRules(panel) {
       full.disabled = true;
       try {
         if (changed() || drafts.size) throw Error('请先保存规则文件中的草稿');
-        const source = studioRuleExportFor(scope);
-        if (!source) throw Error('完整导出需要本次打开的原始剧本 ZIP');
-        const dialog = section.closest('dialog');
-        report('正在生成完整剧本 ZIP…');
-        const blob = await studioRuleFullExport(source, dialog);
-        if (blob && dialog.open && scope === projectScope) {
-          await globalDeliver(blob, source.tag + '_完整剧本.zip', notice, dialog);
-        }
+        await studioFullScenarioExport(false, {scope, dialog: section.closest('dialog'), notice});
       } catch (error) { report(error.message, true); }
       finally { full.disabled = false; }
     });

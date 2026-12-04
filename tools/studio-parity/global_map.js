@@ -3,8 +3,8 @@ const globalMapSeaField='lNeighboringSeaProvinces';
 const globalMapText=new TextDecoder('utf-8',{fatal:true});
 const globalMapEncoder=new TextEncoder();
 
-function globalMapSources() {
-  const files=globalFiles('map/');
+function globalMapSources(workspace=studioGlobal) {
+  const files=globalFiles('map/',workspace);
   const packages=[], folders=new Set();
   for (const path of files) {
     const binary=/^(map\/[^/]+)\/data\/([^/]+)\.dat$/.exec(path);
@@ -436,13 +436,13 @@ async function studioEarthUpdateIndex(bytes,oldPack,oldLength,nextParts,payloads
   return result;
 }
 
-async function globalMapOpen(source,progress=()=>{}) {
+async function globalMapOpen(source,progress=()=>{},workspace=studioGlobal) {
   const loosePrefix=source.root+'/data/provinces/';
-  const listed=globalFiles(loosePrefix).filter(path=>/^\d+$/.test(path.slice(loosePrefix.length)));
+  const listed=globalFiles(loosePrefix,workspace).filter(path=>/^\d+$/.test(path.slice(loosePrefix.length)));
   const looseIds=new Set(listed.map(path=>Number(path.slice(loosePrefix.length))));
-  let sourceRaw=source.path&&await globalRead(source.path), format='loose',pack=null,container=null;
+  let sourceRaw=source.path&&await globalRead(source.path,workspace), format='loose',pack=null,container=null;
   const earthIndexPath=source.path==='map/Earth/data/Earth_6596.dat'?'map/Earth/data/Earth_6596.idx':null;
-  let earthIndex=earthIndexPath&&await globalRead(earthIndexPath);
+  let earthIndex=earthIndexPath&&await globalRead(earthIndexPath,workspace);
   const rows=new Map(),looseBaselines=new Map();
   if (sourceRaw&&sourceRaw[0]===0xac&&sourceRaw[1]===0xed) {
     format='java';container=globalMapRecord(sourceRaw,'Provinces_PackageData').root;
@@ -459,7 +459,7 @@ async function globalMapOpen(source,progress=()=>{}) {
     }
   } else {
     for (const id of [...looseIds].sort((a,b)=>a-b)) {
-      const bytes=await globalRead(loosePrefix+id);
+      const bytes=await globalRead(loosePrefix+id,workspace);
       rows.set(id,bytes);looseBaselines.set(id,bytes);
       if(rows.size%16===0||rows.size===looseIds.size) progress(rows.size,looseIds.size);
     }
@@ -594,6 +594,7 @@ async function globalMapOpen(source,progress=()=>{}) {
     return true;
   }
   async function commit(proposed,options={}) {
+    if (workspace!==studioGlobal) fail('项目地图用于读取。请在全局编辑器修改地图本身。');
     if (saving) fail('请等待正在保存的地图修改。');
     saving=true;
     try {return await apply(proposed,options)}
@@ -987,15 +988,21 @@ function globalMap(panel,section) {
   btn(panel,'打开地图',open);
 }
 
-async function studioGlobalGeometry(mapTag,expectedLength,accept,progress=()=>{}) {
+function studioGlobalGeometrySource(mapTag,expectedLength,workspace=studioGlobal) {
   if (!Number.isSafeInteger(expectedLength)||expectedLength<1) fail('缺少可核对的剧本省份数量。');
-  const candidates=globalMapSources().filter(source=>source.root==='map/'+mapTag);
+  const candidates=globalMapSources(workspace).filter(source=>source.root==='map/'+mapTag);
   const canonical=candidates.find(source=>source.tag===mapTag+'_'+expectedLength)||candidates.find(source=>source.tag===mapTag);
   const source=canonical||(candidates.length===1?candidates[0]:null);
   if(!source) fail('全局工作区缺少可唯一确定的 '+mapTag+' 地图。');
-  const model=await globalMapOpen(source,progress);
+  return source;
+}
+
+async function studioGlobalGeometry(mapTag,expectedLength,accept,progress=()=>{},workspace=studioGlobal,validate=()=>{}) {
+  const source=studioGlobalGeometrySource(mapTag,expectedLength,workspace);
+  const model=await globalMapOpen(source,progress,workspace);
   if(model.ids.length!==expectedLength || model.ids.some((id,i)=>id!==i))
     fail('地图版本不符，剧本有 '+expectedLength+' 个省份，全局地图有 '+model.ids.length+' 个。');
+  validate(model);
   for(const id of model.ids) {
     const points=model.points(id), {bounds,region,continent,sea}=model.attributes(id);
     if(points.length<3) continue;

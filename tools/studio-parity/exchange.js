@@ -3,6 +3,63 @@ function studioMappedName(doc, target) {
   if (suffix===undefined) throw Error('剧本分片的名称与来源不符 · '+doc.name);
   return studioName(suffix,target);
 }
+function studioProjectExchange(copy) {
+  const derived=projectScope?.derivation;
+  if(copy?.mode==='update-existing'||!copy&&derived?.mode==='existing-only')return null;
+  return copy||(!derived?null:{...derived,workspaceTag:projectScope.tag});
+}
+projectAPI.derivedPublishPlan=()=>projectScope?.derivation||(projectScope?.handoffWarning
+  ?{mode:'existing-only',map:projectScope.map,tag:projectScope.tag,warning:projectScope.handoffWarning}:null);
+
+function studioCopyPart(copy,doc) {
+  const suffix=studioSuffix(doc.name,doc.scenario);
+  return suffix===''||suffix==='_PD'||copy.firstParts?.includes(suffix)||
+    !sameBytes(doc.bytes,doc.original)||suffix?.startsWith('events/');
+}
+function studioExchangeDocuments(copy, fallback) {
+  if(!copy?.workspaceTag)return fallback;
+  return [...provinceProject.docs.values()].filter(doc=>!doc.readOnly&&(
+    copy.mode==='new-edited'||studioCopyPart(copy,doc)));
+}
+function studioExchangeOpeningChanged(copy,k,dirty) {
+  if(copy?.mode==='new-edited')return true;
+  if(!copy?.workspaceTag||dirty)return dirty;
+  if(copy.firstParts?.includes(k==='F'?'_FOCUSES.json':'events/_E'))return true;
+  const model=k==='E'?M:F, original=originals.get(model);
+  if(!original)return false;
+  if(k==='F')return JSON.stringify(globalPresetData.gameJSON(original))!==currentJSON();
+  return !sameBytes(exportEvent(fileModel(original,schema),true),currentBytes());
+}
+function studioCreationSlots(intent, local) {
+  if(!intent?.handoffSlots)return local;
+  return local?intent.handoffSlots.map(id=>id?local[id-1]:0):intent.handoffSlots;
+}
+async function studioHandoffIntent(source) {
+  const intent=projectScope?.derivation;
+  if(!intent)return null;
+  const {mode,sourceTag}=intent;
+  const local=studioDoc('')?.countrySlots;
+  const handoffSlots=studioCreationSlots(intent,local);
+  if(mode==='new-edited')return {mode,sourceTag,scenario:intent.scenario,handoffSlots:handoffSlots||[1]};
+  const donor=intent.donor||projectHost.projects?.current()?.sourceHash;
+  if(mode!=='copy'||!studioHandoffDigest(donor)||!source.entries.length)return {mode:'existing-only',sourceTag};
+  const base=intent.base||Object.create(null);
+  const known=['_FOCUSES.json','events/_E'];
+  for(const doc of provinceProject.docs.values())if(!doc.readOnly)known.push(studioSuffix(doc.name,doc.scenario));
+  if(!intent.base)for(const suffix of known) {
+    const doc=studioDoc(suffix);
+    const renamed=suffix.startsWith('events/')&&suffix!=='events/_E';
+    base[suffix]=doc?.original&&!renamed?await studioExchangeDigest(doc.original):null;
+  }
+  if(!studioHandoffDigest(base[''])||!studioHandoffDigest(base._PD))return {mode:'existing-only',sourceTag};
+  const firstParts=known.filter(suffix=>{
+    if(suffix==='_FOCUSES.json'||suffix==='events/_E')
+      return studioExchangeOpeningChanged({...intent,workspaceTag:source.tag},suffix==='_FOCUSES.json'?'F':'E',suffix==='_FOCUSES.json'?editedF:editedE);
+    return studioCopyPart(intent,studioDoc(suffix));
+  });
+  const oldCivs=of(Wire.parse(studioDoc('').original).root,'lCivsTags').length;
+  return {mode,sourceTag,donor,base,firstParts,handoffSlots:handoffSlots||Array.from({length:oldCivs},(_,index)=>index+1)};
+}
 function studioCountryBatch(selected) {
   const main=studioDoc('');
   if (!main?.countrySlots) return null;
@@ -11,28 +68,60 @@ function studioCountryBatch(selected) {
   if (![...present].some(s=>required.has(s))) return null;
   const missing=[...required].filter(s=>{
     const doc=studioDoc(s);
-    return doc && (s==='' || !sameBytes(doc.bytes,doc.saved)) && !present.has(s);
+    return doc && (s==='' || !sameBytes(doc.bytes,projectScope?.derivation?doc.original:doc.saved)) && !present.has(s);
   });
   if (missing.length) throw Error('国家编号已变动，请一并勾选 '+missing.map(s=>studioName(s,projectScope.tag)).join('、'));
   return main.countrySlots;
 }
 async function studioBaselines(zip,selected,map,tag,copy) {
-  const slots=studioCountryBatch(selected);
+  const localSlots=studioCountryBatch(selected);
+  const slots=studioCreationSlots(copy,localSlots);
+  if(copy?.mode==='new-edited') {
+    const prefix='assets/map/'+map+'/scenarios/'+tag+'/';
+    if(!zip.file(prefix+tag)||!zip.file(prefix+tag+'_PD'))
+      throw Error('首次导入空白项目，必须勾选剧本主档和省份归属表。');
+    const files=Object.create(null);
+    for(const entry of Object.values(zip.files))if(!entry.dir)
+      files[entry.name]=await studioExchangeDigest(await entry.async('uint8array'));
+    zip.file('studio-base.json',JSON.stringify({version:2,mode:'new-edited',map,tag,
+      sourceTag:copy.sourceTag,scenario:copy.scenario,files,...(slots?{countrySlots:slots}:{})},null,2));
+    return;
+  }
+  if(copy?.workspaceTag&&copy.mode==='copy') {
+    const prefix=studioHandoffRoot(map,tag);
+    if(!zip.file(prefix+tag)||!zip.file(prefix+tag+'_PD'))
+      throw Error('首次导入副本，必须勾选剧本主档和省份归属表以核对原模板。');
+  }
   if (!copy && !slots && !selected.some(r=>r.doc && !r.doc.original)) {
     return addBaselines(zip,selected,map,tag);
   }
-  const files={};
+  const files=Object.create(null);
   for (const row of selected) {
+    const suffix=row.k==='F'?'_FOCUSES.json':row.k==='E'?'events/_E':studioSuffix(row.doc.name,row.doc.scenario);
+    if(copy?.base) {
+      files[row.path]=Object.hasOwn(copy.base,suffix)?copy.base[suffix]:null;
+      continue;
+    }
     const model=row.k==='E'?M:F;
     const source=row.doc ? row.doc.original : baselineKinds[row.k]==='original'?originals.get(model):null;
     const trusted=row.doc || baselineKinds[row.k]==='new' || baselineKinds[row.k]==='original';
     if (!trusted && (copy || slots)) throw Error('缺少文件来源，请重新打开游戏导出的完整剧本 · '+row.path);
     if (!trusted) continue;
-    if (source) {
-      if (!globalThis.crypto?.subtle) throw Error('当前 WebView 不支持文件校验。请更新 Android System WebView 后再导出。');
-      const sum=new Uint8Array(await crypto.subtle.digest('SHA-256',source));
-      files[row.path]=Array.from(sum,b=>b.toString(16).padStart(2,'0')).join('');
-    } else files[row.path]=null;
+    const renamedSidecar=copy?.workspaceTag&&row.doc&&suffix?.startsWith('events/');
+    files[row.path]=source&&!renamedSidecar?await studioExchangeDigest(source):null;
+  }
+  if(copy) {
+    const source=projectHost.projects?.source?.()||projectHost.scenarioRuleExportSource;
+    const assets='assets/';
+    for(const entry of Object.values(zip.files)) {
+      if(entry.dir||Object.hasOwn(files,entry.name))continue;
+      const path=entry.name;
+      const relative=path.startsWith('assets/frontline/focuses/scenario/')
+        ? path.slice('assets/frontline/focuses/scenario/'.length)
+        : path.startsWith(assets)?'studio-assets/'+path.slice(assets.length):null;
+      const original=relative&&source?.entries?.find(item=>item.name===source.folder+relative);
+      files[path]=original?await studioExchangeDigest(await original.async('uint8array')):null;
+    }
   }
   const result=copy?{version:2,map,sourceTag:copy.sourceTag,tag,mode:'copy',files}:{version:1,map,tag,files};
   if (slots) result.countrySlots=slots;

@@ -7,13 +7,20 @@ from pathlib import Path
 import re
 from zipfile import ZipFile
 
+import atlas_project
+import creator_checks
+import creator_home
+import focus_hooks
+import project_drafts
+import studio_calendar
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 BASE = ROOT / "release/v399s3-editor-interop/剧本制作台_模组兼容版.apk"
 BASE_SHA = "5bf1d72866000f7eb062ede8fb037b62eab73667f63ad088dd8da6cceb8409ca"
 MODULES = (
     "settings", "scenario_rules", "countries", "provinces", "diplomacy", "industry", "forces", "politics",
-    "new_scenario", "navigation", "global_zip", "global_workspace", "global_civilizations",
+    "blank_project", "new_scenario", "navigation", "global_zip", "global_workspace", "global_civilizations",
     "global_presets", "global_map", "global_map_migration", "global_map_tools", "global_map_sets", "global_navigation",
 )
 
@@ -77,6 +84,18 @@ def add_exchange(source):
  const bytes=await z.generateAsync({type:'uint8array',compression:'DEFLATE'});
  if(!dlg.open)return;
  const file=""")
+    source = edit(source, " if(document.querySelector('dialog[data-studio-bundle][open]'))return;",
+                  " if(document.querySelector('dialog[data-studio-bundle][open]'))return;\n copy=studioProjectExchange(copy);")
+    source = edit(source, "ds=typeof batchFiles==='function'?batchFiles():[]",
+                  "ds=studioExchangeDocuments(copy,batchFiles())")
+    source = edit(source, "cb.checked=dirty;specs.push({k,cb})",
+                  "cb.checked=studioExchangeOpeningChanged(copy,k,dirty);specs.push({k,cb})")
+    source = source.replace("(copy?.sourceTag||tag)", "(copy?.workspaceTag||copy?.sourceTag||tag)")
+    # The manifest must describe the final event summary and all accompanying media.
+    source = edit(source, " if(!backup&&hasScope())await studioBaselines(z,selected,map,tag,copy);\n", "")
+    source = edit(source, " const bytes=await z.generateAsync({type:'uint8array',compression:'DEFLATE'});",
+                  " if(!backup&&hasScope())await studioBaselines(z,selected,map,tag,copy);\n"
+                  " if(!dlg.open)return;\n const bytes=await z.generateAsync({type:'uint8array',compression:'DEFLATE'});")
     return edit(source, """ dlg.close();deliver(file)
  }catch(e){summary.textContent=e.message}}
  btn(dlg,'生成修改包',()=>generate(false));backupButton=btn(dlg,'备份勾选文件的原稿',()=>generate(true));update();btn(dlg,'取消',()=>dlg.close())""",
@@ -157,7 +176,7 @@ function activeDialog() {
  return lastOpenDialog(document) || lastOpenDialog(frames[tab]?.contentDocument);
 }
 function syncHeaderDialogs() {
- const blocked=!!activeDialog();
+ const blocked=!ready||!!activeDialog();
  if (studioHeader.hasAttribute('data-modal')===blocked) return;
  studioHeader.toggleAttribute('data-modal',blocked);
  for (const [control,index] of studioHeaderControls) {
@@ -169,7 +188,7 @@ function syncHeaderDialogs() {
  }
 }
 function blockHeaderInput(event) {
- if (!activeDialog()) return;
+ if (ready&&!activeDialog()) return;
  event.preventDefault();
  event.stopImmediatePropagation();
 }
@@ -179,6 +198,7 @@ function watchDialogs(doc) {
  studioDialogObserver.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
 }
 watchDialogs(document);
+syncHeaderDialogs();
 function renderHead(){""")
     source = edit(source, "$('delivery').textContent=exported}",
                   "$('delivery').textContent=exported;syncHeaderDialogs()}")
@@ -239,11 +259,15 @@ $('focus').onclick=()=>go('focus');""")
  if(w!==frames.events?.contentWindow||!checkOwner(w)||!await open(file,true))return false;
  go('events');return true;
 },calendar:gameCalendar,""")
+    for feature in (project_drafts, studio_calendar, creator_checks, creator_home):
+        source = feature.patch_host(source)
     for key in ("focus", "events"):
         pattern = rf'(<script id="page-{key}" type="application/octet-stream">)([^<]+)(</script>)'
         match, = re.finditer(pattern, source)
         html = base64.b64decode(match[2], validate=True).decode("utf-8")
         patched = frame(html, key, MODULES)
+        for feature in (project_drafts, studio_calendar, focus_hooks, creator_checks, atlas_project):
+            patched = feature.patch_frame(patched, key)
         b64 = base64.b64encode(patched.encode()).decode("ascii")
         source = source[:match.start(2)] + b64 + source[match.end(2):]
     output.parent.mkdir(parents=True, exist_ok=True)

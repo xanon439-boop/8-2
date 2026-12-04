@@ -84,21 +84,21 @@ function globalIndex(archive){
   if(!visible.size)throw Error('请打开完整游戏 APK、游戏资源 ZIP 或包含地图原生数据的地图 ZIP');
   return {archive,apk,prefix,bareMap,visible};
 }
-function globalFiles(prefix=''){
-  const names=new Set(studioGlobal.visible.keys());
-  for(const [p,row] of studioGlobal.edits)if(!globalScenarioPart(p)) {
+function globalFiles(prefix='',workspace=studioGlobal){
+  const names=new Set(workspace.visible.keys());
+  for(const [p,row] of workspace.edits)if(!globalScenarioPart(p)) {
     if(row.bytes===null)names.delete(p);else names.add(p);
   }
   return [...names].filter(p=>p.startsWith(prefix)).sort();
 }
-async function globalOriginal(path){
-  const e=studioGlobal.visible.get(path)||(globalScenarioPart(path)&&studioGlobal.archive?.entries.get(globalArchiveName(path)));
-  return e?studioZip.read(studioGlobal.archive,e):null;
+async function globalOriginal(path,workspace=studioGlobal){
+  const e=workspace.visible.get(path)||(globalScenarioPart(path)&&workspace.archive?.entries.get(globalArchiveName(path,workspace)));
+  return e?studioZip.read(workspace.archive,e):null;
 }
-async function globalRead(path){
+async function globalRead(path,workspace=studioGlobal){
   globalPath(path);
-  const row=studioGlobal.edits.get(path);
-  return row?row.bytes===null?null:row.bytes.slice():await globalOriginal(path);
+  const row=workspace.edits.get(path);
+  return row?row.bytes===null?null:row.bytes.slice():await globalOriginal(path,workspace);
 }
 async function globalDigest(bytes){
   if(bytes===null)return null;

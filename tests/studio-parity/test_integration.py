@@ -51,6 +51,20 @@ class StudioIntegrationTest(unittest.TestCase):
         self.assertEqual(len(page.frames), 3)
         return page.frames[2]
 
+    def choose_game_export_files(self, page, events):
+        page.wait_for_function("""() =>
+          document.querySelector('dialog[data-creator-checks=game][open]') ||
+          document.querySelector('iframe[title="剧本事件"]').contentDocument.querySelector('dialog[data-studio-bundle][open]')
+        """)
+        review = page.locator("dialog[data-creator-checks=game][open]")
+        if review.is_visible():
+            proceed = review.get_by_role("button", name="选择导出文件", exact=True)
+            self.assertEqual(proceed.count(), 1, review.inner_text())
+            proceed.click()
+        bundle = events.locator("dialog[data-studio-bundle][open]")
+        expect(bundle).to_be_visible()
+        return bundle
+
     def test_startup_explains_unsupported_webview(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox"])
@@ -120,15 +134,32 @@ class StudioIntegrationTest(unittest.TestCase):
                 expect(dialogs).to_have_count(1)
             dialogs.get_by_role("button", name="关闭", exact=True).tap()
             expect(dialogs).to_have_count(0)
+            page.add_init_script("""if (window === top) {
+                const original = crypto.subtle.digest.bind(crypto.subtle);
+                crypto.subtle.digest = async (...args) => {
+                    crypto.subtle.digest = original;
+                    await new Promise(resolve => { window.releaseProjectArchiveDigest = resolve; });
+                    return original(...args);
+                };
+            }""")
             page.reload()
             events = self.open_workbench(page)
+            page.wait_for_function("typeof releaseProjectArchiveDigest === 'function'")
+            expect(page.locator("#draft")).to_have_text("已恢复上次草稿")
+            editor_button = page.locator("#full-editor")
+            expect(editor_button).to_have_attribute("aria-disabled", "true")
+            tap("#full-editor")
+            expect(events.locator("dialog[open]")).to_have_count(0)
+            page.evaluate("releaseProjectArchiveDigest()")
+            expect(editor_button).not_to_have_attribute("aria-disabled", "true", timeout=30000)
             tap("#full-editor")
             expect(events.get_by_label("作者", exact=True)).to_have_value("触屏连点草稿")
             self.assertTrue(page.evaluate("dismissEditorLayer()"))
             tap("#audit")
             host_dialogs = page.locator("dialog[open]")
-            host_dialogs.get_by_role("button", name="设置剧本开局日期", exact=True).tap()
+            host_dialogs.get_by_role("button", name="校准回合日 · 1936-01-01", exact=True).tap()
             expect(host_dialogs).to_have_count(2)
+            expect(host_dialogs.last.locator('input[type="date"]')).to_have_value("1936-01-01")
             self.assertTrue(page.evaluate("dismissEditorLayer()"))
             expect(host_dialogs).to_have_count(1)
             expect(host_dialogs.locator("h2")).to_have_text("检查国策与事件引用")
@@ -162,7 +193,7 @@ class StudioIntegrationTest(unittest.TestCase):
 
             def open_bundle():
                 editor.get_by_role("button", name="导出修改", exact=True).tap()
-                return events.locator("dialog[open]").filter(has_text="导出本次修改")
+                return self.choose_game_export_files(page, events)
 
             def tap_repeat(locator):
                 bounds = locator.bounding_box()
@@ -441,6 +472,7 @@ class StudioIntegrationTest(unittest.TestCase):
             dialog = events.locator("dialog.studio-parity[open]")
             dialog.get_by_role("button", name="国家与首都", exact=True).click()
             self.assertIsNone(events.evaluate("() => studioReference('game/Governments.json') || null"))
+            dialog.get_by_text("项目工具", exact=True).click()
             dialog.get_by_role("button", name="使用已打开的游戏资料", exact=True).click()
             expect(dialog.get_by_role("status")).to_contain_text("已载入")
             self.assertEqual(
@@ -484,10 +516,10 @@ class StudioIntegrationTest(unittest.TestCase):
                 global_view.get_by_label("选择剧本", exact=True).select_option("Earth/" + tag)
                 global_view.get_by_role("button", name="编辑此剧本", exact=True).click()
 
-            def assert_scenario(tag, country_count, preview_width):
-                expect(page.locator("#project")).to_have_text(tag)
+            def assert_scenario(tag, country_count, preview_width, expected_preview=None):
+                expect(page.locator("#project")).to_have_text(tag, timeout=30000)
                 pane = events.locator("dialog.studio-parity[open]").filter(has_text="Earth / " + tag)
-                expect(pane).to_be_visible()
+                expect(pane).to_be_visible(timeout=30000)
                 pane.get_by_role("button", name="预览与检查", exact=True).click()
                 expect(pane.get_by_alt_text("剧本预览图", exact=True)).to_be_visible()
                 self.assertTrue(pane.get_by_alt_text("剧本预览图", exact=True).evaluate(
@@ -501,7 +533,8 @@ class StudioIntegrationTest(unittest.TestCase):
                     [...provinceProject.docs.values()].filter(x=>!x.readOnly).every(x=>x.scenario===projectScope.tag),
                     studioGlobal.token,studioGlobal.edits.size
                 ]""")
-                expected = hashlib.sha256(baseline.read("Earth/scenarios/" + tag + "/preview.png")).hexdigest()
+                original = baseline.read("Earth/scenarios/" + tag + "/preview.png")
+                expected = hashlib.sha256(expected_preview if expected_preview is not None else original).hexdigest()
                 self.assertEqual(result, ["Earth", tag, country_count, 6596, expected, True, token, 1])
                 return pane
 
@@ -516,25 +549,35 @@ class StudioIntegrationTest(unittest.TestCase):
             page.locator("#global-editor").click()
 
             prompts = []
-            responses = iter((False, True))
 
-            def answer(prompt):
+            def capture(prompt):
                 prompts.append(prompt.message)
-                (prompt.accept if next(responses) else prompt.dismiss)()
+                prompt.dismiss()
 
-            page.on("dialog", answer)
-            select_scenario("1440")
-            expect(global_view.get_by_role("status")).to_contain_text("保留当前剧本草稿")
-            expect(page.locator("#project")).to_have_text("kaissreich")
-            self.assertTrue(events.evaluate("()=>!sameBytes(studioDoc('preview.png').original,studioDoc('preview.png').bytes)"))
+            page.on("dialog", capture)
             select_scenario("1440")
             pane = assert_scenario("1440", 2, 327)
+            self.assertTrue(events.evaluate("() => sameBytes(studioDoc('preview.png').original,studioDoc('preview.png').bytes)"))
+
+            def switch_project(tag):
+                pane.get_by_role("button", name="关闭", exact=True).click()
+                page.locator("#creator-projects").click()
+                project_list = page.locator("dialog[open]")
+                project_list.get_by_role("button", name="Earth / " + tag).click()
+
+            switch_project("kaissreich")
+            pane = assert_scenario("kaissreich", 184, 30, png)
+            self.assertTrue(events.evaluate("() => !sameBytes(studioDoc('preview.png').original,studioDoc('preview.png').bytes)"))
+            switch_project("1440")
+            pane = assert_scenario("1440", 2, 327)
+            self.assertTrue(events.evaluate("() => sameBytes(studioDoc('preview.png').original,studioDoc('preview.png').bytes)"))
             pane.get_by_label("选择预览图 PNG").set_input_files({
                 "name": "edited.png", "mimeType": "image/png", "buffer": png,
             })
             expect(pane.get_by_text("已更新预览图 · 30 × 20")).to_be_visible()
             pane.get_by_role("button", name="导出修改", exact=True).click()
-            events.get_by_role("button", name="生成修改包", exact=True).click()
+            bundle = self.choose_game_export_files(page, events)
+            bundle.get_by_role("button", name="生成修改包", exact=True).click()
             with page.expect_download() as exported:
                 events.get_by_role("link", name="下载文件", exact=True).click()
             target = self.path / "selected-scenario.zip"
@@ -544,8 +587,7 @@ class StudioIntegrationTest(unittest.TestCase):
                 self.assertEqual((data["map"], data["tag"]), ("Earth", "1440"))
                 self.assertEqual(result.read("assets/map/Earth/scenarios/1440/preview.png"), png)
                 self.assertFalse(any("kaissreich" in entry for entry in result.namelist()))
-            self.assertEqual(len(prompts), 2)
-            self.assertTrue(all("当前剧本有未导出的修改" in prompt for prompt in prompts))
+            self.assertEqual(prompts, [])
             self.assertEqual(errors, [])
             browser.close()
 
@@ -583,11 +625,12 @@ class StudioIntegrationTest(unittest.TestCase):
             dialog.get_by_role("button", name="另存为新剧本", exact=True).click()
             events.get_by_label("新剧本目录名", exact=True).fill("studio_copy")
             events.get_by_role("button", name="选择要导出的文件", exact=True).click()
-            preview = events.get_by_text("preview.png · 剧本修改", exact=True).locator("input")
+            bundle = self.choose_game_export_files(page, events)
+            preview = bundle.get_by_text("preview.png · 剧本修改", exact=True).locator("input")
             preview.uncheck()
-            expect(events.get_by_text("按来源复制完整剧本。", exact=True)).to_be_visible()
+            expect(bundle.get_by_text("按来源复制完整剧本。", exact=True)).to_be_visible()
             preview.check()
-            events.get_by_role("button", name="生成修改包", exact=True).click()
+            bundle.get_by_role("button", name="生成修改包", exact=True).click()
             with page.expect_download() as exported:
                 events.get_by_role("link", name="下载文件", exact=True).click()
             path = self.path / "copy.zip"

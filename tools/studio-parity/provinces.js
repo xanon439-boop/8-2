@@ -214,7 +214,8 @@ function studioProvinceOpening(neutral,capital,colonization){
 
 function studioProvinceResourceEdit(ids,resource,amount,mode){
     const graph=studioGraph(''),root=graph.root;
-    if(!get(root,'depositsMapKey')?.s)fail('主档没有地图资源签名，请先用当前游戏保存');
+    if(!get(root,'depositsMapKey')?.s)fail(projectScope?.derivation?.scenario?.template
+      ?'请先关联此项目的版图资源，以核对地图和省份编号。':'主档没有地图资源签名，请先用当前游戏保存');
     const change=studioProvinceMapEdit(graph,'resourceEdits148');
     const override=mode==='clear'?0:-amount-1;
     let changed=false;
@@ -299,7 +300,8 @@ function studioProvinceHubLevels(world,rows,rail){
 
 function studioProvinceHubEdit(ids,level,range){
     const graph=studioGraph(''),root=graph.root;
-    if(!get(root,'depositsMapKey')?.s)fail('主档没有地图签名，请先用当前游戏保存');
+    if(!get(root,'depositsMapKey')?.s)fail(projectScope?.derivation?.scenario?.template
+      ?'请先关联此项目的版图资源，以核对地图和省份编号。':'主档没有地图签名，请先用当前游戏保存');
     const change=studioProvinceMapEdit(graph,'supplyHubs');
     const world=studioProvinceWorld(),doc=studioDoc('_RAIL.json');
     const rail=doc?studioProvinceRail(doc.bytes):level>studioProvinceMainHubMax?{version:1,hubs:[],rails:[]}:null;
@@ -431,7 +433,7 @@ function studioProvinceCountryChoices(world,first=[]){
     return [...first,...world.tags.map((tag,i)=>[String(i+1),(countryNames[countryAlias(tag)]||tag)+' · '+tag+' #'+(i+1)])];
 }
 
-function studioProvinceSelection(panel,world,capitalMarkers=false){
+function studioProvinceSelection(panel,world,capitalMarkers=false,atlas=false){
     const field=input(panel,'省份编号（逗号分隔）','',null,'text');
     const bar=el('div',panel);bar.className='row';
     const visible=()=>{
@@ -448,9 +450,32 @@ function studioProvinceSelection(panel,world,capitalMarkers=false){
         field.dispatchEvent(new Event('change'));
     }
     const read=(empty=false)=>studioProvinceIds(field.value,world.owners.length,empty);
-    btn(bar,'地图点选 / 涂选',()=>showMap(field,true,{capitals:capitalMarkers?new Set(world.capitals.filter(id=>id>=0)):null}));
-    btn(bar,'全选已知陆地',()=>fill(visible()));
-    btn(bar,'反选',()=>{const old=new Set(read(true));fill(visible().filter(id=>!old.has(id)));});
+    const pick=btn(bar,'地图点选 / 涂选',async()=>{
+        if(pick.disabled)return;
+        pick.disabled=true;
+        try {
+            const notices=[];
+            if(atlas)await atlasRestoreGeometry((done,total)=>{note.textContent='正在读取版图 · '+done+' / '+total;},
+                message=>notices.push(message)).catch(error=>notices.push(error.message));
+            if(!field.isConnected)return;
+            const current=atlas?studioProvinceWorld():world;
+            const capitals=capitalMarkers?new Set(current.capitals.filter(id=>id>=0)):null;
+            const palette=atlas?await atlasCurrentColors(current.tags).catch(error=>({notice:'游戏配色未能读取 · '+error.message})):null;
+            if(!field.isConnected)return;
+            showMap(field,true,atlas?{capitals,owners:current.owners,
+                atlas:{tags:current.tags,wasteland:studioProvinceClosed(),colors:palette.colors,notices:[...notices,palette.notice]}}:{capitals});
+            show();
+        } catch(error){note.textContent=error.message;}
+        finally{pick.disabled=false;}
+    });
+    async function useVisible(select){
+        try{
+            if(atlas)await atlasRestoreGeometry((done,total)=>{note.textContent='正在读取版图 · '+done+' / '+total;});
+            if(field.isConnected)fill(select(visible()));
+        }catch(error){note.textContent=error.message;}
+    }
+    btn(bar,'全选已知陆地',()=>useVisible(ids=>ids));
+    btn(bar,'反选',()=>useVisible(ids=>{const old=new Set(read(true));return ids.filter(id=>!old.has(id));}));
     btn(bar,'清除选择',()=>fill([]));
     const note=el('small',panel);
     function show(){
@@ -464,7 +489,78 @@ function studioProvinceSelection(panel,world,capitalMarkers=false){
     }
     field.addEventListener('change',()=>{try{show();}catch(error){note.textContent=error.message;}});
     show();
-    return {field,read,fill};
+    return {field,read,fill,refresh:show};
+}
+
+function studioProvinceClosed(){
+    return new Set(studioDoc('_W')?of(studioGraph('_W').root,'lWastelandProvincesIDs').map(row=>val(row,'value')):[]);
+}
+
+function studioProvinceResourceAmounts(root,slot){
+    const field=key=>hasField(root,key)&&get(root,key)?mapEntries(get(root,key)):new Map();
+    const deposits=field('resourceDeposits'),overrides=field('resourceEdits148');
+    return id=>{
+        const base=deposits.has(id)?arrayValues(deposits.get(id))[slot]||0:0;
+        const override=overrides.has(id)?arrayValues(overrides.get(id))[slot]||0:0;
+        return {base,override,value:override<0?-override-1:override||base};
+    };
+}
+
+function studioProvinceBatchRows(world,ids,change){
+    const capitals=new Set(world.capitals),wastes=studioProvinceClosed();
+    const country=id=>world.tags[id-1]||'中立';
+    const resource=change.mode==='resources'?studioProvinceResourceAmounts(world.main,change.slot):null;
+    return ids.map(id=>{
+        const owner=world.owners[id],outline=geometry.get(id);
+        const problems=[],notes=[];
+        if(outline?.sea===true)problems.push('海区');
+        if(!outline)notes.push('缺少轮廓');
+        if(capitals.has(id))notes.push('首都');
+        if(wastes.has(id))notes.push('荒地');
+        if(resource){
+            const {base,value,override}=resource(id),after=change.action==='clear'?base:change.quantity;
+            if(change.action==='set'&&wastes.has(id))problems.push('请先开放荒地');
+            if(change.action==='set'&&owner===0)problems.push('请先分配归属');
+            return {id,before:value,after,problems,notes,changed:change.action==='clear'?override!==0:override!==-after-1};
+        }
+        const next=change.action==='clear'||change.action==='toggle'&&change.country===owner?0:change.country;
+        if(next!==owner&&capitals.has(id))problems.push('请先迁都');
+        if(next!==owner&&next>0&&wastes.has(id))problems.push('请先开放荒地');
+        return {id,before:country(owner),after:country(next),problems,notes,changed:next!==owner};
+    });
+}
+
+function studioProvinceShowBatch(panel,rows){
+    const title=el('p',panel);
+    title.textContent='已选 '+rows.length+' 省 · 实际变更 '+rows.filter(row=>row.changed&&!row.problems.length).length+
+        ' 省 · '+rows.filter(row=>row.problems.length).length+' 省有冲突';
+    const unknown=rows.filter(row=>row.notes.includes('缺少轮廓')).length;
+    if(unknown)el('small',panel,unknown+' 省缺少地图轮廓。关联同版地图可核对这些省份的陆海属性。');
+    const region=el('div',panel);region.className='studio-atlas-results';
+    const table=el('table',region),head=el('tr',el('thead',table)),body=el('tbody',table);
+    for(const title of ['省份','修改前','修改后','核对提示'])el('th',head,title);
+    const pageSize=30;
+    let page=0;
+    const paging=rows.length>pageSize?el('div',panel):null;
+    const previous=paging&&btn(paging,'上一页',()=>{page--;show();});
+    const index=paging&&el('small',paging);
+    const next=paging&&btn(paging,'下一页',()=>{page++;show();});
+    function show(){
+        body.replaceChildren();region.scrollTop=0;
+        for(const row of rows.slice(page*pageSize,(page+1)*pageSize)){
+            const tr=el('tr',body);
+            if(row.problems.length)tr.dataset.conflict='';
+            const name=projectHost.provinceName(row.id);
+            for(const value of [(name?name+' ':'')+'#'+row.id,row.before,row.after,
+                [...row.notes,...row.problems].join(' · ')||'—'])el('td',tr,String(value));
+        }
+        if(paging){
+            const pages=Math.ceil(rows.length/pageSize);
+            previous.disabled=page===0;next.disabled=page+1===pages;
+            index.textContent=' 第 '+(page+1)+' / '+pages+' 页 ';
+        }
+    }
+    show();
 }
 
 function studioProvinceRegions(panel,selection){
@@ -524,20 +620,30 @@ function studioProvinceOpeningFields(panel,mode,world){
 function studioProvinceMapEditor(panel,world){
     const modes=[['waste','荒地与可用省份'],['owner','分配归属'],['army','开局驻军'],['core','核心与人口比例'],
         ['resources','资源产地'],['hubs','补给中心'],['stats','省份开局数值']];
+    const atlas=typeof atlasProjectPanel==='function';
+    let chosen,invalidate=()=>{};
+    if(atlas)atlasProjectPanel(panel,()=>{chosen?.refresh();invalidate();});
     const operation=select(panel,'编辑类型',modes);
-    const chosen=studioProvinceSelection(panel,world,true);
+    if(atlas)operation.value='owner';
+    chosen=studioProvinceSelection(panel,world,true,atlas);
     studioProvinceRegions(panel,chosen);
     const detail=el('div',panel),tip=el('p',panel);
+    const result=el('div',panel);result.setAttribute('aria-live','polite');
+    chosen.field.addEventListener('input',()=>invalidate());
+    chosen.field.addEventListener('change',()=>invalidate());
+    detail.addEventListener('input',()=>invalidate());
+    detail.addEventListener('change',()=>invalidate());
     const remember=()=>operation.value;
     function render(){
         const mode=remember();
-        detail.replaceChildren();tip.textContent='';
+        invalidate();invalidate=()=>{};
+        detail.replaceChildren();tip.textContent='';result.replaceChildren();
         const current=studioProvinceWorld();
         if(mode==='waste')studioProvinceOpeningFields(detail,'waste',current);
         if(mode==='army')studioProvinceOpeningFields(detail,'army',current);
         const file={waste:'_W',army:'_A',core:'_C'}[mode];
         if(file&&!studioDoc(file)){el('p',detail,'剧本缺少 '+file+' 分片，请打开带此文件的剧本 ZIP。');return;}
-        let apply, inspect;
+        let apply,inspect,proposed;
         if(mode==='waste'){
             const action=select(detail,'荒地处理',[['set','设为荒地'],['clear','设为可用'],['toggle','切换当前状态']]);
             apply=ids=>studioProvinceWasteland(ids,action.value);
@@ -550,6 +656,7 @@ function studioProvinceMapEditor(panel,world){
             const country=select(detail,'归属国家',studioProvinceCountryChoices(current,[['0','中立 #0']]));
             el('small',detail,'★ 为首都；请先在国家页面迁都，再改其归属。地图可用拖动刷选和擦选。');
             apply=ids=>studioProvinceOwnership(ids,action.value,+country.value);
+            proposed=()=>({mode,action:action.value,country:+country.value});
             inspect=ids=>ids.map(id=>'#'+id+' · '+(current.tags[current.owners[id]-1]||'中立')+
                 (current.capitals.includes(id)?' ★ 首都':''));
         }else if(mode==='army'){
@@ -588,14 +695,13 @@ function studioProvinceMapEditor(panel,world){
             const action=select(detail,'资源处理',[['set','设置本剧本资源量'],['clear','恢复主档原始资源量']]);
             const amount=input(detail,'每省数量',0,null,'number');
             apply=ids=>studioProvinceResourceEdit(ids,+kind.value,action.value==='clear'?0:num(amount.value,0,2147483646),action.value);
+            proposed=()=>({mode,action:action.value,slot:+kind.value,
+                quantity:action.value==='clear'?0:num(amount.value,0,2147483646)});
             inspect=ids=>{
-                const g=studioGraph('');
-                const field=key=>get(g.root,key)?mapEntries(get(g.root,key)):new Map();
-                const deposits=field('resourceDeposits'),overrides=field('resourceEdits148'),slot=+kind.value;
+                const slot=+kind.value,getAmounts=studioProvinceResourceAmounts(studioGraph('').root,slot);
                 return ids.map(id=>{
-                    const base=deposits.has(id)?arrayValues(deposits.get(id))[slot]||0:0;
-                    const data=overrides.has(id)?arrayValues(overrides.get(id))[slot]||0:0;
-                    return '#'+id+' · '+studioProvinceResources[slot]+' '+(data<0?-data-1:data||base)+(data?'（剧本覆盖）':'');
+                    const {value,override}=getAmounts(id);
+                    return '#'+id+' · '+studioProvinceResources[slot]+' '+value+(override?'（剧本覆盖）':'');
                 });
             };
         }else if(mode==='hubs'){
@@ -640,6 +746,42 @@ function studioProvinceMapEditor(panel,world){
             const rows=inspect(chosen.read());
             tip.textContent=rows.length?rows.slice(0,36).join('；')+(rows.length>36?'；其余 '+(rows.length-36)+' 条':''):'所选省份没有配置记录。';
         });
+        if(atlas&&proposed){
+            let draft=null,revision=0;
+            const commit=btn(detail,'应用到所选省份',()=>{
+                if(!draft||draft.scope!==projectScope||draft.epoch!==provinceProject.epoch){
+                    invalidate();el('p',result,'剧本已变化，请重新预览。');return;
+                }
+                if(studioProvinceCommit(draft.writes,'已应用修改 · '+draft.count+' 省'))render();
+            });
+            commit.disabled=true;
+            invalidate=()=>{revision++;draft=null;commit.disabled=true;result.replaceChildren();};
+            const preview=btn(detail,'预览本批修改',async()=>{
+                invalidate();
+                const key=revision,scope=projectScope,epoch=provinceProject.epoch;
+                const waiting=el('p',result,'正在核对版图和剧本…');
+                preview.disabled=true;
+                try{
+                    const ids=chosen.read(),change=proposed();
+                    let cacheNotice='';
+                    await atlasRestoreGeometry((done,total)=>{waiting.textContent='正在读取版图 · '+done+' / '+total;},
+                        message=>{cacheNotice=message;});
+                    if(key!==revision||!preview.isConnected||scope!==projectScope)return;
+                    if(epoch!==provinceProject.epoch){waiting.textContent='剧本布局已更新，请重新预览。';return;}
+                    const rows=studioProvinceBatchRows(studioProvinceWorld(),ids,change);
+                    result.replaceChildren();studioProvinceShowBatch(result,rows);
+                    if(cacheNotice)el('small',result,cacheNotice);
+                    if(rows.some(row=>row.problems.length))return;
+                    const writes=apply(ids);
+                    if(!writes.size){el('p',result,'所选省份已经是目标值。');return;}
+                    draft={scope,epoch,writes,count:rows.filter(row=>row.changed).length};commit.disabled=false;
+                }catch(error){
+                    if(key===revision&&preview.isConnected){waiting.remove();el('p',result,error.message);}
+                }finally{preview.disabled=false;}
+            });
+            detail.insertBefore(preview,commit);
+            return;
+        }
         btn(detail,'应用到所选省份',()=>{
             const ids=studioProvinceLand(chosen.read());
             if(studioProvinceCommit(apply(ids),'已应用修改 · '+ids.length+' 个选中省份'))render();

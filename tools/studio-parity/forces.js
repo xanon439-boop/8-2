@@ -775,7 +775,8 @@ function studioForces(panel, section) {
   }
   const content = el('div', panel);
   const scope = studioDoc('').map;
-  let country = 1, page = 'divisions', selectedTemplate = '', selectedDivision = '', selectedProvince = '';
+  const countryTags = of(studioGraph('').root, 'lCivsTags').map(tag => tag.s);
+  let country = studioEditorCountry(panel, countryTags), page = 'divisions', selectedTemplate = '', selectedDivision = '', selectedProvince = '';
   let selectedZone = '', selectedPort = '', batchProvinces = '', templateMode = '', draftSource = null;
   let detailOpen = false;
   const countryName = id => typeof countryText === 'function' ? countryText(id) : '#' + id;
@@ -829,6 +830,7 @@ function studioForces(panel, section) {
     choose.onchange = () => run(() => {
       if (!choose.value) return;
       country = Number(choose.value);
+      studioSetEditorCountry(panel, countryTags[country-1]);
       selectedTemplate = selectedDivision = selectedProvince = selectedZone = selectedPort = '';
       batchProvinces = '';
       templateMode = '';

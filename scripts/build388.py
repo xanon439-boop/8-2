@@ -49,7 +49,8 @@ def assemble(args, work, source, patch_source, java_files, obsolete):
     run(java, "-cp", jars, baksmali, "disassemble", "--jobs", "4", base, "-o", smali)
     patch_source(smali)
     if java_files:
-        run(sys.executable, "-B", ROOT / "scripts/gpt378a/gen_stubs.py", smali, api)
+        stub_options = ("--declared-exceptions",) if getattr(args, "declared_exceptions", False) else ()
+        run(sys.executable, "-B", ROOT / "scripts/gpt378a/gen_stubs.py", smali, api, *stub_options)
         src = ROOT / "src/java" / PKG
         compile_only = getattr(args, "compile_only", ())
         classpath = os.pathsep.join(str(path) for path in (api, *compile_only))

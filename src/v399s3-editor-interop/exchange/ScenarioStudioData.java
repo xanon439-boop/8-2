@@ -47,15 +47,17 @@ final class ScenarioStudioData {
     static final class Validation {
         final int events;
         final int civs;
+        final Scenario_GameData stampedMain;
 
-        Validation(int events, int civs) {
+        Validation(int events, int civs, Scenario_GameData stampedMain) {
             this.events = events;
             this.civs = civs;
+            this.stampedMain = stampedMain;
         }
     }
 
     static Validation validate(File stage, String tag, Map<String, ScenarioStudioImport.Part> parts,
-                               com.badlogic.gdx.utils.JsonValue slots) throws IOException {
+                               com.badlogic.gdx.utils.JsonValue slots, boolean fresh, boolean stampLayout) throws IOException {
         Scenario_GameData original = load(stage, tag, parts, Scenario_GameData.class, false);
         List<?> originalOwners = load(stage, tag + "_PD", parts, Scenario_GameData_Province2.class, false)
                 .getProvinceOwners();
@@ -70,7 +72,19 @@ final class ScenarioStudioData {
             throw invalid("国家槽映射须同时提交主档和省份归属表");
         }
         Scenario_GameData next = editedMain ? load(stage, tag, parts, Scenario_GameData.class, true) : original;
+        if (stampLayout) {
+            String authored = layout(next.depositsMapKey);
+            String selected = layout(original.depositsMapKey);
+            if (selected == null || !selected.contains(":shape-")) {
+                throw invalid("旧模板必须由游戏确认实际版图布局");
+            }
+            if (authored != null && !authored.equals(selected)) {
+                throw invalid("制作台绑定的版图布局与当前游戏版图不符");
+            }
+            next.depositsMapKey = original.depositsMapKey;
+        }
         int civs = next.getCivSize();
+        if (fresh && civs == 0) throw invalid("空白剧本发布前须至少建立一个国家");
         int stablePrefix = countrySlots(original, next, slots);
         if (editedMain) validateMain(original, next, provinces, civs);
 
@@ -78,7 +92,7 @@ final class ScenarioStudioData {
                 ? load(stage, tag + "_PD", parts, Scenario_GameData_Province2.class, true).getProvinceOwners()
                 : originalOwners;
         if (owners != originalOwners) validateOwners(owners, provinces, civs);
-        if (editedMain) validateCapitals(stage, tag, parts, original, next, owners, slots);
+        if (editedMain) validateCapitals(stage, tag, parts, original, next, owners, slots, fresh);
         boolean moved = stablePrefix < oldCivs;
         String cores = tag + "_C";
         String armies = tag + "_A";
@@ -117,7 +131,7 @@ final class ScenarioStudioData {
             if (eventCount < 0) eventCount = info.iEventSize;
             if (shownCountries < 0) shownCountries = info.Civs;
         }
-        return new Validation(eventCount, shownCountries);
+        return new Validation(eventCount, shownCountries, stampLayout ? next : null);
     }
 
     private static int countriesWithProvinces(List<?> owners) {
@@ -207,7 +221,7 @@ final class ScenarioStudioData {
 
     private static void validateCapitals(File stage, String tag, Map<String, ScenarioStudioImport.Part> parts,
                                          Scenario_GameData original, Scenario_GameData next, List<?> owners,
-                                         com.badlogic.gdx.utils.JsonValue slots) throws IOException {
+                                         com.badlogic.gdx.utils.JsonValue slots, boolean fresh) throws IOException {
         int oldSize = original.getCivSize();
         int[] previous = new int[next.getCivSize()];
         Arrays.fill(previous, -1);
@@ -218,7 +232,7 @@ final class ScenarioStudioData {
         Set<Integer> wasteland = null;
         for (int index = 0; index < previous.length; index++) {
             int capital = next.getCivCapital(index);
-            if (capital < 0 || capital == previous[index]) continue;
+            if (capital < 0 || !fresh && capital == previous[index]) continue;
             if (wasteland == null) {
                 String name = tag + "_W";
                 if (verify(stage, name, parts, true)) {

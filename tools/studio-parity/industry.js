@@ -362,7 +362,8 @@ function studioIndustry(panel, section) {
   const nationChoices = all.map((tag, index) => [index + 1, '#' + (index + 1) + ' ' + tag]);
   const countrySelect = choice(panel, '编辑国家', nationChoices);
   const body = el('div', panel);
-  let country = 1;
+  let country = studioEditorCountry(panel, all);
+  countrySelect.value = String(country);
   let copiedFields;
   let catalogue = new Map();
 
@@ -732,6 +733,7 @@ function studioIndustry(panel, section) {
   }
   countrySelect.onchange = () => {
     country = Number(countrySelect.value);
+    studioSetEditorCountry(panel, all[country-1]);
     draw();
   };
   draw();

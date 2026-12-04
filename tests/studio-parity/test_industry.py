@@ -32,7 +32,13 @@ async function probeIndustry() {
   const oldSecondNation = Wire.pack(d.data(baseline, 2));
   const oldDiplomacy = docs.get('_PD').bytes;
   const view = new Element('section');
+  view.dataset.country = tags[1];
   studioIndustry(view,'工业与法律');
+  const countrySelector = field(view,'编辑国家');
+  assert.equal(countrySelector.value,'2');
+  countrySelector.value = '1';
+  countrySelector.onchange();
+  assert.equal(view.dataset.country,tags[0]);
 
   field(view,'基础战争支持度（%）').value = 64.5;
   field(view,'可用人力（留空沿用默认）').value = 7654321;

@@ -123,6 +123,42 @@ function studioCopyDialog(panel) {
     d.close();panel.closest('dialog').close();window.openBundle(copy);
   });
 }
+// The country context belongs to this editor dialog. Its tag follows changes in slot order.
+function studioEditorCountry(panel, tags) {
+  const tag=panel.closest('dialog.studio-parity')?.dataset.country;
+  const index=tags.indexOf(tag);
+  return index<0?1:index+1;
+}
+function studioSetEditorCountry(panel, tag) {
+  panel.closest('dialog.studio-parity').dataset.country=tag;
+}
+function studioCountryLinks(panel, goTo, current) {
+  const links=el('div',panel);
+  links.className='studio-country-links';
+  for (const [label,section] of [['首都','国家与首都'],['开局','国家开局'],['工业','工业与法律'],['陆军','陆军与编制'],['海军','海军与船坞']]) {
+    const link=btn(links,label,()=>goTo(section));
+    link.setAttribute('aria-current',section===current?'page':'false');
+  }
+}
+projectAPI.hasScenarioFiles=()=>!!(projectScope && studioDoc('') && studioDoc('_PD'));
+projectAPI.creatorChangeSummary=()=>{
+  const details=[];
+  const owner=studioDoc('_PD');
+  if (owner?.original && !sameBytes(owner.bytes,owner.original)) {
+    const before=of(Wire.parse(owner.original).root,'lProvinceOwners'), after=of(studioGraph('_PD').root,'lProvinceOwners');
+    let changed=0;
+    for (let i=0;i<after.length;i++) if (i>=before.length||val(before[i],'value')!==val(after[i],'value')) changed++;
+    details.push('归属已改 '+(changed+Math.max(0,before.length-after.length))+' 省');
+  }
+  if (M) {
+    const original=originals.get(M);
+    const before=original?studioNativeEventCount(original):0, after=M.native.length;
+    details.push('原生事件 '+(before===after?after+' 条':before+' → '+after+' 条'));
+  }
+  if (editedF) details.push('国策已修改');
+  if (editedE) details.push('事件文件已修改');
+  return {scope:projectScope,complete:!!studioRuleExportFor(projectScope),details:details.join(' · ')};
+};
 function studioOpen(section) {
   if (document.querySelector('dialog[open]')) return;
   const hasScenario=!!(projectScope && studioDoc('') && studioDoc('_PD'));
@@ -141,13 +177,27 @@ function studioOpen(section) {
     if (!record) throw Error('未知编辑项目 '+name);
     for (const [label,b] of active) b.setAttribute('aria-current',label===name?'page':'false');
     main.replaceChildren();el('h2',main,name);
-    try { record[1](main,name); }
-    catch(error) { const message=el('p',main,error.message);message.setAttribute('role','alert'); }
+    const group=active.get(name).closest('details');
+    if (group) group.open=true;
+    if (['国家与首都','国家开局','工业与法律','陆军与编制','海军与船坞'].includes(name)) {
+      studioCountryLinks(main,openSection,name);
+    }
+    const fields=el('div',main);
+    try { record[1](fields,name); }
+    catch(error) { const message=el('p',fields,error.message);message.setAttribute('role','alert'); }
     main.scrollTop=0;dialog.dataset.section=name;
   }
-  if (hasScenario) btn(nav,'新建剧本',()=>{dialog.close();studioNewScenario()});
+  const sections=new Map();
   if (hasScenario) {
-    const useReferences=btn(nav,'使用已打开的游戏资料',async()=>{
+    for (const title of ['开局与军政','地图与外交规则','项目工具']) {
+      const group=el('details',nav);
+      el('summary',group,title);
+      sections.set(title,group);
+    }
+  }
+  if (hasScenario) btn(sections.get('项目工具'),'新建剧本',()=>{dialog.close();studioNewScenario()});
+  if (hasScenario) {
+    const useReferences=btn(sections.get('项目工具'),'使用已打开的游戏资料',async()=>{
       useReferences.disabled=true;
       notice.textContent='正在读取游戏资料…';
       try {
@@ -161,9 +211,19 @@ function studioOpen(section) {
     });
   }
   if (hasScenario) {
-    for (const [name] of studioSections) active.set(name,btn(nav,name,()=>openSection(name)));
-    btn(nav,'国策画布',()=>{dialog.close();parent.document.getElementById('focus').click()});
-    btn(nav,'事件编辑',()=>dialog.close());
+    const mainPages=['剧本设置','省份与地图','国家与首都','预览与检查'];
+    for (const title of mainPages) {
+      const item=btn(nav,title,()=>openSection(title));
+      nav.insertBefore(item,nav.querySelector('details'));
+      active.set(title,item);
+    }
+    for (const [title] of studioSections) {
+      if (active.has(title)) continue;
+      const group=['国家开局','工业与法律','陆军与编制','海军与船坞','开局政治'].includes(title)?'开局与军政':'地图与外交规则';
+      active.set(title,btn(sections.get(group),title,()=>openSection(title)));
+    }
+    btn(sections.get('项目工具'),'国策画布',()=>{dialog.close();parent.document.getElementById('focus').click()});
+    btn(sections.get('项目工具'),'事件编辑',()=>dialog.close());
   }
   const footer=el('div',dialog);footer.className='studio-footer';
   const notice=el('output',footer);

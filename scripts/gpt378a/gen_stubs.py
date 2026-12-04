@@ -45,10 +45,12 @@ class CP:
         return struct.pack('>H', len(self.items) + 1) + b''.join(self.items)
 
 
-def parse(path):
+def parse(path, declared_exceptions=False):
     cls = None
     sup = 'java/lang/Object'
     ifs, fields, methods = [], [], []
+    exceptions = None
+    reading_exceptions = False
     with open(path, encoding='utf-8') as f:
         for line in f:
             if line.startswith('.class '):
@@ -68,7 +70,18 @@ def parse(path):
                 sig = body[-1]
                 name = sig[:sig.index('(')]
                 desc = sig[sig.index('('):]
-                methods.append((flags(body[:-1], METHOD_OK), name, desc))
+                exceptions = []
+                methods.append((flags(body[:-1], METHOD_OK), name, desc, exceptions))
+            elif declared_exceptions and exceptions is not None:
+                directive = line.strip()
+                if directive == '.annotation system Ldalvik/annotation/Throws;':
+                    reading_exceptions = True
+                elif directive == '.end annotation':
+                    reading_exceptions = False
+                elif directive == '.end method':
+                    exceptions = None
+                elif reading_exceptions:
+                    exceptions.extend(re.findall(r'L([^;\s]+);', directive))
     return cls, cflags, sup, ifs, fields, methods
 
 
@@ -81,8 +94,13 @@ def build(cls, cflags, sup, ifs, fields, methods):
     for fl, n, d in fields:
         fb.append(struct.pack('>HHHH', fl, cp.utf8(n), cp.utf8(d), 0))
     mb = []
-    for fl, n, d in methods:
-        mb.append(struct.pack('>HHHH', fl, cp.utf8(n), cp.utf8(d), 0))
+    for fl, n, d, exceptions in methods:
+        data = struct.pack('>HHHH', fl, cp.utf8(n), cp.utf8(d), bool(exceptions))
+        if exceptions:
+            indexes = [cp.cls(exception) for exception in exceptions]
+            data += struct.pack('>HIH', cp.utf8('Exceptions'), 2 + len(indexes) * 2, len(indexes))
+            data += struct.pack('>' + 'H' * len(indexes), *indexes)
+        mb.append(data)
     if not (cflags & 0x0200):
         cflags |= 0x0020  # ACC_SUPER
     out = b'\xca\xfe\xba\xbe' + struct.pack('>HH', 0, 52) + cp.data()
@@ -94,14 +112,14 @@ def build(cls, cflags, sup, ifs, fields, methods):
     return out
 
 
-def main(src, dst):
+def main(src, dst, declared_exceptions=False):
     n = 0
     with zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as z:
         for root, _, files in os.walk(src):
             for fn in files:
                 if not fn.endswith('.smali'):
                     continue
-                info = parse(os.path.join(root, fn))
+                info = parse(os.path.join(root, fn), declared_exceptions)
                 if info[0] is None or info[0].startswith('java/'):
                     continue
                 z.writestr(info[0] + '.class', build(*info))
@@ -110,4 +128,4 @@ def main(src, dst):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], '--declared-exceptions' in sys.argv[3:])

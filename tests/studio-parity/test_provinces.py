@@ -250,7 +250,8 @@ console.log('PASS native W, PD, A, C, resources, supply geometry, PB, sparse pro
         with tempfile.TemporaryDirectory() as directory:
             script = Path(directory) / "probe.cjs"
             modules = "\n".join(path.read_text(encoding="utf-8") for path in (PROJECT, MODULE, PRESETS, MAP))
-            script.write_text(helpers(events_html()) + "\n" + modules + fixture, encoding="utf-8")
+            bridge = "\nconst projectAPI={};\n"
+            script.write_text(helpers(events_html()) + bridge + modules + fixture, encoding="utf-8")
             subprocess.run(["node", str(script), str(SCENARIO)], check=True)
 
 

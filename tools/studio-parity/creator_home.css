@@ -1,0 +1,28 @@
+header{flex:none;display:flex;flex-flow:row nowrap;gap:4px;padding:4px max(6px,env(safe-area-inset-right)) 4px max(6px,env(safe-area-inset-left));overflow-x:auto;scrollbar-width:thin}
+header button,header .pick{flex:none;min-height:44px;min-width:44px;padding:5px 9px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center}
+#creator-projects{font-weight:700}
+#creator-current{flex:1 1 auto;display:grid;min-width:60px;max-width:22em;line-height:1.2}
+#creator-current span,#creator-current strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#creator-current strong:empty,#creator-current span:empty{display:none}
+#creator-current #project{font-size:15px;font-weight:650}
+#creator-current span{font-size:11px}
+#creator-more{display:none}
+#creator-start{position:absolute;inset:0;z-index:1;display:grid;align-content:center;padding:15px max(6vw,env(safe-area-inset-left));overflow:auto;color:#20372d;background:#eeeee8}
+#creator-start h1{font-size:clamp(24px,4.5vw,40px);margin:0 0 16px;font-weight:650}
+.creator-actions,.creator-project-row{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.creator-actions button,.creator-project-row button,.creator-dialog button,.creator-file{min-height:44px;font:inherit}
+.creator-actions button:first-child,.creator-primary{background:#305748;color:#fff}
+.creator-dialog{padding:16px;width:min(92vw,600px)}
+.creator-dialog p{overflow-wrap:anywhere}.creator-dialog h3{margin:12px 0 4px}
+.creator-dialog .creator-file{position:relative;display:inline-flex;align-items:center;cursor:pointer;background:white;border:1px solid #aab9b0;border-radius:6px;padding:6px 10px;margin:4px}
+.creator-dialog .creator-file input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.creator-file:focus-within,header .pick:focus-within{outline:2px solid #38674d;outline-offset:-2px}
+.creator-project-row{align-items:center;padding:5px 0;border-bottom:1px solid #c9d1c5}
+.creator-project-row button:first-child{flex:1;text-align:left}
+.creator-dialog .creator-status{min-height:1em;color:#714122}
+@media(max-width:959px){header .creator-extra{display:none}#creator-more{display:inline-flex}#creator-current{min-width:48px}}
+@media(max-width:690px){#creator-open,#creator-country{display:none}header button{padding-inline:6px}#creator-current{min-width:42px}}
+@media(max-width:460px){#creator-map{display:none}#creator-current{min-width:0}header{gap:2px}header button{min-width:42px}}
+@media(max-height:340px){#creator-start h1{font-size:23px;margin-bottom:8px}}
+
+.creator-project-source{display:block;font-size:12px;color:#526657;overflow-wrap:anywhere}

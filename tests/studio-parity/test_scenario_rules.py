@@ -118,6 +118,10 @@ class StudioScenarioRulesTest(unittest.TestCase):
             click(editor, "保存规则文件")
             expect(editor.get_by_text("已保存规则文件", exact=True)).to_be_visible()
             click(editor, "导出完整剧本 ZIP")
+            review = page.locator('dialog[data-creator-checks=full][open]')
+            if review.is_visible():
+                expect(review.get_by_role('button', name='继续导出完整剧本', exact=True)).to_be_enabled()
+                review.get_by_role('button', name='继续导出完整剧本', exact=True).click()
             download = events.get_by_role("link", name="下载 kaissreich_完整剧本.zip", exact=True)
             try:
                 expect(download).to_be_visible(timeout=30000)
@@ -132,7 +136,10 @@ class StudioScenarioRulesTest(unittest.TestCase):
                 for name in baseline.namelist():
                     if name.endswith("/") or name in {PREFIX + suffix for suffix in FILES}:
                         continue
-                    self.assertEqual(archive.read(name), baseline.read(name), name)
+                    expected = baseline.read(name)
+                    if name == PREFIX + '_INFO.json':
+                        expected = expected.replace(b'"iEventSize": 76', b'"iEventSize": 0')
+                    self.assertEqual(archive.read(name), expected, name)
                 self.assertEqual(archive.read(PREFIX + "_RULES.json").decode(), rules)
                 self.assertEqual(json.loads(archive.read(PREFIX + "_COMPAT.json")), current_compat)
                 self.assertEqual(archive.read(PREFIX + "_RESEARCH.json").decode(), research.replace('"turns": 23', '"turns": 24', 1))

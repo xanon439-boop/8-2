@@ -1,6 +1,7 @@
 package age.of.civilizations2.jakowski.lukasz;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.JsonWriter$OutputType;
@@ -52,21 +53,30 @@ final class ScenarioStudioImport {
             JsonValue manifest = descriptor == null ? null : json(descriptor.file);
             String targetTag = importTag(manifest, map, tag);
             boolean copying = !tag.equals(targetTag);
-            if (copying && "new".equals(string(manifest.get("mode")))) {
+            String mode = manifest == null ? null : string(manifest.get("mode"));
+            if (copying && "new".equals(mode)) {
                 JsonValue files = manifest.get("files");
                 if (archive.size() != 1 || files == null || !files.isObject() || files.size != 0) {
                     throw invalid("新建空白剧本包应仅含初始化说明");
                 }
                 ScenarioGeneration399s.importNew(directory, tag, targetTag, internal,
                         (stage, template) -> ScenarioStudioNew.create(stage, template, tag, targetTag, manifest.get("scenario")));
+            } else if ("new-edited".equals(mode)) {
+                Map<String, Part> parts = targetParts(archive, map, targetTag);
+                boolean stampLayout = checkNewFiles(manifest, targetTag, parts);
+                ScenarioGeneration399s.importNew(directory, tag, targetTag, internal, (stage, template) -> {
+                    if (stampLayout) checkTemplate(template, tag, manifest.get("scenario").get("template"));
+                    ScenarioStudioNew.create(stage, template, tag, targetTag, manifest.get("scenario"));
+                    applyToStage(stage, map, targetTag, manifest, parts, false, true, stampLayout);
+                });
             } else {
                 Map<String, Part> parts = targetParts(archive, map, targetTag);
                 if (copying) {
                     ScenarioGeneration399s.importCopy(directory, tag, targetTag, internal,
-                            stage -> applyToStage(stage, map, targetTag, manifest, parts, true));
+                            stage -> applyToStage(stage, map, targetTag, manifest, parts, true, false, false));
                 } else {
                     ScenarioGeneration399s.importSelected(directory, tag, internal,
-                            stage -> applyToStage(stage, map, tag, manifest, parts, false));
+                            stage -> applyToStage(stage, map, tag, manifest, parts, false, false, false));
                 }
             }
             ScenarioStudioMedia.changed();
@@ -84,7 +94,7 @@ final class ScenarioStudioImport {
         if (version.asLong() == 1) return selected;
         String target = string(manifest.get("tag"));
         String mode = string(manifest.get("mode"));
-        if (version.asLong() != 2 || !("copy".equals(mode) || "new".equals(mode))
+        if (version.asLong() != 2 || !("copy".equals(mode) || "new".equals(mode) || "new-edited".equals(mode))
                 || !map.equals(string(manifest.get("map"))) || !selected.equals(string(manifest.get("sourceTag")))
                 || target == null || selected.equals(target) || !ScenarioIndex399s.isTag(target)
                 || !safePath(target) || target.indexOf('/') >= 0) {
@@ -110,12 +120,13 @@ final class ScenarioStudioImport {
     }
 
     private static void applyToStage(File stage, String map, String tag, JsonValue baseline,
-                                     Map<String, Part> parts, boolean copying) throws IOException {
+                                     Map<String, Part> parts, boolean copying, boolean fresh, boolean stampLayout)
+            throws IOException {
         try {
             if (parts.isEmpty() || (!copying && parts.size() == 1 && parts.containsKey(BASELINE))) {
                 throw invalid("修改包没有剧本改件");
             }
-            if (baseline != null) checkBaseline(baseline, map, tag, stage, parts, copying);
+            if (baseline != null && !fresh) checkBaseline(baseline, map, tag, stage, parts, copying);
             Part focus = parts.get(tag + "_FOCUSES.json");
             if (focus != null) validateFocus(json(focus.file));
             for (Part part : parts.values()) {
@@ -128,13 +139,71 @@ final class ScenarioStudioImport {
                     if (leader.getLeaderOfCiv() == null) throw invalid("人物档案缺少人物 " + part.archivePath);
                 }
             }
-            ScenarioStudioData.Validation validation = ScenarioStudioData.validate(stage, tag, parts, baseline == null ? null : baseline.get("countrySlots"));
+            ScenarioStudioData.Validation validation = ScenarioStudioData.validate(stage, tag, parts,
+                    baseline == null ? null : baseline.get("countrySlots"), fresh, stampLayout);
             for (Part part : parts.values()) {
-                if (!part.target.equals(BASELINE)) write(stage, part);
+                if (stampLayout && part.target.equals(tag)) writeStampedMain(stage, part, validation.stampedMain);
+                else if (!part.target.equals(BASELINE)) write(stage, part);
             }
             if (validation.events >= 0 || validation.civs >= 0) updateCounts(stage, tag, validation);
         } catch (RuntimeException failure) {
             throw new IOException("无法导入工作台修改 · " + failure.getMessage(), failure);
+        }
+    }
+
+    private static boolean checkNewFiles(JsonValue manifest, String tag, Map<String, Part> parts) throws IOException {
+        JsonValue files = manifest.get("files");
+        JsonValue metadata = manifest.get("scenario");
+        if (!parts.containsKey(tag) || !parts.containsKey(tag + "_PD") || files == null || !files.isObject()
+                || files.size != parts.size() - 1 || metadata == null || !metadata.isObject()
+                || metadata.get("provinces") == null || !metadata.get("provinces").isLong()) {
+            throw invalid("已编辑的空白剧本需要模板、省份数量、主档、归属表和完整改件校验");
+        }
+        String layout = string(metadata.get("layout"));
+        JsonValue template = metadata.get("template");
+        boolean legacy = metadata.get("layout") == null;
+        if (legacy ? template == null || !template.isObject() || !isDigest(template.get("main"))
+                || !isDigest(template.get("owners")) : layout == null || !layout.matches("[^:|]+:[1-9][0-9]{0,7}:shape-[0-9a-f]{1,16}")) {
+            throw invalid("空白剧本需要有效的地图布局，或旧模板的主档和省份归属校验");
+        }
+        Map<String, Part> remaining = new LinkedHashMap<>();
+        for (Part part : parts.values()) if (!BASELINE.equals(part.target)) remaining.put(part.archivePath, part);
+        for (JsonValue entry = files.child; entry != null; entry = entry.next) {
+            Part part = remaining.remove(entry.name);
+            if (part == null || !isDigest(entry)) {
+                throw invalid("空白剧本改件校验格式无效 " + entry.name);
+            }
+            if (!digest(part.file).equals(entry.asString())) throw invalid("空白剧本改件校验不符 " + entry.name);
+        }
+        return legacy;
+    }
+
+    private static boolean isDigest(JsonValue value) {
+        return value != null && value.isString() && value.asString().matches("[a-f0-9]{64}");
+    }
+
+    private static void checkTemplate(FileHandle template, String tag, JsonValue identity) throws IOException {
+        for (String name : new String[]{tag, tag + "_PD"}) {
+            FileHandle part = template.child(name);
+            if (part.type().name().equals("Local")) {
+                if (!ScenarioIndex399s.localExists(part)) throw invalid("所选旧模板缺少 " + name);
+                part = new FileHandle(ScenarioIndex399s.readableLocalFile(part));
+            }
+            if (!part.exists() || part.isDirectory()) throw invalid("所选旧模板缺少 " + name);
+            String expected = identity.getString(name.equals(tag) ? "main" : "owners");
+            if (!digest(part.read()).equals(expected)) throw invalid("所选旧模板的原始校验不符 " + name);
+        }
+    }
+
+    private static void writeStampedMain(File stage, Part part, Scenario_GameData main) throws IOException {
+        File encoded = File.createTempFile("studio-main-", ".part", stage.getParentFile());
+        try {
+            try (UTF8ObjectOutputStream output = new UTF8ObjectOutputStream(new FileOutputStream(encoded))) {
+                output.writeObject(main);
+            }
+            write(stage, new Part(part.archivePath, part.target, encoded));
+        } finally {
+            encoded.delete();
         }
     }
 
@@ -341,6 +410,10 @@ final class ScenarioStudioImport {
     }
 
     private static String digest(File file) throws IOException {
+        return digest(new FileInputStream(file));
+    }
+
+    private static String digest(InputStream input) throws IOException {
         MessageDigest hash;
         try {
             hash = MessageDigest.getInstance("SHA-256");
@@ -348,7 +421,7 @@ final class ScenarioStudioImport {
             throw new IOException(failure);
         }
         byte[] buffer = new byte[BUFFER_SIZE];
-        try (FileInputStream in = new FileInputStream(file)) {
+        try (InputStream in = input) {
             int length;
             while ((length = in.read(buffer)) != -1) hash.update(buffer, 0, length);
         }

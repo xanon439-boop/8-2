@@ -170,11 +170,78 @@ const studioSettingsData = (() => {
   }
   const textBytes = value => new TextEncoder().encode(JSON.stringify(value, null, 2) + '\n');
   function metadata(bytes) {
-    const json = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(bytes));
-    require(Array.isArray(json.Data_Scenario_Info) && json.Data_Scenario_Info.length === 1
+    const json = globalPresetData.gameJSON(bytes);
+    require(Array.isArray(json.Data_Scenario_Info) && json.Data_Scenario_Info.length
       && json.Data_Scenario_Info[0] && typeof json.Data_Scenario_Info[0] === 'object'
-      && !Array.isArray(json.Data_Scenario_Info[0]), '剧本信息须包含一条 Data_Scenario_Info 记录');
+      && !Array.isArray(json.Data_Scenario_Info[0]), '剧本信息缺少有效的 Data_Scenario_Info 首条记录');
     return {json, row: json.Data_Scenario_Info[0]};
+  }
+  function patchMetadata(bytes, changes) {
+    const {row} = metadata(bytes);
+    const pending = [...changes].filter(([key, value]) => row[key] !== value);
+    if (!pending.length) return bytes;
+
+    // Leave extension values and the rest of the author's JSON bytes intact.
+    const source = new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(bytes);
+    const whitespace = /(?:[\s\uFEFF]+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*/y;
+    const quoted = /"(?:[^"\\]|\\[\s\S])*"/y;
+    function skip(offset) {
+      whitespace.lastIndex = offset;
+      whitespace.exec(source);
+      return whitespace.lastIndex;
+    }
+    function scalar(start, stops) {
+      if (source[start] === '"') {
+        quoted.lastIndex = start;
+        const match = quoted.exec(source);
+        require(match, '剧本信息字符串缺少引号');
+        return quoted.lastIndex;
+      }
+      let end = start;
+      while (end < source.length && !stops.includes(source[end]) &&
+        !(source[end] === '/' && ['/', '*'].includes(source[end + 1]))) end++;
+      return start + source.slice(start, end).trimEnd().length;
+    }
+    function value(offset, keep = false) {
+      const start = skip(offset), kind = source[start];
+      if (kind !== '{' && kind !== '[') return {start, end: scalar(start, ',]}\r\n')};
+      const properties = new Map();
+      const close = kind === '{' ? '}' : ']';
+      let cursor = skip(start + 1), lastEnd = cursor;
+      while (source[cursor] !== close) {
+        let name;
+        if (kind === '{') {
+          const end = scalar(cursor, ':\r\n');
+          const key = source.slice(cursor, end);
+          name = key.startsWith('"') ? JSON.parse(key) : key;
+          cursor = skip(end) + 1;
+        }
+        const item = value(cursor);
+        if (keep) properties.set(name, item);
+        lastEnd = item.end;
+        cursor = skip(item.end);
+        if (source[cursor] === ',') cursor = skip(cursor + 1);
+      }
+      return {start, end: cursor + 1, properties, lastEnd};
+    }
+    const top = value(0, true).properties.get('Data_Scenario_Info');
+    const {properties, lastEnd} = value(top.start + 1, true);
+    const inserted = [];
+    const edits = [];
+    for (const [key, value] of pending) {
+      const span = properties.get(key);
+      if (span) edits.push({...span, value: JSON.stringify(value)});
+      else inserted.push(JSON.stringify(key) + ': ' + JSON.stringify(value));
+    }
+    if (inserted.length) {
+      edits.push({start: lastEnd, end: lastEnd,
+        value: (properties.size ? ', ' : '') + inserted.join(', ')});
+    }
+    let result = source;
+    for (const edit of edits.sort((a, b) => b.start - a.start)) {
+      result = result.slice(0, edit.start) + edit.value + result.slice(edit.end);
+    }
+    return new TextEncoder().encode(result);
   }
   function date(row) {
     const year = numeric(row.Year, '年份', -9999999, 9999999);
@@ -290,8 +357,29 @@ const studioSettingsData = (() => {
   return {intMax, standardMoney, starting, modifiers, rules, require, numeric, raw, numberAt, has,
     countries, metadata, textBytes, date, globalRules, ruleValue, writeRules, continents, putContinent,
     countryValue, countrySetupValue, putCountryValue, putPopulation, putStability, provinceMap, putProvince,
-    editableTag, packageName, descriptor, entry, addField, dataRow, boxed, arrayList, shallowCopy, view};
+    editableTag, packageName, descriptor, entry, addField, dataRow, boxed, arrayList, shallowCopy, view, patchMetadata};
 })();
+
+let studioCalendarBytes, studioCalendarDate = '';
+function studioScenarioCalendarDate() {
+  const bytes = studioDoc('_INFO.json')?.bytes;
+  if (studioCalendarBytes === bytes) return studioCalendarDate;
+  studioCalendarBytes = bytes;
+  studioCalendarDate = '';
+  if (bytes) {
+    try {
+      const {row} = studioSettingsData.metadata(bytes);
+      const {Year, Month, Day} = studioSettingsData.date(row);
+      if (Year >= 1 && Year <= 9999) {
+        studioCalendarDate = [Year, Month, Day].map((value, index) =>
+          String(value).padStart(index ? 2 : 4, '0')).join('-');
+      }
+    } catch {
+      // An unreadable or unsupported opening date leaves calendar inputs empty.
+    }
+  }
+  return studioCalendarDate;
+}
 
 function studioSettings(panel, section) {
   const model = studioSettingsData;
@@ -488,10 +576,12 @@ function studioSettings(panel, section) {
       const paletteChanged = palette.value !== savedPalette;
       const updates = new Map();
       if (infoChanges.size) {
-        const {json, row} = model.metadata(studioDoc('_INFO.json').bytes);
-        for (const [key, value] of infoChanges) row[key] = value;
-        Object.assign(row, model.date(row));
-        updates.set('_INFO.json', model.textBytes(json));
+        const bytes = studioDoc('_INFO.json').bytes;
+        if (['Year', 'Month', 'Day'].some(key => infoChanges.has(key))) {
+          const {row} = model.metadata(bytes);
+          model.date({...row, ...Object.fromEntries(infoChanges)});
+        }
+        updates.set('_INFO.json', model.patchMetadata(bytes, infoChanges));
       }
       if (rootChanges.size || ruleChanges.size || paletteChanged) {
         const graph = fresh('');
@@ -606,8 +696,16 @@ function studioSettings(panel, section) {
     action(tech, '应用分区科技', () => saveArea(false));
     action(tech, '移除此分区覆盖', () => saveArea(true));
   }
-  namePicker.onchange = () => drawCountry(Number(namePicker.value));
-  if (tags.length) drawCountry(0);
+  namePicker.onchange = () => {
+    const index = Number(namePicker.value);
+    studioSetEditorCountry(panel, tags[index]);
+    drawCountry(index);
+  };
+  if (tags.length) {
+    const index = studioEditorCountry(panel, tags) - 1;
+    namePicker.value = String(index);
+    drawCountry(index);
+  }
 
   const province = uiGroup(panel, '省份出生人口');
   if (!studioDoc('_Zetvl')?.bytes) {

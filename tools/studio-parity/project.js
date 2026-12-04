@@ -25,6 +25,103 @@ function studioSuffix(name, tag) {
 function studioKey(suffix) {
   return studioCoreNames[suffix] || 'studio:' + suffix;
 }
+const studioHandoffName='studio-project.json';
+const studioHandoffKind='aoc2-studio-project';
+const studioHandoffDigest=value=>typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
+const studioHandoffObject=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+const studioHandoffRoot=(map,tag)=>'assets/map/'+map+'/scenarios/'+tag+'/';
+async function studioExchangeDigest(bytes) {
+  if(!globalThis.crypto?.subtle)throw Error('当前 WebView 不支持文件校验。请更新 Android System WebView 后再操作。');
+  const sum=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+  return Array.from(sum,b=>b.toString(16).padStart(2,'0')).join('');
+}
+function studioHandoffSuffix(value) {
+  return typeof value==='string'&&(Object.hasOwn(studioCoreNames,value)||studioAdditional.has(value)||
+    value==='_FOCUSES.json'||value==='events/_E'||/^events\/_[A-Za-z0-9_-]+\.json$/.test(value));
+}
+function studioCheckHandoffSlots(slots,current) {
+  if(!Array.isArray(slots)||!slots.length||slots.length>10000)return false;
+  let previous=0;
+  return slots.every(id=>Number.isInteger(id)&&id>=0&&id<=current&&(id===0||id===++previous));
+}
+async function studioRestoreHandoff(project,entries,docs,scope) {
+  const entry=entries.find(item=>item.name===studioHandoffName);
+  if(!entry)return;
+  const invalid=detail=>Error('完整剧本的制作台交接记录无法核对 · '+detail);
+  if(entry._data?.uncompressedSize>8*1024*1024)return;
+  let text;
+  try {text=studioDecoder.decode(await entry.async('uint8array'));}
+  catch(error){if(error instanceof TypeError)return;throw error;}
+  let record;
+  try {record=JSON.parse(text);}
+  catch(error){if(!text.includes(studioHandoffKind))return;throw invalid(error.message);}
+  if(record?.format!==studioHandoffKind)return;
+  if(!scope||!safePart(scope.map)||!safePart(scope.tag)||record.version!==1||record.map!==scope.map||
+     record.tag!==scope.tag||project.folder!==studioHandoffRoot(scope.map,scope.tag)||!studioHandoffObject(record.files)||
+     !studioHandoffObject(record.intent))throw invalid('地图、剧本目录或清单版本不符');
+  const {mode,sourceTag,scenario,handoffSlots,base,firstParts,donor}=record.intent;
+  if(!['new-edited','copy','existing-only'].includes(mode)||!safePart(sourceTag)||sourceTag===scope.tag)
+    throw invalid('游戏原模板无效');
+  const find=key=>docs.find(([id])=>id===studioKey(key))?.[1];
+  if(!find('')||!find('_PD')||!find('_INFO.json'))throw invalid('缺少剧本主档、归属表或标题');
+  const root=Wire.parse(find('').bytes).root, provinces=of(Wire.parse(find('_PD').bytes).root,'lProvinceOwners').length;
+  const civs=of(root,'lCivsTags').length;
+  if(mode==='new-edited') {
+    const layoutKey=hasField(root,'depositsMapKey')?get(root,'depositsMapKey')?.s?.split('|')[0]:null;
+    const pattern=new RegExp('^'+String(provinces)+':shape-[0-9a-f]{1,16}$');
+    const matches=layout=>typeof layout==='string'&&layout.startsWith(scope.map+':')&&pattern.test(layout.slice(scope.map.length+1));
+    if(!studioHandoffObject(scenario)||scenario.provinces!==provinces||!studioCheckHandoffSlots(handoffSlots,civs)||
+       handoffSlots.length!==1||typeof scenario.name!=='string'||!scenario.name.trim()||scenario.name.length>256||
+       typeof scenario.author!=='string'||scenario.author.length>256||
+       typeof scenario.civ!=='string'||!/^[A-Za-z0-9][A-Za-z0-9-]{0,63}(?:_[\p{L}\p{N}]{1,16})?$/u.test(scenario.civ)||
+       !Number.isInteger(scenario.capital)||scenario.capital<0||scenario.capital>=provinces||
+       ![scenario.year,scenario.month,scenario.day,scenario.age].every(Number.isInteger)||
+       scenario.year< -9999999||scenario.year>9999999||scenario.month<1||scenario.month>12||
+       scenario.day<1||scenario.day>[31,28,31,30,31,30,31,31,30,31,30,31][scenario.month-1]||scenario.age<0||
+       (scenario.layout!==undefined ? !matches(scenario.layout)||layoutKey!==scenario.layout||scenario.template!==undefined
+         : !studioHandoffObject(scenario.template)||!studioHandoffDigest(scenario.template.main)||
+           !studioHandoffDigest(scenario.template.owners)||(layoutKey&&!matches(layoutKey))))
+      throw invalid('空白剧本的原始地图、身份或国家映射不符');
+  } else if(mode==='copy') {
+    if(!studioHandoffDigest(donor)||!studioHandoffObject(base)||!studioHandoffDigest(base[''])||
+       !studioHandoffDigest(base._PD)||!studioCheckHandoffSlots(handoffSlots,civs)||!Array.isArray(firstParts)||
+       new Set(firstParts).size!==firstParts.length||!firstParts.includes('')||!firstParts.includes('_PD')||
+       !firstParts.every(studioHandoffSuffix)||!Object.entries(base).every(([suffix,sha])=>studioHandoffSuffix(suffix)&&
+         (sha===null||studioHandoffDigest(sha))))throw invalid('副本缺少可核实的完整供体');
+  }
+  const scopeEntries=entries.filter(item=>item!==entry);
+  const names=Object.keys(record.files);
+  if(scopeEntries.length!==names.length||scopeEntries.some(file=>!file.name.startsWith(project.folder)||
+      file.unsafeOriginalName&&file.unsafeOriginalName!==file.name))throw invalid('完整剧本的文件列表不符');
+  let total=0;
+  for(const file of scopeEntries) {
+    const saved=record.files[file.name], size=file._data?.uncompressedSize;
+    if(!Object.hasOwn(record.files,file.name)||!studioHandoffDigest(saved)||!Number.isSafeInteger(size)||
+       size<0||size>64*1024*1024||(total+=size)>160*1024*1024||
+       saved!==await studioExchangeDigest(await file.async('uint8array')))throw invalid('文件校验不同 · '+file.name);
+  }
+  scope.derivation={mode,map:scope.map,tag:scope.tag,sourceTag,...(mode==='new-edited'?{scenario,handoffSlots}:
+    mode==='copy'?{base,firstParts,donor,handoffSlots}:{})};
+}
+function studioProjectArchiveEntries(entries, folder) {
+  return entries.filter(entry => !entry.dir && entry.name.startsWith(folder) &&
+    entry.name !== 'studio-base.json' && entry.name !== folder + 'studio-base.json' &&
+    !entry.name.startsWith('__MACOSX/'));
+}
+function studioDescribeProjectArchive(project, entries, docs, scope) {
+  const main = docs.find(([key]) => key === 'Scenario_GameData')?.[1];
+  if (!scope || !main?.original || !docs.some(([key]) => key === 'Scenario_GameData_Province2')) return null;
+  return {map:scope.map, tag:scope.tag, folder:project.folder, main:main.original,
+    entries:studioProjectArchiveEntries(entries,project.folder)};
+}
+async function studioRestoreProjectArchive(file, source) {
+  const zip = await JSZip.loadAsync(new Uint8Array(await file.arrayBuffer()));
+  const entry = zip.file(source.folder + source.tag);
+  if (!entry || !zip.file(source.folder + source.tag + '_PD')) throw Error('已关联原包缺少主档或省份归属');
+  return {map:source.map, tag:source.tag, folder:source.folder, main:await entry.async('uint8array'),
+    entries:studioProjectArchiveEntries(Object.values(zip.files),source.folder)};
+}
+projectAPI.restoreProjectArchive=studioRestoreProjectArchive;
 async function studioExtraFiles(project, entries, read, docs, scope) {
   if (!scope) return;
   if (!project.map && project.docs['']) {
@@ -63,6 +160,10 @@ async function studioExtraFiles(project, entries, read, docs, scope) {
       throw Error('剧本文件与类型不符 · '+name);
     }
     docs.push([key,{name,bytes,original:bytes,saved:bytes,map:scope.map,scenario:scope.tag}]);
+  }
+  try {await studioRestoreHandoff(project,entries,docs,scope);}
+  catch(error) {
+    scope.handoffWarning='交接记录与文件不同，已按实际剧本打开。首次创建需重新关联原模板。'+error.message;
   }
 }
 
