@@ -27,17 +27,21 @@ def unescape(text):
     return "".join(out)
 
 
-def properties(raw):
+def properties(raw, report_duplicate=None):
     text = raw.decode("utf-8")
     if text.startswith("\ufeff"):
         raise ValueError("UTF-8 带 BOM")
     result = {}
+    locations = {}
     pending = ""
     continued = False
-    for line in re.split(r"\r\n|\n|\r", text) + [""]:
+    start = 0
+    for number, line in enumerate(re.split(r"\r\n|\n|\r", text) + [""], 1):
         line = line.lstrip(" \t\f")
-        if not continued and (not line or line[0] in "#!"):
-            continue
+        if not continued:
+            if not line or line[0] in "#!":
+                continue
+            start = number
         pending += line
         slashes = len(pending) - len(pending.rstrip("\\"))
         continued = bool(slashes % 2)
@@ -49,8 +53,11 @@ def properties(raw):
             raise ValueError("键值分隔或续行无效")
         key, value = map(unescape, match.groups())
         if key in result:
-            raise ValueError("重复本地化键 " + key)
+            if report_duplicate is None:
+                raise ValueError(f"重复本地化键 {key}（第 {locations[key]}、{start} 行）")
+            report_duplicate(key, locations[key], start)
         result[key] = value
+        locations[key] = start
         pending = ""
     return result
 
@@ -64,15 +71,24 @@ def check_apk(path, report):
         for directory in ("", "civilizations/", "loading/"):
             base = "assets/game/languages/" + directory + "Bundle"
             catalog = {}
+            base_present = False
             for name in sorted(apk.namelist()):
                 match = re.fullmatch(re.escape(base) + r"(?:_(\w+))?\.properties", name)
                 if match:
+                    locale = match[1] or ""
+                    base_present |= locale == ""
+
+                    def duplicate(key, earlier, later):
+                        report.check(False, name,
+                                     f"重复本地化键 {key}（第 {earlier}、{later} 行，后项覆盖前项）", "Warning/P2")
+
                     try:
-                        catalog[match[1] or ""] = properties(apk.read(name))
+                        catalog[locale] = properties(apk.read(name), duplicate)
                     except (ValueError, UnicodeError) as e:
                         report.check(False, name, str(e))
+            if not base_present:
+                report.check(False, base + ".properties", "缺少基础语言包")
             if "" not in catalog:
-                report.check(False, base + ".properties", "缺少可读取的基础语言包")
                 continue
             for locale, content in sorted(catalog.items()):
                 if not locale:

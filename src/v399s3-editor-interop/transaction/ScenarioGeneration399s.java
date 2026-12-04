@@ -249,8 +249,40 @@ final class ScenarioGeneration399s {
             }
         }
         File events = child(stage, "events");
-        File sourceEvents = child(events, from + "_E");
-        if (exists(sourceEvents)) move(sourceEvents, child(events, to + "_E"));
+        if (!exists(events)) return;
+        for (File file : list(events)) {
+            String name = file.getName();
+            if (!name.startsWith(from + "_")) continue;
+            String suffix = name.substring(from.length());
+            if (!suffix.equals("_E") && !editableEventSidecar(suffix)) continue;
+            File source = child(events, name);
+            File target = child(events, to + suffix);
+            if (!source.isFile()) throw new IOException("不是剧本事件文件 " + source);
+            if (exists(target)) {
+                if (!target.isFile() || source.length() != target.length()
+                        || !Arrays.equals(fileDigest(source), fileDigest(target))) {
+                    throw new IOException("副本有两份不同的事件文件，请先合并原稿 " + source.getName()
+                            + " / " + target.getName());
+                }
+                delete(source);
+            } else {
+                move(source, target);
+            }
+        }
+    }
+
+    static boolean editableEventSidecar(String suffix) {
+        switch (suffix) {
+            case "_E.json":
+            case "_KR399f.json":
+            case "_KR399g.json":
+            case "_KR_event_archive.json":
+            case "_KR_event_hooks.json":
+            case "_equivalent_events.json":
+                return true;
+            default:
+                return false;
+        }
     }
 
     static void writeSingleBuff(FileHandle file, byte[] bytes, boolean append) throws IOException {

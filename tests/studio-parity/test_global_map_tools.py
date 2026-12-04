@@ -34,9 +34,11 @@ const globalWriteMany = async changes => {
   studioGlobal.token = 'view-'+ ++commits;
   return true;
 };
-const globalDeliver = async (blob,name,notice,dialog) => {
+const studioExportKinds = {rebuiltResources:3,mapImage:4};
+const studioExportLimitText = () => '';
+const globalDeliver = async (blob,name,notice,dialog,kind) => {
   assert(dialog?.open && dialog.contains(notice),'delivery is bound to the open map editor');
-  delivery = {blob,name};
+  delivery = {blob,name,kind};
 };
 const studioDoc = () => null;
 """ + '\n'.join((MODULE / name).read_text() for name in
@@ -174,11 +176,11 @@ async function browser() {
   await action('生成地图预览');
   assert(panel.querySelector('canvas')?.width===1600,message());
   await action('保存地图 PNG');
-  assert(delivery.name==='Fixture-map.png','print file name');
+  assert(delivery.name==='Fixture-map.png' && delivery.kind===studioExportKinds.mapImage,'print export type');
   const bytes = new Uint8Array(await delivery.blob.arrayBuffer());
   assert(bytes.slice(0,8).join(',')==='137,80,78,71,13,10,26,10','actual browser PNG');
   await action('导出地图全局资源 ZIP');
-  assert(delivery.name==='Fixture-global-resources.zip','map archive name');
+  assert(delivery.name==='Fixture-global-resources.zip' && delivery.kind===studioExportKinds.rebuiltResources,'map archive type');
   assert((await studioZip.open(delivery.blob)).entries.has('assets/'+base+'/data/predefined_borders/AAA'),'real map ZIP');
   await action('生成省份数据包');
   assert(fixtures.has(base+'/data/Fixture.dat'),message());

@@ -123,14 +123,23 @@ function studioCopyDialog(panel) {
     d.close();panel.closest('dialog').close();window.openBundle(copy);
   });
 }
-// The country context belongs to this editor dialog. Its tag follows changes in slot order.
+// The dialog keeps the original slot identity even when multiple slots share a tag.
 function studioEditorCountry(panel, tags) {
-  const tag=panel.closest('dialog.studio-parity')?.dataset.country;
-  const index=tags.indexOf(tag);
-  return index<0?1:index+1;
+  const country=panel.closest('dialog.studio-parity')?.studioCountry;
+  const main=studioDoc('');
+  if (!country || country.original!==main?.original) return 1;
+  const slots=main.countrySlots;
+  if (country.originalSlot) {
+    const slot=slots ? slots[country.originalSlot-1] : country.originalSlot;
+    return slot>0 && slot<=tags.length ? slot : 1;
+  }
+  const matches=tags.flatMap((tag,index)=>tag===country.tag ? [index+1] : []);
+  return matches.length===1 ? matches[0] : 1;
 }
-function studioSetEditorCountry(panel, tag) {
-  panel.closest('dialog.studio-parity').dataset.country=tag;
+function studioSetEditorCountry(panel, tags, slot) {
+  const dialog=panel.closest('dialog.studio-parity'), main=studioDoc('');
+  const slots=main.countrySlots;
+  dialog.studioCountry={original:main.original, originalSlot:slots ? slots.indexOf(slot)+1 : slot, tag:tags[slot-1]};
 }
 function studioCountryLinks(panel, goTo, current) {
   const links=el('div',panel);

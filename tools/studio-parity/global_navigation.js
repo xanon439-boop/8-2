@@ -201,14 +201,16 @@ function studioOpenGlobal(section = '资源与修改') {
     show(active);
   }));
   const patchExport = btn(footer, '导出全局修改包', handle(async () => {
-    notice.textContent = '正在整理修改包';
+    const kind=studioExportKinds.globalChanges;
+    notice.textContent = '正在整理修改包'+studioExportLimitText(kind);
     const stem = studioGlobal.name.replace(/\.(apk|zip)$/i, '');
-    await globalDeliver(await globalPatch(), stem + '_全局修改.zip', notice, dialog);
+    await globalDeliver(await globalPatch(), stem + '_全局修改.zip', notice, dialog, kind);
   }));
   const packageExport = btn(footer, '导出重打包资源', handle(async () => {
-    notice.textContent = '正在重打包游戏资源';
+    const kind=studioExportKinds.rebuiltResources;
+    notice.textContent = '正在重打包游戏资源'+studioExportLimitText(kind);
     const stem = studioGlobal.name.replace(/\.(apk|zip)$/i, '');
-    await globalDeliver(await globalRebuild(), stem + (studioGlobal.apk ? '-global-unsigned.apk' : '-global-resources.zip'), notice, dialog);
+    await globalDeliver(await globalRebuild(), stem + (studioGlobal.apk ? '-global-unsigned.apk' : '-global-resources.zip'), notice, dialog, kind);
   }));
   const updated = () => { if (active === '资源与修改' && !pending) show(active); else summary(); };
   document.addEventListener('global-editor-changed', updated);

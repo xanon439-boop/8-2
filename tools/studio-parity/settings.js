@@ -142,6 +142,9 @@ const studioSettingsData = (() => {
     const first = table ? list(table)[0] : null;
     return has(first, 'globalRules') ? get(first, 'globalRules') : null;
   }
+  function moveGlobalRules(graph, rules) {
+    if (rules !== globalRules(graph)) dataRow(graph, 0, row => set(row, 'globalRules', rules));
+  }
   function ruleValue(object, spec) {
     const [field, , kind, , , , fallback] = spec;
     if (!has(object, field)) return fallback;
@@ -356,7 +359,7 @@ const studioSettingsData = (() => {
     return typeof tag === 'string' && !!tag && !/[\\/;\u0000-\u001f]/u.test(tag) && tag !== '.' && tag !== '..';
   }
   return {intMax, standardMoney, starting, modifiers, rules, require, numeric, raw, numberAt, has,
-    countries, metadata, textBytes, date, globalRules, ruleValue, writeRules, continents, putContinent,
+    countries, metadata, textBytes, date, globalRules, moveGlobalRules, ruleValue, writeRules, continents, putContinent,
     countryValue, countrySetupValue, putCountryValue, putPopulation, putStability, provinceMap, putProvince,
     editableTag, packageName, descriptor, entry, addField, dataRow, boxed, arrayList, shallowCopy, view, patchMetadata};
 })();
@@ -699,7 +702,7 @@ function studioSettings(panel, section) {
   }
   namePicker.onchange = () => {
     const index = Number(namePicker.value);
-    studioSetEditorCountry(panel, tags[index]);
+    studioSetEditorCountry(panel, tags, index+1);
     drawCountry(index);
   };
   if (tags.length) {

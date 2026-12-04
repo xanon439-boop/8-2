@@ -370,9 +370,11 @@ async function globalMapTools(panel, section) {
       await save(await d.rebuildMasks(map,ids,Number(scaleField.value),await isOcean(map)),check);
     });
     action(packages,'导出地图全局资源 ZIP',async (map,check) => {
+      const kind=studioExportKinds.rebuiltResources;
+      notice.textContent='正在整理地图资源'+studioExportLimitText(kind);
       const blob = await d.zipMap(map.source.root);
       check();
-      await globalDeliver(blob,map.source.tag+'-global-resources.zip',notice,dialog);
+      await globalDeliver(blob,map.source.tag+'-global-resources.zip',notice,dialog,kind);
     });
     el('small',packages,'要随原资源包保留剧本，请使用「资源与修改」里的「导出重打包资源」。');
 
@@ -431,11 +433,13 @@ async function globalMapTools(panel, section) {
       notice.textContent = canvas.width+' × '+canvas.height+' 像素';
     });
     action(print,'保存地图 PNG',async (map,check) => {
+      const kind=studioExportKinds.mapImage;
+      notice.textContent='正在生成地图 PNG'+studioExportLimitText(kind);
       const canvas = await drawing(map);
       const image = await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
       if (!image) throw Error('地图 PNG 生成失败');
       check();
-      await globalDeliver(image,map.source.tag+'-map.png',notice,dialog);
+      await globalDeliver(image,map.source.tag+'-map.png',notice,dialog,kind);
     });
 
     const convert = group('数据刷新与 AoH3 转换');

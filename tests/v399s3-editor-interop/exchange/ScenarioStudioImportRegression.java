@@ -376,6 +376,7 @@ public final class ScenarioStudioImportRegression {
         require(original.equals(snapshot(internal)), "packaged source changed late");
         checkNativeFiles(method, source, selected);
         checkCopy(method, source, selected);
+        checkCopyEventSidecars(method, selected);
         checkCountrySlots(method, work.resolve("country-slots"));
         checkNew(method, work.resolve("country-slots"));
         checkOpeningPoints();
@@ -475,6 +476,41 @@ public final class ScenarioStudioImportRegression {
         require(!Files.exists(selected.getParent().resolve(other)) && Files.isRegularFile(source.resolve(TAG)),
                 "conflict published a copy or removed the packaged scenario");
         System.out.println("PASS copy protocol source identity, isolated native names, one row per label, collisions and hash conflicts");
+    }
+
+    private static Map<String, byte[]> eventCopy(String tag, String suffix, String baseline, byte[] body) {
+        String path = "assets/" + DIRECTORY + tag + "/events/" + tag + suffix;
+        String manifest = "{\"version\":2,\"mode\":\"copy\",\"map\":\"Earth\",\"sourceTag\":\"" + TAG
+                + "\",\"tag\":\"" + tag + "\",\"files\":{\"" + path + "\":" + baseline + "}}";
+        return Map.of("studio-base.json", bytes(manifest), path, body);
+    }
+
+    private static void checkCopyEventSidecars(Method method, Path selected) throws Exception {
+        String suffix = "_E.json";
+        byte[] original = bytes("{\"events\":[]}");
+        byte[] edited = bytes("{\"events\":[],\"author\":\"changed\"}");
+        Path old = selected.resolve("events/" + TAG + suffix);
+        Files.write(old, original);
+        Path legacy = selected.getParent().resolve("event-legacy");
+        apply(method, false, zip(eventCopy("event-legacy", suffix, "null", original)));
+        require(!Files.exists(legacy.resolve("events/" + TAG + suffix))
+                && Arrays.equals(original, Files.readAllBytes(legacy.resolve("events/event-legacy" + suffix))),
+                "legacy identical sidecar did not reduce to a single destination name");
+        rejected(method, selected.getParent(), eventCopy("event-unchecked", suffix, "null", edited), "事件文件与来源不同");
+        String baseline = "\"" + digest(original) + "\"";
+        apply(method, false, zip(eventCopy("event-edited", suffix, baseline, edited)));
+        Path changed = selected.getParent().resolve("event-edited/events/event-edited" + suffix);
+        require(Arrays.equals(edited, Files.readAllBytes(changed)) && Arrays.equals(original, Files.readAllBytes(old)),
+                "checked event edit changed the original or did not publish");
+
+        Path collision = selected.resolve("events/event-collision" + suffix);
+        Files.write(collision, edited);
+        rejected(method, selected.getParent(), eventCopy("event-collision", suffix, baseline, edited), "两份不同的事件文件");
+        Files.write(collision, original);
+        apply(method, false, zip(eventCopy("event-collision", suffix, baseline, edited)));
+        require(!Files.exists(selected.getParent().resolve("event-collision/events/" + TAG + suffix)),
+                "identical aliases were preserved inside the new copy");
+        System.out.println("PASS v2 event sidecars rebase atomically, require author hashes for edits and reject conflicting aliases");
     }
 
     private static void set(Object object, String fieldName, Object value) throws Exception {

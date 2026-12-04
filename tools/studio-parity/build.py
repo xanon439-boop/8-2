@@ -44,15 +44,18 @@ def add_files(source):
    if(!safePart(tag))throw Error('剧本名称无效');
    options.push({tag,folder:'',docs:{}});
   }
-  const o=options.length===1?options[0]:await choose(options);
+  const o=options.length===1?options[0]:await choose(await studioNameScenarioOptions(options));
   if(!o)return null;
-  const entries=studioScenarioVisibleEntries(archiveEntries,o,options);""" + source[stop:]
+  const ambiguous=[];
+  const entries=studioScenarioVisibleEntries(archiveEntries,o,options,ambiguous);""" + source[stop:]
     source = edit(source, "const z=await JSZip.loadAsync(file),entries=Object.values(z.files).filter(",
                   "const z=await JSZip.loadAsync(file),archiveEntries=Object.values(z.files).filter(")
+    source = edit(source, "some(Boolean)?{map:o.map||'',tag:o.tag}:null;", """some(Boolean)?{map:o.map||'',tag:o.tag}:null;
+  if(scope&&ambiguous.length)scope.attachmentWarning=studioAttachmentWarning(ambiguous);""")
     source = edit(source, """  const art=await collectArt(entries.filter(e=>(!e.name.includes('/scenarios/')||e.name.startsWith(o.folder))
    &&(e.name!==o.folder+'preview.png'||hasScenarioPreviewIcon(f))).map(e=>({path:e.name,size:e._data?.uncompressedSize||0,entry:e})),r=>r.entry.async('uint8array'));const leaders=art.leaders;""",
                   """  await studioExtraFiles(o,entries,read,docs,scope,archiveEntries);
-  const art=await studioCollectScenarioArt(entries,o,scope,f);const leaders=art.leaders;""")
+  const art=await studioCollectScenarioArt(entries,o,scope);const leaders=art.leaders;""")
     source = edit(source, "E: event?.name === folder + 'events/' + tag + '_E' ? 'original'",
                   "E: [folder + 'events/' + tag + '_E', folder + tag + '_E'].includes(event?.name) ? 'original'")
     source = edit(source, "  return {scope,baselines:zipBaselines(o,entry,o.docs.E)", """  const sourceMain=docs.find(([key])=>key==='Scenario_GameData')?.[1];
@@ -63,6 +66,55 @@ def add_files(source):
   return {scope,baselines:zipBaselines(o,entry,o.docs.E)""")
     return edit(source, "const isNew = baselineKinds[k] === 'new'",
                 "const isNew = (doc && doc.original == null) || baselineKinds[k] === 'new'")
+
+
+def preserve_bundle_documents(source):
+    source = edit(source, "if(!projectHost.hasLibrary())return result;",
+                  "if(!projectHost.hasLibrary()&&!found)return result;")
+    return edit(
+        source,
+        """ if(!backup)for(const [asset,raw] of await parent.workbench.exportArt(selected.map(r=>r.k).filter(Boolean)))z.file(asset,new Uint8Array(raw));""",
+        """ if(!backup)for(const [asset,raw] of await parent.workbench.exportArt(selected.map(r=>r.k).filter(Boolean))){
+  const origin=scope?.map&&scopeRoot(scope.map,scope.tag);
+  const path=origin&&asset.startsWith(origin)?scopeRoot(map,tag)+asset.slice(origin.length):asset;
+  if(!z.file(path))z.file(path,new Uint8Array(raw));
+ }""",
+    )
+
+
+def studio_archive_host(source):
+    source = edit(source, r"""for(const o of options)button(d,o.folder?o.folder.replace(/\/$/,''):o.tag,()=>{resolve(o);d.close()});""",
+                  r"""for(const o of options){
+ const pick=button(d,o.tag+(o.title?' · '+o.title:'')+(o.folder?' · '+o.folder.replace(/\/$/,''):''),()=>{resolve(o);d.close()});
+ if(o.infoWarning){
+  const warning=document.createElement('p');warning.textContent='无法读取剧本标题 · '+o.infoWarning;
+  pick.insertAdjacentElement('afterend',warning);
+ }
+}""")
+    source = edit(source, "function assetURL(path){const blob=assetMap.get(path);if(!blob)return '';if(!urls.has(path))urls.set(path,URL.createObjectURL(blob));return urls.get(path)}",
+                  """let previewAsset;
+function previewPath(){const root=focusArtRoot();return root&&root+'preview.png'}
+function projectAsset(path) {
+ if (path!==previewPath()) return assetMap.get(path);
+ const bytes=api('events')?.previewBytes?.();
+ if(previewAsset?.bytes!==bytes||previewAsset?.path!==path){
+  const url=urls.get(path);
+  if(url){URL.revokeObjectURL(url);urls.delete(path)}
+  previewAsset={path,bytes,blob:bytes&&new Blob([bytes],{type:'image/png'})};
+ }
+ return previewAsset.blob;
+}
+function assetURL(path){
+ const blob=projectAsset(path);if(!blob)return '';
+ if(!urls.has(path))urls.set(path,URL.createObjectURL(blob));return urls.get(path);
+}""")
+    source = edit(source, "artRows(kind){return [...assetMap.keys()].filter(k=>", """artRows(kind){
+  const paths=new Set(assetMap.keys()),preview=previewPath();
+  if(preview){if(projectAsset(preview))paths.add(preview);else paths.delete(preview)}
+  return [...paths].filter(k=>""")
+    source = edit(source, "imagePaths(kind,ref).find(p=>assetMap.has(p))", "imagePaths(kind,ref).find(p=>projectAsset(p))")
+    return edit(source, "const data=assetMap.get(path);if(data?.arrayBuffer)", "const data=projectAsset(path);if(data?.arrayBuffer)")
+
 
 
 def add_exchange(source):
@@ -165,7 +217,7 @@ def map_tools(source):
 
 
 def frame(source, name, modules):
-    source = add_files(source)
+    source = preserve_bundle_documents(add_files(source))
     modules_text = (HERE / "project.js").read_text()
     if name == "events":
         source = add_exchange(map_tools(source))
@@ -234,6 +286,12 @@ def build(apk, output):
         raise ValueError("请使用对应发布的 1.11 模组兼容版 APK")
     with ZipFile(apk) as archive:
         source = archive.read("assets/studio.html").decode("utf-8")
+    source = edit(source, "exportOwner=w;return true},chunk:",
+                  """exportOwner=w;return true},
+ exportLimit:typeof native.exportLimit==='function'?k=>native.exportLimit(k):null,
+ beginExport:typeof native.beginExport==='function'?(...args)=>{
+  if(!native.beginExport(...args))return false;exportOwner=w;return true
+ }:null,chunk:""")
     source = edit(source, '正在打开制作台…',
                   '正在打开制作台… 如果无法启动，请更新 Android System WebView 或 Chrome。')
     source = edit(source, '</header><main></main>',
@@ -268,7 +326,7 @@ $('global-editor').onclick=()=>{
  try{if(tab!=='events')go('events');api('events').globalEditor()}catch(e){say(e.message)}
 };
 $('focus').onclick=()=>go('focus');""")
-    source = protect_dialogs(source)
+    source = studio_archive_host(protect_dialogs(source))
     source = edit(source, "async function open(file){", "async function open(file,reportError=false){")
     source = edit(source,
                   "}catch(e){say('未能打开剧本 · '+e.message);return}finally{busy=false;$('open').value=''}touch(frames[tab].contentWindow)",

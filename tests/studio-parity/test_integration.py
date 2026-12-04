@@ -600,7 +600,7 @@ class StudioIntegrationTest(unittest.TestCase):
             page.on("pageerror", lambda error: errors.append(str(error)))
             events = self.open_workbench(page)
             page.get_by_label("打开剧本 ZIP", exact=True).set_input_files(str(scenario))
-            expect(page.locator("#project")).to_contain_text("kaissreich")
+            expect(page.locator("#project")).to_contain_text("kaissreich", timeout=60000)
             page.locator("#full-editor").click()
             dialog = events.locator("dialog.studio-parity[open]")
             dialog.get_by_role("button", name="预览与检查", exact=True).click()

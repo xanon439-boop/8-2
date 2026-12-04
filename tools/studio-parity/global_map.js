@@ -840,7 +840,10 @@ function globalMapPanel(panel,model) {
   };
   viewport.onpointercancel=()=>{drag=null};
   view.onchange=paint;
-  country.onchange=()=>{try {setCurrent(Number(country.value))}catch(error){message.textContent=error.message}};
+  country.onchange=()=>{
+    try {setCurrent(country.value.trim()?Number(country.value):NaN);message.textContent=''}
+    catch(error) {country.value=String(current);message.textContent=error.message}
+  };
   selected.onchange=()=>{
     try {
       const next=globalMapNumberList(selected.value);

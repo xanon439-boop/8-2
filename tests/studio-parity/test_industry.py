@@ -31,14 +31,15 @@ async function probeIndustry() {
     m.entry('L','initialDiplomacyPoints','java.lang.Integer'), null);
   const oldSecondNation = Wire.pack(d.data(baseline, 2));
   const oldDiplomacy = docs.get('_PD').bytes;
-  const view = new Element('section');
-  view.dataset.country = tags[1];
+  const view = editorPanel();
+  studioSetEditorCountry(view, tags, 2);
   studioIndustry(view,'工业与法律');
   const countrySelector = field(view,'编辑国家');
   assert.equal(countrySelector.value,'2');
   countrySelector.value = '1';
   countrySelector.onchange();
-  assert.equal(view.dataset.country,tags[0]);
+  assert.equal(studioEditorCountry(view,tags),1);
+  assert.equal(view.parentElement.studioCountry.tag,tags[0]);
 
   field(view,'基础战争支持度（%）').value = 64.5;
   field(view,'可用人力（留空沿用默认）').value = 7654321;
@@ -54,6 +55,7 @@ async function probeIndustry() {
   field(view,'开局政治稳定度（%）').value = 45;
   await button(view,'应用国家工业与法案').onclick();
   assert.equal(commits.length,1,statusOf(view).textContent);
+  assert.equal(studioDoc('').original,view.parentElement.studioCountry.original);
   let graph = studioGraph(''), row = d.data(graph,country), state = d.industry(graph,country);
   assert.equal(m.numberAt(of(graph.root,'initialWarBases')[0],'value','F'),64.5);
   assert.equal(m.numberAt(get(row,'initialManpower'),'value','J'),7654321n);
@@ -128,8 +130,9 @@ async function probeIndustry() {
   assert(re.done.includes(begin.id));
   assert(re.running.includes(next.id));
 
-  const wars = new Element('section');
+  const wars = el('section', view.parentElement);
   studioIndustry(wars,'战争与和会');
+  assert.equal(field(wars,'编辑国家').value,'1');
   field(wars,'投降所需领土损失（%）').value = 67;
   field(wars,'和谈最多跳过次数').value = 6;
   await button(wars,'应用战争与和会规则').onclick();

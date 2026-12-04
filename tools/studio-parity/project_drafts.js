@@ -189,13 +189,16 @@ function draftSourceView(record,data,original) {
       leaf===original.tag||leaf.startsWith(original.tag+'_') ? prefix+record.tag+leaf.slice(original.tag.length) : full);
     return {name:folder+relative,_data:entry._data,async:type=>entry.async(type)};
   });
-  return {map:record.map,tag:record.tag,folder,main:original.main,entries};
+  return {map:record.map,tag:record.tag,folder,main:original.main,entries,partial:original.partial,attachmentWarning:original.attachmentWarning};
+}
+function draftArchiveKey(source) {
+  return JSON.stringify([source.archiveId,source.folder,source.map,source.tag]);
 }
 async function draftResolvedSource(record,data) {
   const link=record.source;
   if (!link||link.mode==='synthetic') return draftSourceView(record,data,null);
   if (!link.archiveId) throw Error('草稿已恢复，原始 ZIP 未保存在此设备。请重新关联原包。');
-  const key=link.archiveId+'\0'+link.folder;
+  const key=draftArchiveKey(link);
   const cached=loadedArchives.get(key);
   if (cached) return draftSourceView(record,data,cached);
   const pending=volatileProjects.get(record.id);
@@ -217,7 +220,8 @@ async function draftApply(record,data,source,restoring) {
     if(resolved&&!record.source?.archiveId&&!resolved.synthetic)sessionProjectSources.set(record.id,resolved);
     window.workbench.scenarioRuleExportSource=resolved;
     invalidProjectSources.delete(record.id);
-    if(data.scope?.handoffWarning)say(data.scope.handoffWarning);
+    const warnings=[data.scope?.handoffWarning,resolved?.attachmentWarning||data.scope?.attachmentWarning].filter(Boolean);
+    if(warnings.length)say(warnings.join(' '));
   } catch(error) { invalidProjectSources.add(record.id);say(error.message); }
   draftNotice();
 }
@@ -301,7 +305,7 @@ async function open(file,reportError=false) {
       if(draftSource) {
         try {
           source=draftPackageInfo(file,draftSource,await draftDigest(file));
-          loadedArchives.set(source.archiveId+'\0'+source.folder,draftSource);
+          loadedArchives.set(draftArchiveKey(source),draftSource);
           archive=file;
         } catch(error) { sourceError=error.message; }
       }
@@ -380,9 +384,10 @@ async function draftRelink(id,file) {
       const archiveId=await draftDigest(file);
       if(record.source?.archiveId&&record.source.archiveId!==archiveId)throw Error('此文件与已记录的原包 SHA-256 不符');
       const donor=record.source?.mode==='copy'?record.source:null;
-      const target=donor||data.scope;
+      const target=record.source||data.scope;
       const candidate=await api('focus').openZIP(file,options=>{
-        const matches=options.filter(option=>option.tag===target?.tag&&(!option.map||option.map===target.map));
+        const matches=options.filter(option=>option.tag===target?.tag&&(!option.map||option.map===target.map)&&
+          (target?.folder==null||option.folder===target.folder));
         if(matches.length!==1)throw Error('原包中找不到唯一匹配的地图和剧本目录');
         return matches[0];
       });
@@ -399,7 +404,7 @@ async function draftRelink(id,file) {
       const saved=await draftCommit(data,next,{archive:file,select:activeProject?.id===id});
       invalidProjectSources.delete(record.id);
       sessionProjectSources.delete(record.id);
-      loadedArchives.set(source.archiveId+'\0'+source.folder,candidate.draftSource);
+      loadedArchives.set(draftArchiveKey(source),candidate.draftSource);
       if(activeProject?.id===id) {
         activeProject=saved.record;
         window.workbench.scenarioRuleExportSource=resolved;

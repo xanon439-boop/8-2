@@ -304,14 +304,28 @@ window.scenarioSaved=function(token,ok,name){
   const result=studioGlobalExport;studioGlobalExport=null;
   result.notice.textContent=ok?'已保存 · '+name:'已取消或未能保存 · '+(name||'');
 };
-async function globalDeliver(blob,name,notice,dialog){
+const studioExportKinds={scenario:1, globalChanges:2, rebuiltResources:3, mapImage:4};
+function studioExportLimit(bridge,kind){
+  if(!bridge)return null;
+  return bridge.exportLimit ? bridge.exportLimit(kind) : kind===studioExportKinds.rebuiltResources ? 2147483647 : 128*1024**2;
+}
+function studioExportLimitText(kind){
+  const limit=studioExportLimit(parent.workbench.bridge(window),kind);
+  return limit ? ' · 安卓上限 '+limit.toLocaleString('zh-CN')+' 字节' : '';
+}
+async function globalDeliver(blob,name,notice,dialog,kind){
   if(!dialog.open)return;
   const bridge=parent.workbench.bridge(window);
   if(bridge){
     if(studioGlobalExport)throw Error('已有正在保存的文件');
-    if(!blob.size||blob.size>2147483647)throw Error('安卓文件接收上限为 2 GiB。可导出全局修改包。');
+    const limit=studioExportLimit(bridge,kind);
+    if(!limit)throw Error('安卓桥接无法识别此导出类型。');
+    if(!blob.size)throw Error('生成的文件为空。');
+    if(blob.size>limit)throw Error('文件超过安卓导出上限 '+limit.toLocaleString('zh-CN')+
+      ' 字节，超出 '+(blob.size-limit).toLocaleString('zh-CN')+' 字节。');
     const token=uuid();
-    if(!bridge.begin(token,name,blob.size))throw Error('安卓无法开始写入，检查剩余空间或先导出修改包');
+    const started=bridge.beginExport ? bridge.beginExport(token,name,blob.size,kind) : bridge.begin(token,name,blob.size);
+    if(!started)throw Error('安卓无法准备写入 '+name+'。请结束其他文件操作，或检查可用空间。');
     const operation={token,notice};
     studioGlobalExport=operation;
     const cancel=()=>{

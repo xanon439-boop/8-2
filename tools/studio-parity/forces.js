@@ -830,7 +830,7 @@ function studioForces(panel, section) {
     choose.onchange = () => run(() => {
       if (!choose.value) return;
       country = Number(choose.value);
-      studioSetEditorCountry(panel, countryTags[country-1]);
+      studioSetEditorCountry(panel, countryTags, country);
       selectedTemplate = selectedDivision = selectedProvince = selectedZone = selectedPort = '';
       batchProvinces = '';
       templateMode = '';

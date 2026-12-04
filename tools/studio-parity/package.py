@@ -25,6 +25,112 @@ SPEC.loader.exec_module(standalone)
 
 
 def patch_bridge(source):
+    description = "Ljava/lang/String;Ljava/lang/String;I"
+    bridge = "Lstudio/scenario/files/Studio$Bridge;"
+    source = edit(source, f""".method public declared-synchronized begin({description})Z
+    .registers 10
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+""", f""".method public begin({description})Z
+    .locals 1
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+
+    const v0, 0x8000000
+
+    if-eqz p2, :open
+
+    const-string v0, "-global-unsigned.apk"
+
+    invoke-virtual {{p2, v0}}, Ljava/lang/String;->endsWith(Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-nez v0, :legacy_rebuild
+
+    const-string v0, "-global-resources.zip"
+
+    invoke-virtual {{p2, v0}}, Ljava/lang/String;->endsWith(Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-nez v0, :legacy_rebuild
+
+    const v0, 0x8000000
+
+    goto :open
+
+    :legacy_rebuild
+    const v0, 0x7fffffff
+
+    :open
+    invoke-direct {{p0, p1, p2, p3, v0}}, {bridge}->beginFile({description}I)Z
+
+    move-result v0
+
+    return v0
+.end method
+
+.method public exportLimit(I)I
+    .locals 1
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+
+    const/4 v0, 0x1
+
+    if-ne p1, v0, :global
+
+    const v0, 0xa000000
+
+    return v0
+
+    :global
+    const/4 v0, 0x2
+
+    if-eq p1, v0, :large
+
+    const/4 v0, 0x3
+
+    if-eq p1, v0, :large
+
+    const/4 v0, 0x4
+
+    if-ne p1, v0, :unknown
+
+    const v0, 0x8000000
+
+    return v0
+
+    :unknown
+    const/4 v0, 0x0
+
+    return v0
+
+    :large
+    const v0, 0x7fffffff
+
+    return v0
+.end method
+
+.method public beginExport({description}I)Z
+    .locals 1
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+
+    invoke-virtual {{p0, p4}}, {bridge}->exportLimit(I)I
+
+    move-result v0
+
+    invoke-direct {{p0, p1, p2, p3, v0}}, {bridge}->beginFile({description}I)Z
+
+    move-result v0
+
+    return v0
+.end method
+
+.method private declared-synchronized beginFile({description}I)Z
+    .registers 11
+""")
     source = edit(source, """    int-to-long v2, p3
 
     const-wide/32 v4, 0x8000000
@@ -33,30 +139,7 @@ def patch_bridge(source):
 
     if-lez v2, :cond_40
 
-    goto :goto_74""", """    const v2, 0x8000000
-
-    if-le p3, v2, :cond_40
-
-    :try_start_global_name
-    const-string v2, "-global-unsigned.apk"
-
-    invoke-virtual {p2, v2}, Ljava/lang/String;->endsWith(Ljava/lang/String;)Z
-
-    move-result v2
-
-    if-nez v2, :cond_40
-
-    const-string v2, "-global-resources.zip"
-
-    invoke-virtual {p2, v2}, Ljava/lang/String;->endsWith(Ljava/lang/String;)Z
-
-    move-result v2
-    :try_end_global_name
-    .catchall {:try_start_global_name .. :try_end_global_name} :catchall_76
-
-    if-nez v2, :cond_40
-
-    goto :goto_74""")
+    goto :goto_74""", """    if-gt p3, p4, :goto_74""")
     return edit(source, """    sget-object v1, Ljava/util/Locale;->ROOT:Ljava/util/Locale;
 
     invoke-virtual {p1, v1}, Ljava/lang/String;->toLowerCase(Ljava/util/Locale;)Ljava/lang/String;
@@ -254,7 +337,7 @@ def map_help_class():
 def check_manifest(tools, apk, env):
     aapt = standalone.executable(tools, "aapt2")
     badging = standalone.run(aapt, "dump", "badging", apk, env=env, capture=True)
-    for marker in (f"package: name='{PACKAGE}' versionCode='17' versionName='1.15'",
+    for marker in (f"package: name='{PACKAGE}' versionCode='18' versionName='1.16'",
                    f"launchable-activity: name='{standalone.ACTIVITY}'",
                    f"application: label='{LABEL}'", "targetSdkVersion:'34'"):
         if marker not in badging:

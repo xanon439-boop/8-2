@@ -1,12 +1,14 @@
 import struct
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 from check_kr_scenario import Report, check_definitions, check_focus_file, json_data, serial_data
-from kr_file_authority.bundles import properties
+from kr_file_authority.bundles import check_apk, properties
 
 
 class Formats(unittest.TestCase):
@@ -30,6 +32,24 @@ class Formats(unittest.TestCase):
         for data in (b"a=1\n\\u0061=2", b"x=\\uZZZZ", b"\xef\xbb\xbfx=y"):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 properties(data)
+
+    def test_apk_reports_duplicate_rows_and_keeps_loaded_fallback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "game.apk"
+            with ZipFile(path, "w") as apk:
+                apk.writestr("assets/game/languages/Bundle.properties", b"entry=first\\\r\n continued\r\n\\u0065ntry={0}")
+                apk.writestr("assets/game/languages/Bundle_en.properties", b"entry={0}")
+                apk.writestr("assets/game/languages/civilizations/Bundle.properties", b"broken=\\uZZZZ")
+            report = Report()
+            check_apk(path, report)
+        self.assertEqual(report.counts["bundles_ui"], 2)
+        self.assertEqual(len(report.findings), 3)
+        self.assertIn(("Warning/P2", "assets/game/languages/Bundle.properties",
+                       "重复本地化键 entry（第 1、3 行，后项覆盖前项）"), report.findings)
+        self.assertIn(("Error/P0", "assets/game/languages/civilizations/Bundle.properties",
+                       "无效的 Unicode 转义 ZZZZ"), report.findings)
+        self.assertIn(("Error/P0", "assets/game/languages/loading/Bundle.properties",
+                       "缺少基础语言包"), report.findings)
 
     def test_unreachable_and_alternate_focus_dependencies(self):
         rows = [{"id": key, "name": key, "turns": 1} for key in "ABCD"]

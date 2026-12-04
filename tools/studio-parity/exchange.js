@@ -16,6 +16,9 @@ function studioCopyPart(copy,doc) {
   return suffix===''||suffix==='_PD'||copy.firstParts?.includes(suffix)||
     !sameBytes(doc.bytes,doc.original)||suffix?.startsWith('events/');
 }
+function studioUnrebasedEventSidecar(suffix) {
+  return suffix?.startsWith('events/')&&!studioFlatEventFiles.has(suffix.slice(7));
+}
 function studioExchangeDocuments(copy, fallback) {
   if(!copy?.workspaceTag)return fallback;
   return [...provinceProject.docs.values()].filter(doc=>!doc.readOnly&&(
@@ -48,8 +51,7 @@ async function studioHandoffIntent(source) {
   for(const doc of provinceProject.docs.values())if(!doc.readOnly)known.push(studioSuffix(doc.name,doc.scenario));
   if(!intent.base)for(const suffix of known) {
     const doc=studioDoc(suffix);
-    const renamed=suffix.startsWith('events/')&&suffix!=='events/_E';
-    base[suffix]=doc?.original&&!renamed?await studioExchangeDigest(doc.original):null;
+    base[suffix]=doc?.original&&!studioUnrebasedEventSidecar(suffix)?await studioExchangeDigest(doc.original):null;
   }
   if(!studioHandoffDigest(base[''])||!studioHandoffDigest(base._PD))return {mode:'existing-only',sourceTag};
   const firstParts=known.filter(suffix=>{
@@ -75,6 +77,13 @@ function studioCountryBatch(selected) {
 }
 async function studioBaselines(zip,selected,map,tag,copy) {
   const localSlots=studioCountryBatch(selected);
+  const ownersPath=studioHandoffRoot(map,tag)+studioName('_PD',tag);
+  if (localSlots && !selected.some(row=>row.path===ownersPath)) {
+    const doc=studioDoc('_PD');
+    if (!doc?.bytes) throw Error('国家编号已变动，缺少省份归属表。');
+    zip.file(ownersPath,doc.bytes);
+    selected.push({doc,path:ownersPath});
+  }
   const slots=studioCreationSlots(copy,localSlots);
   if(copy?.mode==='new-edited') {
     const prefix='assets/map/'+map+'/scenarios/'+tag+'/';
@@ -107,18 +116,21 @@ async function studioBaselines(zip,selected,map,tag,copy) {
     const trusted=row.doc || baselineKinds[row.k]==='new' || baselineKinds[row.k]==='original';
     if (!trusted && (copy || slots)) throw Error('缺少文件来源，请重新打开游戏导出的完整剧本 · '+row.path);
     if (!trusted) continue;
-    const renamedSidecar=copy?.workspaceTag&&row.doc&&suffix?.startsWith('events/');
-    files[row.path]=source&&!renamedSidecar?await studioExchangeDigest(source):null;
+    const unrebased=copy&&studioUnrebasedEventSidecar(suffix);
+    files[row.path]=source&&!unrebased?await studioExchangeDigest(source):null;
   }
   if(copy) {
-    const source=projectHost.projects?.source?.()||projectHost.scenarioRuleExportSource;
+    const source=projectHost.projects?.source?projectHost.projects.source():projectHost.scenarioRuleExportSource;
+    const destination=studioHandoffRoot(map,tag);
+    const focusArt='assets/frontline/focuses/scenario/';
     const assets='assets/';
     for(const entry of Object.values(zip.files)) {
       if(entry.dir||Object.hasOwn(files,entry.name))continue;
       const path=entry.name;
-      const relative=path.startsWith('assets/frontline/focuses/scenario/')
-        ? path.slice('assets/frontline/focuses/scenario/'.length)
-        : path.startsWith(assets)?'studio-assets/'+path.slice(assets.length):null;
+      let relative=null;
+      if(path.startsWith(destination))relative=path.slice(destination.length);
+      else if(path.startsWith(focusArt))relative=path.slice(focusArt.length);
+      else if(path.startsWith(assets))relative='studio-assets/'+path.slice(assets.length);
       const original=relative&&source?.entries?.find(item=>item.name===source.folder+relative);
       files[path]=original?await studioExchangeDigest(await original.async('uint8array')):null;
     }

@@ -258,7 +258,7 @@ function studioCountryCheckScripts(tag, removed, count) {
     const doc=studioDoc(suffix);
     if (doc) check(jsonDocument(doc.bytes),suffix);
   }
-  const events=studioCountryRoot('events/_E');
+  const events=studioDoc('events/_E') ? studioCountryRoot('events/_E') : null;
   if (events) {
     const legacy=optionalField(events,'krContent398j');
     if (legacy) check(JSON.parse(legacy),'events/_E / krContent398j');
@@ -285,9 +285,15 @@ function studioCountryBuffs(root, change) {
 function studioCountryRemove(graph, ownersRoot, tag, id) {
   const main=graph.root, tags=of(main,'lCivsTags'), count=tags.length;
   if (count<2) fail('剧本至少须保留一个国家。');
-  // A partial ZIP cannot establish whether an omitted binary contains references.
-  for (const suffix of ['_PD','_A','_C','_D','_HRE','_Zetvl','events/_E'])
-    if (!studioDoc(suffix)?.original) fail('移除国家前请打开完整剧本，缺少原稿 '+suffix);
+  const source=studioRuleExportFor(projectScope);
+  if (!source || source.partial) fail('移除国家前请打开完整剧本 ZIP。');
+  if (!studioDoc('_PD')?.original) fail('移除国家前请打开完整剧本，缺少省份归属原稿 _PD。');
+  const originalNames=new Set(source.entries.map(entry=>
+    studioScenarioArchivePath(entry.name.slice(source.folder.length),source.tag)));
+  for (const suffix of ['_A','_C','_D','_HRE','_Zetvl','_PB','events/_E',...studioCountryScriptFiles]) {
+    if (originalNames.has(studioName(suffix,source.tag)) && !studioDoc(suffix)?.original)
+      fail('移除国家前请恢复原稿 '+suffix);
+  }
   studioCountryCheckScripts(tag,id,count);
   const change=value=>value===id?null:value>id?value-1:value;
   const changes=new Map();
@@ -297,6 +303,7 @@ function studioCountryRemove(graph, ownersRoot, tag, id) {
     if (writer(root)) changes.set(suffix,Wire.pack(root));
   };
   const mapping=studioCountryMapping(count,id);
+  const rules=id===1 ? studioSettingsData.globalRules(graph) : null;
   for (const key of studioCountryLists.keys()) {
     const rows=studioCountryList(main,key);
     if (rows) {
@@ -304,6 +311,7 @@ function studioCountryRemove(graph, ownersRoot, tag, id) {
       replace(main,key,rows.filter((_,index)=>index!==id-1));
     }
   }
+  if (id===1) studioSettingsData.moveGlobalRules(graph,rules);
   studioCountryRemapParallel(main,['lCampaingCivsIDs'],[],change);
   const actor=new Set(['controller','iCivID','country','targetCiv']);
   studioCountryObjectReferences(hasField(main,'initialCountrySetup') ? get(main,'initialCountrySetup') : null,row=>{
@@ -385,7 +393,7 @@ function studioCountries(panel, section) {
       if (!governments.has(suffix)) governments.set(suffix,suffix);
     }
     current=Math.min(Math.max(1,current),tags.length);
-    studioSetEditorCountry(panel,tags[current-1].s);
+    studioSetEditorCountry(panel,tags.map(tag=>tag.s),current);
     const chosen=studioCountryBase(tags[current-1].s);
     const picker=select(panel,'剧本国家',tags.map((tag,index)=>[index+1,tag.s+' #'+(index+1)]));
     picker.value=String(current);

@@ -527,22 +527,44 @@ function globalCivFlags(panel) {
       const actionBody=el('div',flagBody);
       if(flagBody.isConnected)status.message.textContent='';
       const paths=globalCivFlagPaths(entry,variant.value);
-      const display=el('canvas',actionBody);display.width=68;display.height=44;
-      display.style.width='204px';display.style.imageRendering='pixelated';
+      const canvasFor=(container,label,width,height,displayWidth)=>{
+        const canvas=el('canvas',container);canvas.width=width;canvas.height=height;
+        canvas.style.width=displayWidth+'px';canvas.style.imageRendering='pixelated';
+        canvas.setAttribute('aria-label',label);
+        return canvas;
+      };
+      const previews=el('div',actionBody);
+      const savedFlags=[
+        [paths.normal,'已保存的普通旗帜',27,18],
+        [paths.high,'已保存的高清旗帜',68,44],
+      ].map(([path,label,width,height])=>{
+        const view=el('div',previews);
+        const caption=el('p',view,label);
+        return {path,label,caption,canvas:canvasFor(view,label,width,height,108)};
+      });
+      const showSaved=()=>Promise.all(savedFlags.map(async ({path,label,caption,canvas})=>{
+        const file=await globalRead(path);
+        canvas.hidden=!file;
+        caption.textContent=file?label:label+' · 尚无图片';
+        if (!file) return;
+        const bitmap=await globalCivBitmap(file,path);
+        try {
+          const context=canvas.getContext('2d');
+          context.clearRect(0,0,canvas.width,canvas.height);
+          context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+        } finally {bitmap.close()}
+      }));
+      await showSaved();
       const normal=globalCivField(actionBody,'替换普通 PNG','','file');
       const high=globalCivField(actionBody,'替换高清 PNG','','file');
       for (const field of [normal,high]) field.accept='image/*';
-      const file=await globalRead(paths.high)||await globalRead(paths.normal);
-      if (file) {
-        const bitmap=await globalCivBitmap(file,paths.high);
-        try {display.getContext('2d').drawImage(bitmap,0,0,68,44)} finally {bitmap.close()}
-      }
       btn(actionBody,'保存导入的旗帜图片',()=>status.save(async()=>{
         if (!normal.files.length&&!high.files.length) fail('请先选择普通或高清旗帜。');
         const files=new Map();
         if (normal.files.length) files.set(paths.normal,await globalCivFilePNG(normal.files[0],27,18));
         if (high.files.length) files.set(paths.high,await globalCivFilePNG(high.files[0],68,44));
         await globalWriteMany(files);
+        await showSaved();
       }));
       if (!catalog.layouts.length) {
         el('p',actionBody,'载入游戏 game/flags_editor 目录后可使用原版分区和图形。');
@@ -551,6 +573,8 @@ function globalCivFlags(panel) {
       const saved=paths.design&&d.readFlag(await globalRead(paths.design));
       const art=saved||{division:0,colors:[],overlays:[]};
       const originalLayers=el('div',actionBody);
+      el('p',originalLayers,'旗帜设计草稿');
+      const display=canvasFor(originalLayers,'旗帜设计草稿',68,44,204);
       const division=select(originalLayers,'原版旗帜分区',catalog.layouts.map(item=>[String(item.id),item.name]));
       division.value=String(art.division);
       const colors=el('div',originalLayers), overlays=el('div',originalLayers);
@@ -619,6 +643,7 @@ function globalCivFlags(panel) {
         const changes=new Map([[paths.normal,normal],[paths.high,png]]);
         if (paths.design) changes.set(paths.design,d.flagData(art));
         await globalWriteMany(changes);
+        await showSaved();
       }));
       redraw();
     }

@@ -329,8 +329,15 @@ final class ScenarioStudioImport {
             if (current.exists() && !current.isFile()) throw invalid("目标不是文件 " + part.target);
             String existing = current.isFile() ? digest(current) : null;
             String original = entry.isNull() ? null : entry.asString();
+            String eventPrefix = "events/" + tag;
+            boolean legacyEventCopy = copying && original == null && part.target.startsWith(eventPrefix + "_")
+                    && ScenarioGeneration399s.editableEventSidecar(part.target.substring(eventPrefix.length()));
             if (!java.util.Objects.equals(existing, original)
-                    && (copying || !java.util.Objects.equals(existing, digest(part.file)))) {
+                    && (copying && !legacyEventCopy || !java.util.Objects.equals(existing, digest(part.file)))) {
+                if (legacyEventCopy) {
+                    throw invalid("旧副本包缺少原稿校验，事件文件与来源不同 " + part.target
+                            + "，请在新版制作台重新打开原稿并合并修改");
+                }
                 throw invalid("剧本文件自导出后已改变 " + part.target + "，请重新导出后合并修改");
             }
         }

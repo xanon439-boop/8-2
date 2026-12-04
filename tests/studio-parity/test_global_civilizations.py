@@ -144,6 +144,25 @@ class GlobalCivilizationsTest(unittest.TestCase):
                   Array.from(context.getImageData(34,22,1,1).data)];
             }"""),[[[0,"#0055eb"],[0,"#fe0000"]],68,44,[254,0,0,255]])
 
+            for quality in ("普通", "高清"):
+                event.get_by_label("替换" + quality + " PNG", exact=True).set_input_files({
+                    "name": "replacement.png", "mimeType": "image/png",
+                    "buffer": image(68,44,[202,10,173,255]),
+                })
+            event.get_by_role("button",name="保存导入的旗帜图片",exact=True).click()
+            pixel = "canvas=>[...canvas.getContext('2d').getImageData(canvas.width/2,canvas.height/2,1,1).data]"
+            actual = ["已保存的普通旗帜", "已保存的高清旗帜"]
+            for name in actual:
+                event.wait_for_function("""name=>{
+                    const canvas=document.querySelector('canvas[aria-label="'+name+'"]');
+                    return canvas && canvas.getContext('2d').getImageData(canvas.width/2,canvas.height/2,1,1).data[0]===202;
+                }""",arg=name)
+                self.assertEqual(event.get_by_label(name,exact=True).evaluate(pixel),[202,10,173,255])
+            section("旗帜")
+            for name in actual:
+                self.assertEqual(event.get_by_label(name,exact=True).evaluate(pixel),[202,10,173,255])
+            self.assertEqual(event.get_by_label("旗帜设计草稿",exact=True).evaluate(pixel),[254,0,0,255])
+
             section("领导人")
             event.get_by_label("领导人文件名",exact=True).fill("studio-leader")
             event.get_by_label("领导人姓名",exact=True).fill("制作台人物")

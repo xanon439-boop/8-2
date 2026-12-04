@@ -69,6 +69,13 @@ for (const rel of fs.readdirSync(source+'/events')) {
 const studioDoc=key=>docs.get(key);
 const studioGraph=key=>Wire.parse(studioDoc(key).bytes);
 const studioReference=()=>null;
+const studioName=(suffix,tag)=>suffix.startsWith('events/')?'events/'+tag+suffix.slice(7):tag+suffix;
+const studioScenarioArchivePath=name=>name;
+const projectScope={tag:project};
+const archive={folder:project+'/',tag:project,entries:[
+  ...fs.readdirSync(source), ...fs.readdirSync(source+'/events').map(name=>'events/'+name),
+].map(name=>({name:project+'/'+name}))};
+const studioRuleExportFor=()=>archive;
 let commits=0;
 function studioSaveMany(changes, options={}) {
   for (const [key,bytes] of changes) docs.set(key,{...docs.get(key),bytes});
@@ -119,6 +126,14 @@ int(eventDoc.root,'iEventsSize',2);eventDoc.flush();
 const owners=studioGraph('_PD').root;
 const ownerBefore=ints(owners,'lProvinceOwners');
 const conditional=studioGraph('');
+archive.partial=true;
+assert.throws(()=>studioCountryRemove(conditional,owners,before[0],1),/完整剧本/);
+archive.partial=false;
+const population=studioDoc('_Zetvl');
+assert(population);
+docs.delete('_Zetvl');
+assert.throws(()=>studioCountryRemove(conditional,owners,before[0],1),/恢复原稿 _Zetvl/);
+docs.set('_Zetvl',population);
 assert.throws(()=>studioCountryRemove(conditional,owners,before[0],1),/脚本或事件引用/);
 assert.equal(commits,0);
 studioCountryRemove(studioGraph(''),owners,before[removed-1],removed);

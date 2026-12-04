@@ -733,7 +733,7 @@ function studioIndustry(panel, section) {
   }
   countrySelect.onchange = () => {
     country = Number(countrySelect.value);
-    studioSetEditorCountry(panel, all[country-1]);
+    studioSetEditorCountry(panel, all, country);
     draw();
   };
   draw();

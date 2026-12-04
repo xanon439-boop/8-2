@@ -294,6 +294,13 @@ function studioDiplomacy(panel, section) {
     const info = data.entries[field];
     const row = data.rows(graph.root, field)[editing];
     el('h3', table, row ? '编辑' + info[0] : '新增' + info[0]);
+    const feedback = el('p', table);
+    feedback.setAttribute('role', 'alert');
+    const localAction = action => () => {
+      feedback.textContent = '';
+      try { action(); }
+      catch (error) { feedback.textContent = error.message; }
+    };
     if (field === 'lAlliances') {
       const name = input(table, '联盟名称', row ? val(row, 'sName') : '');
       const hue = input(table, '联盟颜色', data.colorHex(row), null, 'color');
@@ -307,19 +314,19 @@ function studioDiplomacy(panel, section) {
           btn(line, '移除成员', () => { members.delete(id); drawMembers(); });
         }
       }
-      btn(table, '加入联盟成员', () => {
+      btn(table, '加入联盟成员', localAction(() => {
         if (!member.value) throw Error('请选择成员国');
         members.add(Number(member.value));
         drawMembers();
-      });
+      }));
       drawMembers();
-      btn(table, '保存联盟', () => {
+      btn(table, '保存联盟', localAction(() => {
         const g = studioGraph(suffix);
         data.saveAlliance(g, editing, name.value, hue.value, [...members], countries.length);
         save(g);
         editing = -1;
         render();
-      });
+      }));
     } else {
       const [a, b] = row ? data.endpoints(field, row) : [];
       const first = country(table, info[1], a);
@@ -342,7 +349,7 @@ function studioDiplomacy(panel, section) {
           mirror.checked = true;
         });
       }
-      btn(table, '保存' + info[0], () => {
+      btn(table, '保存' + info[0], localAction(() => {
         if (score && !score.value.trim()) throw Error('请填写数值');
         const g = studioGraph(suffix);
         data.pair(g, field, editing, Number(first.value), Number(second.value),
@@ -350,7 +357,7 @@ function studioDiplomacy(panel, section) {
         save(g);
         editing = -1;
         render();
-      });
+      }));
     }
     if (row) btn(table, '取消编辑', () => { editing = -1; render(); });
   }

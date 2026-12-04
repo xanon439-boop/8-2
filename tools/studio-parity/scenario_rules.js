@@ -187,7 +187,8 @@ const studioRuleFiles = (() => {
 })();
 
 function studioRuleExportFor(scope) {
-  const source = projectHost.projects?.source?.() || projectHost.scenarioRuleExportSource;
+  const projects = projectHost.projects;
+  const source = projects?.source ? projects.source() : projectHost.scenarioRuleExportSource;
   return source && scope?.map === source.map && scope.tag === source.tag &&
     (source.synthetic || sameBytes(studioDoc('')?.original, source.main)) ? source : null;
 }
@@ -227,6 +228,8 @@ async function studioRuleFullExport(source, dialog) {
     if (doc.readOnly || doc.map !== source.map || doc.scenario !== source.tag) continue;
     if (source.synthetic || !doc.original || !sameBytes(doc.bytes, doc.original)) files.set(root + doc.name, doc.bytes);
   }
+  const focusPath = root + studioName('_FOCUSES.json', source.tag);
+  const mirrorPath = root + 'focuses.json';
   const infoPath = root + studioName('_INFO.json', source.tag);
   const eventPath = root + studioName('events/_E', source.tag);
   for (const [suffix, edited] of [['_FOCUSES.json', editedF], ['events/_E', editedE]]) {
@@ -242,6 +245,23 @@ async function studioRuleFullExport(source, dialog) {
     if (changed) {
       const bytes = suffix === '_FOCUSES.json' ? studioEncoder.encode(focusJSON(F)) : exportEvent(M);
       files.set(root + doc.name, bytes);
+    }
+  }
+  // The game exporter treats focuses.json as a byte-for-byte mirror of the native file.
+  const nativeFocus = files.get(focusPath) || files.get(mirrorPath) || studioDoc('_FOCUSES.json')?.original;
+  if (nativeFocus) {
+    files.set(focusPath, nativeFocus);
+    files.set(mirrorPath, nativeFocus);
+  }
+  const localRoot = scopeRoot(source.map, source.tag);
+  for (const [path, raw] of await projectHost.exportArt(['F','E'])) {
+    const destination = path.startsWith(localRoot) ? root + path.slice(localRoot.length) : path;
+    if (!(files.get(destination) instanceof Uint8Array)) files.set(destination, new Uint8Array(raw));
+  }
+  for (const [key,doc] of provinceProject.docs) {
+    if (doc.readOnly && key.startsWith('reference:') && studioReferencePath(doc.name) &&
+        (!doc.name.startsWith('map/') || doc.name.startsWith('map/' + source.map + '/'))) {
+      files.set('assets/' + doc.name, doc.bytes);
     }
   }
   const serializedEvent = files.get(eventPath);
@@ -262,8 +282,12 @@ async function studioRuleFullExport(source, dialog) {
       throw Error('剧本文件路径无效 · ' + path);
     }
     const size = file instanceof Uint8Array ? file.length : file._data?.uncompressedSize;
-    if (!Number.isSafeInteger(size) || size < 0 || size > studioRuleFiles.limits.file ||
-        (total += size) > studioRuleFiles.limits.archive) throw Error('完整剧本文件过大 · ' + path);
+    if (!Number.isSafeInteger(size) || size < 0) throw Error('无法核对剧本文件大小 · ' + path);
+    if (size > studioRuleFiles.limits.file)
+      throw Error('剧本文件超过 128 MiB，超出 '+(size-studioRuleFiles.limits.file).toLocaleString('zh-CN')+' 字节 · '+path);
+    total += size;
+    if (total > studioRuleFiles.limits.archive)
+      throw Error('完整剧本解压后超过 160 MiB，目前超出 '+(total-studioRuleFiles.limits.archive).toLocaleString('zh-CN')+' 字节 · '+path);
     // ZIP entries are read in the focus iframe and written in the events iframe.
     const bytes = file instanceof Uint8Array ? file : new Uint8Array(await file.async('uint8array'));
     if (bytes.length !== size) throw Error('剧本文件数据长度不符 · ' + path);
@@ -294,11 +318,13 @@ async function studioFullScenarioExport(checked = false, options = {}) {
     projectHost.creatorChecks?.assertExport(window);
     const source = studioRuleExportFor(scope);
     if (!source) throw Error('完整导出需要本次打开的原始剧本 ZIP');
+    if (source.attachmentWarning) el('p', dialog, source.attachmentWarning);
     notice.className = '';
-    notice.textContent = '正在生成完整剧本 ZIP…';
+    const kind=studioExportKinds.scenario;
+    notice.textContent = '正在生成完整剧本 ZIP…'+studioExportLimitText(kind);
     const blob = await studioRuleFullExport(source, dialog);
     if (blob && dialog.open && scope === projectScope) {
-      await globalDeliver(blob, source.tag + '_完整剧本.zip', notice, dialog);
+      await globalDeliver(blob, source.tag + '_完整剧本.zip', notice, dialog, kind);
     }
   } catch (error) {
     notice.className = 'error';

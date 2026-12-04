@@ -53,6 +53,6 @@ def patch_frame(html, key):
     entries:entries.filter(item=>item.name.startsWith(o.folder)&&item.name!=='studio-base.json'&&item.name!==o.folder+'studio-base.json')};
   }
 """
-    html = replace_once(html, old, "  const draftSource=studioDescribeProjectArchive(o,entries,docs,scope);\n")
+    html = replace_once(html, old, "  const draftSource=studioDescribeProjectArchive(o,entries,docs,scope,archiveEntries);\n")
     return replace_once(html, "return {scope,baselines:zipBaselines(o,entry,o.docs.E)",
                         "return {scope,draftSource,baselines:zipBaselines(o,entry,o.docs.E)")

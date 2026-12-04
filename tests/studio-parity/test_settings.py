@@ -38,7 +38,10 @@ PROBE = r"""
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const file = process.argv[2] + '/kaissreich';
-const docs = new Map(['', '_INFO.json', '_Zetvl'].map(key => [key, {bytes: fs.readFileSync(file + key)}]));
+const docs = new Map(['', '_INFO.json', '_Zetvl'].map(key => {
+  const bytes = fs.readFileSync(file + key);
+  return [key, {bytes, original: bytes, saved: bytes}];
+}));
 const commits = [];
 const studioDoc = suffix => docs.get(suffix);
 const studioGraph = suffix => Wire.parse(studioDoc(suffix).bytes);
@@ -52,7 +55,7 @@ const studioReference = path => ({
 })[path];
 function studioSaveMany(writes) {
   commits.push([...writes.keys()]);
-  for (const [suffix, bytes] of writes) docs.set(suffix, {bytes});
+  for (const [suffix, bytes] of writes) docs.set(suffix, {...studioDoc(suffix), bytes});
 }
 const studioSave = (suffix, bytes) => studioSaveMany(new Map([[suffix, bytes]]));
 class Element {
@@ -64,7 +67,13 @@ class Element {
     this.dataset = {};
   }
   setAttribute(key, value) { this.attributes[key] = value; }
-  closest(selector) { return selector === 'dialog.studio-parity' ? this : null; }
+  closest(selector) {
+    assert.equal(selector, 'dialog.studio-parity');
+    for (let node = this; node; node = node.parentElement) {
+      if (node.tag === 'dialog' && node.className === 'studio-parity') return node;
+    }
+    return null;
+  }
   get value() { return this.wireValue ?? this.options[0]?.value ?? ''; }
   set value(value) { this.wireValue = String(value ?? ''); }
   get options() { return this.tag === 'select' ? this.children : []; }
@@ -72,8 +81,14 @@ class Element {
 }
 function el(tag, parent, text) {
   const node = new Element(tag, text);
+  node.parentElement = parent;
   parent.children.push(node);
   return node;
+}
+function editorPanel() {
+  const dialog = new Element('dialog');
+  dialog.className = 'studio-parity';
+  return el('section', dialog);
 }
 function btn(parent, text, operation) {
   const node = el('button', parent, text);
@@ -100,7 +115,7 @@ async function probe() {
   const caps = of(original.root, 'lCivsCapitals').map(row => val(row, 'value'));
   const startingMoney = data.countryValue(original, 'lStartingMoney', 1, 'I');
   const infoBefore = data.metadata(docs.get('_INFO.json').bytes);
-  const settings = new Element('section');
+  const settings = editorPanel();
   studioSettings(settings, '剧本设置');
   const availableAges = field(settings, '从游戏纪元表选择');
   assert.deepEqual(availableAges.options.map(option=>option.textContent),ageNames);
@@ -165,7 +180,7 @@ async function probe() {
   assert.equal(data.numberAt(data.globalRules(edited), 'claimBaseTurns', 'I'), 73);
   assert.equal(data.numberAt(data.globalRules(edited), 'clock390', 'Z'), true);
 
-  const country = new Element('section');
+  const country = el('section', settings.parentElement);
   studioSettings(country, '国家开局');
   field(country, '省份开局幸福度（%）').value = 52;
   field(country, '国家起始资金（留空继承全局）').value = '';
