@@ -12,6 +12,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 APK = ROOT / "release/v399s3-editor-interop/剧本制作台_模组兼容版.apk"
 SOURCE = ROOT / "tools/studio-parity/settings.js"
+SCENARIO_RULES = ROOT / "tools/studio-parity/scenario_rules.js"
 PRESETS = ROOT / "tools/studio-parity/global_presets.js"
 SCENARIO = ROOT / "assets/map/Earth/scenarios/kaissreich"
 
@@ -226,7 +227,8 @@ class StudioSettingsTest(unittest.TestCase):
     def test_rendered_editors(self):
         with tempfile.TemporaryDirectory() as work:
             probe = Path(work) / "settings.cjs"
-            probe.write_text(helpers() + PRESETS.read_text(encoding="utf-8") + SOURCE.read_text(encoding="utf-8") + PROBE, encoding="utf-8")
+            modules = (PRESETS, SOURCE, SCENARIO_RULES)
+            probe.write_text(helpers() + "\n".join(path.read_text(encoding="utf-8") for path in modules) + PROBE, encoding="utf-8")
             env = dict(os.environ)
             game_archive = env.get("STUDIO_GAME_ARCHIVE")
             if game_archive:

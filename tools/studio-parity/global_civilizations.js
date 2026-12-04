@@ -165,19 +165,66 @@ const globalCivData = (() => {
     rgb(color).forEach((value,i)=>int(root,['iR','iG','iB'][i],value));
     return Wire.pack(root);
   }
+  function propertyEntry(raw,tag) {
+    let start=0, buffer='', separator=-1, spaceAfterKey=false, continued=false, found;
+    const escapes={b:'\b',f:'\f',n:'\n',r:'\r',t:'\t'};
+    const finish=end=>{
+      const split=separator<0?buffer.length:separator;
+      if ((buffer.length||separator>=0)&&buffer.slice(0,split)===tag)
+        found={start,end,value:buffer.slice(split)};
+      start=end;buffer='';separator=-1;spaceAfterKey=false;continued=false;
+    };
+    for (let i=0;i<raw.length;i++) {
+      const ch=raw[i];
+      if ((ch==='#'||ch==='!')&&!buffer.length&&separator<0) {
+        while(i+1<raw.length&&!/[\r\n]/.test(raw[i+1]))i++;
+      } else if (ch==='\r'||ch==='\n') {
+        if (ch==='\r'&&raw[i+1]==='\n')i++;
+        finish(i+1);
+      } else if (ch==='\\') {
+        if (spaceAfterKey&&separator<0) separator=buffer.length;
+        const next=raw[++i];
+        if (next==='\r'||next==='\n') {
+          if (next==='\r'&&raw[i+1]==='\n')i++;
+          continued=true;
+          continue;
+        }
+        if (next==='u') {
+          const hex=raw.slice(i+1,i+5).replace(/[０-９Ａ-Ｆａ-ｆ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0));
+          if (!/^[\da-f]{4}$/i.test(hex)) fail('文明名称包含无效的 Unicode 转义。');
+          buffer+=String.fromCharCode(parseInt(hex,16));i+=4;
+        } else if (next===undefined) {
+          if (separator>=0)buffer+='\0';
+        } else buffer+=Object.hasOwn(escapes,next)?escapes[next]:next;
+        continued=false;
+      } else if ((ch==='='||ch===':')&&separator<0) {
+        separator=buffer.length;spaceAfterKey=false;continued=false;
+      } else if (/[ \t\f]/.test(ch)&&(!buffer.length||buffer.length===separator||continued||separator<0)) {
+        if (buffer.length&&separator<0&&!continued)spaceAfterKey=true;
+      } else {
+        if (spaceAfterKey&&separator<0)separator=buffer.length;
+        buffer+=ch;continued=false;
+      }
+    }
+    finish(raw.length);
+    return found;
+  }
   function propertyName(raw,tag) {
-    const source=raw.split(/\r?\n/).find(line=>line.match(/^\s*([^#!\s=:]+)\s*[:=]/)?.[1]===tag);
-    return source?source.slice(source.search(/[:=]/)+1).trim().replace(/\\u([\da-f]{4})/gi,(_,hex)=>String.fromCharCode(parseInt(hex,16))).replace(/\\([:=\\])/g,'$1'):'';
+    return propertyEntry(raw,tag)?.value??'';
   }
   function propertySet(raw,tag,name) {
-    const newline=raw.includes('\r\n')?'\r\n':'\n';
-    const next=tag+'='+name.replaceAll('\\','\\\\').replaceAll('\n','\\n').replaceAll('\r','\\r');
-    const lines=raw.split(/\r?\n/);
-    const position=lines.findIndex(line=>line.match(/^\s*([^#!\s=:]+)\s*[:=]/)?.[1]===tag);
-    if (position>=0) lines[position]=next;
-    else if (lines.at(-1)==='') lines.splice(-1,0,next);
-    else lines.push(next,'');
-    return lines.join(newline);
+    const newline=raw.match(/\r\n|\r|\n/)?.[0]??'\n';
+    const escape=text=>text.replace(/[\\\u0000-\u0020:=#!]/g,ch=>
+      '\\u'+ch.charCodeAt(0).toString(16).padStart(4,'0'));
+    const next=escape(tag)+'='+escape(name);
+    const entry=propertyEntry(raw,tag);
+    if (entry) {
+      const end=raw.slice(entry.start,entry.end).match(/(?:\r\n|\r|\n)$/)?.[0]??'';
+      return raw.slice(0,entry.start)+next+end+raw.slice(entry.end);
+    }
+    const tail=raw.match(/(\\+)(?:\r\n|\r|\n)?$/)?.[1];
+    const separator=(!raw||/[\r\n]$/.test(raw)?'':newline)+(tail?.length%2===1?newline:'');
+    return raw+separator+next+newline;
   }
   function readFlag(bytes) {
     if (!bytes) return null;
@@ -275,10 +322,15 @@ function globalCivActions(panel, placeholder) {
   let revision=0;
   async function replaceBody(task) {
     const key=++revision, content=document.createElement('div');
+    body.replaceChildren();
+    el('p',body,'正在读取资料…');
+    message.textContent='';
     try {
       await task(content);
-      if (key===revision) {body.replaceChildren(content);message.textContent=''}
-    } catch(error) {if(key===revision) message.textContent=error.message}
+      if (key===revision) body.replaceChildren(content);
+    } catch(error) {
+      if (key===revision) {body.replaceChildren();message.textContent=error.message;}
+    }
   }
   async function save(action) {
     try {await action();message.textContent='已保存到全局资源工作区。'}
@@ -469,9 +521,11 @@ function globalCivFlags(panel) {
     const governments=entry.custom?[['','本文明旗帜']]:
       [...new Map([...Array.from(standalone.get(entry.tag)||[],value=>[value,value]),...await globalCivCatalog()])];
     const variant=select(content,'旗帜政体变体',governments);
-    const actionBody=el('div',content);
+    const flagBody=el('div',content);
     async function changeFlag() {
-      actionBody.replaceChildren();
+      flagBody.replaceChildren();
+      const actionBody=el('div',flagBody);
+      if(flagBody.isConnected)status.message.textContent='';
       const paths=globalCivFlagPaths(entry,variant.value);
       const display=el('canvas',actionBody);display.width=68;display.height=44;
       display.style.width='204px';display.style.imageRendering='pixelated';
@@ -508,7 +562,7 @@ function globalCivFlags(panel) {
           const plan=JSON.parse(JSON.stringify(art));
           await globalCivRenderFlag(copy,plan,catalog);
           if (next===previewRevision) {const ctx=display.getContext('2d');ctx.clearRect(0,0,68,44);ctx.drawImage(copy,0,0);}
-        } catch(error) {status.message.textContent=error.message}
+        } catch(error) {if(display.isConnected)status.message.textContent=error.message}
       };
       const redraw=()=>{
         colors.replaceChildren();overlays.replaceChildren();

@@ -16,10 +16,18 @@ const studioGlobalDatabase = (() => {
 })();
 const studioGlobalId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 const studioGlobalExcluded=part=>['scenarios','saves'].includes(part.toLowerCase());
+function globalScenarioPart(path) {
+  const match=/^map\/([^/]+)\/scenarios\/([^/]+)\/([^/]+)$/.exec(path);
+  if (!match) return false;
+  const [,map,tag,file]=match;
+  if (!safePart(map)||!safePart(tag)||!file.startsWith(tag)) return false;
+  return ['', '_PD', '_A', '_C', '_W', '_Zetvl', '_PB', '_PROVINCES.json', '_RAIL.json',
+    '_OWNER_RECOVERY.json'].includes(file.slice(tag.length));
+}
 function globalPath(path) {
   studioZip.safeName(path);
   const parts=path.split('/');
-  if (path.endsWith('/') || !studioGlobalRoots.has(parts[0]) || parts.some(studioGlobalExcluded)) {
+  if (path.endsWith('/') || !studioGlobalRoots.has(parts[0]) || parts.some(studioGlobalExcluded)&&!globalScenarioPart(path)) {
     throw Error('请选择游戏全局资源路径 · '+path);
   }
   return path;
@@ -78,11 +86,13 @@ function globalIndex(archive){
 }
 function globalFiles(prefix=''){
   const names=new Set(studioGlobal.visible.keys());
-  for(const [p,row] of studioGlobal.edits)if(row.bytes===null)names.delete(p);else names.add(p);
+  for(const [p,row] of studioGlobal.edits)if(!globalScenarioPart(p)) {
+    if(row.bytes===null)names.delete(p);else names.add(p);
+  }
   return [...names].filter(p=>p.startsWith(prefix)).sort();
 }
 async function globalOriginal(path){
-  const e=studioGlobal.visible.get(path);
+  const e=studioGlobal.visible.get(path)||(globalScenarioPart(path)&&studioGlobal.archive?.entries.get(globalArchiveName(path)));
   return e?studioZip.read(studioGlobal.archive,e):null;
 }
 async function globalRead(path){
@@ -137,7 +147,7 @@ async function globalLoad(file){
     return true;
   }finally{studioGlobal.busy=false;}
 }
-async function globalWriteMany(changes){
+async function globalWriteMany(changes,scenarioMigration=false){
   if(!studioGlobal.archive)throw Error('请先打开游戏 APK 或全局资源 ZIP');
   if(studioGlobal.busy)throw Error('请等待正在进行的资源操作完成');
   studioGlobal.busy=true;
@@ -145,6 +155,7 @@ async function globalWriteMany(changes){
     const updates=new Map(),before=new Map();
     for(const [path,value] of changes){
       globalPath(path);
+      if(globalScenarioPart(path)&&(!scenarioMigration||value===null))throw Error('请从地图陆海迁移更新剧本 · '+path);
       if(globalArchiveName(path)===null)throw Error('改件不属于已打开的地图 · '+path);
       if(value!==null&&!(value instanceof Uint8Array))throw Error('全局改件必须为文件字节 · '+path);
       const next=value===null?null:new Uint8Array(value);
@@ -172,8 +183,15 @@ async function globalUndo(){
     studioGlobal.history.pop();document.dispatchEvent(new Event('global-editor-changed'));return true;
   }finally{studioGlobal.busy=false;}
 }
+async function globalCheckMapExport(){
+  const token=studioGlobal.token, archive=studioGlobal.archive;
+  const paths=[...studioGlobal.edits.keys()].filter(path=>/^map\/[^/]+\/data\/(?:[^/]+\.dat|provinces\/\d+)$/.test(path));
+  if(paths.length)await globalMapValidateWaterExport(paths);
+  if(token!==studioGlobal.token||archive!==studioGlobal.archive)throw Error('导出预检期间全局工作区已变化，请重新导出');
+}
 async function globalPatch(){
   if(!studioGlobal.edits.size)throw Error('当前没有已修改的全局文件');
+  await globalCheckMapExport();
   const zip=new JSZip(),files=[];
   for(const [path,row] of [...studioGlobal.edits].sort(([a],[b])=>a.localeCompare(b))){
     files.push({path,before:row.base,after:row.after});
@@ -208,7 +226,7 @@ async function globalApplyPatch(file){
   }
   if([...a.entries.keys()].some(path=>!path.endsWith('/')&&!expected.has(path)))throw Error('全局修改包有未登记文件');
   if(studioGlobal.token!==version)throw Error('检查过程中全局项目已改变');
-  return globalWriteMany(updates);
+  return globalWriteMany(updates,true);
 }
 async function globalInstallManifest(archive,edits){
   const archiveEntry=archive.entries.get(studioGlobalInstallEntry), rows=new Map();
@@ -257,6 +275,7 @@ async function globalInstallManifest(archive,edits){
 }
 async function globalRebuild(){
   if(!studioGlobal.archive)throw Error('请先打开游戏资源');
+  await globalCheckMapExport();
   const source=studioGlobal, {archive,prefix,bareMap,apk}=source, edits=new Map(source.edits);
   const readPacked=await studioZip.packedWriter(archive);
   const install=apk?await globalInstallManifest(archive,edits):null;

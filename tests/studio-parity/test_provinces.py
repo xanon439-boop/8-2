@@ -10,10 +10,12 @@ import unittest
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-SCENARIO = ROOT / "assets/map/Earth/scenarios/kaissreich"
+SCENARIO = Path(os.environ.get("STUDIO_PROVINCE_SCENARIO", ROOT / "assets/map/Earth/scenarios/kaissreich"))
 WORKBENCH = ROOT / "release/v399s3-editor-interop/剧本制作台_模组兼容版.apk"
 MODULE = ROOT / "tools/studio-parity/provinces.js"
 PROJECT = ROOT / "tools/studio-parity/project.js"
+PRESETS = ROOT / "tools/studio-parity/global_presets.js"
+MAP = ROOT / "tools/studio-parity/global_map.js"
 
 
 def events_html():
@@ -70,7 +72,8 @@ const values=rows=>rows.map(row=>val(row,'value'));
 const lookup=(s,key,id)=>read(s,key).find(row=>val(row,'iProvinceID')===id);
 const world=studioProvinceWorld();
 assert.equal(world.owners.length,6596);
-assert.equal(world.tags.length,184);
+assert.equal(world.tags.length,world.capitals.length);
+assert.ok(world.tags.length>=95);
 assert.deepEqual(studioProvinceIds('1822, 1537、1822',6596),[1822,1537]);
 assert.throws(()=>studioProvinceIds('6596',6596),/超出/);
 const wastes=values(read('_W','lWastelandProvincesIDs'));
@@ -139,9 +142,49 @@ const hub=world.owners.findIndex((id,province)=>id!==0&&!mapField('supplyHubs').
 assert.throws(()=>studioProvinceHubEdit([hub],1,2),/需要当前地图/);
 geometry.set(hub,{points:[[0,0],[4,0],[4,4],[0,4]]});
 install(studioProvinceHubEdit([hub],2,3));
-assert.deepEqual(arrayValues(mapField('supplyHubs').get(hub)),[2,3,...studioProvinceShape(hub)]);
+assert.deepEqual(arrayValues(mapField('supplyHubs').get(hub)),[1,3,...studioProvinceShape(hub)]);
+assert.equal(studioProvinceRail(studioDoc('_RAIL.json').bytes).hubs.find(row=>row.p===hub).l,2);
 install(studioProvinceHubEdit([hub],0,1));
 assert.ok(!mapField('supplyHubs').has(hub));
+
+const railBytes=new Uint8Array(fs.readFileSync(real+'/kaissreich_RAIL.json'));
+provinceProject.docs.set(studioKey('_RAIL.json'),{name:'kaissreich_RAIL.json',scenario:'kaissreich',map:'Earth',
+    bytes:railBytes,original:railBytes,saved:railBytes});
+const rail=()=>studioProvinceRail(studioDoc('_RAIL.json').bytes);
+const authored=rail(), levelAt=id=>rail().hubs.find(row=>row.p===id)?.l;
+const added=20, earlier=22, capitalHub=18;
+assert.ok(!world.capitals.includes(added)&&!world.capitals.includes(earlier)&&world.capitals.includes(capitalHub));
+assert.equal(levelAt(added),undefined);
+assert.equal(levelAt(earlier),1);
+geometry.set(added,{points:[[1,1],[5,1],[5,5],[1,5]]});
+if(process.env.STUDIO_HUB_ARTIFACTS){
+    const map=process.env.STUDIO_HUB_MAP;
+    for(const id of [added,earlier,capitalHub]){
+        const row=globalMapRecord(new Uint8Array(fs.readFileSync(map+'/'+id)),'Province_GameData2').root;
+        geometry.set(id,{points:globalMapCoordinates(row)});
+    }
+}
+const exportHubs=name=>{
+    if(!process.env.STUDIO_HUB_ARTIFACTS)return;
+    const folder=process.env.STUDIO_HUB_ARTIFACTS+'/'+name;
+    fs.mkdirSync(folder,{recursive:true});
+    for(const suffix of ['','_RAIL.json'])fs.writeFileSync(folder+'/kaissreich'+suffix,studioDoc(suffix).bytes);
+};
+install(studioProvinceHubEdit([earlier,added],3,3));
+assert.deepEqual([levelAt(earlier),levelAt(added)],[3,3]);
+assert.deepEqual(rail().rails,authored.rails);
+assert.deepEqual(arrayValues(mapField('supplyHubs').get(added)).slice(0,2),[1,3]);
+exportHubs('added');
+install(studioProvinceHubEdit([earlier,added],0,3));
+assert.deepEqual([levelAt(earlier),levelAt(added)],[undefined,undefined]);
+assert.ok(!mapField('supplyHubs').has(earlier)&&!mapField('supplyHubs').has(added));
+install(studioProvinceHubEdit([capitalHub],3,3));
+install(studioProvinceHubEdit([capitalHub],0,1));
+assert.equal(levelAt(capitalHub),1);
+assert.deepEqual(arrayValues(mapField('supplyHubs').get(capitalHub)).slice(0,2),[1,3]);
+const shown=studioProvinceHubLevels(world,mapField('supplyHubs'),rail());
+assert.deepEqual([shown.level(capitalHub),shown.range(capitalHub),shown.level(added),shown.range(added)],[1,3,0,0]);
+exportHubs('removed');
 
 const root=studioProvinceBuffGraph();
 assert.equal(classId(root.root),'ProvinceBuffs_GameData');
@@ -206,8 +249,8 @@ console.log('PASS native W, PD, A, C, resources, supply geometry, PB, sparse pro
 """
         with tempfile.TemporaryDirectory() as directory:
             script = Path(directory) / "probe.cjs"
-            script.write_text(helpers(events_html()) + "\n" + PROJECT.read_text(encoding="utf-8") + "\n"
-                              + MODULE.read_text(encoding="utf-8") + fixture, encoding="utf-8")
+            modules = "\n".join(path.read_text(encoding="utf-8") for path in (PROJECT, MODULE, PRESETS, MAP))
+            script.write_text(helpers(events_html()) + "\n" + modules + fixture, encoding="utf-8")
             subprocess.run(["node", str(script), str(SCENARIO)], check=True)
 
 

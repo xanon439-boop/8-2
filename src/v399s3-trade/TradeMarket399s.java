@@ -1,11 +1,13 @@
 package age.of.civilizations2.jakowski.lukasz;
 
 final class TradeMarket399s {
+    private static final long SHARE_SCALE = 1000000L;
+
     private TradeMarket399s() {}
 
     static void reserve(CampaignTrade$Result result, int civ) {
         if (result.reservedExport399s != null) return;
-        double share = exportShare(civ);
+        long share = scaledShare(Law341.exportShare(civ));
         int[] reserved = new int[CampaignTrade.NAMES.length];
         for (int raw = 0; raw < reserved.length; raw++) {
             reserved[raw] = reserved(result, raw, share);
@@ -41,7 +43,7 @@ final class TradeMarket399s {
                 throw new IllegalStateException("本期资源账缺少出口预留，国家 " + seller + "，回合 " + result.turn);
             }
             // 续算更新前已结算的国家时，保留该期生成库存所用的旧规则。
-            reserve = reserved(result, raw, exportShare(seller));
+            reserve = reserved(result, raw, scaledShare(Law341.exportShare(seller)));
         }
         return Math.max(0, reserve - ResourceDeposits.at(result.exports, raw));
     }
@@ -76,15 +78,20 @@ final class TradeMarket399s {
         }
     }
 
-    private static int reserved(CampaignTrade$Result result, int raw, double share) {
-        return (int) Math.floor(Math.max(0, ResourceDeposits.at(result.domestic, raw)) * share);
+    private static int reserved(CampaignTrade$Result result, int raw, long share) {
+        return (int) (Math.max(0, ResourceDeposits.at(result.domestic, raw)) * share / SHARE_SCALE);
     }
 
-    private static double exportShare(int civ) {
-        double share = Law341.exportShare(civ);
+    static String exportPercent(int civ, int law) {
+        long share = scaledShare(Law341.exportShareFor(civ, law));
+        return java.math.BigDecimal.valueOf(share, 4).stripTrailingZeros().toPlainString() + "%";
+    }
+
+    private static long scaledShare(double share) {
         if (!(share >= 0 && share <= 1)) {
-            throw new IllegalStateException("出口比例无效，国家 " + civ + "，出口比例 " + share);
+            throw new IllegalStateException("出口比例无效：" + share);
         }
-        return share;
+        // 民族精神比例为 float。先固定小数精度，再用整数除法向下取整。
+        return Math.round(share * SHARE_SCALE);
     }
 }

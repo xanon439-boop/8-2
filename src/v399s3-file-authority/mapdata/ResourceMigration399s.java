@@ -1,6 +1,9 @@
 package age.of.civilizations2.jakowski.lukasz;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.files.FileHandle;
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
 import java.lang.ref.WeakReference;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -8,9 +11,6 @@ import java.util.Map;
 import java.util.Set;
 
 final class ResourceMigration399s {
-    private static final String LEGACY_MAP = "Earth:4397";
-    private static final String EXPANDED_MAP = "Earth:6596";
-    private static final String PAIRS = "frontline/migration/earth-resource-pairs.tsv";
     private static final String SHAPE = ":shape-";
     private static volatile Check last;
     private static volatile Check lastReview;
@@ -103,14 +103,12 @@ final class ResourceMigration399s {
             String sourceMap = sourceKey.substring(0, shapeAt);
             String sourceShape = sourceKey.substring(shapeAt + SHAPE.length());
             boolean sameMap = liveMap.equals(sourceMap);
-            boolean expanding = sourceMap.equals(LEGACY_MAP) && liveMap.equals(EXPANDED_MAP);
-            boolean shrinking = sourceMap.equals(EXPANDED_MAP) && liveMap.equals(LEGACY_MAP);
-            if (validShape(sourceShape) && (sameMap || explicitReview && (expanding || shrinking))) {
+            if (validShape(sourceShape) && (sameMap || explicitReview)) {
                 String liveShape = ResourceDeposits.stableGeometry(game);
                 if (liveShape == null) return null;
                 String liveKey = liveMap + SHAPE + liveShape;
-                Map<Integer, String[]> pairs = sameMap ? null : loadPairs(
-                        expanding ? sourceKey : liveKey, expanding ? liveKey : sourceKey);
+                PairTable pairs = sameMap ? null : loadPairs(sourceKey, liveKey);
+                boolean expanding = pairs != null && pairs.forward;
                 ResourceDeposits$Survey survey = ResourceDeposits.survey(game);
                 if ((sameMap || pairs != null) && !hasImported(survey)) {
                     found.classify(game, signature, sourceShape, liveShape, expanding, pairs, survey);
@@ -182,31 +180,53 @@ final class ResourceMigration399s {
         return true;
     }
 
-    private static Map<Integer, String[]> loadPairs(String legacy, String expanded) {
-        if (Gdx.files == null) return null;
-        try {
-            String[] lines = Gdx.files.internal(PAIRS).readString("UTF-8").split("\\r?\\n");
-            if (lines.length < 2 || !lines[0].equals(legacy + "\t" + expanded)) return null;
-            Map<Integer, String[]> rows = new LinkedHashMap<>();
+    private static final class PairTable extends LinkedHashMap<Integer,String[]> {
+        final boolean forward;
+        final int sharedCount;
+        PairTable(boolean forward, int sharedCount) {
+            this.forward = forward;
+            this.sharedCount = sharedCount;
+        }
+    }
+
+    private static int mapSize(String key) {
+        int marker = key.lastIndexOf(SHAPE), start = key.lastIndexOf(':', marker - 1);
+        if (marker <= start + 1 || start < 0) throw new IllegalArgumentException("迁移表的地图身份无省数 " + key);
+        int size = provinceNumber(key.substring(start + 1, marker));
+        if (size <= 0) throw new IllegalArgumentException("迁移表的地图省数无效 " + key);
+        return size;
+    }
+
+    private static PairTable loadPairs(String source, String current) {
+        FileHandle manifest = Gdx.files.internal("map/" + CFG.map.getFile_ActiveMap_Path() + "data/resource-migrations.json");
+        if (!manifest.exists()) return null;
+        JsonValue entries = new JsonReader().parse(manifest);
+        if (!entries.isArray()) throw new IllegalArgumentException("地图资源迁移清单必须为数组 " + manifest);
+        for (JsonValue item = entries.child; item != null; item = item.next) {
+            String before = item.getString("from"), after = item.getString("to");
+            boolean forward = source.equals(before) && current.equals(after);
+            if (!forward && !(source.equals(after) && current.equals(before))) continue;
+            String name = item.getString("file");
+            if (!name.matches("[A-Za-z0-9_-]+[.]tsv")) throw new IllegalArgumentException("资源迁移清单的文件名无效 " + name);
+            FileHandle file = manifest.sibling(name);
+            String[] lines = file.readString("UTF-8").split("\\r?\\n");
+            if (lines.length < 1 || !lines[0].equals(before + "\t" + after))
+                throw new IllegalArgumentException("迁移表地图身份与清单不符 " + file);
+            PairTable pairs = new PairTable(forward, Math.min(mapSize(before), mapSize(after)));
             for (int i = 1; i < lines.length; ++i) {
                 String[] row = lines[i].split("\t", -1);
                 int id = provinceNumber(row[0]);
-                if (row.length != 3 || id < 0 || id >= 4397 || !validShape(row[1]) || !validShape(row[2])
-                        || rows.put(id, row) != null) {
-                    ScenarioMapFiles.report("资源旧档迁移表无效 " + PAIRS + " 第 " + (i + 1) + " 行");
-                    return null;
-                }
+                if (row.length != 3 || id < 0 || id >= pairs.sharedCount || !validShape(row[1]) || !validShape(row[2])
+                        || pairs.put(id, row) != null) throw new IllegalArgumentException("无效的资源迁移表 " + file + " 行 " + (i + 1));
             }
-            return rows;
-        } catch (RuntimeException failure) {
-            ScenarioMapFiles.report("无法读取资源旧档迁移表 " + PAIRS + " " + failure);
-            return null;
+            return pairs;
         }
+        return null;
     }
 
     private static boolean verified(Game game, int id, String from,
                                     Map<Integer, String[]> pairs, boolean expanding) {
-        if (!validShape(from) || pairs != null && id >= 4397) return false;
+        if (!validShape(from) || pairs != null && id >= ((PairTable)pairs).sharedCount) return false;
         String current = ResourceDeposits.depositShape(game, id);
         if (from.equals(current)) return true;
         String[] row = pairs == null ? null : pairs.get(id);
@@ -245,7 +265,8 @@ final class ResourceMigration399s {
             Map<Integer, String> shapes = savedShapes(signature);
             Map<Integer, int[]> rows = new LinkedHashMap<>();
             Map<Integer, int[]> edits = new LinkedHashMap<>();
-            boolean exact = pairs == null && sourceShape.equals(liveShape);
+            boolean exact = pairs == null && ScenarioStudioMapLayout.keepsProvinceIds(game, sourceShape, liveShape);
+            boolean matchingEdits = ScenarioStudioMapLayout.keepsProvinceIds(game, survey.shape, liveShape);
             Map<?, ?> rawRows = game.resourceDeposits;
             Map<?, ?> rawEdits = game.resourceEdits148;
             for (Map.Entry<?, ?> entry : rawRows.entrySet()) {
@@ -266,7 +287,7 @@ final class ResourceMigration399s {
                     Object storedShape = survey.shapes.get(id);
                     String oldEditShape = storedShape instanceof String ? (String) storedShape : null;
                     if (id < 0 || values == null || alreadyReviewed(survey, ~id, values, signature)
-                            || !liveShape.equals(survey.shape)
+                            || !matchingEdits
                             && !verified(game, id, oldEditShape, sourceShape.equals(survey.shape) ? pairs : null, expanding)) {
                         ++remaining;
                         continue;

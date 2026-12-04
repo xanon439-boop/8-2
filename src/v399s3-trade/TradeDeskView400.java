@@ -154,44 +154,59 @@ final class TradeDeskView400 {
         drawFooter(b, l);
     }
 
-    /**
-     * “实到 4/32”：账页里该卖家的到货单位数 / 订单上限（批数 × 每批 8 单位，直属附庸也是 8）；账页为预测时写“预计”。
-     * 实到超过手动上限说明含自动补单，只写“实到 N（含自动）”。
-     */
     static String arrivalText(TradeDeskData400.Seller s) {
-        long cap = (long) s.mine * TradeDeskData400.LOT_UNITS;
-        String head = s.forecast ? "预计 " : "实到 ";
-        if (s.arrived > cap) return head + s.arrived + "（含自动）";
-        return head + s.arrived + "/" + cap;
+        String head = s.forecast ? "预计到货 " : "实到 ";
+        return head + s.arrived;
     }
 
-    /**
-     * 已订卖家行第二行按列宽取用：宽度够就用完整的 orderLine；窄屏（472 dp）一行放不下时依次去掉路线、
-     * “1民工=N”（N≠8 时尽量保留），最后只留瓶颈（按每字一个汉字宽估算，保证压缩比不低于 0.6）。
-     */
+    static boolean showArrival(TradeDeskData400.Seller s) {
+        return s.mine > 0 || s.ordered > 0 || s.arrived > 0;
+    }
+
+    private static String bookedText(TradeDeskData400.Seller s) {
+        if (s.ordered >= 0) return "当期订 " + s.ordered + "批";
+        return s.mine > 0 ? "现订 " + s.mine + "批" : "";
+    }
+
     static String fitOrderLine(TradeDeskData400.Seller s, int width) {
-        int budget = (int) (width / (0.6 * CFG.TEXT_HEIGHT));
         String full = orderLine(s);
-        if (full.length() <= budget) return full;
-        String units = s.unitsPerFactory != TradeDeskData400.LOT_UNITS ? "1民工=" + s.unitsPerFactory + " · " : "";
-        String noRoute = units + arrivalText(s) + (s.limit != null ? " · " + s.limit : "");
-        // 直属附庸的“1民工=40”必须保留，这一档允许压到 0.4
-        if (noRoute.length() <= budget || (!units.isEmpty() && noRoute.length() <= (int) (width / (0.4 * CFG.TEXT_HEIGHT)))) {
-            return noRoute;
+        if (CFG.frontTextWidth(full) <= width) return full;
+        String units = s.unitsPerFactory != TradeDeskData400.LOT_UNITS ? " · 1民工=" + s.unitsPerFactory : "";
+        String arrival = arrivalText(s) + units;
+        String booked = bookedText(s);
+        String detail = booked.isEmpty() ? arrival : arrival + " · " + booked;
+        if (s.limit != null) detail += " · " + s.limit;
+        if (CFG.frontTextWidth(detail) * 0.6 <= width) return detail;
+        if (!booked.isEmpty() && CFG.frontTextWidth(arrival + " · " + booked) * 0.6 <= width) {
+            return arrival + " · " + booked;
         }
-        String plain = arrivalText(s) + (s.limit != null ? " · " + s.limit : "");
-        if (plain.length() <= budget) return plain;
-        if (s.limit != null && s.limit.length() <= budget) return s.limit;
-        return s.limit != null ? s.limit : arrivalText(s);
+        return arrival;
     }
 
-    /** 已订卖家行第二行：路线 · [1民工=N（N≠8）] · 实到 · 瓶颈。 */
     static String orderLine(TradeDeskData400.Seller s) {
-        StringBuilder sb = new StringBuilder(s.route == 1 ? "陆" : s.route == 2 ? "海" : "无路");
+        String ordered = bookedText(s);
+        StringBuilder sb = new StringBuilder(arrivalText(s));
+        if (!ordered.isEmpty()) sb.append(" · ").append(ordered);
+        sb.append(" · ").append(s.route == 1 ? "陆" : s.route == 2 ? "海" : "无路");
         if (s.unitsPerFactory != TradeDeskData400.LOT_UNITS) sb.append(" · 1民工=").append(s.unitsPerFactory);
-        sb.append(" · ").append(arrivalText(s));
         if (s.limit != null) sb.append(" · ").append(s.limit);
         return sb.toString();
+    }
+
+    static String compactSellerLine(TradeDeskData400.Seller s, boolean orders) {
+        if (!orders) return "影响力 " + s.influence + " · 1民工最多 " + s.unitsPerFactory;
+        StringBuilder text = new StringBuilder();
+        if (showArrival(s)) {
+            text.append(arrivalText(s));
+            String booked = bookedText(s);
+            if (!booked.isEmpty()) text.append(" · ").append(booked);
+            text.append(" · ");
+        }
+        text.append("可出口 ").append(s.offered);
+        if (s.ordered >= 0 && s.mine != s.ordered) text.append(" · 现订 ").append(s.mine).append("批");
+        if (s.limit != null) text.append(" · ").append(s.limit);
+        else if (!showArrival(s) && s.reason != null) text.append(" · ").append(s.reason);
+        return text.toString();
     }
 
     /** 概况的民工行；直属附庸按 40 单位成块摊分，本项数会出现 0 但有到货，所以只写合计。 */
@@ -221,13 +236,7 @@ final class TradeDeskView400 {
             TradeDeskData400.Seller s = rows.get(i);
             int y = l.listY + (i - first) * l.rowStep;
             rect(b, l.tableX, y, l.rowW, l.rowH, s.canPlus || s.mine > 0 ? ROW : ROW_OFF);
-            String numbers = orders ? "可出口 " + s.offered + " · 已订 " + s.mine
-                    : "影响力 " + s.influence + " · 1民工最多 " + s.unitsPerFactory;
-            String second = orders && s.reason != null ? s.reason + " · " + numbers : numbers;
-            // 已订的紧凑行只写“实到 x/y”和短瓶颈，不叠加长句
-            if (orders && s.mine > 0 && s.tradable) {
-                second = arrivalText(s) + (s.limit != null ? " · " + s.limit : "");
-            }
+            String second = compactSellerLine(s, orders);
             text(b, s.name, l.nameX, y + pad, l.nameW, TEXT, false);
             if (l.rowH >= th * 2 + pad) text(b, second,
                     l.nameX, y + th + pad, l.nameW, s.canPlus && !(s.limit != null && !s.limitSoft) ? DIM : LOW, false);
@@ -248,23 +257,36 @@ final class TradeDeskView400 {
             return;
         }
         frame(b, h.x, h.y, h.w, h.h, EDGE, ROW);
-        String[] values = {
-            "总产 " + f.domestic, "需求 " + f.demand,
-            "法定出口 " + (f.reserved < 0 ? "—（旧账）" : f.reserved),
-            (f.forecast ? "预计出口 " : "实际出口 ") + f.exports,
-            "国产可用 " + f.home, (f.forecast ? "预计 " : "实到 ") + f.imports,
-            workersText(f, true)
-        };
+        String[] names = figureNames(f);
+        String[] values = figureValues(f, true);
         int pad = Math.max(2, CFG.PADDING);
         int line = CFG.TEXT_HEIGHT + pad;
-        int rows = Math.max(1, (h.h - pad) / line);
-        int pages = (values.length + rows - 1) / rows;
-        int page = TradeDesk400.figurePage % pages;
-        for (int i = 0; i < rows && page * rows + i < values.length; i++) {
-            String value = values[page * rows + i];
-            if (i == 0 && pages > 1) value += " · " + (page + 1) + "/" + pages + " ›";
-            text(b, value, h.x + pad, h.y + pad + i * line, h.w - 2 * pad, TEXT, false);
+        int page = TradeDesk400.figurePage % l.figurePages();
+        for (int i = 0; i < l.figureRows && page * l.figureRows + i < values.length; i++) {
+            int n = page * l.figureRows + i;
+            String value = names[n].isEmpty() ? values[n] : names[n] + " " + values[n];
+            if (i == 0) {
+                value += " · " + accountPeriod(f);
+                if (l.figurePages() > 1) value += " · " + (page + 1) + "/" + l.figurePages() + " ›";
+            }
+            text(b, value, h.x + pad, h.y + i * line + pad, h.w - pad * 2, i == 0 ? GOLD : TEXT, false);
         }
+    }
+
+    static String accountPeriod(TradePanels399s.Figures f) {
+        return (f.forecast ? "预计第" : "第") + f.turn + "回合";
+    }
+
+    static String[] figureNames(TradePanels399s.Figures f) {
+        return new String[]{"期初库存", "国产可用", f.forecast ? "预计到货" : "实到", "需求",
+                "总产", "法定出口", f.forecast ? "预计出口" : "实际出口", "净额", ""};
+    }
+
+    private static String[] figureValues(TradePanels399s.Figures f, boolean narrow) {
+        return new String[]{TradePanels399s.number(f.opening), TradePanels399s.number(f.homeExact),
+                String.valueOf(f.imports), TradePanels399s.number(f.demandExact), String.valueOf(f.domestic),
+                f.reserved < 0 ? "—（旧账）" : String.valueOf(f.reserved), String.valueOf(f.exports),
+                String.valueOf(f.net), workersText(f, narrow)};
     }
 
     private static void drawHeader(SpriteBatch b, TradeDeskLayout400.Layout l, TradeDeskData400.Snap snap, int tab) {
@@ -313,7 +335,7 @@ final class TradeDeskView400 {
         TradeDeskLayout400.Hot sv = hot(l, TradeDeskLayout400.HOT_SORT_VOLUME, 0);
         sortCell(b, si, "影响力", TradeDesk400.sortMode == 1);
         sortCell(b, sv, "可出口", TradeDesk400.sortMode == 0);
-        text(b, "已订", l.lotsX, hy, l.lotsW, DIM, true);
+        text(b, "现订", l.lotsX, hy, l.lotsW, DIM, true);
 
         if (rows.isEmpty()) {
             text(b, "目前没有国家能卖" + CampaignTrade.NAMES[tab], l.nameX, l.listY + pad, l.tableW - pad * 2, DIM, false);
@@ -332,10 +354,11 @@ final class TradeDeskView400 {
             text(b, s.name, tx, ry + pad, tw, main, false);
             String line2;
             Color c2 = DIM;
-            if (live || (s.tradable && s.mine > 0)) {
-                line2 = s.mine > 0 ? fitOrderLine(s, tw)
-                        : (s.route == 1 ? "陆路" : s.route == 2 ? "海运" : "无路线") + " · 1民工=" + s.unitsPerFactory;
-                if (s.mine > 0 && s.limit != null && !s.limitSoft) c2 = LOW;
+            if (showArrival(s)) {
+                line2 = fitOrderLine(s, tw);
+                if (s.limit != null && !s.limitSoft) c2 = LOW;
+            } else if (live) {
+                line2 = (s.route == 1 ? "陆路" : s.route == 2 ? "海运" : "无路线") + " · 1民工=" + s.unitsPerFactory;
             } else {
                 line2 = s.reason == null ? "暂不可交易" : s.reason;
                 c2 = LOW;
@@ -370,38 +393,27 @@ final class TradeDeskView400 {
         int cx = l.cardX + l.dp8;
         int cw = l.cardW - l.dp8 * 2;
         int ty = l.statsY;
-        if (l.statsH >= th + pad) {
-            text(b, "本国概况 · " + CampaignTrade.NAMES[tab], cx, ty, cw, GOLD, false);
-        }
         TradePanels399s.Figures f = snap.figures[tab];
+        String title = "本国概况 · " + CampaignTrade.NAMES[tab] + (f == null ? "" : " · " + accountPeriod(f));
+        text(b, title, cx, ty, cw, GOLD, false);
         int line = th + pad;
-        int rowsFit = (l.statsH - line) / line;
         if (f == null) {
-            if (rowsFit > 0) text(b, "本国账目待核对", cx, ty + line, cw, DIM, false);
-        } else if (rowsFit > 0) {
-            String[] names = {"总产", "需求", "法定出口", f.forecast ? "预计出口" : "实际出口", "国产可用", f.forecast ? "预计" : "实到"};
-            String[] values = {
-                String.valueOf(f.domestic), String.valueOf(f.demand),
-                f.reserved < 0 ? "—（旧账）" : String.valueOf(f.reserved), String.valueOf(f.exports),
-                String.valueOf(f.home), String.valueOf(f.imports)
-            };
+            text(b, "本国账目待核对", cx, ty + line, cw, DIM, false);
+        } else {
+            String[] names = figureNames(f);
+            String[] values = figureValues(f, false);
             int gap = l.dp8;
             int cellW = (cw - gap) / 2;
-            for (int i = 0; i < names.length; i++) {
-                int r = i / 2;
-                if (r >= rowsFit) break;
+            for (int i = 0; i < names.length - 1; i++) {
                 int x = cx + (i % 2) * (cellW + gap);
-                int y = ty + line + r * line;
+                int y = ty + line + (i / 2) * line;
                 int labelW = Math.min(cellW * 3 / 5, CFG.frontTextWidth(names[i]));
                 text(b, names[i], x, y, labelW, DIM, false);
                 right(b, values[i], x + cellW, y, cellW - labelW - pad, TEXT);
             }
-            int fr = names.length / 2;
-            if (fr < rowsFit) {
-                String workers = workersText(f, false);
-                if (CFG.frontTextWidth(workers) > cw) workers = workersText(f, true);
-                text(b, workers, cx, ty + line + fr * line, cw, DIM, false);
-            }
+            String workers = values[values.length - 1];
+            if (CFG.frontTextWidth(workers) > cw) workers = workersText(f, true);
+            text(b, workers, cx, ty + line + (names.length / 2) * line, cw, DIM, false);
         }
         drawBudget(b, l, snap, cx, cw, true);
         drawAuto(b, l, snap, tab);
@@ -468,7 +480,7 @@ final class TradeDeskView400 {
         int y = h.y + l.dp8;
         String[] lines = {
             law.name,
-            "法定出口 " + law.share + "%",
+            "法定出口 " + law.share,
             "军工船坞建设 " + law.factory,
             "科研 " + law.research,
             "条件：" + law.condition,

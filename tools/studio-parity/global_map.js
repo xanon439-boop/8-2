@@ -379,6 +379,10 @@ function studioMapStableGeometry(model) {
   return hash.toString(16);
 }
 
+function studioMapProvinceShape(points) {
+  return edgeHash(points.length?[...points,points.at(-1)]:points);
+}
+
 function studioEarthIndexRows(bytes,pack,packLength) {
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   if(bytes.length<12||view.getUint32(0)!==studioEarth6596Magic||view.getUint32(4)!==studioEarth6596IndexRows||
@@ -478,6 +482,7 @@ async function globalMapOpen(source,progress=()=>{}) {
   let saving=false;
   async function apply(proposed,options) {
     if (!proposed.size) return false;
+    const token=studioGlobal.token,archive=studioGlobal.archive;
     if (source.path&&!sameBytes(sourceRaw,await globalRead(source.path))) fail('地图已经在其他工具中更新，请重新打开。');
     const records=new Map(proposed);
     const record=id=>{if(!records.has(id)) records.set(id,row(id));return records.get(id)};
@@ -486,6 +491,9 @@ async function globalMapOpen(source,progress=()=>{}) {
       if (!rows.has(id)||classId(value)!=='Province_GameData2') fail('省份写入类型或编号不符 · '+id);
       const a=globalMapCoordinates(value), b=shapes.get(id);
       if (a.length!==b.length||a.some(([x,y],i)=>x!==b[i][0]||y!==b[i][1])) {
+        const [left,top,right,bottom]=globalMapBounds(a),[oldLeft,oldTop,oldRight,oldBottom]=globalMapBounds(b);
+        if (left>=oldRight||right<=oldLeft||top>=oldBottom||bottom<=oldTop)
+          fail('新轮廓与原省份位置分离，无法保留省号兼容性 · #'+id);
         changed.set(id,a);newShapes.set(id,a);
       }
     }
@@ -505,6 +513,23 @@ async function globalMapOpen(source,progress=()=>{}) {
       }
     }
     const updates=new Map(),payloads=new Map();
+    const nextAttribute=id=>records.has(id)?{
+      ...globalMapAttrs(records.get(id)),ordinaryNeighbors:globalMapValues(records.get(id),globalMapNormalField),
+      waterNeighbors:globalMapValues(records.get(id),globalMapSeaField),
+    }:info.get(id);
+    const waterChanges=new Set([...records].filter(([id,row])=>info.get(id).sea!==globalMapAttrs(row).sea).map(([id])=>id));
+    const afterModel={source,ids,attributes:nextAttribute,points:id=>newShapes.get(id)};
+    if(waterChanges.size) {
+      for(const [id,port] of options.water?.ports||[]) {
+        const prior=info.get(id),destination=nextAttribute(port);
+        const changedPort=prior?.port>0&&nextAttribute(id).port<=0;
+        if(changedPort&&destination&&!destination.sea&&destination.waterNeighbors.some(n=>nextAttribute(n)?.sea))
+          int(record(port),'iLevelOfPort',Math.max(prior.port,destination.port));
+      }
+      await globalMapMigrateWater({source,ids,attributes:id=>info.get(id),points:id=>shapes.get(id)},
+        afterModel,waterChanges,options.water,updates);
+      if(options.water.preview)return options.water.report;
+    }
     for (const [id,record] of records) {
       const raw=Wire.pack(record);
       if (sameBytes(raw,rows.get(id))) continue;
@@ -542,21 +567,21 @@ async function globalMapOpen(source,progress=()=>{}) {
       updates.set(earthIndexPath,nextIndex);
       if(!sameBytes(earthIndex,await globalRead(earthIndexPath))) fail('地图索引已变化，请重新打开。');
     }
-    if (changed.size&&ids.every((id,index)=>id===index&&shapes.get(id).length>=3)&&
-        [...records].every(([id,row])=>info.get(id).sea===globalMapAttrs(row).sea)) {
+    if (waterChanges.size||changed.size&&ids.every((id,index)=>id===index&&shapes.get(id).length>=3)) {
       const tag=source.root.split('/').at(-1), key=source.root+'/data/studio-map-layout.json';
       const before=studioMapStableGeometry({ids,attributes:id=>info.get(id),points:id=>shapes.get(id)});
-      const after=studioMapStableGeometry({ids,attributes:id=>info.get(id),points:id=>newShapes.get(id)});
+      const after=studioMapStableGeometry(afterModel);
       if(before!==after) {
         const raw=await globalRead(key), old=raw?jsonDocument(raw):null;
         const existing=old?.version===1&&old.map===tag&&old.provinces===ids.length&&old.shape===before&&Array.isArray(old.previous)
           ?old.previous.filter(item=>typeof item==='string'&&/^[0-9a-f]{1,16}$/.test(item)):[];
-        const previous=[...new Set([...existing,before])].filter(shape=>shape!==after).slice(-32);
+        const previous=waterChanges.size?[]:[...new Set([...existing,before])].filter(shape=>shape!==after).slice(-32);
         updates.set(key,globalMapEncoder.encode(JSON.stringify({version:1,map:tag,provinces:ids.length,shape:after,previous},null,2)+'\n'));
       }
     }
     if (source.path&&!sameBytes(sourceRaw,await globalRead(source.path))) fail('地图已经在其他工具中更新，请重新打开。');
-    await globalWriteMany(updates);
+    if(token!==studioGlobal.token||archive!==studioGlobal.archive)fail('全局工作区已变化，请重新打开地图。');
+    await globalWriteMany(updates,waterChanges.size>0);
     if(nextIndex) earthIndex=nextIndex;
     if (nextRaw) {
       sourceRaw=nextRaw;
@@ -845,8 +870,9 @@ function globalMapPanel(panel,model) {
     }
     await model.commit(records);
   }));
-  btn(batch,'将所选设为水域',work(()=>model.commit(globalMapPlanWater(model,[...selection],true))));
-  btn(batch,'将所选设为陆地',work(()=>model.commit(globalMapPlanWater(model,[...selection],false))));
+  const waterMigration=el('div',batch);
+  btn(batch,'将所选设为水域',()=>globalMapWaterEditor(waterMigration,model,[...selection],true,work));
+  btn(batch,'将所选设为陆地',()=>globalMapWaterEditor(waterMigration,model,[...selection],false,work));
   const scaleFrom=field(batch,'原版位置比例',1,'number'),scaleTo=field(batch,'目标位置比例',2,'number');
   const scaleKind=select(batch,'换算位置',[['army','部队位置'],['port','港口位置']]);
   btn(batch,'换算所选位置',work(async()=>{

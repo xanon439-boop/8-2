@@ -14,10 +14,10 @@ final class ScenarioMapFiles {
     }
 
     @SuppressWarnings("unchecked")
-    private static List<Integer> loadProvinceFile(Game game, FileHandle file, Scenario_GameData scenario)
+    private static List<Integer> loadProvinceFile(Game game, FileHandle file, Scenario_GameData scenario, boolean startup)
             throws IOException, ClassNotFoundException {
         Pick368.cacheCiv = -1;
-        Object value = decode(file);
+        Object value = OwnerRecovery399s.read(game, file, scenario, startup);
         if (!(value instanceof Scenario_GameData_Province2)) {
             throw new IOException("文件格式不是剧本归属表");
         }
@@ -65,7 +65,7 @@ final class ScenarioMapFiles {
             Scenario_GameData data = (Scenario_GameData) value;
             requested = location + base + "_PD";
             file = internal ? Gdx.files.internal(base + "_PD") : Gdx.files.local(base + "_PD");
-            return new FillData(data, loadProvinceFile(game, file, data));
+            return new FillData(data, loadProvinceFile(game, file, data, startup));
         } catch (IOException | ClassNotFoundException | RuntimeException failure) {
             if (startup) {
                 throw new IllegalStateException("无法载入剧本 · " + requested + " · " + failure.getMessage(),
@@ -80,28 +80,62 @@ final class ScenarioMapFiles {
 
     static FillData loadFill(Game game, Game_Scenarios scenarios) {
         FillData data = loadSelected(game, scenarios);
-        if (data == null || data.main.getCivSize() + 1 == game.getCivsSize()) return data;
-        String message = "剧本国家数量已改变，请重新选择剧本后填满地图";
+        if (data == null || matchesCivSlots(game, data.main)) return data;
+        String message = "剧本国家槽位已改变，请重新选择剧本后填满地图";
         report(message);
         if (CFG.toast != null) CFG.toast.setInView(message);
         return null;
     }
 
+    private static boolean matchesCivSlots(Game game, Scenario_GameData scenario) {
+        if (scenario.getCivSize() + 1 != game.getCivsSize()) return false;
+        for (int i = 1; i < game.getCivsSize(); i++) {
+            String expected = scenario.getCivTag(i - 1);
+            if (expected == null || !expected.equals(game.getCiv(i).getCivTag())) return false;
+        }
+        return true;
+    }
+
     static void rememberLoaded(Game game) {
+        Game_Scenarios scenarios = game.getGameScenarios();
+        int row = game.getScenarioID();
+        CampaignIdentity399s.Identity identity = game.campaignIdentity399s;
         game.scenarioMapLoadedPath = CFG.map.getFile_ActiveMap_Path();
         game.scenarioMapLoadedProvinces = game.getProvincesSize();
-        game.scenarioMapLoadedRow = game.getScenarioID();
-        game.scenarioMapLoadedTag = game.getGameScenarios().sActiveScenarioTag;
-        game.scenarioMapLoadedIdentity = game.campaignIdentity399s;
+        if (identity != null && identity.restored) {
+            game.scenarioMapLoadedTag = identity.tag;
+            game.scenarioMapLoadedSource = identity.source;
+        } else if (row >= 0 && row < scenarios.lScenarios_TagsList.size()) {
+            game.scenarioMapLoadedTag = scenarios.getScenarioTag(row);
+            game.scenarioMapLoadedSource = source(scenarios, row);
+        } else {
+            game.scenarioMapLoadedTag = scenarios.sActiveScenarioTag;
+            game.scenarioMapLoadedSource = CampaignIdentity399s.UNKNOWN;
+        }
+        game.scenarioMapLoadedIdentity = identity;
     }
 
     static void restoreSelectedRow(Game game) {
         String path = game.scenarioMapLoadedPath;
         if (path == null || !path.equals(CFG.map.getFile_ActiveMap_Path())
                 || game.scenarioMapLoadedProvinces != game.getProvincesSize()) return;
-        if (game.getScenarioID() != game.scenarioMapLoadedRow) game.setScenarioID(game.scenarioMapLoadedRow);
-        if (game.scenarioMapLoadedTag != null) game.getGameScenarios().sActiveScenarioTag = game.scenarioMapLoadedTag;
+        Game_Scenarios scenarios = game.getGameScenarios();
+        String tag = game.scenarioMapLoadedTag;
+        int row = -1;
+        for (int i = 0; tag != null && i < scenarios.lScenarios_TagsList.size(); i++) {
+            if (tag.equals(scenarios.getScenarioTag(i))
+                    && game.scenarioMapLoadedSource == source(scenarios, i)) {
+                row = i;
+                break;
+            }
+        }
+        game.setScenarioID(row);
+        if (tag != null) scenarios.sActiveScenarioTag = tag;
         game.campaignIdentity399s = game.scenarioMapLoadedIdentity;
+    }
+
+    private static int source(Game_Scenarios scenarios, int row) {
+        return scenarios.getScenarioIsInternal(row) ? CampaignIdentity399s.INTERNAL : CampaignIdentity399s.LOCAL;
     }
 
     static void returnToMainMenu() {
@@ -133,7 +167,8 @@ final class ScenarioMapFiles {
             return (extra < 0 ? key : key.substring(0, extra)).equals(map);
         }
         if (!key.substring(0, shape).equals(map)) return false;
-        return key.substring(shape + 7).equals(ResourceDeposits.stableGeometry(game));
+        return ScenarioStudioMapLayout.keepsProvinceIds(game, key.substring(shape + 7),
+                ResourceDeposits.stableGeometry(game));
     }
 
     private static String layout(String signature) {

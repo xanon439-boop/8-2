@@ -287,7 +287,8 @@ def check(report, archive, apk):
             data = z.read(member)
             try:
                 if key.endswith(".json"):
-                    docs[key] = json_data(data, key == tag + "_FOCUSES.json")
+                    # The game's focus/research reader accepts whole-line // comments.
+                    docs[key] = json_data(data, key in (tag + "_FOCUSES.json", tag + "_RESEARCH.json"))
                 elif data.startswith(bytes.fromhex("aced0005")):
                     objects[key] = serial_data(data)
             except parse_errors as e:

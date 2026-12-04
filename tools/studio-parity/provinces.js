@@ -3,6 +3,7 @@ const studioProvinceResources=['钢铁','石油','橡胶','铝','钨','铬'];
 const studioProvinceBuffEffects=[['iPopulation','人口'],['iEconomy','经济'],['iProduction','生产'],['iHappiness','幸福'],['iGrowthRate','增长']];
 const studioProvinceBuffRules=[['0','沿用原规则'],['1','跟随地块'],['2','仅指定国家']];
 const studioProvinceBuffModes=[['0','沿用原规则'],['1','跟随地块'],['2','易主永久移除'],['3','仅原拥有者生效']];
+const studioProvinceMainHubMax=1;
 const studioProvinceStatsFields=new Map([
     ['economy',['经济',100000,true]],['population',['所属国家人口',100000000,true]],
     ['development',['发展度',100,false]],['happiness',['快乐度（%）',100,true]],
@@ -272,31 +273,89 @@ function studioProvinceStatsEdit(ids,field,amount,mode,size){
     return changed?new Map([['_PROVINCES.json',studioEncoder.encode(JSON.stringify(model,null,2)+'\n')]]):new Map();
 }
 
+function studioProvinceRail(bytes){
+    const rail=globalPresetData.gameJSON(bytes);
+    if(!rail||!Array.isArray(rail.rails)||(rail.hubs!==undefined&&!Array.isArray(rail.hubs))||
+        (rail.hubs||[]).some(row=>!row||!Number.isInteger(row.p)||!Number.isInteger(row.l)||row.l<1||row.l>5))
+        fail('铁路或补给中心数据格式不符');
+    return rail;
+}
+
+function studioProvinceHubLevels(world,rows,rail){
+    const capitals=new Set(world.capitals.filter((id,i)=>id>=0&&world.owners[id]===i+1));
+    const built=new Map([...rows].flatMap(([id,value])=>{
+        const coords=arrayValues(value);
+        if(coords.length!==4||coords[0]>studioProvinceMainHubMax||geometry.get(id)?.sea===true||world.owners[id]<=0)return [];
+        if(geometry.has(id)&&studioProvinceShape(id).some((value,i)=>value!==coords[i+2]))return [];
+        return [[id,coords]];
+    }));
+    const railLevels=new Map((rail?.hubs||[]).map(row=>[row.p,row.l]));
+    const level=id=>Math.max(capitals.has(id)?1:0,railLevels.size?railLevels.get(id)||0:built.get(id)?.[0]||0);
+    return {capitals,level,range:id=>{
+        const main=built.get(id);
+        return level(id)?main&&(main[0]>0||capitals.has(id))?Math.max(1,Math.min(3,main[1])):1:0;
+    }};
+}
+
 function studioProvinceHubEdit(ids,level,range){
     const graph=studioGraph(''),root=graph.root;
     if(!get(root,'depositsMapKey')?.s)fail('主档没有地图签名，请先用当前游戏保存');
     const change=studioProvinceMapEdit(graph,'supplyHubs');
-    let changed=false;
+    const world=studioProvinceWorld(),doc=studioDoc('_RAIL.json');
+    const rail=doc?studioProvinceRail(doc.bytes):level>studioProvinceMainHubMax?{version:1,hubs:[],rails:[]}:null;
+    const {capitals}=studioProvinceHubLevels(world,change.rows,rail);
+    const selected=new Set(ids),hadRailHubs=!!rail?.hubs?.length;
+    const wastes=new Set(studioDoc('_W')?of(studioGraph('_W').root,'lWastelandProvincesIDs').map(row=>val(row,'value')):[]);
+    const hubs=(rail?.hubs||[]).filter(row=>!selected.has(row.p));
+    let changed=false,railChanged=false;
+    if(rail&&!hadRailHubs&&ids.some(id=>level>0||capitals.has(id))){
+        for(const [id,value] of change.rows){
+            const [prior]=arrayValues(value);
+            if(!selected.has(id)&&prior>0&&prior<=studioProvinceMainHubMax&&world.owners[id]>0&&
+                !wastes.has(id)&&geometry.get(id)?.sea!==true)
+                hubs.push({p:id,l:prior});
+        }
+    }
     for(const id of ids){
         const current=change.rows.get(id),old=current?arrayValues(current):[];
-        if(!level&&range===1){
+        const minimum=capitals.has(id)?1:0,next=Math.max(minimum,level);
+        const radius=!level&&minimum?Math.max(1,Math.min(3,old[1]||1)):range;
+        if(!next){
             changed=change.rows.delete(id)||changed;
             continue;
         }
-        if(old[0]===level&&old[1]===range)continue;
-        const shape=old.length>=4?old.slice(2,4):studioProvinceShape(id);
-        change.rows.set(id,makeArray('[I',[level,range,...shape]));
-        changed=true;
+        if(wastes.has(id)||world.owners[id]<=0||geometry.get(id)?.sea===true)
+            fail('补给中心必须位于有主的可用陆省 · #'+id);
+        const shape=geometry.has(id)?studioProvinceShape(id):old.length===4?old.slice(2,4):studioProvinceShape(id);
+        // ScenarioChanges validates the main-file level against the building limit before restoring its range.
+        const mainLevel=Math.min(next,studioProvinceMainHubMax);
+        if(old.length!==4||old[0]!==mainLevel||old[1]!==radius||old[2]!==shape[0]||old[3]!==shape[1]){
+            change.rows.set(id,makeArray('[I',[mainLevel,radius,...shape]));
+            changed=true;
+        }
+        if(rail)hubs.push({...rail.hubs?.findLast(row=>row.p===id),p:id,l:next});
     }
-    if(!changed)return new Map();
-    change.finish(change.rows);
-    return new Map([['',Wire.pack(root)]]);
+    if(rail&&hadRailHubs&&!hubs.length&&[...change.rows].some(([id,arr])=>
+        !capitals.has(id)&&arrayValues(arr)[0]===studioProvinceMainHubMax)){
+        const anchor=capitals.values().next().value;
+        if(anchor===undefined)fail('拆除最后一个铁路枢纽会使主档旧枢纽重新启用，请先检查主档的补给配置');
+        hubs.push({p:anchor,l:1});
+    }
+    if(rail){
+        const before=rail.hubs||[],order=new Map(before.map((row,index)=>[row.p,index]));
+        hubs.sort((a,b)=>(order.get(a.p)??Infinity)-(order.get(b.p)??Infinity));
+        railChanged=JSON.stringify(before)!==JSON.stringify(hubs);
+    }
+    const updates=new Map();
+    if(changed){change.finish(change.rows);updates.set('',Wire.pack(root));}
+    if(railChanged)updates.set('_RAIL.json',studioEncoder.encode(JSON.stringify({...rail,hubs},null,2)+'\n'));
+    return updates;
 }
 
 function studioProvinceShape(id){
     const outline=geometry.get(id);
     if(!outline)fail('新增补给中心需要当前地图的省份轮廓 · #'+id);
-    const hash=BigInt('0x'+edgeHash(outline.points));
+    const hash=BigInt('0x'+edgeHash([...outline.points,outline.points.at(-1)]));
     return [Number(BigInt.asIntN(32,hash>>32n)),Number(BigInt.asIntN(32,hash))];
 }
 
@@ -542,13 +601,14 @@ function studioProvinceMapEditor(panel,world){
         }else if(mode==='hubs'){
             const level=input(detail,'补给中心等级（0 为拆除）',1,null,'number');
             const radius=select(detail,'补给范围',[['1','1'],['2','2'],['3','3']]);
+            el('small',detail,'首都的补给等级至少为 1。拆除首都的扩建等级时保留当前范围。');
+            if(!studioDoc('_RAIL.json'))el('small',detail,'设置 2 或 3 级会创建铁路旁档，用于在开局时加载扩建等级。');
             apply=ids=>studioProvinceHubEdit(ids,num(level.value,0,3),+radius.value);
             inspect=ids=>{
                 const g=studioGraph(''),map=get(g.root,'supplyHubs'),rows=map?mapEntries(map):new Map();
-                return ids.map(id=>{
-                    const row=rows.has(id)?arrayValues(rows.get(id)):[0,1];
-                    return '#'+id+' · 等级 '+row[0]+' · 范围 '+row[1];
-                });
+                const doc=studioDoc('_RAIL.json');
+                const result=studioProvinceHubLevels(studioProvinceWorld(),rows,doc?studioProvinceRail(doc.bytes):null);
+                return ids.map(id=>'#'+id+' · 等级 '+result.level(id)+' · 范围 '+result.range(id));
             };
         }else {
             const kinds=[...studioProvinceStatsFields].map(([field,property])=>[field,property[0]]);

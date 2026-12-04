@@ -604,7 +604,7 @@ final class TradeDesk400 {
                     subpage = (subpage + 1) % pages;
                     break;
                 case TradeDeskLayout400.HOT_COMPACT_FIGURE:
-                    figurePage = (figurePage + 1) % 8;
+                    figurePage = (figurePage + 1) % layout().figurePages();
                     break;
                 case TradeDeskLayout400.HOT_COMPACT_SORT:
                     sort(1 - sortMode);

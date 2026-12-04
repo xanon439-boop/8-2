@@ -25,6 +25,8 @@ final class TradeDeskData400 {
         int influence;
         int offered;
         int mine;
+        /** -1 表示旧账没有保存当期批数。 */
+        int ordered = -1;
         int unitsPerFactory;
         /** 0 无路线，1 陆路，2 海运。 */
         int route;
@@ -48,7 +50,7 @@ final class TradeDeskData400 {
     static final class Law {
         int id;
         String name;
-        int share;
+        String share;
         String factory;
         String research;
         String condition;
@@ -102,7 +104,7 @@ final class TradeDeskData400 {
             Law l = new Law();
             l.id = law;
             l.name = Law341.TRADE[law];
-            l.share = (int) Math.round(100 * Law341.exportShareFor(d.civ, law));
+            l.share = TradeMarket399s.exportPercent(d.civ, law);
             l.factory = Law341.pct(Law341.FACTORY[law]);
             l.research = Law341.pct(Law341.RESEARCH[law]);
             l.condition = CONDITIONS[Math.min(law, CONDITIONS.length - 1)];
@@ -117,8 +119,11 @@ final class TradeDeskData400 {
     }
 
     static int bought(CampaignTrade$Desk d, CampaignTrade$Market mk, int seller, int raw) {
-        int[] mine = d.existing(mk.key(seller));
-        return mine != null && raw < mine.length ? (int) Math.min(Integer.MAX_VALUE, Math.abs((long) mine[raw])) : 0;
+        return lots(d.existing(mk.key(seller)), raw);
+    }
+
+    private static int lots(int[] order, int raw) {
+        return order != null && raw < order.length ? (int) Math.min(Integer.MAX_VALUE, Math.abs((long) order[raw])) : 0;
     }
 
     static String nameOf(CampaignTrade$Desk d, int civ) {
@@ -129,6 +134,7 @@ final class TradeDeskData400 {
     static List<Seller> sellers(CampaignTrade$Desk d, int raw) {
         List<Seller> out = new ArrayList<Seller>();
         CampaignTrade$Market mk = d.market;
+        CampaignTrade$Result ledger = TradePanels399s.ledger(d);
         Set<Integer> listed = new HashSet<Integer>();
         for (Object o : mk.sellers(d.civ, raw)) listed.add((Integer) o);
         for (int s = 1; s < mk.results.length; s++) {
@@ -137,30 +143,28 @@ final class TradeDeskData400 {
             boolean active = seller != null && !seller.broken;
             int left = active ? mk.surplus(s, raw) : 0;
             int mine = bought(d, mk, s, raw);
-            if (left <= 0 && mine <= 0) continue;
             Seller row = new Seller();
             row.civ = s;
             row.key = mk.key(s);
             row.name = nameOf(d, s);
             row.offered = Math.max(0, left);
             row.mine = mine;
+            int[] got = ledger == null ? null : (int[]) ledger.deliveries.get(row.key);
+            if (ledger != null) {
+                row.forecast = ledger.turn > d.turn;
+                row.arrived = got != null && raw < got.length ? Math.max(0, got[raw]) : 0;
+                if (ledger.ordersAtOpening399s4 != null) {
+                    row.ordered = lots((int[]) ledger.ordersAtOpening399s4.get(row.key), raw);
+                }
+            }
+            if (left <= 0 && mine <= 0 && row.arrived <= 0 && row.ordered <= 0) continue;
             row.influence = TradeInfluence399s.score(d.civ, s);
             row.unitsPerFactory = SubjectTrade399s.unitsPerFactory(d.civ, s);
             fill(d, mk, row, raw, active, listed.contains(s));
-            arrival(d, mk, row, raw);
+            limit(d, mk, row, raw, got);
             out.add(row);
         }
         return out;
-    }
-
-    /** 只读：实到取自本国账页的 deliveries，瓶颈按当前市场判断。 */
-    private static void arrival(CampaignTrade$Desk d, CampaignTrade$Market mk, Seller row, int raw) {
-        CampaignTrade$Result r = TradePanels399s.ledger(d);
-        if (r == null) return;
-        row.forecast = r.turn > d.turn;
-        int[] got = (int[]) r.deliveries.get(row.key);
-        row.arrived = got != null && raw < got.length ? Math.max(0, got[raw]) : 0;
-        limit(d, mk, row, raw, got);
     }
 
     /**
@@ -227,7 +231,7 @@ final class TradeDeskData400 {
         else if (row.embargo) row.reason = "禁运中";
         else if (!active) row.reason = "供应国暂不可交易";
         else if (row.route == 0) row.reason = "无陆路或海路";
-        else if (row.offered <= 0 && allowed) row.reason = "可预约 · 预计到货 0";
+        else if (row.offered <= 0 && allowed) row.reason = "可预约";
         else if (!allowed) row.reason = "暂不可交易";
         else row.reason = "运力或港口不足";
     }

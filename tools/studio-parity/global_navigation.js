@@ -20,9 +20,12 @@ function globalArchiveScenarios(source=studioGlobal) {
 async function globalScenarioFile(scenario) {
   const archive=studioGlobal.archive, token=studioGlobal.token;
   const prefix='assets/map/'+scenario.map+'/scenarios/'+scenario.tag+'/';
+  const root='map/'+scenario.map+'/scenarios/'+scenario.tag+'/';
   async function* entries() {
     for (const [relative,entry] of scenario.files) {
-      yield {...entry,name:prefix+relative,data:await studioZip.packed(archive,entry)};
+      const edited=studioGlobal.edits.get(root+relative);
+      if (edited) yield await studioZip.replacement(prefix+relative,edited.bytes,entry.method!==0,entry);
+      else yield {...entry,name:prefix+relative,data:await studioZip.packed(archive,entry)};
     }
   }
   const data=await studioZip.write(entries(),false);

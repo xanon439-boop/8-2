@@ -30,19 +30,87 @@ final class CampaignIdentity399s {
     }
 
     static void restore(Game game, Save_GameData data) throws IOException {
-        restore(game, data.sActiveScenarioTag, data.scenarioMap399s, data.scenarioSource399s, data.scenarioOpening399s);
+        validateMap(game, data.scenarioMap399s, data.scenarioProvinceCount399s, data.scenarioLayout399s,
+                data.lProvincesData);
+        restore(game, data.sActiveScenarioTag, data.scenarioSource399s, data.scenarioOpening399s);
     }
 
-    static void restore(Game game, Save_GameData_1 data) throws IOException {
-        restore(game, data.sActiveScenarioTag, data.scenarioMap399s, data.scenarioSource399s, data.scenarioOpening399s);
+    static Save_GameData_4 restore(Game game, Save_GameData_1 data, FileHandle header) throws IOException {
+        Save_GameData_4 provinces;
+        try {
+            String name = header.name();
+            FileHandle file = header.sibling(name.substring(0, name.length() - 2) + "_4");
+            Object value = CFG.deserialize(file.readBytes());
+            if (!(value instanceof Save_GameData_4)) throw new IOException("省份分卷格式错误");
+            provinces = (Save_GameData_4) value;
+        } catch (Exception failure) {
+            throw new MapMismatch("无法读取存档的省份分卷 · " + failure.getMessage(), failure);
+        }
+        validateMap(game, data.scenarioMap399s, data.scenarioProvinceCount399s, data.scenarioLayout399s,
+                provinces.lProvincesData);
+        restore(game, data.sActiveScenarioTag, data.scenarioSource399s, data.scenarioOpening399s);
+        return provinces;
     }
 
-    private static void restore(Game game, String savedTag, String savedMap, int savedSource, int savedOpening)
-            throws IOException {
+    private static void validateMap(Game game, String savedMap, int savedCount, String savedLayout, List<?> provinces)
+            throws MapMismatch {
         String map = mapPath();
         if (savedMap != null && !savedMap.isEmpty() && !savedMap.equals(map)) {
-            throw new IOException("存档地图为 " + savedMap + "，当前地图为 " + map);
+            throw new MapMismatch("存档地图为 " + savedMap + "，当前地图为 " + map, null);
         }
+        int current = game.getProvincesSize();
+        int count = provinces == null ? -1 : provinces.size();
+        if (current <= 0 || count != current) {
+            throw new MapMismatch("存档省份数为 " + count + "，当前地图省份数为 " + current, null);
+        }
+        if (savedCount != 0 && savedCount != count) {
+            throw new MapMismatch("存档标记的省份数为 " + savedCount + "，实际省份数为 " + count, null);
+        }
+        int index = 0;
+        for (Object province : provinces) {
+            if (!(province instanceof Save_Provinces_GameData)) {
+                throw new MapMismatch("存档缺少有效的省份状态 " + index, null);
+            }
+            try {
+                if (game.getProvince(index) == null) {
+                    throw new MapMismatch("当前地图缺少省份 " + index + "，请在地图载入后重试", null);
+                }
+            } catch (IndexOutOfBoundsException failure) {
+                throw new MapMismatch("当前地图缺少省份 " + index + "，请在地图载入后重试", failure);
+            }
+            index++;
+        }
+        if (savedCount == 0 && savedLayout == null) {
+            String warning = "旧存档只能核对省份数，无法验证省号是否重排。若地图曾重排，请使用存档原地图";
+            report(warning);
+            PBEditSafety.toast(warning);
+        } else if (savedCount != count || !ScenarioStudioMapLayout.keepsProvinceIds(game, savedLayout,
+                ResourceDeposits.stableGeometry(game))) {
+            throw new MapMismatch("存档地图的省号布局与当前地图不兼容，请使用存档原地图", null);
+        }
+    }
+
+    static boolean reportLoadFailure(Throwable failure) {
+        if (failure instanceof MapMismatch) {
+            SaveSafe.lastLoadFailed = true;
+            CFG.exceptionStack(failure);
+            PBEditSafety.toast("无法读档 · " + failure.getMessage());
+            return true;
+        }
+        SaveSafe.loadError(failure);
+        return false;
+    }
+
+    private static final class MapMismatch extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        MapMismatch(String message, Throwable failure) {
+            super(message, failure);
+        }
+    }
+
+    private static void restore(Game game, String savedTag, int savedSource, int savedOpening) {
+        String map = mapPath();
         String tag = ScenarioIndex399s.isTag(savedTag) ? savedTag : "";
         Game_Scenarios scenarios = game.getGameScenarios();
         int row = findRow(scenarios, tag);
@@ -68,6 +136,10 @@ final class CampaignIdentity399s {
 
         // The list row is for UI selection. An override may hide the saved origin.
         // Campaign rules use the independent identity and the saved opening date.
+        PhaseSettlement.reset();
+        EditorMapPicker.reset();
+        DiplomaticIntel.reset();
+        DivisionFeedback.clearPreview();
         game.setScenarioID(row);
         scenarios.sActiveScenarioTag = tag;
         game.campaignIdentity399s = new Identity(map, tag, source, opening, true);
@@ -87,6 +159,8 @@ final class CampaignIdentity399s {
         data.scenarioMap399s = identity.map;
         data.scenarioSource399s = identity.source;
         data.scenarioOpening399s = identity.openingDate;
+        data.scenarioProvinceCount399s = CFG.game.getProvincesSize();
+        data.scenarioLayout399s = ResourceDeposits.stableGeometry(CFG.game);
     }
 
     static void capture(Save_GameData_1 data) {
@@ -95,6 +169,8 @@ final class CampaignIdentity399s {
         data.scenarioMap399s = identity.map;
         data.scenarioSource399s = identity.source;
         data.scenarioOpening399s = identity.openingDate;
+        data.scenarioProvinceCount399s = CFG.game.getProvincesSize();
+        data.scenarioLayout399s = ResourceDeposits.stableGeometry(CFG.game);
     }
 
     static String tag(Game game) {
@@ -112,15 +188,14 @@ final class CampaignIdentity399s {
         return identity != null && identity.restored && !PBManager.bEditorActive ? identity.tag : null;
     }
 
-    static FileHandle provinceBuffFile(String path) {
+    static FileHandle provinceBuffFile(String path) throws IOException {
         Identity identity = active(CFG.game);
         if (identity != null && identity.restored && !PBManager.bEditorActive) {
             if (identity.source == INTERNAL) return Gdx.files.internal(path);
             if (identity.source == LOCAL && CFG.readLocalFiles()) return Gdx.files.local(path);
             return null;
         }
-        FileHandle local = Gdx.files.local(path);
-        return local.exists() ? local : Gdx.files.internal(path);
+        return ScenarioGeneration399s.selectedBuffSource(path);
     }
 
     private static Identity current(Game game) {

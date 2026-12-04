@@ -10,7 +10,14 @@ import java.util.List;
 import java.util.Objects;
 
 final class ScenarioOpeningFiles {
+    private static volatile Object selection;
+    private final Object selectionAtLoad = selection;
+    private final boolean useCampaign;
     private final Files files;
+
+    static void refreshSelection() {
+        selection = new Object();
+    }
     private final String mapPath;
     private final String tag;
     private final Boolean internal;
@@ -19,11 +26,17 @@ final class ScenarioOpeningFiles {
     private final long length;
 
     ScenarioOpeningFiles(Game game, int scenario, String suffix) {
+        this(game, scenario, suffix, false);
+    }
+
+    ScenarioOpeningFiles(Game game, int scenario, String suffix, boolean useCampaign) {
+        this.useCampaign = useCampaign;
         files = Gdx.files;
         mapPath = activeMapPath();
         Game_Scenarios rows = rows(game);
-        tag = selectedTag(rows, scenario);
-        internal = tag == null ? null : selectedSource(rows, scenario);
+        boolean saved = campaign(game);
+        tag = saved ? game.campaignIdentity399s.tag : selectedTag(rows, scenario);
+        internal = saved ? campaignSource(game) : tag == null ? null : selectedSource(rows, scenario);
         if (files == null || mapPath == null || internal == null) {
             file = null;
         } else {
@@ -65,11 +78,34 @@ final class ScenarioOpeningFiles {
         return rows.getScenarioIsInternal(scenario);
     }
 
-    boolean matches(Game game, int scenario) {
-        if (files != Gdx.files || !Objects.equals(mapPath, activeMapPath())) return false;
+    static int openingDate(Game game) {
+        if (game != null && game.campaignIdentity399s != null && game.campaignIdentity399s.restored
+                && Objects.equals(activeMapPath(), game.campaignIdentity399s.map)) {
+            return game.campaignIdentity399s.openingDate;
+        }
         Game_Scenarios rows = rows(game);
-        String currentTag = selectedTag(rows, scenario);
-        Boolean currentSource = currentTag == null ? null : selectedSource(rows, scenario);
+        int row = game == null ? -1 : game.getScenarioID();
+        if (rows == null || row < 0 || row >= rows.lScenarios_TagsList.size()) return 0;
+        return PartyElections.date(rows.getScenarioYear(row), rows.getScenarioMonth(row), rows.getScenarioDay(row));
+    }
+
+    private boolean campaign(Game game) {
+        return useCampaign && game != null && game.campaignIdentity399s != null && game.campaignIdentity399s.restored
+                && Objects.equals(mapPath, game.campaignIdentity399s.map);
+    }
+
+    private static Boolean campaignSource(Game game) {
+        int source = game.campaignIdentity399s.source;
+        return source == CampaignIdentity399s.INTERNAL ? Boolean.TRUE
+                : source == CampaignIdentity399s.LOCAL ? Boolean.FALSE : null;
+    }
+
+    boolean matches(Game game, int scenario) {
+        if (selectionAtLoad != selection || files != Gdx.files || !Objects.equals(mapPath, activeMapPath())) return false;
+        Game_Scenarios rows = rows(game);
+        boolean saved = campaign(game);
+        String currentTag = saved ? game.campaignIdentity399s.tag : selectedTag(rows, scenario);
+        Boolean currentSource = saved ? campaignSource(game) : currentTag == null ? null : selectedSource(rows, scenario);
         return Objects.equals(tag, currentTag) && Objects.equals(internal, currentSource)
                 && (file == null || internal || modified == file.lastModified() && length == file.length());
     }

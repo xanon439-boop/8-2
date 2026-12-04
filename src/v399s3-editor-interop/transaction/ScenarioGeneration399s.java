@@ -14,8 +14,12 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 final class ScenarioGeneration399s {
     private static final String INDEX = "Age_of_Civilizations";
@@ -23,6 +27,9 @@ final class ScenarioGeneration399s {
     private static final int MANIFEST = 0x53473931;
     private static final int IMPORT_MANIFEST = 0x53473932;
     private static final int PROVINCE_MANIFEST = 0x53473933;
+    private static final int TREE_MANIFEST = 0x53473934;
+    private static final int MAX_TREE_ENTRIES = 100000;
+    private static final int MAX_TREE_DEPTH = 64;
     private static final ThreadLocal<Transaction> WRITING = new ThreadLocal<Transaction>();
     private static volatile EditorSource editorSource;
 
@@ -423,6 +430,10 @@ final class ScenarioGeneration399s {
 
     private static byte[] digest(File file) throws IOException {
         if (!file.isFile() || file.length() <= 0) throw new IOException("剧本分片缺失或为空 " + file);
+        return fileDigest(file);
+    }
+
+    private static byte[] fileDigest(File file) throws IOException {
         java.security.MessageDigest digest = newDigest();
         try (InputStream in = new BufferedInputStream(new FileInputStream(file))) {
             byte[] buffer = new byte[32768];
@@ -430,6 +441,50 @@ final class ScenarioGeneration399s {
             while ((length = in.read(buffer)) != -1) digest.update(buffer, 0, length);
         }
         return digest.digest();
+    }
+
+    private static void scanTree(File directory, String prefix, int depth, Set<String> paths,
+                                 Map<String, TreeEntry> entries) throws IOException {
+        if (depth > MAX_TREE_DEPTH || !directory.isDirectory()) throw new IOException("无效的剧本目录 " + directory);
+        for (File entry : list(directory)) {
+            String path = prefix + entry.getName();
+            if (paths.size() == MAX_TREE_ENTRIES || !relativePath(path) || !paths.add(path)) {
+                throw new IOException("无效的剧本目录清单 " + path);
+            }
+            File file = child(directory, entry.getName());
+            if (file.isDirectory()) {
+                if (entries != null) entries.put(path, new TreeEntry(-1, null));
+                scanTree(file, path + "/", depth + 1, paths, entries);
+            } else if (!file.isFile()) {
+                throw new IOException("不是常规剧本文件 " + file);
+            } else if (entries != null) {
+                long size = file.length();
+                byte[] hash = fileDigest(file);
+                if (size != file.length()) throw new IOException("剧本文件长度已改变 " + path);
+                entries.put(path, new TreeEntry(size, hash));
+            }
+        }
+    }
+
+    private static boolean relativePath(String path) {
+        if (path.isEmpty() || path.length() > 4096 || path.indexOf('\\') >= 0) return false;
+        String[] parts = path.split("/", -1);
+        if (parts.length > MAX_TREE_DEPTH + 1) return false;
+        for (String part : parts) {
+            if (part.isEmpty() || part.equals(".") || part.equals("..")) return false;
+            for (int i = 0; i < part.length(); i++) if (Character.isISOControl(part.charAt(i))) return false;
+        }
+        return true;
+    }
+
+    private static final class TreeEntry {
+        final long size;
+        final byte[] hash;
+
+        TreeEntry(long size, byte[] hash) {
+            this.size = size;
+            this.hash = hash;
+        }
     }
 
     private static void syncTree(File file) throws IOException {
@@ -461,17 +516,22 @@ final class ScenarioGeneration399s {
         final File old;
         final File intent;
         final File previous;
+        final File discarded;
         final File index;
         final File oldIndex;
         final String[] required;
 
         final Map<String, byte[]> written = new HashMap<String, byte[]>();
+        final Set<String> baseline = new HashSet<String>();
+        final Map<String, TreeEntry> tree = new TreeMap<String, TreeEntry>();
+        final Set<String> removed = new TreeSet<String>();
         boolean started;
         boolean committed;
         boolean hadLocal;
         boolean hadIndex;
         boolean imported;
         boolean withProvinceStats;
+        boolean fullTree;
 
         Transaction(String directory, String tag) throws IOException {
             this.directory = directory;
@@ -483,6 +543,7 @@ final class ScenarioGeneration399s {
             old = child(work, "old");
             intent = child(work, "intent");
             previous = child(child(root, "previous"), tag);
+            discarded = child(child(root, "discarded"), tag);
             index = child(target.getParentFile(), INDEX);
             oldIndex = child(work, "index.before");
             required = new String[] {
@@ -501,6 +562,7 @@ final class ScenarioGeneration399s {
             DirectorySync399s.mkdirs(stage);
             stageSelectedSource(directory, tag, internal, target, stage);
             DirectorySync399s.mkdirs(child(stage, "events"));
+            scanTree(stage, "", 0, baseline, null);
         }
 
         String part(String path) throws IOException {
@@ -542,9 +604,10 @@ final class ScenarioGeneration399s {
                     || !written.containsKey(tag + "_INFO.json")) {
                 throw new IOException("导入后的剧本缺少主档、归属表或元数据 " + target);
             }
+            recordTree();
         }
 
-        private void validate(File generation) throws IOException {
+        private void validateWritten(File generation) throws IOException {
             for (String part : required) {
                 File file = partFile(generation, part);
                 byte[] expected = written.get(part);
@@ -562,12 +625,39 @@ final class ScenarioGeneration399s {
             }
         }
 
+        private void recordTree() throws IOException {
+            tree.clear();
+            scanTree(stage, "", 0, new HashSet<String>(), tree);
+            removed.clear();
+            removed.addAll(baseline);
+            removed.removeAll(tree.keySet());
+            fullTree = true;
+        }
+
+        private void validate(File generation) throws IOException {
+            Map<String, TreeEntry> actual = new TreeMap<String, TreeEntry>();
+            scanTree(generation, "", 0, new HashSet<String>(), actual);
+            for (String path : removed) {
+                if (actual.containsKey(path)) throw new IOException("拟删除的剧本文件仍存在 " + path);
+            }
+            for (Map.Entry<String, TreeEntry> row : tree.entrySet()) {
+                TreeEntry expected = row.getValue();
+                TreeEntry present = actual.remove(row.getKey());
+                if (present == null || expected.size != present.size || !Arrays.equals(expected.hash, present.hash)) {
+                    throw new IOException("剧本文件校验失败 " + row.getKey());
+                }
+            }
+            if (!actual.isEmpty()) throw new IOException("未记录的剧本文件 " + actual.keySet().iterator().next());
+        }
+
         void commit() throws IOException {
             File stats = partFile(provinceStats());
             if (exists(stats)) {
                 withProvinceStats = true;
                 if (!written.containsKey(provinceStats())) written.put(provinceStats(), digest(stats));
             }
+            validateWritten(stage);
+            if (!fullTree) recordTree();
             validate(stage);
             File info = child(stage, tag + "_INFO.json");
             ScenarioIndex399s.readInfoFile(info.getPath(), new FileHandle(info));
@@ -588,29 +678,25 @@ final class ScenarioGeneration399s {
         }
 
         private void syncStage() throws IOException {
-            if (imported) {
-                syncTree(stage);
-                return;
-            }
-            File events = child(stage, "events");
-            DirectorySync399s.sync(events);
-            DirectorySync399s.sync(stage);
+            syncTree(stage);
         }
 
         private void writeIntent() throws IOException {
             File file = child(work, "intent.tmp");
             try (FileOutputStream stream = new FileOutputStream(file);
                  DataOutputStream data = new DataOutputStream(stream)) {
-                data.writeInt(withProvinceStats ? PROVINCE_MANIFEST : imported ? IMPORT_MANIFEST : MANIFEST);
+                data.writeInt(TREE_MANIFEST);
                 data.writeBoolean(hadLocal);
                 data.writeBoolean(hadIndex);
-                if (withProvinceStats) data.writeBoolean(imported);
-                for (String part : required) {
-                    byte[] hash = written.get(part);
-                    if (imported) data.writeBoolean(hash != null);
-                    if (hash != null) data.write(hash);
+                data.writeInt(tree.size());
+                for (Map.Entry<String, TreeEntry> row : tree.entrySet()) {
+                    TreeEntry entry = row.getValue();
+                    data.writeUTF(row.getKey());
+                    data.writeLong(entry.size);
+                    if (entry.size >= 0) data.write(entry.hash);
                 }
-                if (withProvinceStats) data.write(written.get(provinceStats()));
+                data.writeInt(removed.size());
+                for (String path : removed) data.writeUTF(path);
                 data.flush();
                 stream.getFD().sync();
             }
@@ -622,11 +708,16 @@ final class ScenarioGeneration399s {
             if (!intent.isFile()) throw new IOException("缺少剧本保存记录 " + intent);
             try (DataInputStream data = new DataInputStream(new FileInputStream(intent))) {
                 int format = data.readInt();
-                if (format != MANIFEST && format != IMPORT_MANIFEST && format != PROVINCE_MANIFEST) {
+                if (format != TREE_MANIFEST && format != MANIFEST && format != IMPORT_MANIFEST
+                        && format != PROVINCE_MANIFEST) {
                     throw new IOException("无效的剧本保存记录 " + intent);
                 }
                 hadLocal = data.readBoolean();
                 hadIndex = data.readBoolean();
+                if (format == TREE_MANIFEST) {
+                    readTree(data);
+                    return;
+                }
                 withProvinceStats = format == PROVINCE_MANIFEST;
                 imported = format == IMPORT_MANIFEST || withProvinceStats && data.readBoolean();
                 written.clear();
@@ -649,7 +740,39 @@ final class ScenarioGeneration399s {
             }
         }
 
+        private void readTree(DataInputStream data) throws IOException {
+            tree.clear();
+            removed.clear();
+            int count = data.readInt();
+            if (count < 3 || count > MAX_TREE_ENTRIES) throw new IOException("剧本记录文件数量无效 " + intent);
+            for (int i = 0; i < count; i++) {
+                String path = data.readUTF();
+                long size = data.readLong();
+                if (!relativePath(path) || size < -1 || tree.containsKey(path)) {
+                    throw new IOException("剧本文件记录无效 " + path);
+                }
+                byte[] hash = size < 0 ? null : new byte[32];
+                if (hash != null) data.readFully(hash);
+                tree.put(path, new TreeEntry(size, hash));
+            }
+            count = data.readInt();
+            if (count < 0 || count > MAX_TREE_ENTRIES) throw new IOException("剧本记录删除项数量无效 " + intent);
+            for (int i = 0; i < count; i++) {
+                String path = data.readUTF();
+                if (!relativePath(path) || tree.containsKey(path) || !removed.add(path)) {
+                    throw new IOException("剧本删除项记录无效 " + path);
+                }
+            }
+            for (String path : new String[] {tag, tag + "_PD", tag + "_INFO.json"}) {
+                TreeEntry entry = tree.get(path);
+                if (entry == null || entry.size <= 0) throw new IOException("剧本记录缺少必要文件 " + path);
+            }
+            if (data.read() != -1) throw new IOException("剧本保存记录长度不符 " + intent);
+            fullTree = true;
+        }
+
         void recover() throws IOException {
+            delete(discarded);
             if (!exists(work)) return;
             if (!exists(intent)) {
                 if (exists(old)) {
@@ -670,6 +793,11 @@ final class ScenarioGeneration399s {
                     }
                 }
                 throw failure;
+            }
+            if (!fullTree) {
+                rollback();
+                if (Gdx.app != null) Gdx.app.log("AoC2", "旧剧本保存记录无法校验完整目录，已恢复上一代 " + target);
+                return;
             }
             if (!exists(stage) && exists(target)) {
                 try {
@@ -721,7 +849,13 @@ final class ScenarioGeneration399s {
             if (restore != null) move(restore, target);
             else if (hadLocal && !exists(target)) throw new IOException("无法找到上一代剧本 " + target);
             restoreIndex();
-            delete(work);
+            discard();
+        }
+
+        private void discard() throws IOException {
+            DirectorySync399s.mkdirs(discarded.getParentFile());
+            move(work, discarded);
+            delete(discarded);
         }
 
         private void restoreIndex() throws IOException {
@@ -779,8 +913,7 @@ final class ScenarioGeneration399s {
                     delete(previous);
                     move(old, previous);
                 }
-                if (exists(intent) && !intent.delete()) throw new IOException("无法清理剧本提交记录 " + intent);
-                delete(work);
+                discard();
             } catch (IOException | RuntimeException failure) {
                 report("剧本已保存，旧代待归档 " + target, failure);
             }

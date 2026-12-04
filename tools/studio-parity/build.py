@@ -12,9 +12,9 @@ ROOT = HERE.parents[1]
 BASE = ROOT / "release/v399s3-editor-interop/剧本制作台_模组兼容版.apk"
 BASE_SHA = "5bf1d72866000f7eb062ede8fb037b62eab73667f63ad088dd8da6cceb8409ca"
 MODULES = (
-    "settings", "countries", "provinces", "diplomacy", "industry", "forces", "politics",
+    "settings", "scenario_rules", "countries", "provinces", "diplomacy", "industry", "forces", "politics",
     "new_scenario", "navigation", "global_zip", "global_workspace", "global_civilizations",
-    "global_presets", "global_map", "global_map_tools", "global_map_sets", "global_navigation",
+    "global_presets", "global_map", "global_map_migration", "global_map_tools", "global_map_sets", "global_navigation",
 )
 
 
@@ -27,6 +27,12 @@ def edit(source, old, new):
 def add_files(source):
     source = edit(source, "  const art=await collectArt(entries.filter(",
                   "  await studioExtraFiles(o,entries,read,docs,scope);\n  const art=await collectArt(entries.filter(")
+    source = edit(source, "  return {scope,baselines:zipBaselines(o,entry,o.docs.E)", """  const sourceMain=docs.find(([key])=>key==='Scenario_GameData')?.[1];
+  if(scope&&sourceMain&&docs.some(([key])=>key==='Scenario_GameData_Province2')){
+   projectHost.scenarioRuleExportSource={map:scope.map,tag:scope.tag,folder:o.folder,main:sourceMain.original,
+    entries:entries.filter(item=>item.name.startsWith(o.folder)&&item.name!=='studio-base.json'&&item.name!==o.folder+'studio-base.json')};
+  }
+  return {scope,baselines:zipBaselines(o,entry,o.docs.E)""")
     return edit(source, "const isNew = baselineKinds[k] === 'new'",
                 "const isNew = (doc && doc.original == null) || baselineKinds[k] === 'new'")
 

@@ -42,8 +42,8 @@ final class TradeLaw399s {
             String reason = law == current ? null : unavailable(civ, law);
             String prefix = law == current ? Hi341.KEY + "✓ " : reason == null ? "" : "【不可选】";
             rows.add(prefix + Law341.TRADE[law] + (reason == null ? "" : " · " + reason)
-                    + "\n法定出口 " + Math.round(100 * Law341.exportShareFor(civ, law))
-                    + "% · 军工、船坞、建设 " + Law341.pct(Law341.FACTORY[law])
+                    + "\n法定出口 " + TradeMarket399s.exportPercent(civ, law)
+                    + " · 军工、船坞、建设 " + Law341.pct(Law341.FACTORY[law])
                     + " · 科研 " + Law341.pct(Law341.RESEARCH[law]));
         }
         return rows;

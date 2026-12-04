@@ -512,6 +512,7 @@ function studioSettings(panel, section) {
       savedPalette = palette.value;
       return '已应用剧本设置';
     });
+    studioScenarioRules(panel);
     return;
   }
 

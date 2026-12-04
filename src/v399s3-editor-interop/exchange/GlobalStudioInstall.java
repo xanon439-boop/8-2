@@ -53,6 +53,9 @@ final class GlobalStudioInstall {
             if (Gdx.app != null) Gdx.app.error("GlobalStudioInstall", message, failure);
             LinkHandler links = AoCGame.mLinkHandler;
             if (links != null) links.toast(message);
+            if (files.local(WORK + "/pending/journal.json").file().exists()) {
+                throw new IllegalStateException("全局资源恢复尚未完成", failure);
+            }
         }
     }
 
@@ -63,27 +66,32 @@ final class GlobalStudioInstall {
 
     static synchronized boolean install(Files files) throws IOException {
         FileHandle manifest = files.internal(MANIFEST);
-        if (!manifest.exists()) return false;
         File root = files.local(MANIFEST).file().getAbsoluteFile().getParentFile().getCanonicalFile();
         File work = child(root, WORK);
         File pending = child(work, "pending");
+        File finished = child(work, "finished");
+        boolean packaged = manifest.exists();
+        if (!packaged && !pending.exists() && !finished.exists()) return false;
 
         DirectorySync399s.mkdirs(work);
         File lockFile = child(work, "install.lock");
         try (RandomAccessFile lock = new RandomAccessFile(lockFile, "rw");
              FileLock acquired = lock.getChannel().tryLock()) {
             if (acquired == null) throw fail("另一项资源更新正在进行");
-            recover(root, pending);
-            prepare(files, root, pending, read(manifest));
+            removeTree(finished);
+            recover(root, pending, finished);
+            if (packaged) prepare(files, root, pending, finished, read(manifest));
         }
-        return true;
+        return packaged;
     }
 
-    private static void prepare(Files files, File root, File pending, List<Change> manifest) throws IOException {
+    private static void prepare(Files files, File root, File pending, File finished, List<Change> manifest)
+            throws IOException {
         List<Change> effective = new ArrayList<>();
         byte[] mergedIndex = null;
         for (Change change : manifest) {
             File target = child(root, change.path);
+            checkParents(root, target);
             String present = fileHash(target);
             FileHandle asset = files.internal(change.path);
             if (change.after == null) {
@@ -126,7 +134,7 @@ final class GlobalStudioInstall {
             }
             move(prepared, journal);
             ready = true;
-            recover(root, pending);
+            recover(root, pending, finished);
         } finally {
             if (!ready && !child(pending, "journal.json").exists()) removeTree(pending);
         }
@@ -177,7 +185,7 @@ final class GlobalStudioInstall {
         return tags;
     }
 
-    private static void recover(File root, File pending) throws IOException {
+    private static void recover(File root, File pending, File finished) throws IOException {
         if (!pending.exists()) return;
         File journal = child(pending, "journal.json");
         if (!journal.exists()) {
@@ -185,29 +193,95 @@ final class GlobalStudioInstall {
             return;
         }
         List<Change> changes = read(new FileHandle(journal));
-        for (int index = 0; index < changes.size(); index++) {
-            verify(root, pending, index, changes.get(index));
+        File rollingBack = child(pending, "rollback");
+        if (rollingBack.exists()) {
+            rollback(root, pending, changes);
+            finish(pending, finished);
+            return;
         }
-        for (int index = 0; index < changes.size(); index++) {
+        try {
+            for (int index = 0; index < changes.size(); index++) {
+                Change change = changes.get(index);
+                checkParents(root, child(root, change.path));
+                verify(root, pending, index, change);
+            }
+            for (int index = 0; index < changes.size(); index++) {
+                Change change = changes.get(index);
+                File target = child(root, change.path);
+                if (!verify(root, pending, index, change)) continue;
+                if (target.exists()) move(target, part(pending, index, "old"));
+                if (change.after != null) {
+                    DirectorySync399s.mkdirs(target.getParentFile());
+                    move(part(pending, index, "next"), target);
+                    if (!change.after.equals(fileHash(target))) throw fail("迁移后校验不符 " + change.path);
+                }
+            }
+        } catch (IOException | RuntimeException failure) {
+            try {
+                if (!rollingBack.createNewFile()) throw fail("无法记录全局资源回滚");
+                DirectorySync399s.sync(pending);
+                rollback(root, pending, changes);
+                finish(pending, finished);
+            } catch (IOException | RuntimeException cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            throw failure;
+        }
+        finish(pending, finished);
+    }
+
+    private static void finish(File pending, File finished) throws IOException {
+        move(pending, finished);
+        removeTree(finished);
+    }
+
+    private static void checkParents(File root, File target) throws IOException {
+        for (File parent = target.getParentFile(); !root.equals(parent); parent = parent.getParentFile()) {
+            if (parent.exists() && !parent.isDirectory()) throw fail("资源父路径不是目录 " + parent);
+        }
+    }
+
+    private static void rollback(File root, File pending, List<Change> changes) throws IOException {
+        IOException failure = null;
+        for (int index = changes.size() - 1; index >= 0; index--) {
             Change change = changes.get(index);
-            File target = child(root, change.path);
-            if (!verify(root, pending, index, change)) continue;
-            File old = part(pending, index, "old");
-            if (target.exists()) move(target, old);
-            if (change.after != null) {
-                DirectorySync399s.mkdirs(target.getParentFile());
-                move(part(pending, index, "next"), target);
-                if (!change.after.equals(fileHash(target))) throw fail("迁移后校验不符 " + change.path);
+            try {
+                File old = part(pending, index, "old");
+                File next = part(pending, index, "next");
+                // An unmoved staged replacement or addition has no published file to undo.
+                boolean backedUp = old.exists();
+                if (!backedUp && next.exists()) continue;
+                File target = child(root, change.path);
+                String present = fileHash(target);
+                if (!backedUp && change.before != null) {
+                    if (change.before.equals(present)) continue;
+                    throw fail("无法找到全局资源备份 " + change.path);
+                }
+                if (backedUp && !Objects.equals(fileHash(old), change.before)) {
+                    throw fail("恢复备份与清单不符 " + change.path);
+                }
+                if (present != null) {
+                    if (!present.equals(change.after)) throw fail("回滚时本地文件已被其他编辑修改 " + change.path);
+                    if (!target.delete()) throw fail("无法撤回全局文件 " + target);
+                    DirectorySync399s.sync(target.getParentFile());
+                }
+                if (backedUp) move(old, target);
+            } catch (IOException rowFailure) {
+                if (failure == null) failure = rowFailure;
+                else failure.addSuppressed(rowFailure);
             }
         }
-        removeTree(pending);
+        if (failure != null) throw failure;
     }
 
     private static boolean verify(File root, File pending, int index, Change change) throws IOException {
         File target = child(root, change.path);
         String present = fileHash(target);
-        if (Objects.equals(present, change.after)) return false;
         String saved = fileHash(part(pending, index, "old"));
+        if (Objects.equals(present, change.after)) {
+            if (!Objects.equals(saved, change.before)) throw fail("恢复备份与清单不符 " + change.path);
+            return false;
+        }
         if (present == null && saved != null) {
             if (!saved.equals(change.before)) throw fail("恢复备份与清单不符 " + change.path);
         } else if (!Objects.equals(present, change.before) || saved != null) {

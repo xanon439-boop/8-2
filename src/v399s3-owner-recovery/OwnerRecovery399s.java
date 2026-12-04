@@ -117,7 +117,7 @@ final class OwnerRecovery399s {
             throw invalid("本地旧剧本已保全，请重启一次读取内置剧本。备份 · " + archived);
         }
 
-        int[] slots = slots(main, donor.main, manifest.aliases, base);
+        int[] slots = slots(main, donor.main, donor.owners, manifest.aliases, base);
         List<Integer> tail = new ArrayList<>(manifest.targetCount - original.size());
         for (int id = original.size(); id < manifest.targetCount; id++) tail.add(slots[donor.owners.get(id)]);
         original.addAll(tail);
@@ -152,16 +152,18 @@ final class OwnerRecovery399s {
         }
     }
 
-    private static int[] slots(Scenario_GameData local, Scenario_GameData donor, Map<String, String> aliases,
+    private static int[] slots(Scenario_GameData local, Scenario_GameData donor, List<Integer> owners, Map<String, String> aliases,
             String path) throws IOException {
         Map<String, Integer> localSlots = roster(local, aliases, path);
         Map<String, Integer> donorSlots = roster(donor, aliases, "Internal " + path);
-        if (!localSlots.keySet().equals(donorSlots.keySet())) {
-            throw invalid("本地主档与供体的国家标签不能一一对应 · " + path);
-        }
+        java.util.Set<Integer> used = new java.util.HashSet<>(owners);
         int[] result = new int[donorSlots.size() + 1];
         for (Map.Entry<String, Integer> entry : donorSlots.entrySet()) {
-            result[entry.getValue()] = localSlots.get(entry.getKey());
+            Integer target = localSlots.get(entry.getKey());
+            if (target == null && used.contains(entry.getValue())) {
+                throw invalid("本地主档没有供体地块正在使用的国家标签 " + entry.getKey() + " · " + path);
+            }
+            if (target != null) result[entry.getValue()] = target;
         }
         return result;
     }

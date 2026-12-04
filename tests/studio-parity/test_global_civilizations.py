@@ -93,6 +93,13 @@ class GlobalCivilizationsTest(unittest.TestCase):
                 const archive=new File([Uint8Array.from(atob(b64),s=>s.charCodeAt(0))],'author.zip');
                 return await globalLoad(archive);
             }""",data))
+            self.assertEqual(event.evaluate(r"""()=>{
+                const raw='RUS2=原名\r\nR\\u0055S2   :  生效\\\r\n\t 名\\t\\b\\=  \r\nNAT 单项';
+                const renamed=' 新名\\结尾 \t\n';
+                const edited=globalCivData.propertySet(raw,'RUS2',renamed);
+                return [globalCivData.propertyName(raw,'RUS2'),globalCivData.propertyName(edited,'RUS2'),
+                    globalCivData.propertyName(edited,'NAT'),edited.startsWith('RUS2=原名\r\n')];
+            }"""), ["生效名\t\b=  ", " 新名\\结尾 \t\n", "单项", True])
 
             def section(name):
                 event.evaluate("""name=>{
@@ -222,7 +229,19 @@ class GlobalCivilizationsTest(unittest.TestCase):
             self.assertFalse(event.evaluate("path=>studioGlobal.edits.has(path)",path+"_NM"))
 
             panel=section("旗帜")
-            panel.get_by_label("旗帜所属文明",exact=True).select_option(label=tag+" · 自定义")
+            event.evaluate("""path=>{
+              const read=globalRead;
+              let resume;
+              const paused=new Promise(resolve=>{resume=resolve});
+              globalRead=async name=>{if(name===path+'_FD')await paused;return read(name);};
+              window.resumeFlagRead=()=>{globalRead=read;resume();};
+            }""",path)
+            try:
+                panel.get_by_label("旗帜所属文明",exact=True).select_option(label=tag+" · 自定义")
+                expect(panel.get_by_label("图形颜色",exact=True)).to_have_count(0)
+                expect(panel.get_by_role("button",name="保存旗帜设计",exact=True)).to_have_count(0)
+            finally:
+                event.evaluate("window.resumeFlagRead()")
             expect(panel.locator("legend").first).to_have_text("图形 1")
             first=panel.get_by_label("图形编号",exact=True).first
             expect(first).to_have_value("9")

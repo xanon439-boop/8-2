@@ -6,7 +6,7 @@ const studioCoreNames = {
 };
 const studioAdditional = new Set([
   '_D', '_W', '_HRE', '_Zetvl', '_PB', '_INFO.json', 'preview.png',
-  '_PROVINCES.json', '_RAIL.json', '_BOOKMARK.json', '_COMMANDERS.json', '_CONTENT.json'
+  '_PROVINCES.json', '_RAIL.json', '_BOOKMARK.json', '_COMMANDERS.json', '_CONTENT.json', '_RULES.json', '_COMPAT.json', '_RESEARCH.json', '_NAVY.json', '_ECONOMY.json'
 ]);
 const studioJavaTypes = {
   ...studioCoreNames, '_D':'Scenario_GameData_Diplomacy2', '_W':'Scenario_WastelandProvinces_GameData',

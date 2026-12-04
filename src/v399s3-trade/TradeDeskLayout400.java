@@ -25,6 +25,7 @@ final class TradeDeskLayout400 {
     static final int HOT_COMPACT_SORT = 15;
     static final int HOT_COMPACT_FIGURE = 16;
     static final int COMPACT_RESOURCE_PAGES = 5;
+    static final int FIGURE_VALUES = 9;
 
     static final int TABS = 7;
     static final int LAW_TAB = 6;
@@ -175,6 +176,8 @@ final class TradeDeskLayout400 {
         int cardH;
         int statsY;
         int statsH;
+        int figureRows;
+
         int budgetLabelY;
         int sliderX;
         int sliderY;
@@ -184,6 +187,10 @@ final class TradeDeskLayout400 {
         int lawInfoY;
         int lawInfoH;
         final List<Hot> hots = new ArrayList<Hot>();
+
+        int figurePages() {
+            return figureRows > 0 ? (FIGURE_VALUES + figureRows - 1) / figureRows : 1;
+        }
 
         Hot hit(int x, int y) {
             for (int i = hots.size() - 1; i >= 0; i--) {
@@ -253,7 +260,7 @@ final class TradeDeskLayout400 {
         Layout l = compute(probe);
         int th = Math.max(8, p.textHeight);
         int pad = Math.max(2, p.padding);
-        if (l.visibleRows < 2 || l.cardH < touch * 2 + m * 3 + th + pad) return false;
+        if (l.visibleRows < 2 || l.statsH < (FIGURE_VALUES / 2 + 2) * (th + pad)) return false;
         if (l.nameW - l.flagW - 2 * pad < th * 4 || l.sliderW <= l.sliderKnobW()) return false;
         if (l.noticeW < dp(p.density, NOTICE_MIN_DP) || l.noticeH < NOTICE_LINES * (th + pad)) return false;
         probe.tab = LAW_TAB;
@@ -386,6 +393,8 @@ final class TradeDeskLayout400 {
             r.hots.add(new Hot(HOT_BUDGET_SLIDER, 0, r.sliderX, y, r.sliderW, button));
             r.hots.add(new Hot(HOT_BUDGET_PLUS, 0, r.x1 - side, y, side, button));
         } else {
+            int line = Math.max(8, p.textHeight) + Math.max(2, p.padding);
+            r.figureRows = Math.max(1, r.bodyH / line);
             r.hots.add(new Hot(HOT_COMPACT_FIGURE, 0, r.x0, r.bodyY, w, r.bodyH));
         }
         return r;
@@ -524,11 +533,12 @@ final class TradeDeskLayout400 {
         // 概况卡：控件贴底，其余留给数据
         int cx = r.cardX + m;
         int cw = r.cardW - m * 2;
-        int autoY = r.cardY + r.cardH - m - touch;
+        int cardGap = dp(p.density, 4);
+        int autoY = r.cardY + r.cardH - cardGap - touch;
         int half = (cw - m) / 2;
         r.hots.add(new Hot(HOT_AUTO, 0, cx, autoY, half, touch));
         r.hots.add(new Hot(HOT_AUTO_RESOURCE, 0, cx + half + m, autoY, cw - half - m, touch));
-        int budgetY = autoY - m - touch;
+        int budgetY = autoY - cardGap - touch;
         r.hots.add(new Hot(HOT_BUDGET_MINUS, 0, cx, budgetY, touch, touch));
         r.hots.add(new Hot(HOT_BUDGET_PLUS, 0, cx + cw - touch, budgetY, touch, touch));
         r.sliderX = cx + touch + m;
@@ -538,6 +548,6 @@ final class TradeDeskLayout400 {
         r.hots.add(new Hot(HOT_BUDGET_SLIDER, 0, r.sliderX, r.sliderY, r.sliderW, r.sliderH));
         r.budgetLabelY = budgetY - th - pad;
         r.statsY = r.cardY + m;
-        r.statsH = Math.max(0, r.budgetLabelY - m - r.statsY);
+        r.statsH = Math.max(0, r.budgetLabelY - cardGap - r.statsY);
     }
 }

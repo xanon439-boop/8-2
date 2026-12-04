@@ -119,6 +119,10 @@ final class ScenarioStudioImport {
             Part focus = parts.get(tag + "_FOCUSES.json");
             if (focus != null) validateFocus(json(focus.file));
             for (Part part : parts.values()) {
+                if (part.target.endsWith(".json") && !part.target.equals(BASELINE)) {
+                    JsonValue document = jsonValue(part.file);
+                    if (!document.isObject() && !document.isArray()) throw invalid("修改件 JSON 必须为对象或数组 " + part.archivePath);
+                }
                 if (part.target.startsWith(MEDIA + "game/leaders/")) {
                     Leader_GameData leader = ScenarioStudioData.decode(part.file, Leader_GameData.class);
                     if (leader.getLeaderOfCiv() == null) throw invalid("人物档案缺少人物 " + part.archivePath);
@@ -182,6 +186,11 @@ final class ScenarioStudioImport {
                     || name.equals(tag + "_D") || name.equals(tag + "_W") || name.equals(tag + "_HRE")
                     || name.equals(tag + "_Zetvl") || name.equals(tag + "_PB") || name.equals(tag + "_INFO.json")
                     || name.equals(tag + "_FOCUSES.json") || name.equals(tag + "_PROVINCES.json")
+                    || name.equals(tag + "_RAIL.json") || name.equals(tag + "_CONTENT.json")
+                    || name.equals(tag + "_COMMANDERS.json") || name.equals(tag + "_BOOKMARK.json")
+                    || name.equals(tag + "_NAVY.json") || name.equals(tag + "_ECONOMY.json")
+                    || name.equals(tag + "_RESEARCH.json") || name.equals(tag + "_RULES.json") || name.equals(tag + "_COMPAT.json")
+                    || name.startsWith("events/" + tag + "_") && name.endsWith(".json") && name.indexOf('/', 7) == -1
                     || name.equals("events/" + tag + "_E")) return name;
             if (picture(name)) return name;
             if (name.startsWith(MEDIA + "game/leaders/")
@@ -262,9 +271,15 @@ final class ScenarioStudioImport {
     }
 
     private static JsonValue json(File file) throws IOException {
+        JsonValue value = jsonValue(file);
+        if (!value.isObject()) throw invalid("JSON 根节点必须为对象");
+        return value;
+    }
+
+    private static JsonValue jsonValue(File file) throws IOException {
         try (InputStreamReader reader = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
             JsonValue value = new JsonReader().parse(reader);
-            if (value == null || !value.isObject()) throw invalid("JSON 根节点必须为对象");
+            if (value == null) throw invalid("JSON 缺少根节点");
             return value;
         } catch (RuntimeException failure) {
             throw new IOException("修改包 JSON 无法读取 · " + failure.getMessage(), failure);
