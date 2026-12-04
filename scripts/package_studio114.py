@@ -64,7 +64,7 @@ def changed_sources(commit):
 
     required_docs = {f"{DOCS.relative_to(ROOT).as_posix()}/{name}" for name in (GUIDE, VERIFICATION)}
     included_roots = {"assets", "notes", "scripts", "src", "tests", "tools"}
-    members, text, removed = {}, {}, []
+    members, text, removed, executable = {}, {}, [], set()
     rows = [f"基线标签\t{BASELINE_TAG}", f"基线提交\t{commit}", "", "状态\tSHA-256\t仓库路径"]
     for name, status in sorted(recorded.items()):
         if name.split("/", 1)[0] not in included_roots and name not in required_docs:
@@ -79,7 +79,10 @@ def changed_sources(commit):
         if status not in {"A", "M"} or not path.is_file():
             raise ValueError("无法读取改动文件 · " + name)
         data = path.read_bytes()
-        members["repo/" + name] = data
+        member = "repo/" + name
+        members[member] = data
+        if path.stat().st_mode & 0o111:
+            executable.add(member)
         rows.append(f"{status}\t{digest(data)}\t{name}")
         try:
             data.decode("utf-8")
@@ -96,7 +99,7 @@ def changed_sources(commit):
     absent = sorted(name for name in essentials if "repo/" + name not in members)
     if absent:
         raise ValueError("源码增量缺少发行输入 · " + "、".join(absent))
-    return members, text, removed, ("\n".join(rows) + "\n").encode("utf-8")
+    return members, text, removed, ("\n".join(rows) + "\n").encode("utf-8"), executable
 
 
 def check_apk(path):
@@ -198,6 +201,7 @@ def instructions(commit, apk_sha, dex_sha, removed):
 ```bash
 git checkout {commit}
 cp -a /path/to/unpacked-source/repo/. .
+chmod +x tests/studio114/run-art.sh
 ```
 """
     if removed:
@@ -218,13 +222,35 @@ python3 scripts/package_studio114.py --apk build/studio114/{APK} --dex build/stu
 
 游戏构建默认从 1.13 发行的 `AoC2-v399s4-Game.zip` 读取 v399s4 DEX，制作台页面从仓库固定的 1.11 模组版 APK 构建。将两份示例 `{GAME_EXAMPLE}` 和 `{SCENARIO_EXAMPLE}` 放在 `--examples` 目录。可直接使用本次发行中的原始示例，也可在制作台从作者 Earth 的 1440 模板重做工作流，再按两种用途导出。从同一套输入打包时，ZIP 文件项顺序、时间戳和分卷大小固定。
 
+## 复验环境
+
+浏览器验收需要 Node.js、Chromium 和 Python Playwright。涉及实际游戏类、作者资源和 APK 往返的部分用例会在缺少相应输入时跳过。按下方示例填写实际路径，再从仓库根目录运行测试。
+
+- `JAVA_HOME` 指向带 `bin/java` 和 `bin/javac` 的 JDK 21 目录。`STUDIO_ANDROID_JAR` 指向 Android SDK 34 的平台 `android.jar`。`STUDIO_GAME_JAR` 指向从 v399s4 游戏 DEX 用 dex2jar 转换的游戏类 JAR，供 Java 测试读回原生对象。
+- `STUDIO_SPLIT_GAME_DIR` 放作者游戏资源的原始 `game.z01`、`game.z02`、`game.zip` 和合并后的 `combined.zip`。`STUDIO_GLOBAL_GAME` 指向该合并后的游戏资源 ZIP。
+- `STUDIO_SPLIT_EARTH_DIR` 放作者 Earth 地图的原始 `Earth.z01`、`Earth.z02`、`Earth.z03`、`Earth.zip` 和合并后的 `combined.zip`。`STUDIO_EARTH_GAME` 指向该合并后的地图 ZIP。两套合并文件分别在对应分卷目录用 `zip -s 0 game.zip --out combined.zip` 和 `zip -s 0 Earth.zip --out combined.zip` 生成。
+- `STUDIO_PROVINCE_SCENARIO` 指向从作者 Earth 资源解出的 `Earth/scenarios/kaissreich/`，用于实际 6,596 省剧本的读写测试。
+- `AOC2_EARTH_FIXTURE` 可复用上述 Earth 分卷目录。`AOC2_EARTH_TARGET_APK` 指向包含匹配 Earth 版图资源的兼容游戏 APK，用于测试把地图修改包应用到游戏。
+
 ```bash
+export JAVA_HOME=/path/to/jdk-21
+export PATH="$JAVA_HOME/bin:$PATH"
+export STUDIO_ANDROID_JAR=/path/to/android-sdk/platforms/android-34/android.jar
+export STUDIO_GAME_JAR=/path/to/v399s4/game-classes.jar
+export STUDIO_SPLIT_GAME_DIR=/path/to/author-assets/game
+export STUDIO_GLOBAL_GAME="$STUDIO_SPLIT_GAME_DIR/combined.zip"
+export STUDIO_SPLIT_EARTH_DIR=/path/to/author-assets/earth
+export STUDIO_EARTH_GAME="$STUDIO_SPLIT_EARTH_DIR/combined.zip"
+export STUDIO_PROVINCE_SCENARIO=/path/to/unpacked-earth/Earth/scenarios/kaissreich
+export AOC2_EARTH_FIXTURE="$STUDIO_SPLIT_EARTH_DIR"
+export AOC2_EARTH_TARGET_APK=/path/to/earth-compatible-game.apk
+
 python3 -m unittest discover -s tests/studio-parity -p 'test_*.py'
 "$JAVA_HOME/bin/java" -jar "$ANDROID_BUILD_TOOLS/lib/apksigner.jar" verify --verbose build/studio114/{APK}
 "$ANDROID_BUILD_TOOLS/zipalign" -c 4 build/studio114/{APK}
 ```
 
-浏览器验收需要 Node.js、Chromium 和 Python Playwright。发行包的《修改与验收》注明实际复验范围。
+制作台作者交接和 Android ART 原生导入的独立复现步骤见仓库的 `tests/studio114/README.md`（源码 ZIP 内的 `repo/tests/studio114/README.md`）。发行包的《修改与验收》注明实际复验范围。
 """
     return text.encode("utf-8")
 
@@ -236,7 +262,7 @@ def checksums(stage, files):
 
 def package(apk, dex, examples, stage):
     commit = baseline()
-    members, text, removed, changes = changed_sources(commit)
+    members, text, removed, changes, executable = changed_sources(commit)
     check_apk(apk)
     dex_data = dex.read_bytes()
     verify_dex(dex_data)
@@ -256,7 +282,7 @@ def package(apk, dex, examples, stage):
     members[CHANGES] = changes
     members[CODE] = full_code(text)
     members["构建与复验.md"] = instructions(commit, digest(apk.read_bytes()), digest(dex_data), removed)
-    write_zip(stage / SOURCE, members)
+    write_zip(stage / SOURCE, members, executable=executable)
     code = stage / CODE
     code.write_bytes(members[CODE])
 

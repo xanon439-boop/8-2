@@ -15,12 +15,13 @@ SCENARIO = "kaissreich_6596_文件化完整剧本.zip"
 PATCH = "AoC2_v399s3_剧本与配置文件优先.zip"
 
 
-def write_zip(path, members):
+def write_zip(path, members, *, executable=()):
     with ZipFile(path, "w") as archive:
         for name, data in sorted(members.items()):
             entry = ZipInfo(name, (1980, 1, 1, 0, 0, 0))
             entry.create_system = 3
-            entry.external_attr = 0o100644 << 16
+            mode = 0o100755 if name in executable else 0o100644
+            entry.external_attr = mode << 16
             archive.writestr(entry, data, compress_type=ZIP_DEFLATED, compresslevel=9)
     with ZipFile(path) as archive:
         bad = archive.testzip()
