@@ -43,7 +43,13 @@ final class ScenarioCatalogs399s {
     static FileHandle selected(Files files, String file) {
         JsonValue choice = declaration(file);
         if (choice == null || choice.isBoolean() && !choice.asBoolean()) return null;
-        if (choice.isBoolean()) return CatalogFilesAuthority.source(files, file);
+        if (choice.isBoolean()) {
+            CampaignRules399s snapshot = CampaignIdentity399s.rules(CFG.game);
+            if (snapshot != null && (CampaignRules399s.PARTIES.equals(file) || CampaignRules399s.POLITICS.equals(file))) {
+                return new InlineCatalog(file, snapshot.shared(file));
+            }
+            return CatalogFilesAuthority.source(files, file);
+        }
         return new InlineCatalog(file, choice.toJson(JsonWriter$OutputType.json));
     }
 
@@ -157,8 +163,8 @@ final class ScenarioCatalogs399s {
             this.contents = contents;
         }
 
-        @Override public boolean exists() { return true; }
-        @Override public long length() { return contents.length(); }
+        @Override public boolean exists() { return contents != null; }
+        @Override public long length() { return contents == null ? 0 : contents.length(); }
         @Override public long lastModified() { return 0; }
         @Override public String readString(String charset) { return contents; }
     }

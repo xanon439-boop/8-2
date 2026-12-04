@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from check_kr_scenario import json_data
+from check_kr_scenario import Report, catalog_document, check_party_links
 from package_v399s4_screen import HD_MANIFEST, ROOT, publish, sha256, split_patch, write_zip
 
 BASE = ROOT / "release/v399s5"
@@ -48,8 +48,7 @@ def members(path):
 def read_catalog(path):
     data = path.read_bytes()
     try:
-        if not isinstance(json_data(data, comments=True), dict):
-            raise ValueError("根节点必须为对象")
+        catalog_document(data, path.stem)
     except ValueError as error:
         raise ValueError(f"政党资料格式错误 · {path}: {error}") from error
     return data
@@ -65,6 +64,11 @@ def package(stage):
     if len(scenario) != 27 or any(not path.startswith("kaissreich/") for path in scenario):
         raise ValueError("KR 基底的 27 个剧本成员不匹配")
     catalogs = {path: read_catalog(ROOT / path) for path in PARTY_PATHS}
+    report = Report()
+    parties, politics = (catalog_document(catalogs[name], Path(name).stem) for name in PARTY_PATHS)
+    check_party_links(report, parties, politics, "assets/frontline")
+    if report.findings:
+        raise ValueError("政党资料引用无效 · " + "\n".join("\t".join(row) for row in report.findings))
     contents = {
         PATCH: catalogs,
         EXTERNAL: {"AoC2_Frontline/" + Path(path).name: data for path, data in catalogs.items()},

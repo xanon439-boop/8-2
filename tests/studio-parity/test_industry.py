@@ -66,7 +66,7 @@ async function probeIndustry() {
   assert.equal(d.scalar(state,'stock','D'),245);
   assert.equal(d.scalar(state,'consumerOffset','D'),-.125);
   assert.equal(d.scalar(state,'repairShare','D'),.65);
-  assert.equal(d.scalar(state,'politicalPointsEncoded','I'),102);
+  assert.equal(d.scalar(state,'politicalPointsEncoded','I'),1011);
   assert.equal(m.countryValue(graph,'lStartingMoney',0,'I'),99234);
   assert.equal(m.countrySetupValue(graph,0,'initialStability370','F'),Math.fround(.45));
 
@@ -89,7 +89,7 @@ async function probeIndustry() {
   assert.equal(commits.length,2,statusOf(view).textContent);
   let site = d.sites(d.industry(studioGraph(''),country)).find(([key]) => key===owned)[1];
   assert.equal(val(site,'controller'),country);
-  assert.equal(val(site,'slotBase292'),8);
+  assert.equal(val(site,'slotBase292'),0);
   assert.equal(d.factories(site).filter(d.isMilitary).length,3);
   assert.equal(d.factories(site).filter(factory => !d.isMilitary(factory)).length,2);
   assert(d.factories(site).every(factory => val(factory,'health')===.74 && val(factory,'efficiency')===.8));
@@ -173,6 +173,21 @@ async function probeIndustry() {
   assert.deepEqual(m.countries(graph),tags);
   assert.deepEqual(docs.get('_PD').bytes,oldDiplomacy);
   assert.equal(Buffer.compare(Buffer.from(Wire.pack(d.data(graph,2))),Buffer.from(oldSecondNation)),0);
+
+  const points = field(view,'开局政治点数（PP）');
+  for (const [display, encoded] of [['0',1], ['0.1',2], ['150',1501], ['2000',20001], ['',0]]) {
+    points.value = display;
+    await button(view,'应用国家工业与法案').onclick();
+    assert.equal(d.scalar(d.industry(studioGraph(''),country),'politicalPointsEncoded','I'),encoded);
+    const reopened = el('section', view.parentElement);
+    studioIndustry(reopened,'工业与法律');
+    assert.equal(String(field(reopened,'开局政治点数（PP）').value),display);
+  }
+  points.value = '0.11';
+  const beforeFraction = commits.length;
+  await button(view,'应用国家工业与法案').onclick();
+  assert.equal(commits.length,beforeFraction);
+  assert.match(statusOf(view).textContent,/一位小数/);
 
   const empty = studioGraph('');
   set(empty.root,'initialCountrySetup',null);

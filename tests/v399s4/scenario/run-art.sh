@@ -13,6 +13,7 @@ trap 'rm -rf "$work" "$runtime"' EXIT
 mkdir "$work/classes" "$runtime/test" "$runtime/internal"
 cp "$candidate" "$runtime/game.dex"
 cp -a "$root/assets/map" "$root/assets/frontline" "$runtime/internal/"
+unzip -p "$root/release/v399s5/kaissreich.zip" kaissreich/events/kaissreich_E > "$runtime/internal/legacy_kr_events"
 scenario_dir="$runtime/internal/map/Earth/scenarios"
 mkdir -p "$scenario_dir/renamed/events" "$scenario_dir/empty"
 cp "$scenario_dir/kaissreich/events/kaissreich_E" "$scenario_dir/renamed/events/renamed_E"

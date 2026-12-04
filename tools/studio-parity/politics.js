@@ -289,29 +289,57 @@ const studioPoliticsData = (() => {
     writeSpirits(g, id, rows);
   }
 
-  function catalog(bytes, tag) {
-    if (!bytes) return {available: false, parties: new Map(), preset: null};
-    let raw;
-    try {
-      raw = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(bytes).replace(/^\s*\/\/[^\n]*(?:\n|$)/gm, ''));
-    } catch {
-      throw Error('无法读取选中资料中的 frontline/parties.json');
-    }
+  const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const countryTag = tag => tag.trim().toLowerCase();
+
+  function catalogSource(settings, key, reference) {
+    if (settings !== undefined && !object(settings)) throw Error('剧本 _RULES.json 必须为对象');
+    const catalogs = settings?.catalogs;
+    if (catalogs !== undefined && !object(catalogs)) throw Error('剧本 catalogs 必须为对象');
+    const choice = Object.hasOwn(catalogs || {}, key) ? catalogs[key] : undefined;
+    if (choice === false || choice === undefined) return {data: null, label: '剧本未启用'};
+    if (object(choice)) return {data: choice, label: '剧本内联'};
+    if (choice !== true) throw Error('剧本 catalogs.' + key + ' 必须为布尔值或目录对象');
+    const bytes = reference();
+    if (!bytes) return {data: null, label: '缺少相应的游戏共享资料'};
+    return {data: globalPresetData.gameJSON(bytes), label: '游戏共享资料'};
+  }
+
+  function catalog(raw, tag) {
+    const parties = new Map(), colors = new Map();
+    if (!raw) return {available: false, parties, colors, preset: null};
     if (!Array.isArray(raw.parties)) throw Error('政党目录缺少 parties 列表');
-    const normalized = tag.trim().toLowerCase();
+    const normalized = countryTag(tag);
     const base = normalized.split('_')[0];
-    const parties = new Map();
     for (const definition of raw.parties) {
       if (typeof definition?.id !== 'string') continue;
       const allowed = Array.isArray(definition.countries)
-        ? definition.countries.map(country => String(country).toLowerCase()) : [];
+        ? definition.countries.map(country => countryTag(String(country))) : [];
       if (!allowed.length || allowed.includes(normalized) || allowed.includes(base)) {
         parties.set(definition.id, String(definition.name || definition.id));
+        const color = typeof definition.color === 'string' && definition.color.trim();
+        if (color && /^#?[0-9a-f]{6}$/i.test(color)) colors.set(definition.id, '#' + color.replace(/^#/, ''));
       }
     }
-    let preset = raw.countries?.[normalized]?.krOpening || raw.countries?.[base]?.krOpening;
-    if (preset && (!preset.shares || typeof preset.shares !== 'object')) preset = null;
-    return {available: true, parties, preset};
+    let preset = raw.countries?.[normalized]?.krOpening || raw.countries?.[base]?.krOpening || null;
+    if (preset && (!object(preset.shares) || !Object.keys(preset.shares).length)) preset = null;
+    return {available: true, parties, colors, preset};
+  }
+
+  function politicalDefaults(raw, tag) {
+    if (!raw) return {};
+    for (const key of ['defaults', 'families', 'parties', 'countries', 'advisors', 'focusParties']) {
+      if (!object(raw[key])) throw Error('政治规则中的 ' + key + ' 必须为对象');
+    }
+    const exact = countryTag(tag);
+    const base = exact.split('_')[0];
+    return {...raw.defaults, ...raw.countries[base], ...raw.countries[exact]};
+  }
+
+  function applyPreset(draft, preset) {
+    const current = new Map(draft.rows.map(row => [row.id, row]));
+    draft.rows = Object.entries(preset.shares).map(([id, share]) => ({id, share, family: current.get(id)?.family || ''}));
+    draft.incumbent = preset.incumbent;
   }
 
   function leaderDate(node) {
@@ -355,7 +383,7 @@ const studioPoliticsData = (() => {
     const missing = 1000 - scaled.reduce((total, item) => total + item.whole, 0);
     const priority = [...scaled].sort((a, b) => b.fraction - a.fraction || a.i - b.i);
     priority.slice(0, missing).forEach(item => item.whole++);
-    scaled.forEach(item => { rows[item.i].share = item.whole; });
+    scaled.forEach(item => { rows[item.i].share = item.whole; delete rows[item.i].input; });
   }
 
   function writeOpening(g, id, draft, directory) {
@@ -368,7 +396,8 @@ const studioPoliticsData = (() => {
     }
     if (!ids.includes(draft.incumbent)) throw Error('请选择名单内的开局执政党');
     const sum = draft.rows.reduce((total, row) => total + finiteInt(row.share, 0, 1000, '党派支持率'), 0);
-    if (sum !== 1000) throw Error('开局政党支持率合计必须是 100.0%');
+    if (sum !== 1000) throw Error('开局政党支持率合计必须是 100.0%。当前 ' + (sum / 10).toFixed(1)
+      + '%，' + (sum > 1000 ? '超出 ' : '还差 ') + (Math.abs(sum - 1000) / 10).toFixed(1) + ' 个百分点');
     const data = country(g, id, true);
     const state = optional(data, 'partyOpening185') || instance(g, party);
     const oldRules = optional(state, 'localRules');
@@ -479,7 +508,8 @@ const studioPoliticsData = (() => {
   }
 
   return {
-    countries, catalog, opening, normalize, writeOpening, clearOpening, rules, families, leaderDate,
+    countries, catalogSource, catalog, politicalDefaults, applyPreset, opening, normalize, writeOpening, clearOpening,
+    rules, families, leaderDate,
     spiritRows, readSpirit, editSpirit, removeSpirit, modifiers, spiritTexts, spiritInts,
     readMusic, editMusic
   };
@@ -504,6 +534,7 @@ function studioPolitics(panel, section) {
   const countryField = select(body, '国家', countries);
   const search = input(body, '筛选国家', '', null, 'search');
   const content = el('div', body);
+  const partyDrafts = new Map();
   let id = +countryField.value;
   search.oninput = () => {
     const query = search.value.trim().toLowerCase();
@@ -607,17 +638,51 @@ function studioPolitics(panel, section) {
   }
 
   function showParties(panel) {
-    let directory;
+    const tag = tags[id - 1];
+    const problem = el('p', panel);
+    problem.setAttribute('role', 'alert');
+    const status = el('p', panel);
+    status.setAttribute('role', 'status');
+    status.dataset.studioPartyStatus = '';
+    let ruleDoc;
     try {
-      directory = data.catalog(studioReference('frontline/parties.json'), tags[id - 1]);
+      const bytes = studioDoc('_RULES.json')?.bytes;
+      ruleDoc = bytes ? globalPresetData.gameJSON(bytes) : undefined;
     } catch (error) {
-      el('p', panel, error.message);
-      directory = data.catalog(null, tags[id - 1]);
+      el('p', panel, '无法读取剧本 _RULES.json · ' + error.message);
     }
-    if (!directory.available) el('p', panel, '加入新政党前，请载入当前游戏的 frontline/parties.json 资料。');
-    const draft = data.opening(read(), id);
+    function readSource(key, path, label, decode) {
+      try {
+        const source = data.catalogSource(ruleDoc, key, () => studioReference(path));
+        el('p', panel, label + ' · ' + source.label + (source.label.startsWith('缺少') ? '（' + path + '）' : ''));
+        return decode(source.data, tag);
+      } catch (error) {
+        el('p', panel, label + ' · ' + error.message);
+        return decode(null, tag);
+      }
+    }
+    const directory = readSource('parties', 'frontline/parties.json', '政党目录', data.catalog);
+    const defaults = readSource('politicalRules', 'frontline/political_rules.json', '政治规则', data.politicalDefaults);
+    if (!partyDrafts.has(id)) partyDrafts.set(id, {draft: data.opening(read(), id), overrides: new Map()});
+    const {draft, overrides} = partyDrafts.get(id);
     const rows = el('div', panel);
     const summary = el('p', panel);
+    let supportField;
+    function partyAction(action, errorTarget) {
+      return () => {
+        problem.textContent = status.textContent = '';
+        try { action(); }
+        catch (error) {
+          problem.textContent = error.message;
+          const field = errorTarget?.();
+          if (field) {
+            field.closest('details').open = true;
+            field.focus({preventScroll:true});
+          }
+          problem.scrollIntoView({block:'nearest'});
+        }
+      };
+    }
     const updateTotal = () => {
       summary.textContent = '总支持率 ' + (draft.rows.reduce((sum, row) => sum + row.share, 0) / 10).toFixed(1) + '%';
     };
@@ -639,49 +704,63 @@ function studioPolitics(panel, section) {
       return Math.floor(value/10000)+'-'+Math.floor(value/100)%100+'-'+value%100;
     }
     const pickParty = select(panel, '新政党', [['', '请选择'], ...directory.parties]);
-    btn(panel, '加入名单', () => {
+    btn(panel, '加入名单', partyAction(() => {
       const key = pickParty.value;
       if (!directory.parties.has(key)) throw Error('请选择当前国家可用的政党');
       if (draft.rows.some(row => row.id === key)) throw Error('该政党已在名单中');
       draft.rows.push({id: key, share: 0, family: ''});
       if (!draft.incumbent) draft.incumbent = key;
       fill();
-    }).disabled = !directory.available;
+    })).disabled = !directory.available;
     if (directory.preset) {
-      btn(panel, '读取所选政党资料中的开局预设', () => {
-        draft.rows = Object.entries(directory.preset.shares)
-          .map(([id, share]) => ({id, share, family: ''}));
-        draft.incumbent = directory.preset.incumbent;
+      btn(panel, '读取所选政党资料中的开局预设', partyAction(() => {
+        const omitted = draft.rows.filter(row => !Object.hasOwn(directory.preset.shares, row.id));
+        data.applyPreset(draft, directory.preset);
         fill();
-      });
+        if (omitted.length) status.textContent = '预设不含 ' + omitted.length + ' 个原名单政党，保存后使用预设名单。';
+      }));
     }
-    btn(panel, '将支持率按比例调至 100%', () => { data.normalize(draft.rows); fill(); });
+    btn(panel, '将支持率按比例调至 100%', partyAction(() => { data.normalize(draft.rows); fill(); }));
     const rules = group(panel, '本剧本的政治规则');
     const controls = new Map();
     for (const [key, [label, min, max]] of Object.entries(data.rules)) {
+      const saved = draft.local.get(key);
+      const inherited = defaults[key];
+      const carry = overrides.get(key);
       if (min !== undefined) {
-        const field = input(rules, label, draft.local.get(key) ?? '', null, 'number');
-        field.placeholder = '沿用政治资料';
+        const field = input(rules, label, carry ?? saved ?? '', null, 'number');
+        field.placeholder = typeof inherited === 'number' ? '沿用 ' + inherited : '沿用政治资料';
         field.min = String(min);
         field.max = String(max);
-        controls.set(key, () => field.value ? num(field.value, min, max) : undefined);
+        field.oninput = () => overrides.set(key, field.value);
+        controls.set(key, {field, read: () => field.value ? num(field.value, min, max) : undefined});
       } else {
-        const field = select(rules, label, [['', '沿用政治资料'], ['yes', '允许'], ['no', '禁止']]);
-        if (draft.local.has(key)) field.value = draft.local.get(key) ? 'yes' : 'no';
-        controls.set(key, () => field.value ? field.value === 'yes' : undefined);
+        const hint = typeof inherited === 'boolean' ? '沿用 · ' + (inherited ? '允许' : '禁止') : '沿用政治资料';
+        const field = select(rules, label, [['', hint], ['yes', '允许'], ['no', '禁止']]);
+        field.value = carry ?? (saved === undefined ? '' : saved ? 'yes' : 'no');
+        field.onchange = () => overrides.set(key, field.value);
+        controls.set(key, {field, read: () => field.value ? field.value === 'yes' : undefined});
       }
     }
-    btn(panel, '保存开局政党', () => {
-      for (const [key, readValue] of controls) {
-        const value = readValue();
-        if (value === undefined) draft.local.delete(key);
-        else draft.local.set(key, value);
+    let invalidControl;
+    const saveParty = btn(panel, '保存开局政党', partyAction(() => {
+      invalidControl = null;
+      const local = new Map(draft.local);
+      for (const [key, control] of controls) {
+        invalidControl = control.field;
+        const value = control.read();
+        if (value === undefined) local.delete(key);
+        else local.set(key, value);
       }
+      invalidControl = null;
       const g = read();
-      data.writeOpening(g, id, draft, directory);
+      data.writeOpening(g, id, {...draft, local}, directory);
       save(g);
+      partyDrafts.delete(id);
       render();
-    });
+      content.querySelector('[data-studio-party-status]').textContent = '已保存开局政党';
+    }, () => invalidControl || supportField || rows.querySelector('input[type="number"]')));
+    panel.insertBefore(problem, saveParty);
     btn(panel, '清除开局政党设置', () => {
       const confirm = popupStudio('清除 ' + countryName(id) + ' 的开局政党设置');
       el('p', confirm, '游戏将根据政治资料生成默认的开局党派。');
@@ -689,6 +768,7 @@ function studioPolitics(panel, section) {
         const g = read();
         data.clearOpening(g, id);
         save(g);
+        partyDrafts.delete(id);
         confirm.close();
         render();
       });
@@ -696,6 +776,7 @@ function studioPolitics(panel, section) {
     fill();
 
     function fill() {
+      supportField = null;
       rows.replaceChildren();
       const choices = draft.rows.map(row => [row.id, directory.parties.get(row.id) || row.id]);
       const incumbent = select(rows, '开局执政党', [['', '请选择'], ...choices]);
@@ -703,16 +784,31 @@ function studioPolitics(panel, section) {
       incumbent.onchange = () => { draft.incumbent = incumbent.value; };
       for (const [index, row] of draft.rows.entries()) {
         const heading = choices[index][1];
-        const p = group(rows, heading + ' · ' + (row.share / 10).toFixed(1) + '%');
-        const support = input(p, '支持率（%）', (row.share / 10).toFixed(1), null, 'number');
+        const p = group(rows, '');
+        const caption = p.querySelector('summary');
+        const color = directory.colors.get(row.id);
+        if (color) {
+          const swatch = el('span', caption, '■ ');
+          swatch.style.color = color;
+          swatch.setAttribute('aria-hidden', 'true');
+          swatch.title = color;
+        }
+        const rowSummary = el('span', caption);
+        const showShare = () => {
+          rowSummary.textContent = heading + ' · ' + (Number.isFinite(row.share) ? (row.share / 10).toFixed(1) + '%' : '支持率无效');
+        };
+        showShare();
+        const support = input(p, '支持率（%）', row.input ?? (row.share / 10).toFixed(1), null, 'number');
         support.step = '0.1';
         support.min = '0';
         support.max = '100';
         support.oninput = () => {
+          supportField = support;
+          row.input = support.value;
           const amount = Number(support.value);
           row.share = support.value && Number.isFinite(amount) && Math.abs(amount * 10 - Math.round(amount * 10)) < 1e-8
             ? Math.round(amount * 10) : NaN;
-          p.querySelector('summary').textContent = heading + ' · ' + (Number.isFinite(row.share) ? (row.share / 10).toFixed(1) + '%' : '支持率无效');
+          showShare();
           updateTotal();
         };
         const familyOptions = [['', '沿用政治资料'], ...Object.entries(data.families)];

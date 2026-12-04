@@ -44,6 +44,11 @@ projectAPI.creatorDiagnostics=(state,original=false)=>{
       rows.push(creatorFrameRow('warning','event-reference','events',{type,id,message},[type,id,message]));
     }
   }
+  if (!projectFocus && typeof studioProvinceResourceIssues === 'function') {
+    rows.push(...studioProvinceResourceIssues(original));
+    const rules=studioDoc('_RULES.json');
+    rows.push(...studioMissionEventIssues(original?rules?.original:rules?.bytes,events));
+  }
   for (const row of resourceIssues(null,focus,events)) {
     if(row.kind==='invalid-focus-art'&&rows.some(item=>item.tree===row.tree&&item.id===row.id&&item.message===row.msg))continue;
     rows.push(creatorFrameRow('warning','missing-art',row.where,
@@ -185,7 +190,7 @@ const studioCreatorChecks=(()=>{
       else details.addEventListener('toggle',()=>{if(details.open&&at===0)page()});
     }
     function rowButton(section,row) {
-      const prefix=row.where==='focus'?'国策':'事件';
+      const prefix=row.section||(row.where==='focus'?'国策':'事件');
       const object=[row.tree,row.id].filter(Boolean).join(' / ');
       button(section,[prefix,object,row.path,row.message].filter(Boolean).join(' · '),()=>{
         d.close();openTarget(row);

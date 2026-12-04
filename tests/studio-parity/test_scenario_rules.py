@@ -14,6 +14,7 @@ from test_global_civilizations import ROOT, ServerHandler
 
 
 SOURCE = ROOT / "release/v399s3-file-authority/kaissreich_6596_文件化完整剧本.zip"
+LEGACY_RULES = ROOT / "release/v399s5/kaissreich.zip"
 ASSETS = ROOT / "assets/map/Earth/scenarios/kaissreich"
 FILES = ("_RULES.json", "_COMPAT.json", "_RESEARCH.json", "_NAVY.json", "_ECONOMY.json")
 PREFIX = "kaissreich/kaissreich"
@@ -75,7 +76,9 @@ class StudioScenarioRulesTest(unittest.TestCase):
                 button.evaluate("node => node.click()")
 
             editor, selector, code = open_editor(source)
-            rules = (ASSETS / "kaissreich_RULES.json").read_text(encoding="utf-8")
+            # This fixture has no native events. Keep its rules clear of later event references.
+            with ZipFile(LEGACY_RULES) as released:
+                rules = released.read(PREFIX + "_RULES.json").decode("utf-8")
             code.fill('{"calendarOrigin":[1936,2,30]}')
             click(editor, "创建规则文件")
             expect(editor.get_by_text("_RULES.json.calendarOrigin.day 须在 1 至 29 之间且为整数")).to_be_visible()
@@ -111,6 +114,16 @@ class StudioScenarioRulesTest(unittest.TestCase):
 
             selector.select_option("_ECONOMY.json")
             economy = json.loads(code.input_value())
+            for legal in ({"industry": {}, "equipmentTargets": []}, {"industry": None},
+                          {"equipmentTargets": [0, 0, 0, 0, 0]}):
+                code.fill(json.dumps(legal))
+                click(editor, "校验规则文件")
+                expect(editor.get_by_text("规则文件校验通过", exact=True)).to_be_visible()
+                click(editor, "保存规则文件")
+                expect(editor.get_by_text("已保存规则文件", exact=True)).to_be_visible()
+            code.fill('{"equipmentTargets":[0]}')
+            click(editor, "校验规则文件")
+            expect(editor.get_by_text("_ECONOMY.json.equipmentTargets 须为 5 项的数组")).to_be_visible()
             economy["industry"]["factoryEfficiency"] = 0.95
             code.fill(json.dumps(economy, ensure_ascii=False) + "\n")
             click(editor, "导出完整剧本 ZIP")

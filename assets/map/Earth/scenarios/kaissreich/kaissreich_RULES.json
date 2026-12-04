@@ -36,8 +36,8 @@
       {"tree": "jap_subject", "subject": true},
       {"tree": "jap"}
     ],
-    "RUS1": [{"tree": "rus"}],
-    "CANGV": [{"tree": "can"}]
+    "RUS": [{"tree": "rus"}],
+    "CAN": [{"tree": "can"}]
   },
   "previousFocusTrees": {
     "jap": ["jap_subject"],
@@ -94,7 +94,13 @@
       "country": "RUS",
       "durationDays": 430,
       "openingDays": 430,
-      "completionEvent": true
+      "onDueNative": [
+        [["all", ["ideology", "国"], ["stat", "krx.1e9694240086785517", ">", 2]], ["nativeEvent", "kr_rus_land_reform_result_3"]],
+        [["all", ["ideology", "国"], ["stat", "krx.1e9694240086785517", "=", 2]], ["nativeEvent", "kr_rus_land_reform_result_2"]],
+        [["all", ["ideology", "国"], ["stat", "krx.1e9694240086785517", "=", 1]], ["nativeEvent", "kr_rus_land_reform_result_1"]],
+        [["all", ["ideology", "国"], ["stat", "krx.1e9694240086785517", "=", 0]], ["nativeEvent", "kr_rus_land_reform_result_0"]],
+        [["all", ["not", ["ideology", "国"]], ["not", ["ideology", "极工激"]]], ["nativeEvent", "kr_rus_land_reform_democratic"]]
+      ]
     },
     "RUS_political_apathy": {
       "country": "RUS",

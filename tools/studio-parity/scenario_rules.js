@@ -82,7 +82,15 @@ const studioRuleFiles = (() => {
       eventContexts: (rows, at) => properties(rows, at, boolean),
       stateRights: (rows, at) => properties(rows, at, strings),
       stateFlags: (rows, at) => properties(rows, at, (row, name) => properties(row, name, object)),
-      missions: (rows, at) => properties(rows, at, object),
+      missions: (rows, at) => properties(rows, at, (row, key) => optional(row, key, {
+        onDueNative: (branches, name) => items(branches, name, (branch, where) => {
+          array(branch, where, 2);
+          array(branch[0], where + '[0]');
+          array(branch[1], where + '[1]', 2);
+          requireValue(branch[1][0] === 'nativeEvent', where + '[1]', '须为原生事件动作');
+          requireValue(typeof branch[1][1] === 'string' && !!branch[1][1].trim(), where + '[1][1]', '须为事件 ID');
+        }),
+      })),
       ownershipActions: (rows, at) => properties(rows, at, object),
       namedOwnershipActions: (rows, at) => properties(rows, at, object),
       boundedVariables: (rows, at) => properties(rows, at, object),
@@ -156,14 +164,19 @@ const studioRuleFiles = (() => {
     }),
     '_ECONOMY.json': (value, path) => optional(value, path, {
       industry: (row, at) => {
+        if (row === null) return;
         object(row, at);
+        if (!Object.keys(row).length) return;
         number(row.troopsPerStep, at + '.troopsPerStep', 1, intMax, true);
         for (const key of ['minimumSteps', 'maximumSteps', 'factoriesPerStep', 'extraFactories',
           'civilianFirst', 'civilianInterval', 'capitalCap', 'regionalCap']) number(row[key], `${at}.${key}`, 0, 1000, true);
         requireValue(row.maximumSteps >= row.minimumSteps, at + '.maximumSteps', '不能小于 minimumSteps');
         for (const key of ['factoryEfficiency', 'fuelPerSoldier']) number(row[key], `${at}.${key}`, 0, 1);
       },
-      equipmentTargets: (rows, at) => items(rows, at, (amount, name) => number(amount, name, 0, 1e12), 5),
+      equipmentTargets: (rows, at) => {
+        if (Array.isArray(rows) && rows.length === 0) return;
+        items(rows, at, (amount, name) => number(amount, name, 0, 1e12), 5);
+      },
       aiTemplates: (rows, at) => items(rows, at, (row, name) => {
         object(row, name);
         string(row.name, name + '.name');
@@ -224,14 +237,22 @@ async function studioRuleFullExport(source, dialog) {
     if (files.has(path)) throw Error('剧本文件重名 · ' + path);
     files.set(path, entry);
   }
-  for (const doc of provinceProject.docs.values()) {
-    if (doc.readOnly || doc.map !== source.map || doc.scenario !== source.tag) continue;
-    if (source.synthetic || !doc.original || !sameBytes(doc.bytes, doc.original)) files.set(root + doc.name, doc.bytes);
-  }
   const focusPath = root + studioName('_FOCUSES.json', source.tag);
   const mirrorPath = root + 'focuses.json';
   const infoPath = root + studioName('_INFO.json', source.tag);
   const eventPath = root + studioName('events/_E', source.tag);
+  const read = async entry => entry instanceof Uint8Array ? entry : new Uint8Array(await entry.async('uint8array'));
+  const originalFocus = files.get(focusPath);
+  const originalMirror = files.get(mirrorPath);
+  let separateFocusFiles = false;
+  if (originalFocus && originalMirror) {
+    const [focus, mirror] = await Promise.all([read(originalFocus), read(originalMirror)]);
+    separateFocusFiles = !sameBytes(focus, mirror);
+  }
+  for (const doc of provinceProject.docs.values()) {
+    if (doc.readOnly || doc.map !== source.map || doc.scenario !== source.tag) continue;
+    if (source.synthetic || !doc.original || !sameBytes(doc.bytes, doc.original)) files.set(root + doc.name, doc.bytes);
+  }
   for (const [suffix, edited] of [['_FOCUSES.json', editedF], ['events/_E', editedE]]) {
     const doc = studioDoc(suffix);
     if (!doc?.bytes) continue;
@@ -247,11 +268,11 @@ async function studioRuleFullExport(source, dialog) {
       files.set(root + doc.name, bytes);
     }
   }
-  // The game exporter treats focuses.json as a byte-for-byte mirror of the native file.
+  // Keep independent author files and synchronize copies created as mirrors.
   const nativeFocus = files.get(focusPath) || files.get(mirrorPath) || studioDoc('_FOCUSES.json')?.original;
   if (nativeFocus) {
     files.set(focusPath, nativeFocus);
-    files.set(mirrorPath, nativeFocus);
+    if (!separateFocusFiles) files.set(mirrorPath, nativeFocus);
   }
   const localRoot = scopeRoot(source.map, source.tag);
   for (const [path, raw] of await projectHost.exportArt(['F','E'])) {
@@ -267,7 +288,6 @@ async function studioRuleFullExport(source, dialog) {
   const serializedEvent = files.get(eventPath);
   const originalInfo = files.get(infoPath);
   if (serializedEvent && originalInfo) {
-    const read = async entry => entry instanceof Uint8Array ? entry : new Uint8Array(await entry.async('uint8array'));
     const [events, info] = await Promise.all([read(serializedEvent), read(originalInfo)]);
     const count = studioNativeEventCount(events);
     files.set(eventPath, events);

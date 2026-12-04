@@ -72,10 +72,33 @@ final class ScenarioFlowRules399s {
                 continue;
             }
             if (Kr398g.today() < deadline) continue;
+            try {
+                completeNative(civ, key, rule.get("onDueNative"));
+            } catch (RuntimeException failure) {
+                TurnRecovery.remember("任务 " + key + " 的到期事件待处理 · " + failure.getMessage());
+                continue;
+            }
             int repeats = ScenarioRules399s.integer(rule.get("renewDays"), 0);
             mission(civ, key, repeats > 0 ? "activate_mission" : "remove_mission", repeats, key);
             Kr398g.run(civ, ScenarioRules399s.list(rule.get("onDue")), key);
             if (Boolean.TRUE.equals(rule.get("completionEvent"))) Flow399g.completeMission(civ, key, Kr398g.today());
+        }
+    }
+
+    private static void completeNative(int civ, String key, Object options) {
+        if (options == null) return;
+        if (!(options instanceof List<?>)) throw new IllegalArgumentException("onDueNative 必须是事件条件列表");
+        for (Object option : (List<?>) options) {
+            List<?> row = ScenarioRules399s.list(option);
+            if (row.size() != 2 || !(row.get(0) instanceof List<?>))
+                throw new IllegalArgumentException("onDueNative 必须包含条件与原生事件动作");
+            List<?> action = ScenarioRules399s.list(row.get(1));
+            if (action.size() != 2 || !"nativeEvent".equals(action.get(0)) || !(action.get(1) instanceof String))
+                throw new IllegalArgumentException("onDueNative 必须指定剧本事件 ID");
+            if (!Kr398g.test(civ, key, row.get(0))) continue;
+            ScenarioNativeMission399s.restore(civ, (String) action.get(1));
+            Checks398n.apply(civ, action, key);
+            return;
         }
     }
 

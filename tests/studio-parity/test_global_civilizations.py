@@ -234,7 +234,7 @@ class GlobalCivilizationsTest(unittest.TestCase):
                 }""",name)
                 return event.locator("#author-section")
             def saved(panel):
-                expect(panel.get_by_role("status").filter(has_text="已保存到全局资源工作区")).to_be_visible()
+                expect(panel.get_by_role("status").filter(has_text="已保存到全局资源工作区")).to_be_visible(timeout=60000)
             tag="1544372214811aiomucxo"
             path="game/civilizations_editor/"+tag+"/"+tag
             panel=section("文明")

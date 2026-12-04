@@ -163,7 +163,8 @@ public final class ScenarioProbe {
         }
         Game_Scenarios catalog = allocate(Game_Scenarios.class);
         catalog.lScenarios_TagsList = List.of("kaissreich", "renamed", "empty");
-        field(catalog, "lScenarios_Events", List.of(14, 14, 0));
+        int nativeCount = CFG.eventsManager.eventsGD.iEventsSize;
+        field(catalog, "lScenarios_Events", List.of(nativeCount, nativeCount, 0));
         field(catalog, "isInternal", List.of(true, true, true));
         field(game, "gameScenarios", catalog);
         game.setScenarioID(0);
@@ -193,7 +194,7 @@ public final class ScenarioProbe {
     }
 
     private static void opening() {
-        check(CFG.eventsManager.eventsGD.iEventsSize == 14, "incorrect native event count");
+        check(CFG.eventsManager.eventsGD.iEventsSize == 19, "incorrect native event count");
         date(1936, 1, 1);
         OrdinaryEventWindow399.opening();
         OrdinaryEventWindow399.scan(CFG.eventsManager);
@@ -333,6 +334,120 @@ public final class ScenarioProbe {
         System.out.println("PASS native focus start and completion hooks, weighted German/US AI, and both mutually exclusive saved negotiation results");
     }
 
+    private static void landReform() throws Exception {
+        int russia = index("RUS1_国");
+        int canada = index("CANGV_贸");
+        check(FocusTrees.treeFor(russia).stream().anyMatch(node -> node.id.equals("RUS_control_supreme_court")),
+                "Russia lacks its dedicated tree");
+        check(FocusTrees.treeFor(canada).stream().anyMatch(node -> node.id.equals("CAN_kings_speech")),
+                "Canada lacks its dedicated tree");
+        Civilization subject = game.getCiv(russia);
+        while (subject.getEventsToRunSize() > 0) subject.removeEventToRun(0);
+        byte[] baseline = CFG.serialize(subject.civGameData);
+        String mission = "RUS_land_reform_in_progress";
+        String[] ideologies = {"国", "社", "工"};
+        String[] endings = {"kr_rus_land_reform_result_0", "kr_rus_land_reform_democratic", ""};
+        for (int route = 0; route < ideologies.length; route++) {
+            subject.civGameData = (Save_Civ_GameData) CFG.deserialize(baseline);
+            ScenarioRules399s.setIdeology(russia, ideologies[route]);
+            date(1936, 1, 1);
+            int due = ScenarioFlowRules399s.due(russia, mission);
+            check(due - Kr398g.today() == 430, "opening land reform date is not +430 days");
+            int day = 1;
+            do {
+                date(1937, 3, day++);
+            } while (Kr398g.today() < due - 1);
+            check(Kr398g.today() == due - 1, "test date does not precede deadline");
+            Flow399g.tick(russia);
+            check(subject.getEventsToRunSize() == 0, "land reform fired before the deadline");
+            date(1937, 3, day);
+            check(Kr398g.today() == due, "test date does not match deadline");
+            Flow399g.tick(russia);
+            Flow399g.tick(russia);
+            check(ScenarioFlowRules399s.due(russia, mission) == 0, "land reform did not clear");
+            String ending = endings[route];
+            if (ending.isEmpty()) {
+                check(subject.getEventsToRunSize() == 0, "excluded government got a land reform event");
+                continue;
+            }
+            Event_GameData outcome = event(ending);
+            check(subject.getEventsToRunSize() == 1 && outcome.getWasFired()
+                            && CFG.eventsManager.getEvent(subject.getEventsToRun(0)) == outcome,
+                    "land reform did not queue the appropriate ending for " + ideologies[route]);
+            EventData.write("politics.pp", russia, 0);
+            EventData.write("happiness", russia, 50);
+            float baselineStability = NationalStability370.base(subject);
+            byte[] choiceBaseline = CFG.serialize(subject.civGameData);
+            decide(outcome, 0);
+            double politics = EventData.read("politics.pp", russia);
+            double happiness = EventData.read("happiness", russia);
+            check(politics == (route == 0 ? 40 : 50)
+                            && Math.abs(NationalStability370.base(subject) - baselineStability - .05f) < .001,
+                    "land reform reward for " + ideologies[route] + ": PP=" + politics + ", happiness=" + happiness);
+            if (route == 1) {
+                subject.civGameData = (Save_Civ_GameData) CFG.deserialize(choiceBaseline);
+                decide(outcome, 1);
+                check(EventData.read("politics.pp", russia) == 100
+                                && NationalStability370.base(subject) == baselineStability,
+                        "second democratic option did not preserve the original reward");
+            }
+            subject.removeEventToRun(0);
+        }
+        System.out.println("PASS dedicated Russian/Canadian trees and 430-day original land reform endings");
+    }
+
+    private static void legacyLandReform(Path internal) throws Exception {
+        int russia = index("RUS1_国");
+        Civilization subject = game.getCiv(russia);
+        Events_GameData fresh = CFG.eventsManager.eventsGD;
+        Save_Civ_GameData current = subject.civGameData;
+        CampaignIdentity399s.Identity active = game.campaignIdentity399s;
+        Events_GameData legacy = read(internal.resolve("legacy_kr_events"), Events_GameData.class);
+        check(legacy.iEventsSize == 14, "previous official campaign did not have the original fourteen events");
+        Path fragment = internal.resolve(SCENARIOS + "kaissreich/events/kaissreich_E");
+        Path staged = fragment.resolveSibling("kaissreich_E.unavailable");
+        String mission = "RUS_land_reform_in_progress";
+        String ending = "kr_rus_land_reform_result_0";
+        try {
+            subject.civGameData = (Save_Civ_GameData) CFG.deserialize(CFG.serialize(current));
+            subject.civGameData.industry = new IndustryRules.Country();
+            CFG.eventsManager.eventsGD = legacy;
+            game.campaignIdentity399s = new CampaignIdentity399s.Identity(CFG.map.getFile_ActiveMap_Path(),
+                    "kaissreich", CampaignIdentity399s.INTERNAL, 19360101, true);
+            int opening = legacy.lEvents.indexOf(event("kr_rus_opening"));
+            subject.addEventToRunID(opening);
+            Event_GameData retained = legacy.lEvents.get(opening);
+            ScenarioRules399s.setIdeology(russia, "国");
+            date(1937, 3, 14);
+            int due = ScenarioFlowRules399s.due(russia, mission);
+            check(due > 0 && Kr398g.today() >= due, "legacy deadline has not been reached");
+            java.nio.file.Files.move(fragment, staged);
+            try {
+                Flow399g.tick(russia);
+                check(ScenarioFlowRules399s.due(russia, mission) == due && subject.getEventsToRunSize() == 1
+                                && legacy.iEventsSize == 14 && game.campaignTurnIssues != null
+                                && java.util.Arrays.stream(game.campaignTurnIssues).anyMatch(issue ->
+                                        issue.contains(mission) && issue.contains(ending)),
+                        "missing author fragment did not preserve and report the pending mission");
+            } finally {
+                java.nio.file.Files.move(staged, fragment);
+            }
+            Flow399g.tick(russia);
+            Flow399g.tick(russia);
+            check(ScenarioFlowRules399s.due(russia, mission) == 0 && subject.getEventsToRunSize() == 2
+                            && subject.getEventsToRun(0) == opening && legacy.lEvents.get(opening) == retained
+                            && CFG.eventsManager.getEvent(subject.getEventsToRun(1)) == event(ending)
+                            && legacy.iEventsSize == 15,
+                    "retry did not append one verified ending and preserve the old campaign events");
+            System.out.println("PASS fourteen-event campaign retries an unavailable author fragment and appends only the selected ending");
+        } finally {
+            while (subject.getEventsToRunSize() > 0) subject.removeEventToRun(0);
+            subject.civGameData = current;
+            game.campaignIdentity399s = active;
+            CFG.eventsManager.eventsGD = fresh;
+        }
+    }
+
     private static void selectedEventFragment() {
         game.setScenarioID(1);
         ScenarioEvents399s.load(game.getGameScenarios());
@@ -348,10 +463,13 @@ public final class ScenarioProbe {
     }
 
     public static void main(String[] args) throws Exception {
-        setup(Paths.get(args[0]));
+        Path internal = Paths.get(args[0]);
+        setup(internal);
         opening();
         civilWar();
         if (focusHooks()) coalition();
+        landReform();
+        legacyLandReform(internal);
         selectedEventFragment();
     }
 }

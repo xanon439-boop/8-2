@@ -1,5 +1,6 @@
 const studioProvinceCoreTypes=[['CoreArea','核心地区'],['Colony','殖民地'],['Occupy','占领区']];
 const studioProvinceResources=['钢铁','石油','橡胶','铝','钨','铬'];
+const studioProvinceResourceMax=100000;
 const studioProvinceBuffEffects=[['iPopulation','人口'],['iEconomy','经济'],['iProduction','生产'],['iHappiness','幸福'],['iGrowthRate','增长']];
 const studioProvinceBuffRules=[['0','沿用原规则'],['1','跟随地块'],['2','仅指定国家']];
 const studioProvinceBuffModes=[['0','沿用原规则'],['1','跟随地块'],['2','易主永久移除'],['3','仅原拥有者生效']];
@@ -213,6 +214,9 @@ function studioProvinceOpening(neutral,capital,colonization){
 }
 
 function studioProvinceResourceEdit(ids,resource,amount,mode){
+    if(mode!=='clear'&&(!Number.isInteger(amount)||amount<0||amount>studioProvinceResourceMax)){
+        fail('省份资源数量须为 0 至 '+studioProvinceResourceMax+' 的整数');
+    }
     const graph=studioGraph(''),root=graph.root;
     if(!get(root,'depositsMapKey')?.s)fail(projectScope?.derivation?.scenario?.template
       ?'请先关联此项目的版图资源，以核对地图和省份编号。':'主档没有地图资源签名，请先用当前游戏保存');
@@ -506,6 +510,35 @@ function studioProvinceResourceAmounts(root,slot){
     };
 }
 
+function studioProvinceResourceIssues(original){
+    const doc=studioDoc('');
+    const bytes=original?doc?.original:doc?.bytes;
+    if(!bytes)return [];
+    const rows=(source,key)=>{
+        const map=source&&hasField(source,key)?get(source,key):null;
+        return map?mapEntries(map):new Map();
+    };
+    const root=Wire.parse(bytes).root;
+    const baseline=!original&&doc.original&&doc.original!==bytes?Wire.parse(doc.original).root:null;
+    const issues=[];
+    for(const key of ['resourceDeposits','resourceEdits148']){
+        const prior=rows(baseline,key);
+        for(const [id,record] of rows(root,key)){
+            const old=prior.has(id)?arrayValues(prior.get(id)):[];
+            for(const [slot,stored] of arrayValues(record).entries()){
+                const amount=key==='resourceEdits148'&&stored<0?-stored-1:stored;
+                if(amount>=0&&amount<=studioProvinceResourceMax)continue;
+                issues.push({severity:original||bytes===doc.original||old[slot]===stored?'warning':'error',
+                    code:'province-resource-amount',where:'events',section:'省份与地图',
+                    message:'#'+id+' · '+(studioProvinceResources[slot]||'资源 '+(slot+1))+' '+amount+
+                        ' 超出游戏范围 0 至 '+studioProvinceResourceMax,
+                    key:JSON.stringify(['province-resource-amount',key,id,slot,amount])});
+            }
+        }
+    }
+    return issues;
+}
+
 function studioProvinceBatchRows(world,ids,change){
     const capitals=new Set(world.capitals),wastes=studioProvinceClosed();
     const country=id=>world.tags[id-1]||'中立';
@@ -694,9 +727,11 @@ function studioProvinceMapEditor(panel,world){
             const kind=select(detail,'资源',studioProvinceResources.map((label,id)=>[String(id),label]));
             const action=select(detail,'资源处理',[['set','设置本剧本资源量'],['clear','恢复主档原始资源量']]);
             const amount=input(detail,'每省数量',0,null,'number');
-            apply=ids=>studioProvinceResourceEdit(ids,+kind.value,action.value==='clear'?0:num(amount.value,0,2147483646),action.value);
-            proposed=()=>({mode,action:action.value,slot:+kind.value,
-                quantity:action.value==='clear'?0:num(amount.value,0,2147483646)});
+            amount.min='0';amount.max=String(studioProvinceResourceMax);amount.step='1';
+            el('small',detail,'游戏允许的每省资源量为 0 至 '+studioProvinceResourceMax+'。');
+            const quantity=()=>action.value==='clear'?0:num(amount.value,0,studioProvinceResourceMax);
+            apply=ids=>studioProvinceResourceEdit(ids,+kind.value,quantity(),action.value);
+            proposed=()=>({mode,action:action.value,slot:+kind.value,quantity:quantity()});
             inspect=ids=>{
                 const slot=+kind.value,getAmounts=studioProvinceResourceAmounts(studioGraph('').root,slot);
                 return ids.map(id=>{

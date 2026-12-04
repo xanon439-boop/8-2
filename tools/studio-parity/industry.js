@@ -168,7 +168,8 @@ const studioIndustryData = (() => {
     let existing = factories(site);
     const civil = edits.civil ?? existing.filter(factory => !isMilitary(factory)).length;
     const military = edits.military ?? existing.filter(isMilitary).length;
-    const slots = edits.slots ?? scalar(site, 'slots', 'I', 0);
+    const previousSlots = scalar(site, 'slots', 'I', 0);
+    const slots = edits.slots ?? previousSlots;
     m.require(civil + military <= slots, '民工和军工合计超过省份工业槽位');
     existing = editFactoryCount(graph, editFactoryCount(graph, existing, false, civil), true, military);
     if (edits.health !== undefined || edits.efficiency !== undefined) {
@@ -182,7 +183,7 @@ const studioIndustryData = (() => {
     for (const [field, value] of [['controller', country], ['province', province], ['slots', slots]]) {
       put(graph, site, field, 'I', value);
     }
-    if (edits.slots !== undefined) put(graph, site, 'slotBase292', 'I', slots);
+    if (slots !== previousSlots) put(graph, site, 'slotBase292', 'I', 0);
     put(graph, site, 'factories', 'L', m.arrayList(graph, existing), 'java.util.List');
     intMapPut(graph, industryState, 'sites', province, site);
     put(graph, industryState, 'initialized', 'Z', true);
@@ -416,6 +417,7 @@ function studioIndustry(panel, section) {
     const currency = m.countryValue(graph, 'lStartingMoney', country - 1, 'I');
     const diplo = d.optional(row, 'initialDiplomacyPoints');
     const pp = d.scalar(state, 'politicalPointsEncoded', 'I', 0);
+    const ppMax = 2000;
     const stores = d.arrayValues(d.optional(row,'initialEquipment'),'D');
     const startFuel = stores[5] ?? d.scalar(state,'stock','D',0);
     const stability = m.countrySetupValue(graph, country - 1, 'initialStability370', 'F', null);
@@ -437,11 +439,20 @@ function studioIndustry(panel, section) {
         n => n.value === '' ? m.standardMoney : numeric(n,'初始国库',-2147483648,2147483647)],
       ['diplo', '初始外交点（留空沿用时代）', diplo ? d.intValue(diplo) : '',
         n => n.value === '' ? null : numeric(n,'外交点',0,2147483647)],
-      ['politicalPointsEncoded', '开局政治点数（PP）', pp > 0 ? pp - 1 : '',
-        n => n.value === '' ? 0 : numeric(n,'政治点数',0,20000) + 1],
+      ['politicalPointsEncoded', '开局政治点数（PP）', pp > 0 ? (pp - 1) / 10 : '', n => {
+        if (n.value === '') return 0;
+        const points = numeric(n, '政治点数', 0, ppMax, false);
+        const tenths = Math.round(points * 10);
+        m.require(tenths / 10 === points, '政治点数最多保留一位小数');
+        return tenths + 1;
+      }],
       ['stability', '开局政治稳定度（%）', stability == null ? '' : Math.round(stability * 1e6) / 1e4,
         n => n.value === '' ? null : numeric(n,'政治稳定度',1,100,false)/100],
     ]);
+    const ppField = fields.find(field => field.key === 'politicalPointsEncoded').node;
+    ppField.min = '0';
+    ppField.max = String(ppMax);
+    ppField.step = '0.1';
     action(p, '应用国家工业与法案', async () => {
       const delta = saveFields(fields);
       if (!delta.size) return;

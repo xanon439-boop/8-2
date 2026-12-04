@@ -612,10 +612,58 @@ class NativeScenarioZipTest(unittest.TestCase):
             with ZipFile(target) as archive:
                 self.assertEqual(archive.read(root + "1440_FOCUSES.json"), focus)
                 self.assertEqual(archive.read(root + "focuses.json"), focus)
+                self.assertEqual(archive.read("assets/frontline/focuses.json"), focus)
             reopened, _, reopened_errors = self.page(browser)
             self.open_archive(reopened, target, "1440")
             expect(reopened.frames[1].get_by_role("heading", name="Legacy port", exact=True)).to_be_visible()
             self.assertEqual(errors + reopened_errors, [])
+
+    def test_independent_focus_sidecar_and_shared_references_survive_edits(self):
+        tag = "1440"
+        root = "assets/map/Earth/scenarios/1440/"
+        canonical = root + "1440_FOCUSES.json"
+        sidecar = root + "focuses.json"
+        shared = "assets/frontline/focuses.json"
+        legacy_shared = "assets/frontline/focus.json"
+        catalog = "assets/frontline/focus392/catalog.json"
+        files = {root + name: data for name, data in self.source[tag].items()}
+        files.update({
+            canonical: b'{"trees":{"ran":[{"id":"audit","name":"Native port","col":0,"row":0}]}}',
+            sidecar: b'{"trees":{"ran":[{"id":"other","name":"Independent port","col":0,"row":0}]}}\n',
+            shared: b'{"trees":{"any":[{"id":"shared","name":"Shared port","col":0,"row":0}]}}\n',
+            legacy_shared: b'{"trees":{"any":[{"id":"legacy","name":"Legacy shared port","col":0,"row":0}]}}\n',
+            catalog: b'{"audit":{"oldName":"Native port","name":"Catalog port"}}\n',
+        })
+        fixture = self.write_archive("independent-focus.zip", files)
+        with sync_playwright() as tools:
+            browser = self.browser(tools)
+            page, events, errors = self.page(browser)
+            self.open_archive(page, fixture, tag)
+            focus = page.frames[1]
+            expect(focus.get_by_role("heading", name="Native port", exact=True)).to_be_visible()
+            initial = self.export_full(page, events, "independent-focus-untouched.zip")
+            with ZipFile(initial) as archive:
+                for name in (canonical, sidecar, shared, legacy_shared, catalog):
+                    self.assertEqual(archive.read(name), files[name])
+
+            page.close()
+            page, events, edited_errors = self.page(browser)
+            self.open_archive(page, initial, tag)
+            focus = page.frames[1]
+            page.get_by_role("button", name="国策", exact=True).click()
+            title = focus.get_by_label("国策名称", exact=True)
+            title.fill("Edited port")
+            title.press("Tab")
+            expect(focus.get_by_role("heading", name="Edited port", exact=True)).to_be_visible()
+            edited = self.export_full(page, events, "independent-focus-edited.zip")
+            with ZipFile(edited) as archive:
+                self.assertEqual(json.loads(archive.read(canonical))["trees"]["ran"][0]["name"], "Edited port")
+                for name in (sidecar, shared, legacy_shared, catalog):
+                    self.assertEqual(archive.read(name), files[name])
+            reopened, _, reopened_errors = self.page(browser)
+            self.open_archive(reopened, edited, tag)
+            expect(reopened.frames[1].get_by_role("heading", name="Edited port", exact=True)).to_be_visible()
+            self.assertEqual(errors + edited_errors + reopened_errors, [])
 
     def test_existing_studio_project_keeps_author_data(self):
         with sync_playwright() as tools:

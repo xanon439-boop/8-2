@@ -117,8 +117,63 @@ function studioAssertFocusHooks(state) {
   if (first) fail(first.message);
 }
 
+function studioMissionReferences(bytes) {
+  if (!bytes) return [];
+  const rules = globalPresetData.gameJSON(bytes);
+  const references = [];
+  for (const [mission, definition] of Object.entries(rules?.missions || {})) {
+    const branches = definition?.onDueNative;
+    if (!Array.isArray(branches)) continue;
+    branches.forEach((branch, slot) => {
+      const action = branch?.[1];
+      if (Array.isArray(action) && action[0] === 'nativeEvent' && typeof action[1] === 'string')
+        references.push({mission, slot, event:action[1], path:'_RULES.json · '+mission+' / onDueNative['+slot+']'});
+    });
+  }
+  return references;
+}
+
+function studioMissionEventIssues(bytes, model) {
+  const references = studioMissionReferences(bytes);
+  if (!references.length) return [];
+  const index = studioHookIndex(model);
+  return references.flatMap(ref => {
+    const count = index.get(ref.event)?.length || 0;
+    if (count === 1) return [];
+    const code = count ? 'mission-event-duplicate' : 'mission-event-missing';
+    return [{severity:'error', code, where:'events', section:'剧本设置',
+      key:JSON.stringify([code, ref.mission, ref.slot, ref.event]),
+      message:ref.path+' · '+(count?'原生事件 ID 重复 ':'缺少原生事件 ')+ref.event}];
+  });
+}
+
+function studioRenameMissionEvent(bytes, old, next) {
+  const references = studioMissionReferences(bytes).filter(ref => ref.event === old);
+  if (!references.length) return null;
+  const {source, value} = studioSettingsData.jsonSource(bytes);
+  const read = (node, key) => value(node.start, true).properties.get(key);
+  const missions = read(value(0), 'missions');
+  const spans = references.map(({mission, slot}) => {
+    const branch = read(read(read(missions, mission), 'onDueNative'), slot);
+    return read(read(branch, 1), 1);
+  });
+  let text = source;
+  for (const span of spans.sort((a,b) => b.start-a.start)) {
+    text = text.slice(0, span.start) + JSON.stringify(next) + text.slice(span.end);
+  }
+  return studioEncoder.encode(text);
+}
+
 function studioHookAssertBundle(selected) {
   const kinds = new Set(selected.map(row => row.k));
+  const rules = studioDoc('_RULES.json');
+  if (rules) {
+    const bytes = selected.some(row => row.doc === rules) ? rules.bytes : rules.original;
+    const before = M && originals.get(M);
+    const events = kinds.has('E') ? M : before ? fileModel(new Uint8Array(before), schema) : null;
+    const error = studioMissionEventIssues(bytes, events)[0];
+    if (error) fail(error.message+'。请一起勾选剧本规则与事件，或修正关联。');
+  }
   if (!kinds.has('E') && !kinds.has('F')) return;
   if (kinds.has('E') && kinds.has('F')) return studioAssertFocusHooks();
   const beforeFocus = F && originals.get(F), beforeEvents = M && originals.get(M);
@@ -182,6 +237,9 @@ function studioHookConditionSlots(node, visit) {
 }
 
 function studioHookCheckMutation(id, deleting, receipts, ref) {
+  if (deleting) for (const row of studioMissionReferences(studioDoc('_RULES.json')?.bytes)) {
+    if (row.event === id) ref(row.path, -1, () => {}, 'R');
+  }
   if (!F) return;
   for (const row of studioHookRows()) {
     if (deleting && row.action[1] === id) ref(studioHookLocation(row), -1, () => {}, 'F');
@@ -205,6 +263,8 @@ function studioRenameNativeEvent(record, input) {
   if (M.native.some(event => event !== record && val(event, 'sEventTag') === id)) fail('事件 ID 已存在 · ' + id);
   if (M.native.filter(event => val(event, 'sEventTag') === old).length !== 1) fail('旧事件 ID 重复，无法安全改名 · ' + old);
   if (!F && !confirm('当前没有配套国策文件，无法核对国策引用。仍要更改事件 ID？')) return;
+
+  const missionBytes = studioRenameMissionEvent(studioDoc('_RULES.json')?.bytes, old, id);
 
   const writes = [], receipts = new Map(of(record, 'lDecisions').map((_, i) => [old + '_' + i, id + '_' + i]));
   let focusChanged = false, rulesChanged = false;
@@ -260,13 +320,30 @@ function studioRenameNativeEvent(record, input) {
       });
     }
   }
-  for (const write of writes) write();
-  txt(record, 'sEventTag', id);
-  if (rulesChanged) M.rulesDirty = true;
+  function writeEvent() {
+    for (const write of writes) write();
+    txt(record, 'sEventTag', id);
+    if (rulesChanged) M.rulesDirty = true;
+  }
+  if (missionBytes) {
+    const previous = projectState();
+    const updates = new Map([['_RULES.json',missionBytes]]);
+    try {
+      writeEvent();
+      updates.set('events/_E',exportEvent(M,true));
+      if (focusChanged) updates.set('_FOCUSES.json',studioEncoder.encode(focusJSON(F)));
+    } finally {
+      receive(previous,true);
+    }
+    studioSaveMany(updates);
+    status('已更改事件 ID 并更新剧本规则');
+  } else {
+    writeEvent();
+    changed(focusChanged ? 'EF' : 'E');
+  }
   active = id;
   $('search').value = '';
   page = Math.max(0, Math.floor(getrows().findIndex(row => row[0] === id) / 24));
-  changed(focusChanged ? 'EF' : 'E');
   draw();
 }
 

@@ -22,14 +22,23 @@ const data = studioPoliticsData;
 const tags = data.countries(g);
 assert.equal(tags.length, 184);
 const germany = 1;
-const reference = fs.readFileSync(catalogFile);
+const reference = JSON.parse(fs.readFileSync(catalogFile,'utf8').replace(/^\s*\/\/[^\n]*(?:\n|$)/gm, ''));
 const directory = data.catalog(reference, tags[germany - 1]);
 assert.equal(directory.parties.get('kr_ger_social_democrat'), '德国社会民主党');
 assert(directory.preset, 'country preset in parties.json');
 assert.equal(data.catalog(reference, 'ger_demo').preset.incumbent, directory.preset.incumbent);
 assert.equal(data.catalog(reference, 'can').parties.has('kr_ger_social_democrat'), false);
 assert.equal(data.catalog(null, 'ger').available, false);
-assert.throws(() => data.catalog(Uint8Array.of(0), 'ger'), /parties.json/);
+assert.throws(() => data.catalog({}, 'ger'), /parties/);
+const inline = {parties: [{id:'test_party', name:'内联党', color:'#2255aa'}]};
+const inlineDirectory = data.catalog(data.catalogSource({catalogs:{parties:inline}},'parties',() => {
+  throw Error('loaded unselected shared catalog');
+}).data, 'ger');
+assert.equal(inlineDirectory.parties.get('test_party'),'内联党');
+assert.equal(inlineDirectory.colors.get('test_party'),'#2255aa');
+assert.equal(data.catalogSource({catalogs:{parties:false}},'parties',() => {
+  throw Error('loaded disabled shared catalog');
+}).data,null);
 const empty = tags.findIndex((tag, i) => !data.opening(g, i + 1).rows.length &&
   !data.spiritRows(g, i + 1).length) + 1;
 assert(empty > 1);
@@ -53,6 +62,9 @@ function partyPerson(year) {
 const incumbentPerson = partyPerson(1930), successor = partyPerson(1942), successorDate = data.leaderDate(successor);
 germanOpening.nominees.set(germanOpening.incumbent, incumbentPerson);
 germanOpening.successors.set(germanOpening.incumbent, new Map([[successorDate, successor]]));
+data.applyPreset(germanOpening, {...directory.preset, shares:{...directory.preset.shares,
+  [germanOpening.rows[0].id]:20, [germanOpening.rows[1].id]:10}});
+assert.equal(germanOpening.rows[0].family, 'communist');
 data.writeOpening(g, germany, germanOpening, directory);
 const emptyOpening = data.opening(g, empty);
 emptyOpening.rows = [{id: 'civic_alliance', share: 3}, {id: 'labor_front', share: 2}];

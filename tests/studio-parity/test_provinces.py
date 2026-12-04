@@ -137,6 +137,21 @@ assert.deepEqual(arrayValues(mapField('resourceEdits148').get(site)).slice(0,2),
 install(studioProvinceResourceEdit([site],0,0,'clear'));
 assert.equal(arrayValues(mapField('resourceEdits148').get(site))[0],0);
 assert.deepEqual(Wire.pack(get(studioGraph('').root,'resourceDeposits')),originalDeposits);
+install(studioProvinceResourceEdit([site],0,100000,'set'));
+assert.equal(arrayValues(mapField('resourceEdits148').get(site))[0],-100001);
+assert.throws(()=>studioProvinceResourceEdit([site],0,100001,'set'),/100000/);
+assert.deepEqual(studioProvinceResourceIssues(false),[]);
+const external=studioGraph('');
+const broken=studioProvinceMapEdit(external,'resourceEdits148');
+broken.rows.set(site,makeArray('[I',[-100002,0,0,0,0,0]));
+broken.finish(broken.rows);
+const brokenBytes=Wire.pack(external.root), beforeBroken=studioDoc('');
+install(new Map([['',brokenBytes]]));
+assert.deepEqual(studioProvinceResourceIssues(false).map(row=>row.severity),['error']);
+assert.match(studioProvinceResourceIssues(false)[0].message,/#1537 · 钢铁 100001/);
+provinceProject.docs.set(studioKey(''),{...studioDoc(''),original:brokenBytes});
+assert.deepEqual(studioProvinceResourceIssues(false).map(row=>row.severity),['warning']);
+provinceProject.docs.set(studioKey(''),beforeBroken);
 
 const hub=world.owners.findIndex((id,province)=>id!==0&&!mapField('supplyHubs').has(province));
 assert.throws(()=>studioProvinceHubEdit([hub],1,2),/需要当前地图/);

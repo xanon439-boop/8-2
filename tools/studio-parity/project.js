@@ -115,12 +115,12 @@ async function studioNameScenarioOptions(projects) {
 
 function studioReferencePath(full) {
   return !full.includes('/scenarios/')&&
-    /^(?:frontline\/(?:parties|political_rules)\.json$|game\/(?:Ages\.json$|civilizations(?:_editor)?\/Age_of_Civilizations$|ideologies(?:[./]|$)|Governments\.json$|pallets_of_civs_colors\/)|map\/[^/]+\/(?:data\/)?(?:regions|continents)(?:[./]|$))/.test(full);
+    /^(?:frontline\/(?:parties|political_rules|focus(?:es)?|focus392\/catalog)\.json$|game\/(?:Ages\.json$|civilizations(?:_editor)?\/Age_of_Civilizations$|ideologies(?:[./]|$)|Governments\.json$|pallets_of_civs_colors\/)|map\/[^/]+\/(?:data\/)?(?:regions|continents)(?:[./]|$))/.test(full);
 }
 
 function studioSharedArchiveFile(name) {
   const path=name.replace(/^assets\//,'');
-  return studioReferencePath(path)||/^frontline\/focus(?:es)?\.json$/.test(path)||
+  return studioReferencePath(path)||
     (/^(?:frontline\/(?:focuses|focus392)\/|game\/(?:leaders|leadersIMG)\/|(?:gfx|UI)\/events\/)/.test(path)&&
       cleanArtPath(path)===path);
 }

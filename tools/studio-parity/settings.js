@@ -180,12 +180,7 @@ const studioSettingsData = (() => {
       && !Array.isArray(json.Data_Scenario_Info[0]), '剧本信息缺少有效的 Data_Scenario_Info 首条记录');
     return {json, row: json.Data_Scenario_Info[0]};
   }
-  function patchMetadata(bytes, changes) {
-    const {row} = metadata(bytes);
-    const pending = [...changes].filter(([key, value]) => row[key] !== value);
-    if (!pending.length) return bytes;
-
-    // Leave extension values and the rest of the author's JSON bytes intact.
+  function jsonSource(bytes) {
     const source = new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(bytes);
     const whitespace = /(?:[\s\uFEFF]+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*/y;
     const quoted = /"(?:[^"\\]|\\[\s\S])*"/y;
@@ -198,7 +193,7 @@ const studioSettingsData = (() => {
       if (source[start] === '"') {
         quoted.lastIndex = start;
         const match = quoted.exec(source);
-        require(match, '剧本信息字符串缺少引号');
+        require(match, '剧本 JSON 字符串缺少引号');
         return quoted.lastIndex;
       }
       let end = start;
@@ -211,9 +206,10 @@ const studioSettingsData = (() => {
       if (kind !== '{' && kind !== '[') return {start, end: scalar(start, ',]}\r\n')};
       const properties = new Map();
       const close = kind === '{' ? '}' : ']';
-      let cursor = skip(start + 1), lastEnd = cursor;
+      let cursor = skip(start + 1), lastEnd = cursor, index = 0;
       while (source[cursor] !== close) {
-        let name;
+        require(cursor < source.length, '剧本 JSON 容器未结束');
+        let name = index++;
         if (kind === '{') {
           const end = scalar(cursor, ':\r\n');
           const key = source.slice(cursor, end);
@@ -221,6 +217,7 @@ const studioSettingsData = (() => {
           cursor = skip(end) + 1;
         }
         const item = value(cursor);
+        require(item.end > cursor, '剧本 JSON 值不完整');
         if (keep) properties.set(name, item);
         lastEnd = item.end;
         cursor = skip(item.end);
@@ -228,6 +225,15 @@ const studioSettingsData = (() => {
       }
       return {start, end: cursor + 1, properties, lastEnd};
     }
+    return {source, value};
+  }
+  function patchMetadata(bytes, changes) {
+    const {row} = metadata(bytes);
+    const pending = [...changes].filter(([key, value]) => row[key] !== value);
+    if (!pending.length) return bytes;
+
+    // Leave extension values and the rest of the author's JSON bytes intact.
+    const {source, value} = jsonSource(bytes);
     const top = value(0, true).properties.get('Data_Scenario_Info');
     const {properties, lastEnd} = value(top.start + 1, true);
     const inserted = [];
@@ -361,7 +367,7 @@ const studioSettingsData = (() => {
   return {intMax, standardMoney, starting, modifiers, rules, require, numeric, raw, numberAt, has,
     countries, metadata, textBytes, date, globalRules, moveGlobalRules, ruleValue, writeRules, continents, putContinent,
     countryValue, countrySetupValue, putCountryValue, putPopulation, putStability, provinceMap, putProvince,
-    editableTag, packageName, descriptor, entry, addField, dataRow, boxed, arrayList, shallowCopy, view, patchMetadata};
+    editableTag, packageName, descriptor, entry, addField, dataRow, boxed, arrayList, shallowCopy, view, patchMetadata, jsonSource};
 })();
 
 let studioCalendarBytes, studioCalendarDate = '';

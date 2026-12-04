@@ -19,20 +19,31 @@ final class CampaignIdentity399s {
         final int source;
         final int openingDate;
         final boolean restored;
+        final CampaignRules399s rules;
 
         Identity(String map, String tag, int source, int openingDate, boolean restored) {
+            this(map, tag, source, openingDate, restored, null);
+        }
+
+        private Identity(String map, String tag, int source, int openingDate, boolean restored, CampaignRules399s rules) {
             this.map = map;
             this.tag = tag;
             this.source = source;
             this.openingDate = openingDate;
             this.restored = restored;
+            this.rules = rules;
         }
     }
 
     static void restore(Game game, Save_GameData data) throws IOException {
+        install(game, prepare(game, data));
+    }
+
+    static Identity prepare(Game game, Save_GameData data) throws IOException {
         validateMap(game, data.scenarioMap399s, data.scenarioProvinceCount399s, data.scenarioLayout399s,
                 data.lProvincesData);
-        restore(game, data.sActiveScenarioTag, data.scenarioSource399s, data.scenarioOpening399s);
+        return resolve(game, data.sActiveScenarioTag, data.scenarioSource399s, data.scenarioOpening399s,
+                data.scenarioRules399s);
     }
 
     static Save_GameData_4 restore(Game game, Save_GameData_1 data, FileHandle header) throws IOException {
@@ -46,10 +57,15 @@ final class CampaignIdentity399s {
         } catch (Exception failure) {
             throw new MapMismatch("无法读取存档的省份分卷 · " + failure.getMessage(), failure);
         }
+        install(game, prepare(game, data, provinces));
+        return provinces;
+    }
+
+    static Identity prepare(Game game, Save_GameData_1 data, Save_GameData_4 provinces) throws IOException {
         validateMap(game, data.scenarioMap399s, data.scenarioProvinceCount399s, data.scenarioLayout399s,
                 provinces.lProvincesData);
-        restore(game, data.sActiveScenarioTag, data.scenarioSource399s, data.scenarioOpening399s);
-        return provinces;
+        return resolve(game, data.sActiveScenarioTag, data.scenarioSource399s, data.scenarioOpening399s,
+                data.scenarioRules399s);
     }
 
     private static void validateMap(Game game, String savedMap, int savedCount, String savedLayout, List<?> provinces)
@@ -109,7 +125,8 @@ final class CampaignIdentity399s {
         }
     }
 
-    private static void restore(Game game, String savedTag, int savedSource, int savedOpening) {
+    private static Identity resolve(Game game, String savedTag, int savedSource, int savedOpening,
+                                    CampaignRules399s rules) throws IOException {
         String map = mapPath();
         String tag = ScenarioIndex399s.isTag(savedTag) ? savedTag : "";
         Game_Scenarios scenarios = game.getGameScenarios();
@@ -134,22 +151,49 @@ final class CampaignIdentity399s {
             report("当前目录缺少存档剧本 " + map + tag + "，沿用存档中的剧本身份");
         }
 
-        // The list row is for UI selection. An override may hide the saved origin.
-        // Campaign rules use the independent identity and the saved opening date.
+        if (rules != null) {
+            rules.validate(map, tag, source);
+        } else {
+            rules = CampaignRules399s.capture(map, tag, source);
+            if (rules != null) {
+                String warning = "旧存档未包含剧本规则快照，已沿用并锁定当前剧本的规则";
+                report(warning);
+                PBEditSafety.toast(warning);
+            }
+        }
+        return new Identity(map, tag, source, opening, true, rules);
+    }
+
+    static void install(Game game, Identity identity) {
+        // The visible row can point to a different copy of the saved scenario.
         PhaseSettlement.reset();
         EditorMapPicker.reset();
         DiplomaticIntel.reset();
         DivisionFeedback.clearPreview();
-        game.setScenarioID(row);
-        scenarios.sActiveScenarioTag = tag;
-        game.campaignIdentity399s = new Identity(map, tag, source, opening, true);
+        Game_Scenarios scenarios = game.getGameScenarios();
+        game.setScenarioID(findRow(scenarios, identity.tag));
+        scenarios.sActiveScenarioTag = identity.tag;
+        game.campaignIdentity399s = identity;
         Pick368.loaded = false;
         Pick368.cacheCiv = -1;
         PartyElections.resetCalendar399s();
     }
 
-    static void recordStart(Game game) {
-        game.campaignIdentity399s = selected(game);
+    static boolean recordStart(Game game) {
+        try {
+            start(game);
+            return true;
+        } catch (IOException | RuntimeException error) {
+            CFG.exceptionStack(error);
+            PBEditSafety.toast("无法开始剧本 · " + error.getMessage());
+            return false;
+        }
+    }
+
+    static void start(Game game) throws IOException {
+        Identity identity = selected(game);
+        CampaignRules399s rules = CampaignRules399s.capture(identity.map, identity.tag, identity.source);
+        game.campaignIdentity399s = new Identity(identity.map, identity.tag, identity.source, identity.openingDate, false, rules);
         PartyElections.resetCalendar399s();
     }
 
@@ -161,6 +205,7 @@ final class CampaignIdentity399s {
         data.scenarioOpening399s = identity.openingDate;
         data.scenarioProvinceCount399s = CFG.game.getProvincesSize();
         data.scenarioLayout399s = ResourceDeposits.stableGeometry(CFG.game);
+        data.scenarioRules399s = identity.rules;
     }
 
     static void capture(Save_GameData_1 data) {
@@ -171,6 +216,7 @@ final class CampaignIdentity399s {
         data.scenarioOpening399s = identity.openingDate;
         data.scenarioProvinceCount399s = CFG.game.getProvincesSize();
         data.scenarioLayout399s = ResourceDeposits.stableGeometry(CFG.game);
+        data.scenarioRules399s = identity.rules;
     }
 
     static String tag(Game game) {
@@ -181,6 +227,11 @@ final class CampaignIdentity399s {
 
     static int openingDate(Game game) {
         return current(game).openingDate;
+    }
+
+    static CampaignRules399s rules(Game game) {
+        Identity identity = active(game);
+        return identity == null ? null : identity.rules;
     }
 
     static String provinceBuffTag() {

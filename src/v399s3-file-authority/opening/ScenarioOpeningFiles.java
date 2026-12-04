@@ -24,6 +24,8 @@ final class ScenarioOpeningFiles {
     private final FileHandle file;
     private final long modified;
     private final long length;
+    private final boolean usesRulesSnapshot;
+    private final CampaignRules399s rulesSnapshot;
 
     ScenarioOpeningFiles(Game game, int scenario, String suffix) {
         this(game, scenario, suffix, false);
@@ -31,13 +33,15 @@ final class ScenarioOpeningFiles {
 
     ScenarioOpeningFiles(Game game, int scenario, String suffix, boolean useCampaign) {
         this.useCampaign = useCampaign;
+        usesRulesSnapshot = useCampaign && "_RULES.json".equals(suffix);
+        rulesSnapshot = usesRulesSnapshot ? CampaignIdentity399s.rules(game) : null;
         files = Gdx.files;
         mapPath = activeMapPath();
         Game_Scenarios rows = rows(game);
         boolean saved = campaign(game);
         tag = saved ? game.campaignIdentity399s.tag : selectedTag(rows, scenario);
         internal = saved ? campaignSource(game) : tag == null ? null : selectedSource(rows, scenario);
-        if (files == null || mapPath == null || internal == null) {
+        if (rulesSnapshot != null || files == null || mapPath == null || internal == null) {
             file = null;
         } else {
             String path = "map/" + mapPath + "scenarios/" + tag + "/" + tag + suffix;
@@ -102,6 +106,10 @@ final class ScenarioOpeningFiles {
 
     boolean matches(Game game, int scenario) {
         if (selectionAtLoad != selection || files != Gdx.files || !Objects.equals(mapPath, activeMapPath())) return false;
+        if (usesRulesSnapshot) {
+            if (rulesSnapshot != CampaignIdentity399s.rules(game)) return false;
+            if (rulesSnapshot != null) return true;
+        }
         Game_Scenarios rows = rows(game);
         boolean saved = campaign(game);
         String currentTag = saved ? game.campaignIdentity399s.tag : selectedTag(rows, scenario);
@@ -111,6 +119,7 @@ final class ScenarioOpeningFiles {
     }
 
     JsonValue read() {
+        if (rulesSnapshot != null) return rulesSnapshot.rules == null ? null : new JsonReader().parse(rulesSnapshot.rules);
         return file == null || !file.exists() ? null : new JsonReader().parse(file.readString("UTF-8"));
     }
 }

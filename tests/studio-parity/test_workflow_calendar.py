@@ -34,6 +34,11 @@ def archive(tag, year=1440, keep_routes=True):
             data = path.read_bytes()
             if not keep_routes and local.endswith('_FOCUSES.json'):
                 data = b'{"trees":{"any":[]}}'
+            if not keep_routes and local.endswith('_RULES.json'):
+                rules = json.loads(data)
+                for mission in rules.get('missions', {}).values():
+                    mission.pop('onDueNative', None)
+                data = json.dumps(rules, ensure_ascii=False).encode()
             if local.endswith('_INFO.json'):
                 info = json.loads(data)
                 row = info['Data_Scenario_Info'][0]
@@ -223,19 +228,21 @@ class WorkflowCalendar(unittest.TestCase):
         baseline = archive('kaissreich', keep_routes=False)
         with ZipFile(BytesIO(baseline)) as source:
             metadata = source.read('kaissreich/kaissreich_INFO.json')
+            native_events = serial_data(source.read('kaissreich/events/kaissreich_E')).fields
+            count = len(items(native_events['lEvents']))
         self.assertIn(EXTRA, metadata)
         submit(self.page, baseline, 'kaissreich')
-        self.check_archive(self.export_complete(), metadata, 14, unchanged=True)
+        self.check_archive(self.export_complete(), metadata, count, unchanged=True)
         self.page.locator('#events').click()
         event = self.page.frames[2]
         event.locator('#new').click()
         title = event.get_by_label('事件标题', exact=True)
         title.fill('临时计数事件')
         title.dispatch_event('change')
-        self.check_archive(self.export_complete(), metadata, 15)
+        self.check_archive(self.export_complete(), metadata, count + 1)
         event.get_by_text('事件排序、复制与删除', exact=True).click()
         event.locator('details[open]').filter(has_text='事件排序、复制与删除').last.get_by_role('button', name='删除', exact=True).click()
-        self.check_archive(self.export_complete(), metadata, 14)
+        self.check_archive(self.export_complete(), metadata, count)
 
         event.locator('#newEventFile').click()
         dialog = event.locator('dialog[open]').last

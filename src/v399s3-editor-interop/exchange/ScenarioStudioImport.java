@@ -129,6 +129,7 @@ final class ScenarioStudioImport {
             if (baseline != null && !fresh) checkBaseline(baseline, map, tag, stage, parts, copying);
             Part focus = parts.get(tag + "_FOCUSES.json");
             if (focus != null) validateFocus(json(focus.file));
+            boolean updateFocusMirror = focus != null && sameFocusMirror(stage, focus.target);
             for (Part part : parts.values()) {
                 if (part.target.endsWith(".json") && !part.target.equals(BASELINE)) {
                     JsonValue document = jsonValue(part.file);
@@ -145,10 +146,74 @@ final class ScenarioStudioImport {
                 if (stampLayout && part.target.equals(tag)) writeStampedMain(stage, part, validation.stampedMain);
                 else if (!part.target.equals(BASELINE)) write(stage, part);
             }
+            if (updateFocusMirror) copyFocusMirror(stage, focus.target);
             if (validation.events >= 0 || validation.civs >= 0) updateCounts(stage, tag, validation);
         } catch (RuntimeException failure) {
             throw new IOException("无法导入工作台修改 · " + failure.getMessage(), failure);
         }
+    }
+
+    private static boolean sameFocusMirror(File stage, String name) throws IOException {
+        File canonical = child(stage, name);
+        File mirror = child(stage, "focuses.json");
+        return canonical.isFile() && mirror.isFile() && canonical.length() == mirror.length()
+                && digest(canonical).equals(digest(mirror));
+    }
+
+    private static void copyFocusMirror(File stage, String name) throws IOException {
+        File copy = File.createTempFile("focus-mirror-", ".tmp", stage);
+        try {
+            try (InputStream in = new FileInputStream(child(stage, name));
+                 FileOutputStream out = new FileOutputStream(copy)) {
+                byte[] buffer = new byte[BUFFER_SIZE];
+                int length;
+                while ((length = in.read(buffer)) != -1) out.write(buffer, 0, length);
+                out.getFD().sync();
+            }
+            write(stage, new Part("focuses.json", "focuses.json", copy));
+        } finally {
+            copy.delete();
+        }
+    }
+
+    static boolean replaceReviewedFocus(File replacement, File destination, String original) throws IOException {
+        if (!ScenarioFocusAuthority.authoritative()) return replacement.renameTo(destination);
+        FileHandle selected = ScenarioFocusAuthority.editableFile();
+        if (selected == null || !selected.file().getCanonicalFile().equals(destination.getCanonicalFile())) {
+            throw invalid("剧本国策来源已变化，请重新打开局势审阅");
+        }
+        String path = selected.path();
+        String name = selected.name();
+        String suffix = "_FOCUSES.json";
+        if (!name.endsWith(suffix)) throw invalid("不是剧本国策文件 " + path);
+        String tag = name.substring(0, name.length() - suffix.length());
+        String relative = tag + "/" + name;
+        if (!ScenarioIndex399s.isTag(tag) || !path.startsWith("map/") || !path.endsWith("/scenarios/" + relative)) {
+            throw invalid("无效的剧本国策路径 " + path);
+        }
+        String directory = path.substring(0, path.length() - relative.length());
+        byte[] updated = new FileHandle(replacement).readBytes();
+        // The editor creates this temporary file beside the live source. Remove it before cloning the tree.
+        if (!replacement.delete()) throw invalid("无法清理局势审阅临时文件");
+        ScenarioGeneration399s.importSelected(directory, tag, false, stage -> {
+            File canonical = child(stage, name);
+            if (!canonical.isFile() || !new FileHandle(canonical).readString("UTF-8").equals(original)) {
+                throw invalid("国策文件已变化，请重新检查");
+            }
+            boolean updateMirror = sameFocusMirror(stage, name);
+            File staged = File.createTempFile("review-focus-", ".tmp", stage);
+            try {
+                try (FileOutputStream out = new FileOutputStream(staged)) {
+                    out.write(updated);
+                    out.getFD().sync();
+                }
+                write(stage, new Part(name, name, staged));
+                if (updateMirror) copyFocusMirror(stage, name);
+            } finally {
+                staged.delete();
+            }
+        });
+        return true;
     }
 
     private static boolean checkNewFiles(JsonValue manifest, String tag, Map<String, Part> parts) throws IOException {
