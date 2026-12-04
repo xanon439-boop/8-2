@@ -154,7 +154,7 @@ final class DipLayout400 {
         int th;
         int pad;
         final List<Hot> hots = new ArrayList<Hot>();
-        /** 行动表右端按钮占用的最左 x（逐行记录，供绘制取文字区右界）。 */
+        /** 行动表右端按钮占用的最左 x（逐行记录：{数据行号, 文字区右界}，供绘制逐行取右界）。 */
         final List<int[]> rowText = new ArrayList<int[]>();
 
         Hot hit(int x, int y) {
@@ -171,6 +171,12 @@ final class DipLayout400 {
 
         boolean inRows(int x, int y) {
             return x >= rightX && x < rightX + rightW && y >= rowsY && y < rowsY + rowsH;
+        }
+
+        /** 数据行 index 自己的文字区右界：只看这一行的按钮，不受别的行影响；没登记的行取右栏右缘。 */
+        int textRight(int index) {
+            for (int[] r : rowText) if (r[0] == index) return r[1];
+            return rightX + rightW;
         }
 
         /** 视图内第 k 行（0 起）的 y。 */

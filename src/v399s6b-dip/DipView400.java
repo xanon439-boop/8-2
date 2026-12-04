@@ -164,40 +164,79 @@ final class DipView400 {
         rect(b, x, ty, 3, th, GOLD);
     }
 
+    /** 行动表三列的位置：按当前可见行的内容测宽后分配，名称列和代价列优先，效果列拿剩下的。 */
+    static final class Cols {
+        int tx;
+        int aW;
+        int bx;
+        int bW;
+        int cx;
+        int minTW;
+    }
+
+    /** 数据行 index 的文字区右界：自己的按钮左缘，没有按钮的行让出滚动条。 */
+    static int limit(DipLayout400.Layout l, int index) {
+        return Math.min(l.textRight(index), l.rightX + l.rightW - l.pad * 2);
+    }
+
+    static Cols columns(DipLayout400.Layout l, List<DipData400.Item> rows) {
+        Cols c = new Cols();
+        int pad = l.pad;
+        c.tx = l.rightX + pad * 2;
+        int shown = Math.max(0, Math.min(l.visibleRows, rows.size() - l.rowFirst));
+        int needA = 0;
+        int needCost = 0;
+        int needCool = 0;
+        int minTW = l.rightX + l.rightW - pad * 2 - c.tx;
+        for (int k = 0; k < shown; k++) {
+            DipData400.Item it = rows.get(l.rowFirst + k);
+            needA = Math.max(needA, Math.max(CFG.frontTextWidth(it.name), CFG.frontTextWidth(it.status)));
+            needCost = Math.max(needCost, CFG.frontTextWidth(it.cost));
+            needCool = Math.max(needCool, CFG.frontTextWidth(it.cool));
+            minTW = Math.min(minTW, limit(l, l.rowFirst + k) - c.tx);
+        }
+        minTW = Math.max(1, minTW);
+        c.minTW = minTW;
+        int gap = pad;
+        // 名称列至少保住三成；代价取整个代价串的宽度（冷却串放不下才截断），名称放不下时用省略号。
+        int aMin = Math.min(needA, Math.max(1, minTW * 30 / 100));
+        int bFull = Math.max(needCost, Math.min(needCool, Math.max(1, minTW * 28 / 100)));
+        c.bW = Math.max(1, Math.min(bFull, minTW - gap - aMin));
+        c.aW = Math.max(1, Math.min(needA, minTW - gap - c.bW));
+        c.bx = c.tx + c.aW + gap;
+        c.cx = c.bx + c.bW + gap;
+        return c;
+    }
+
     private static void drawTable(SpriteBatch b, DipLayout400.Layout l) {
         int pad = l.pad;
         text(b, fit(DipDesk400.target > 0 ? DipData400.info(DipDesk400.me, DipDesk400.target) : "", l.rightW),
                 l.rightX, l.infoY + (l.infoH - CFG.TEXT_HEIGHT) / 2, l.rightW, GOLD, false);
-        int textRight = l.rightX + l.rightW;
-        for (int[] r : l.rowText) textRight = Math.min(textRight, r[1]);
-        int tx = l.rightX + pad * 2;
-        int tw = Math.max(1, textRight - tx);
-        int aw = tw * 32 / 100;
-        int bw = tw * 18 / 100;
-        int cw = tw - aw - bw - pad * 2;
-        int bx = tx + aw + pad;
-        int cx = bx + bw + pad;
+        List<DipData400.Item> rows = DipDesk400.rows;
+        Cols c = columns(l, rows);
+        int rightEdge = l.rightX + l.rightW - pad * 2;
         rect(b, l.rightX, l.headY, l.rightW, l.headH, HEAD);
         int hy = l.headY + (l.headH - CFG.TEXT_HEIGHT) / 2;
-        text(b, "行动 · 状态", tx, hy, aw, DIM, false);
-        text(b, "代价 · 冷却", bx, hy, bw, DIM, false);
-        text(b, "效果", cx, hy, cw, DIM, false);
-        int opW = l.rightX + l.rightW - textRight - l.dp8;
-        text(b, "操作", textRight + l.dp8, hy, Math.max(0, opW), DIM, true);
-        List<DipData400.Item> rows = DipDesk400.rows;
+        text(b, fit("行动 · 状态", c.aW), c.tx, hy, c.aW, DIM, false);
+        text(b, fit("代价 · 冷却", c.bW), c.bx, hy, c.bW, DIM, false);
+        text(b, fit("效果", rightEdge - c.cx), c.cx, hy, Math.max(0, rightEdge - c.cx), DIM, false);
         int shown = Math.min(l.visibleRows, rows.size() - l.rowFirst);
+        int minEffect = CFG.frontTextWidth("效果");
         for (int k = 0; k < shown; k++) {
-            DipData400.Item it = rows.get(l.rowFirst + k);
+            int index = l.rowFirst + k;
+            DipData400.Item it = rows.get(index);
             int y = l.rowY(k);
             frame(b, l.rightX, y, l.rightW, l.rowH, it.head ? GOLD : TRACK, ROW);
             int y1 = y + pad;
             int y2 = y + pad * 2 + CFG.TEXT_HEIGHT;
-            text(b, fit(it.name, aw), tx, y1, aw, it.head ? GOLD : TEXT, false);
-            text(b, fit(it.status, aw), tx, y2, aw, tone(it.tone), false);
-            text(b, fit(it.cost, bw), bx, y1, bw, TEXT, false);
-            text(b, fit(it.cool, bw), bx, y2, bw, DIM, false);
-            List<String> lines = wrap(it.effect, cw, 2);
-            for (int i = 0; i < lines.size(); i++) text(b, lines.get(i), cx, i == 0 ? y1 : y2, cw, DIM, false);
+            text(b, fit(it.name, c.aW), c.tx, y1, c.aW, it.head ? GOLD : TEXT, false);
+            text(b, fit(it.status, c.aW), c.tx, y2, c.aW, tone(it.tone), false);
+            text(b, fit(it.cost, c.bW), c.bx, y1, c.bW, TEXT, false);
+            text(b, fit(it.cool, c.bW), c.bx, y2, c.bW, DIM, false);
+            int ew = limit(l, index) - c.cx;
+            if (ew < minEffect) continue;
+            List<String> lines = wrap(it.effect, ew, 2);
+            for (int i = 0; i < lines.size(); i++) text(b, lines.get(i), c.cx, i == 0 ? y1 : y2, ew, DIM, false);
         }
         scrollMark(b, l.rightX + l.rightW - 3, l.rowsY, l.rowsH, rows.size(), l.visibleRows, l.rowFirst);
         for (DipLayout400.Hot h : l.hots) {
@@ -218,10 +257,20 @@ final class DipView400 {
             int line1 = h.y + l.pad;
             int line2 = line1 + CFG.TEXT_HEIGHT + l.pad;
             text(b, "再点一次确认", h.x + 2, line1, h.w - 4, TEXT, true);
-            text(b, "· " + btn.confirm, h.x + 2, line2, h.w - 4, GOLD, true);
+            text(b, fit("· " + sureText(btn), h.w - 4), h.x + 2, line2, h.w - 4, GOLD, true);
         } else {
             text(b, btn.label, h.x + 2, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - 4, c, true);
         }
+    }
+
+    /** 确认态按钮第二行：有代价写代价，免费动作写动作短语。 */
+    static String sureText(DipData400.Btn btn) {
+        return btn.sure != null ? btn.sure : btn.cost != null ? btn.cost : btn.confirm;
+    }
+
+    /** 底部确认提示：动作说明和代价分开，免费动作不出现“花费”。 */
+    static String confirmSentence(DipData400.Btn btn) {
+        return "再点一次确认：" + btn.confirm + (btn.cost != null ? "，花费 " + btn.cost : "") + "；点别处取消";
     }
 
     /** 底部提示条：二次确认提示优先，其次是刚发生的结果，都没有时给操作说明；最多两行。 */
@@ -238,7 +287,7 @@ final class DipView400 {
         for (DipData400.Item it : DipDesk400.rows) {
             for (DipData400.Btn btn : it.buttons) {
                 if (DipDesk400.confirming(it.key, btn)) {
-                    return "再点一次「" + it.name + "」确认，花费 " + btn.confirm + "；点别处取消";
+                    return confirmSentence(btn);
                 }
             }
         }

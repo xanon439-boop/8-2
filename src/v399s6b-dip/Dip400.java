@@ -88,7 +88,7 @@ final class Dip400 {
         try {
             return DiplomaticIntel.known(me, t);
         } catch (RuntimeException ex) {
-            return true;
+            return false;
         }
     }
 
@@ -137,8 +137,9 @@ final class Dip400 {
         return null;
     }
 
+    /** 召回不要求对方还活着（与 Dip345$7 原回调一致）：只要本国、对方编号有效且记录存在。 */
     static String doRecallAttache(int me, int t) {
-        if (!valid(me, t)) return stale();
+        if (me <= 0 || t <= 0) return stale();
         if (!Dip345.attache(me, t)) return "当前没有派驻武官";
         IndustryRules$Country c = country(me);
         if (c != null && c.attache345 != null) c.attache345.remove(Integer.valueOf(t));
@@ -170,13 +171,14 @@ final class Dip400 {
         return null;
     }
 
+    /** 解禁不要求对方还活着（与 Dip345$9 原回调一致：移除记录后无条件刷新贸易预估）。 */
     static String doLift(int me, int t) {
-        if (!valid(me, t)) return stale();
-        if (!Dip345.embargoed(me, t)) return "当前没有禁运";
+        if (me <= 0 || t <= 0) return stale();
+        boolean had = Dip345.embargoed(me, t);
         IndustryRules$Country c = country(me);
         if (c != null && c.embargo345 != null) c.embargo345.remove(Integer.valueOf(t));
         invalidate(me, t);
-        return null;
+        return had ? null : "当前没有禁运";
     }
 
     // ------------------------------------------------------------------ 支持政党
@@ -311,7 +313,7 @@ final class Dip400 {
         for (int k = 0; k < amounts.length; k++) {
             if (amounts[k] <= 0) continue;
             sum += amounts[k];
-            if (Equipment.stock(me, k) < amounts[k]) return "库存或外交条件已变化，请重新核对";
+            if (stock(me, k) < amounts[k]) return "库存或外交条件已变化，请重新核对";
         }
         if (sum <= 0) return "没有选择装备";
         long total = 0;

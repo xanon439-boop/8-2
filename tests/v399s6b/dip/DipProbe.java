@@ -52,6 +52,9 @@ public final class DipProbe {
         Game.REL.clear();
         Game.met.clear();
         Game.setGuaranteeFails = false;
+        TradeDesk400.failEnter = false;
+        Equipment.failStock = false;
+        DiplomaticIntel.fail = false;
         CFG.FOG_OF_WAR = 0;
         CFG.game = new Game();
         CFG.activeCiv = 3;
@@ -235,6 +238,29 @@ public final class DipProbe {
         }
     }
 
+    /** 行动表每一可见行：名称和代价都不被截断，列不越过自己这一行的按钮；绘制出的字串就是完整字串。 */
+    static void checkFit(String tag) {
+        DipLayout400.Layout l = DipDesk400.layout();
+        List<DipData400.Item> rows = DipDesk400.rows;
+        DipView400.Cols c = DipView400.columns(l, rows);
+        int shown = Math.min(l.visibleRows, rows.size() - l.rowFirst);
+        for (int k = 0; k < shown; k++) {
+            int index = l.rowFirst + k;
+            DipData400.Item it = rows.get(index);
+            int limit = DipView400.limit(l, index);
+            expect(c.tx + c.aW <= c.bx && c.bx + c.bW <= limit, tag + " 文字列越过本行按钮 " + it.key);
+            expect(CFG.frontTextWidth(it.cost) <= c.bW, tag + " 代价被截断 " + it.key + " " + it.cost);
+            expect(CFG.frontTextWidth(it.name) <= c.aW, tag + " 名称被截断 " + it.key + " " + it.name);
+            boolean costDrawn = it.cost.isEmpty();
+            boolean nameDrawn = false;
+            for (Object[] t : Draw.texts) {
+                costDrawn |= t[0].equals(it.cost);
+                nameDrawn |= t[0].equals(it.name);
+            }
+            expect(costDrawn && nameDrawn, tag + " 名称或代价没有完整绘制 " + it.key);
+        }
+    }
+
     static void layoutSuite() {
         for (int[] s : SCREENS) {
             for (int target : new int[] {2, 3, 4, 5, 7}) {
@@ -257,6 +283,7 @@ public final class DipProbe {
                     DipDesk400.countryScroll = Math.min(rs, maxCountry);
                     checkGeometry(DipDesk400.layout(), tag + " 滚动 " + rs);
                     checkDraw(tag + " 滚动 " + rs);
+                    checkFit(tag + " 滚动 " + rs);
                 }
                 expect(DipDesk400.layout().visibleRows >= 3, tag + " 行动表至少 3 行");
             }
@@ -392,13 +419,15 @@ public final class DipProbe {
         expect(DipDesk400.confirmLive() && DipDesk400.confirming("embargo", button("embargo", DipData400.ACT_EMBARGO)), "进入确认态");
         Draw.clear();
         DipDesk400.draw(BATCH);
-        boolean label = false, status = false;
+        boolean label = false, status = false, line2 = false;
         for (Object[] t : Draw.texts) {
             String s = (String) t[0];
             label |= s.equals("再点一次确认");
-            status |= s.startsWith("再点一次「禁运」确认，花费 50 PP");
+            status |= s.startsWith("再点一次确认：禁运该国");
+            line2 |= s.startsWith("· 50");
         }
-        expect(label && status, "按钮变“再点一次确认 · 代价”，底部提示条同步");
+        eq("再点一次确认：禁运该国，断双方原料贸易，花费 50 PP；点别处取消", DipView400.status(), "底部确认提示：动作说明与代价分开");
+        expect(label && line2 && status, "按钮变“再点一次确认 · 代价”，底部提示条同步");
         // 3 秒过期
         DipDesk400.confirmAt -= DipDesk400.CONFIRM_MS + 10;
         expect(!DipDesk400.confirmLive(), "3 秒后确认过期");
@@ -426,9 +455,12 @@ public final class DipProbe {
         tap(h);
         eq(500, PoliticalPower.get(1), "确认后扣 50 PP");
         expect(Dip345.embargoed(1, 2), "确认后禁运生效");
+        DipDesk400.slotAt -= DipDesk400.SLOT_MS + 10;
         h = reveal("embargo", DipData400.ACT_LIFT);
         tap(h);
-        expect(!Dip345.embargoed(1, 2), "解禁是免费操作，一次点按即生效");
+        expect(Dip345.embargoed(1, 2) && DipDesk400.confirmLive(), "解禁也要两次确认，第一次只进入确认态");
+        tap(h);
+        expect(!Dip345.embargoed(1, 2), "解禁二次确认后生效");
         eq(500, PoliticalPower.get(1), "解禁不扣点");
         // 取消事件（系统取消）清掉确认
         DipDesk400.dispose();
@@ -437,7 +469,7 @@ public final class DipProbe {
         expect(DipDesk400.confirmLive(), "再次进入确认");
         expect(DipDesk400.cancel(0), "取消事件被吞");
         expect(!DipDesk400.confirmLive(), "系统取消清掉确认");
-        System.out.println("ok 二次确认：首次不执行、3 秒过期、点别处/拖动/取消清除、免费操作一次生效");
+        System.out.println("ok 二次确认：首次不执行、3 秒过期、点别处/拖动/取消清除、解禁同样需要确认");
     }
 
     // ------------------------------------------------------------------ 4. 租借赠装备
@@ -451,7 +483,10 @@ public final class DipProbe {
                 "只列出库存不少于 1 件的装备类");
         press("eq0", DipData400.ACT_EQ_PLUS);
         press("eq0", DipData400.ACT_EQ_PLUS);
-        press("eq1", DipData400.ACT_EQ_GAP);
+        press("lend", DipData400.ACT_EQ_GAP);
+        eq("[0, 5, 0, 3, 0, 0]", Arrays.toString(DipDesk400.qty), "标题行“按缺口”一键按缺口和库存填各类");
+        press("eq0", DipData400.ACT_EQ_PLUS);
+        press("eq0", DipData400.ACT_EQ_PLUS);
         press("eq3", DipData400.ACT_EQ_ALL);
         press("eq5", DipData400.ACT_EQ_PLUS);
         press("eq0", DipData400.ACT_EQ_MINUS);
@@ -459,11 +494,14 @@ public final class DipProbe {
         expect(DipDesk400.rows.get(row("eq1")).cost.equals("缺口 7"), "显示对方缺口");
         eq("缺口 7", DipDesk400.rows.get(row("eq1")).cost, "缺口列");
         // 缺口 7 大于库存 5：取库存
-        DipData400.Btn send = button("lendSend", DipData400.ACT_LEND_SEND);
-        expect(send.enabled && send.confirm.equals("共 10 件"), "赠送按钮带二次确认与件数");
-        press("lendSend", DipData400.ACT_LEND_SEND);
+        DipData400.Btn send = button("lend", DipData400.ACT_LEND_SEND);
+        expect(send.enabled && send.confirm.equals("赠送 10 件装备，库存转出不可退回") && send.cost == null
+                && "赠送 10 件".equals(send.sure) && row("lendSend") < 0, "赠送按钮在标题行，带二次确认、件数，免费动作没有代价");
+        expect(!DipView400.status().contains("花费"), "未进入确认态时不出现花费");
+        press("lend", DipData400.ACT_LEND_SEND);
         eq(10, (int) Equipment.stock(1, 0), "第一次点按不转出");
-        press("lendSend", DipData400.ACT_LEND_SEND);
+        eq("再点一次确认：赠送 10 件装备，库存转出不可退回；点别处取消", DipView400.status(), "赠送确认提示不含“花费”");
+        press("lend", DipData400.ACT_LEND_SEND);
         eq("9,0,0,0,0,39,1,5,0,3,0,1", stocks(), "逐类写入：本国扣、对方加");
         expect(lastNote().equals("已向 战国乙 赠送 10 件装备"), "赠送提示 " + lastNote());
         eq("[0, 0, 0, 0, 0, 0]", Arrays.toString(DipDesk400.qty), "赠送后数量清零");
@@ -472,7 +510,7 @@ public final class DipProbe {
         press("eq5", DipData400.ACT_EQ_ALL);
         Equipment.STOCK.put(10L, 0.0);
         String before = stocks();
-        click("lendSend", DipData400.ACT_LEND_SEND);
+        click("lend", DipData400.ACT_LEND_SEND);
         expect(lastNote().startsWith("库存或外交条件已变化"), "库存变化拒绝 " + lastNote());
         eq(before, stocks(), "拒绝时任何一类都不写（包括库存仍够的燃油）");
         // 交战对象：不可赠送
@@ -481,16 +519,16 @@ public final class DipProbe {
         DipDesk400.open(5);
         expect(!button("lend", DipData400.ACT_LEND_CLEAR).enabled || DipDesk400.rows.get(row("lend")).tone == DipData400.TONE_BAD,
                 "交战对象不可赠送");
-        expect(!button("lendSend", DipData400.ACT_LEND_SEND).enabled && "两国正在交战".equals(button("lendSend", DipData400.ACT_LEND_SEND).reason),
+        expect(!button("lend", DipData400.ACT_LEND_SEND).enabled && "两国正在交战".equals(button("lend", DipData400.ACT_LEND_SEND).reason),
                 "交战赠送原因");
         // 未接触对象
         world();
         DipDesk400.open(6);
-        eq("尚未与该国接触", button("lendSend", DipData400.ACT_LEND_SEND).reason, "未接触原因");
+        eq("尚未与该国接触", button("lend", DipData400.ACT_LEND_SEND).reason, "未接触原因");
         // 库存变化：赠送前 1 件变 0，不选数量时不可点
         world();
         DipDesk400.open(3);
-        expect(!button("lendSend", DipData400.ACT_LEND_SEND).enabled, "未选数量不可赠送");
+        expect(!button("lend", DipData400.ACT_LEND_SEND).enabled, "未选数量不可赠送");
         System.out.println("ok 租借赠装备：逐类写入、缺口/全部/步进、库存变化整笔拒绝、交战与未接触不可用");
     }
 
@@ -710,6 +748,148 @@ public final class DipProbe {
         System.out.println("ok 拦截：触控、滚轮、按键、第二指、关闭后抬起；返回键、回合变化、排序与筛选");
     }
 
+    // ------------------------------------------------------------------ 8. 审查修复
+
+    static void fixes() throws Exception {
+        screen(2400, 1080, 2.75f, 0, 0);
+        // P1-2：召回武官与解禁和动作按钮同位，连点三次不会“执行后紧接着撤销”
+        world();
+        DipDesk400.open(3);
+        DipLayout400.Hot h = reveal("attache", DipData400.ACT_ATTACHE);
+        tap(h);
+        tap(h);
+        expect(Dip345.attache(1, 3), "第二下确认后派驻");
+        tap(h);
+        expect(Dip345.attache(1, 3) && !DipDesk400.confirmLive(), "第三下落在同一位置，0.7 秒内被忽略，不会立刻召回");
+        eq(750, PoliticalPower.get(1), "派驻只扣一次");
+        DipDesk400.slotAt -= DipDesk400.SLOT_MS + 10;
+        h = reveal("attache", DipData400.ACT_ATTACHE_RECALL);
+        tap(h);
+        expect(Dip345.attache(1, 3) && DipDesk400.confirmLive(), "召回武官第一次点只进入确认态");
+        eq("再点一次确认：召回武官，放弃已投入的 25 PP；点别处取消", DipView400.status(), "召回确认写明后果");
+        Draw.clear();
+        DipDesk400.draw(BATCH);
+        boolean second = false;
+        for (Object[] t : Draw.texts) second |= "· 召回武官".equals(t[0]);
+        expect(second, "召回确认态按钮第二行写动作而不是“花费”");
+        tap(h);
+        expect(!Dip345.attache(1, 3), "召回第二次点才执行");
+        // 解禁同理
+        world();
+        DipDesk400.open(2);
+        h = reveal("embargo", DipData400.ACT_EMBARGO);
+        tap(h);
+        tap(h);
+        expect(Dip345.embargoed(1, 2), "禁运生效");
+        tap(h);
+        expect(Dip345.embargoed(1, 2) && !DipDesk400.confirmLive(), "三连点不会紧接着解禁");
+        DipDesk400.slotAt -= DipDesk400.SLOT_MS + 10;
+        tap(h);
+        expect(Dip345.embargoed(1, 2), "过了冷却第一下仍只是确认");
+        eq("再点一次确认：解除禁运，禁运作废，已付的 50 PP 不退；点别处取消", DipView400.status(), "解禁确认写明后果");
+        tap(h);
+        expect(!Dip345.embargoed(1, 2), "解禁第二次点才执行");
+        // 步进按钮不受 0.7 秒限制（只是改数量，不是执行动作）
+        world();
+        DipDesk400.open(3);
+        h = reveal("eq0", DipData400.ACT_EQ_PLUS);
+        tap(h);
+        tap(h);
+        eq(2, DipDesk400.qty[0], "步进可以连点");
+
+        // P2-1：免费动作与付费动作用不同模板
+        world();
+        DipDesk400.open(5);
+        press("guarantee", DipData400.ACT_GUARANTEE);
+        eq("再点一次确认：保障对方独立，花费 0.5 外交点；点别处取消", DipView400.status(), "付费模板");
+        DipDesk400.select(5);
+        Game.GUARANTEE.put(Game.key(1, 5), 50);
+        DipDesk400.refreshAll();
+        press("guarantee", DipData400.ACT_GUARANTEE_REVOKE);
+        eq("再点一次确认：撤销保障，已投入的 0.5 外交点不退；点别处取消", DipView400.status(), "撤销保障不出现“花费 撤销保障”");
+
+        // P2-2：展开政党后，政党子行滚进视野
+        world();
+        screen(1280, 720, 2f, 0, 0);
+        DipDesk400.open(2);
+        DipDesk400.rowScroll = 0;
+        press("party", DipData400.ACT_PARTY_TOGGLE);
+        DipLayout400.Layout l = DipDesk400.layout();
+        int sub = row("party0");
+        expect(sub >= 0 && sub >= l.rowFirst && sub < l.rowFirst + l.visibleRows && row("party") >= l.rowFirst,
+                "展开政党后新增的政党子行可见：sub=" + sub + " first=" + l.rowFirst + " vis=" + l.visibleRows);
+        // 租借的赠送按钮在标题行，滚到租借那一行就能点
+        DipDesk400.rowScroll = row("lend");
+        expect(hot(DipLayout400.HOT_BUTTON, row("lend"), btn("lend", DipData400.ACT_LEND_SEND)) != null, "赠送按钮随标题行出现");
+        screen(2400, 1080, 2.75f, 0, 0);
+
+        // P2-3：开始拖动后按下态清除
+        world();
+        DipDesk400.open(3);
+        h = reveal("embargo", DipData400.ACT_EMBARGO);
+        int x = h.x + h.w / 2, y = h.y + h.h / 2;
+        DipDesk400.down(x, y, 0, 0);
+        expect(DipDesk400.pressed != null, "按下时有按下态");
+        DipDesk400.move(x, y - 4 * DipDesk400.layout().dp8, 0);
+        expect(DipDesk400.pressed == null, "拖动后按下态消失");
+        DipDesk400.up(x, y - 4 * DipDesk400.layout().dp8, 0, 0);
+
+        // P2-4：从本国入口打开时改选并说明；亡国同理
+        world();
+        FieldTouch.notes.clear();
+        expect(DipDesk400.open(1) && DipDesk400.target != 1, "本国入口改选第一个国家");
+        expect(DipView400.status().contains("本国不能对自己外交") && DipView400.status().contains("已改选"), "底部提示说明改选原因 " + DipView400.status());
+        world();
+        CFG.game.getCiv(5).provinces = 0;
+        expect(DipDesk400.open(5) && DipDesk400.target != 5 && DipView400.status().contains("该国已不存在"), "亡国入口说明原因");
+
+        // P2-5：show 成功后调用取消链
+        world();
+        int before = TradeDesk400.cancels;
+        expect(DipDesk400.open(3), "打开");
+        expect(TradeDesk400.cancels == before + 1, "打开后走了 HudInput399s.cancel 取消链");
+        before = TradeDesk400.cancels;
+        expect(!DipDesk400.open(3) || TradeDesk400.cancels == before + 1, "重复打开同样取消");
+
+        // P2-6：对亡国目标仍能召回武官、解禁，旧回调行为与原 smali 一致
+        world();
+        CFG.game.getCiv(1).civGameData.industry.attache345 = new HashSet<>(Arrays.asList(5));
+        CFG.game.getCiv(1).civGameData.industry.embargo345 = new HashSet<>(Arrays.asList(5));
+        CFG.game.getCiv(5).provinces = 0;
+        expect(Dip400.doRecallAttache(1, 5) == null, "亡国目标可召回武官");
+        expect(Dip400.doLift(1, 5) == null, "亡国目标可解禁");
+        expect(!Dip345.attache(1, 5) && !Dip345.embargoed(1, 5), "记录已移除");
+        eq("当前没有派驻武官", Dip400.doRecallAttache(1, 5), "记录不存在时不成功");
+        CFG.game.getCiv(1).civGameData.industry.attache345 = new HashSet<>(Arrays.asList(5));
+        CFG.game.getCiv(1).civGameData.industry.embargo345 = new HashSet<>(Arrays.asList(5));
+        legacy(7, 1, 5);
+        legacy(9, 1, 5);
+        expect(!Dip345.attache(1, 5) && !Dip345.embargoed(1, 5), "旧回调 $7、$9 对亡国目标同样移除");
+        expect(Dip400.doAttache(1, 5) != null && Dip400.doEmbargo(1, 5) != null, "亡国目标仍不能新派武官、新禁运");
+
+        // P2-7：接触判断出错时按“没有接触”处理
+        world();
+        DiplomaticIntel.fail = true;
+        expect(!Dip400.known(1, 2), "known 出错返回 false");
+        DiplomaticIntel.fail = false;
+
+        // P2-8：库存读取出错不抛异常
+        world();
+        Equipment.failStock = true;
+        String why = Dip400.doLend(1, 3, new int[] {1, 0, 0, 0, 0, 0});
+        Equipment.failStock = false;
+        expect(why != null && why.startsWith("库存或外交条件已变化"), "库存读取失败整笔拒绝 " + why);
+
+        // P2-9：贸易面板打不开时回到外交面板
+        world();
+        DipDesk400.open(2);
+        TradeDesk400.failEnter = true;
+        press("trade", DipData400.ACT_TRADE);
+        expect(DipDesk400.open && DipDesk400.target == 2 && !TradeDesk400.open, "贸易打不开时回到该国的外交面板");
+        TradeDesk400.failEnter = false;
+        System.out.println("ok 审查修复：防连点与二次确认、确认文案、政党滚动、拖动按下态、入口改选、取消链、亡国召回解禁、容错、贸易失败返回");
+    }
+
     // ------------------------------------------------------------------ 主流程
 
     public static void main(String[] args) throws Exception {
@@ -722,6 +902,7 @@ public final class DipProbe {
         volunteers();
         trade();
         modal();
+        fixes();
         System.out.println("PASS DipProbe");
     }
 }

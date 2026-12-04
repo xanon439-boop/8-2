@@ -47,7 +47,10 @@ final class DipData400 {
 
     private DipData400() {}
 
-    /** 一个按钮：不可用时 reason 是点按后给出的原因；confirm 不为空表示要花点数，需要二次确认。 */
+    /**
+     * 一个按钮：不可用时 reason 是点按后给出的原因；confirm 不为空表示需要二次确认，内容是“动作说明”
+     * （写明后果）；cost 是代价（免费动作为 null）；sure 是确认态按钮第二行的短文字。
+     */
     static final class Btn {
         final int code;
         final int param;
@@ -56,6 +59,8 @@ final class DipData400 {
         final String reason;
         final String confirm;
         final int style;
+        String cost;
+        String sure;
 
         Btn(int code, int param, String label, boolean enabled, String reason, String confirm, int style) {
             this.code = code;
@@ -67,9 +72,18 @@ final class DipData400 {
             this.style = style;
         }
 
+        /** 登记确认态的代价和按钮短文字。 */
+        Btn ask(String cost, String sure) {
+            this.cost = cost;
+            this.sure = sure;
+            return this;
+        }
+
+        /** 需要二次确认的按钮要放得下“再点一次确认”，宽；其余文字按钮只放两三个字，窄。 */
         int widthDp() {
             return style == STYLE_SIGN ? DipLayout400.SIGN_BUTTON_DP
-                    : style == STYLE_QUICK ? DipLayout400.QUICK_BUTTON_DP : DipLayout400.TEXT_BUTTON_DP;
+                    : style == STYLE_QUICK || confirm == null ? DipLayout400.QUICK_BUTTON_DP
+                    : DipLayout400.TEXT_BUTTON_DP;
         }
     }
 
@@ -307,14 +321,14 @@ final class DipData400 {
         }
         Item a = new Item("vol");
         a.name = "派遣志愿军";
-        a.cost = "免费 · 本国补给";
-        a.effect = "每 20 个师可派 1 个，派出后 " + Vol340.TRANSIT + " 回合到达";
+        a.cost = "免费";
+        a.effect = "本国补给，每 20 个师可派 1 个，派出后 " + Vol340.TRANSIT + " 回合到达";
         a.cool = "";
         if (why == null) {
             int n = Math.max(1, Math.min(volN, room));
             a.status = "可派 " + room + " 个师";
             a.tone = TONE_GOOD;
-            a.effect = "派 " + n + " 个师，" + Vol340.TRANSIT + " 回合后到达";
+            a.effect = "派 " + n + " 个师，本国补给，" + Vol340.TRANSIT + " 回合后到达";
             a.btn(new Btn(ACT_VOL_MINUS, 0, "−", n > 1, "已是最少 1 个师", null, STYLE_SIGN));
             a.btn(new Btn(ACT_VOL_PLUS, 0, "+", n < room, "已达可派上限", null, STYLE_SIGN));
             a.btn(new Btn(ACT_VOL_SEND, n, "派出", true, null, null, STYLE_TEXT));
@@ -368,8 +382,12 @@ final class DipData400 {
             a.tone = TONE_BAD;
         }
         String reason = why != null ? why : full ? "当前保障已超过一次完整期限" : null;
-        a.btn(new Btn(ACT_GUARANTEE, 0, left > 0 ? "延长" : "保障", reason == null, reason, "0.5 外交点", STYLE_TEXT));
-        if (left > 0) a.btn(new Btn(ACT_GUARANTEE_REVOKE, 0, "撤销", true, null, "撤销保障", STYLE_TEXT));
+        a.btn(new Btn(ACT_GUARANTEE, 0, left > 0 ? "延长" : "保障", reason == null, reason,
+                left > 0 ? "延长对方的独立保障" : "保障对方独立", STYLE_TEXT).ask("0.5 外交点", "0.5 外交点"));
+        if (left > 0) {
+            a.btn(new Btn(ACT_GUARANTEE_REVOKE, 0, "撤销", true, null, "撤销保障，已投入的 0.5 外交点不退",
+                    STYLE_TEXT).ask(null, "撤销保障"));
+        }
         out.add(a);
     }
 
@@ -383,12 +401,14 @@ final class DipData400 {
         if (has) {
             a.status = "已派驻";
             a.tone = TONE_GOOD;
-            a.btn(new Btn(ACT_ATTACHE_RECALL, 0, "召回", true, null, null, STYLE_TEXT));
+            a.btn(new Btn(ACT_ATTACHE_RECALL, 0, "召回", true, null,
+                    "召回武官，放弃已投入的 " + Dip345.ATTACHE_PP + " PP", STYLE_TEXT).ask(null, "召回武官"));
         } else {
             String why = Dip400.blockAttache(me, t);
             a.status = why == null ? "可派驻" : shortWhy(why);
             a.tone = why == null ? TONE_GOOD : TONE_BAD;
-            a.btn(new Btn(ACT_ATTACHE, 0, "派驻", why == null, why, Dip345.ATTACHE_PP + " PP", STYLE_TEXT));
+            a.btn(new Btn(ACT_ATTACHE, 0, "派驻", why == null, why, "派驻武官", STYLE_TEXT)
+                    .ask(Dip345.ATTACHE_PP + " PP", Dip345.ATTACHE_PP + " PP"));
         }
         out.add(a);
     }
@@ -403,12 +423,14 @@ final class DipData400 {
         if (on) {
             a.status = "已禁运";
             a.tone = TONE_BAD;
-            a.btn(new Btn(ACT_LIFT, 0, "解禁", true, null, null, STYLE_TEXT));
+            a.btn(new Btn(ACT_LIFT, 0, "解禁", true, null,
+                    "解除禁运，禁运作废，已付的 " + Dip345.EMBARGO_PP + " PP 不退", STYLE_TEXT).ask(null, "解除禁运"));
         } else {
             String why = Dip400.blockEmbargo(me, t);
             a.status = why == null ? "可禁运" : shortWhy(why);
             a.tone = why == null ? TONE_GOOD : TONE_BAD;
-            a.btn(new Btn(ACT_EMBARGO, 0, "禁运", why == null, why, Dip345.EMBARGO_PP + " PP", STYLE_TEXT));
+            a.btn(new Btn(ACT_EMBARGO, 0, "禁运", why == null, why, "禁运该国，断双方原料贸易", STYLE_TEXT)
+                    .ask(Dip345.EMBARGO_PP + " PP", Dip345.EMBARGO_PP + " PP"));
         }
         out.add(a);
     }
@@ -443,7 +465,8 @@ final class DipData400 {
             p.cost = Dip345.PARTY_PP + " PP";
             p.effect = i == inc ? "+3% · 关系不变" : "+3% · 关系 −5";
             p.tone = i == inc ? TONE_GOOD : TONE_NORMAL;
-            p.btn(new Btn(ACT_PARTY_PICK, i, "支持", true, null, Dip345.PARTY_PP + " PP", STYLE_TEXT));
+            p.btn(new Btn(ACT_PARTY_PICK, i, "支持", true, null, "支持「" + n + "」", STYLE_TEXT)
+                    .ask(Dip345.PARTY_PP + " PP", Dip345.PARTY_PP + " PP"));
             out.add(p);
         }
     }
@@ -486,13 +509,21 @@ final class DipData400 {
         int picked = total(qty);
         Item h = new Item("lend");
         h.head = true;
-        h.name = "租借法案 · 赠装备";
-        h.cost = "库存转给对方";
-        h.effect = "逐类选数量，最后一键赠送";
+        h.name = "租借法案";
+        h.cost = "转出库存";
+        h.effect = "逐类选数量，再点本行“赠送”";
         h.cool = "不可退回";
         h.status = why == null ? "已选 " + picked + " 件" : shortWhy(why);
         h.tone = why == null ? TONE_GOOD : TONE_BAD;
-        h.btn(new Btn(ACT_LEND_CLEAR, 0, "清零", picked > 0, "还没有选数量", null, STYLE_TEXT));
+        boolean anyGap = false;
+        for (int k = 0; k < EQUIPMENT && k < Equipment.NAMES.length; k++) {
+            if (Dip400.stock(me, k) >= 1 && gap(def, k) > 0) anyGap = true;
+        }
+        h.btn(new Btn(ACT_EQ_GAP, -1, "按缺口", anyGap, "对方没有缺口，或本国没有对应库存", null, STYLE_QUICK));
+        h.btn(new Btn(ACT_LEND_CLEAR, 0, "清零", picked > 0, "还没有选数量", null, STYLE_QUICK));
+        String reason = why != null ? why : picked <= 0 ? "先用 + 或 按缺口 选数量" : null;
+        h.btn(new Btn(ACT_LEND_SEND, 0, "赠送", reason == null, reason,
+                "赠送 " + picked + " 件装备，库存转出不可退回", STYLE_TEXT).ask(null, "赠送 " + picked + " 件"));
         out.add(h);
         int shown = 0;
         for (int k = 0; k < EQUIPMENT && k < Equipment.NAMES.length; k++) {
@@ -507,9 +538,9 @@ final class DipData400 {
             e.cost = "缺口 " + gap;
             e.effect = "赠 " + q + " 件";
             e.tone = q > 0 ? TONE_GOOD : TONE_NORMAL;
+            // 紧凑排布：每行只放 − + 全部，“按缺口”一键放在租借标题行，避免按钮占满整行文字区。
             e.btn(new Btn(ACT_EQ_MINUS, k, "−", q > 0, "已是 0 件", null, STYLE_SIGN));
             e.btn(new Btn(ACT_EQ_PLUS, k, "+", q < stock, "已是全部库存", null, STYLE_SIGN));
-            e.btn(new Btn(ACT_EQ_GAP, k, "缺口", gap > 0, "对方没有缺口", null, STYLE_QUICK));
             e.btn(new Btn(ACT_EQ_ALL, k, "全部", true, null, null, STYLE_QUICK));
             out.add(e);
         }
@@ -520,14 +551,5 @@ final class DipData400 {
             none.tone = TONE_DIM;
             out.add(none);
         }
-        Item s = new Item("lendSend");
-        s.name = "赠送装备";
-        s.status = picked > 0 ? "共 " + picked + " 件" : "未选择";
-        s.cost = "库存扣除";
-        s.effect = "逐类核对库存后转入对方";
-        s.tone = picked > 0 ? TONE_GOOD : TONE_DIM;
-        String reason = why != null ? why : picked <= 0 ? "先用 + 或 缺口 选数量" : null;
-        s.btn(new Btn(ACT_LEND_SEND, 0, "赠送", reason == null, reason, "共 " + picked + " 件", STYLE_TEXT));
-        out.add(s);
     }
 }

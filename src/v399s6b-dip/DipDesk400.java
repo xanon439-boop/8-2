@@ -22,6 +22,8 @@ final class DipDesk400 {
     private static final long NOTICE_MS = 3500L;
     /** 花点数的行动二次确认的有效时间。 */
     static final long CONFIRM_MS = 3000L;
+    /** 按钮执行成功后，同一屏幕位置在这段时间内忽略点击，防止连点后新按钮顶到同一位置被误触。 */
+    static final long SLOT_MS = 700L;
 
     static boolean open;
     static int me;
@@ -42,6 +44,12 @@ final class DipDesk400 {
     static String confirmKey;
     static long confirmAt;
     static DipLayout400.Hot pressed;
+    /** 刚执行过动作的按钮位置（屏幕坐标）与时刻；slotLocked 为假时无效。 */
+    static boolean slotLocked;
+    static int slotX;
+    static int slotY;
+    static long slotAt;
+    private static DipLayout400.Hot active;
 
     private static Set<Integer> near;
     private static DipLayout400.Params key;
@@ -135,6 +143,9 @@ final class DipDesk400 {
         cancelExpiry();
         rebuildCountries();
         int pick = t;
+        String redirect = null;
+        if (pick == me) redirect = "本国不能对自己外交";
+        else if (pick > 0 && !Dip400.live(pick)) redirect = "该国已不存在";
         if (pick <= 0 || pick == me || !Dip400.live(pick)) pick = countries.isEmpty() ? 0 : countries.get(0).civ;
         if (pick <= 0) {
             clearView();
@@ -143,8 +154,22 @@ final class DipDesk400 {
         }
         select(pick);
         scrollToTarget();
+        cancelMapGestures();
+        if (redirect != null) notice(redirect + "，已改选 " + Dip345.name(pick));
         redraw();
         return true;
+    }
+
+    /**
+     * 面板打开后清掉进行中的地图手势和第二指（HudInput399s.cancel 会顺带调到 cancelInteraction，
+     * 此时面板已打开，它只重置触控与确认态，不会再回调到这里，没有递归）。取消链失败不影响面板。
+     */
+    private static void cancelMapGestures() {
+        try {
+            HudInput399s.cancel();
+        } catch (RuntimeException | LinkageError ex) {
+            log(ex);
+        }
     }
 
     static void close() {
@@ -172,6 +197,8 @@ final class DipDesk400 {
         gameRef = null;
         target = 0;
         partyOpen = false;
+        slotLocked = false;
+        active = null;
         java.util.Arrays.fill(qty, 0);
         volN = 1;
         return was;
@@ -490,6 +517,7 @@ final class DipDesk400 {
         int slop = Math.max(l.dp8, 1);
         if (!dragged && Math.abs(y - downY) + Math.abs(x - downX) > slop) {
             dragged = true;
+            pressed = null;
             clearConfirmation();
         }
         if (dragged && dragList != 0) {
@@ -628,11 +656,27 @@ final class DipDesk400 {
                 if (h.arg >= 0 && h.arg < countries.size()) select(countries.get(h.arg).civ);
                 break;
             case DipLayout400.HOT_BUTTON:
-                press(h.arg, h.arg2);
+                if (slotIgnored(h)) break;
+                active = h;
+                try {
+                    press(h.arg, h.arg2);
+                } finally {
+                    active = null;
+                }
                 break;
             default:
                 break;
         }
+    }
+
+    /** 同一位置刚执行过动作，0.7 秒内的点击直接忽略。 */
+    private static boolean slotIgnored(DipLayout400.Hot h) {
+        if (!slotLocked) return false;
+        if (now() - slotAt >= SLOT_MS) {
+            slotLocked = false;
+            return false;
+        }
+        return h.x == slotX && h.y == slotY;
     }
 
     /** 点行动按钮：不可用只提示原因；要花点数的第一次变确认态，3 秒内再点一次才执行。 */
@@ -763,6 +807,14 @@ final class DipDesk400 {
                 changed = false;
                 break;
             case DipData400.ACT_EQ_GAP: {
+                if (b.param < 0) {
+                    double[] def = DipData400.deficit(target);
+                    for (int k = 0; k < qty.length; k++) {
+                        qty[k] = Math.min(Dip400.stock(me, k), DipData400.gap(def, k));
+                    }
+                    changed = false;
+                    break;
+                }
                 int stock = Dip400.stock(me, b.param);
                 qty[b.param] = Math.min(stock, DipData400.gap(DipData400.deficit(target), b.param));
                 changed = false;
@@ -798,8 +850,31 @@ final class DipDesk400 {
             }
         }
         refreshAll();
+        if (b.code == DipData400.ACT_PARTY_TOGGLE && partyOpen) revealParty();
+        if (changed && active != null) {
+            slotLocked = true;
+            slotX = active.x;
+            slotY = active.y;
+            slotAt = now();
+        }
         if (text != null) notice(text);
         else redraw();
+    }
+
+    /** 展开政党后把政党子行滚进视野：尽量让子行全部可见，同时保留“支持政党”这一行。 */
+    private static void revealParty() {
+        int head = -1;
+        int subs = 0;
+        for (int i = 0; i < rows.size(); i++) {
+            String k = rows.get(i).key;
+            if (k.equals("party")) head = i;
+            else if (k.startsWith("party")) subs++;
+        }
+        if (head < 0 || subs == 0) return;
+        int visible = Math.max(1, layout().visibleRows);
+        int want = Math.max(rowScroll, head + subs - visible + 1);
+        rowScroll = Math.min(want, head);
+        clampScroll();
     }
 
     /** 原材料贸易：关闭外交面板，直接打开贸易整屏面板；从贸易返回时回到这个国家的外交面板。 */
@@ -819,11 +894,17 @@ final class DipDesk400 {
         }
         Top397w.origins.put(d, new Runnable() {
             public void run() {
-                if (game == CFG.game && saved == Game_Calendar.TURN_ID && self == Dip400.me()) open(t);
+                reopen(t, game, saved, self);
             }
         });
         close();
         TradeDesk400.enter(d);
+        // 贸易面板没能打开、也没有经返回入口回来：回到这个国家的外交面板，不把玩家丢在地图上。
+        if (!TradeDesk400.open && !open) reopen(t, game, saved, self);
+    }
+
+    private static void reopen(int t, Object game, int saved, int self) {
+        if (game == CFG.game && saved == Game_Calendar.TURN_ID && self == Dip400.me()) open(t);
     }
 
     /** 测试和排版用：当前行动表的副本。 */

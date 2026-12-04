@@ -22,6 +22,7 @@ final class CFG {
     static int FOG_OF_WAR;
     static int PLAYER_TURNID;
     static boolean SPECTATOR_MODE;
+    static AoCMap map;
     static int activeCiv;
     static int redraws;
 
@@ -57,6 +58,7 @@ final class FrontlineRules {
 final class FieldTouch {
     static final List<String> notes = new ArrayList<>();
     static void note(String text) { notes.add(text); }
+    static void cancel() {}
     static String last() { return notes.isEmpty() ? null : notes.get(notes.size() - 1); }
 }
 final class Dept314 {
@@ -153,7 +155,11 @@ final class Save_Civ_GameData {
 final class Equipment {
     static final String[] NAMES = {"步兵武器", "火炮", "运输车辆", "装甲车辆", "支援器材", "燃油"};
     static final Map<Long, Double> STOCK = new HashMap<>();
-    static double stock(int civ, int k) { return STOCK.getOrDefault((long) civ * 10 + k, 0.0); }
+    static boolean failStock;
+    static double stock(int civ, int k) {
+        if (failStock) throw new IllegalStateException("库存读取失败（测试注入）");
+        return STOCK.getOrDefault((long) civ * 10 + k, 0.0);
+    }
     static double lendLease(int from, int to, int k, double amount) {
         if (!Dip345.lend(from, to) || k < 0 || k >= 6 || amount <= 0) return 0;
         double have = stock(from, k);
@@ -193,7 +199,11 @@ final class PartyPolitics$State {
     int incumbent = 0;
 }
 final class DiplomaticIntel {
-    static boolean known(int a, int b) { return b != 6; }
+    static boolean fail;
+    static boolean known(int a, int b) {
+        if (fail) throw new IllegalStateException("接触判断失败（测试注入）");
+        return b != 6;
+    }
 }
 final class DiplomacyTransition {
     static int guaranteeTurns() { return 120; }
@@ -256,7 +266,13 @@ final class TradeDesk400 {
     static boolean open;
     static CampaignTrade$Desk desk;
     static void close() { open = false; }
+    /** 取消链调用次数：真实 HudInput399s.cancel 先调这里，面板打开后清手势要走到它。 */
+    static int cancels;
+    /** 模拟贸易面板打不开：enter 什么都不做（真实实现失败时会回调返回入口，这里连返回入口也不走）。 */
+    static boolean failEnter;
+    static void cancelInteraction() { cancels++; }
     static void enter(CampaignTrade$Desk d) {
+        if (failEnter) return;
         DipDesk400.exclusive();
         open = true;
         desk = d;
