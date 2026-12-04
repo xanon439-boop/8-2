@@ -124,6 +124,7 @@ function studioCopyDialog(panel) {
   });
 }
 function studioOpen(section) {
+  if (document.querySelector('dialog[open]')) return;
   const hasScenario=!!(projectScope && studioDoc('') && studioDoc('_PD'));
   const dialog=el('dialog',document.body);dialog.className='studio-parity';
   dialog.onclose=()=>dialog.remove();

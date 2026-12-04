@@ -40,7 +40,7 @@ function studioNewScenario(){
       const zip=new JSZip();zip.file('studio-base.json',JSON.stringify(data,null,2));
       send.disabled=true;
       const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
-      await globalDeliver(blob,label+'-new.zip',notice);
+      await globalDeliver(blob,label+'-new.zip',notice,dialog);
     }catch(error){notice.textContent=error.message;}
     finally{send.disabled=false;}
   });

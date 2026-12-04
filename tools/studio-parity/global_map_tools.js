@@ -200,6 +200,7 @@ const globalMapToolData = (() => {
 
 async function globalMapTools(panel, section) {
   if (section !== '地图工具') return;
+  const dialog = panel.closest('dialog');
   const d = globalMapToolData, decoder = new TextDecoder('utf-8',{fatal:true});
   const helpUrl = 'http://www.ageofcivilizationsgame.com/map_editor.html';
   const help = el('fieldset',panel);
@@ -371,7 +372,7 @@ async function globalMapTools(panel, section) {
     action(packages,'导出地图全局资源 ZIP',async (map,check) => {
       const blob = await d.zipMap(map.source.root);
       check();
-      await globalDeliver(blob,map.source.tag+'-global-resources.zip',notice);
+      await globalDeliver(blob,map.source.tag+'-global-resources.zip',notice,dialog);
     });
     el('small',packages,'要随原资源包保留剧本，请使用「资源与修改」里的「导出重打包资源」。');
 
@@ -434,7 +435,7 @@ async function globalMapTools(panel, section) {
       const image = await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
       if (!image) throw Error('地图 PNG 生成失败');
       check();
-      await globalDeliver(image,map.source.tag+'-map.png',notice);
+      await globalDeliver(image,map.source.tag+'-map.png',notice,dialog);
     });
 
     const convert = group('数据刷新与 AoH3 转换');

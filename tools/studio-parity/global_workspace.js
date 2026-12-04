@@ -285,24 +285,34 @@ window.scenarioSaved=function(token,ok,name){
   const result=studioGlobalExport;studioGlobalExport=null;
   result.notice.textContent=ok?'已保存 · '+name:'已取消或未能保存 · '+(name||'');
 };
-async function globalDeliver(blob,name,notice){
+async function globalDeliver(blob,name,notice,dialog){
+  if(!dialog.open)return;
   const bridge=parent.workbench.bridge(window);
   if(bridge){
     if(studioGlobalExport)throw Error('已有正在保存的文件');
     if(!blob.size||blob.size>2147483647)throw Error('安卓文件接收上限为 2 GiB。可导出全局修改包。');
     const token=uuid();
     if(!bridge.begin(token,name,blob.size))throw Error('安卓无法开始写入，检查剩余空间或先导出修改包');
-    studioGlobalExport={token,notice};
+    const operation={token,notice};
+    studioGlobalExport=operation;
+    const cancel=()=>{
+      if(studioGlobalExport!==operation)return;
+      studioGlobalExport=null;bridge.cancel(token);
+    };
+    dialog.addEventListener('close',cancel,{once:true});
     try{
       for(let start=0;start<blob.size;start+=49152){
         const bytes=new Uint8Array(await blob.slice(start,start+49152).arrayBuffer());
+        if(!dialog.open){cancel();return;}
         let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
         if(!bridge.chunk(token,btoa(binary)))throw Error('安卓未写入完整文件');
         if(start%3145728===0)notice.textContent='准备保存 '+Math.floor(start/blob.size*100)+'%';
       }
+      if(!dialog.open){cancel();return;}
       if(!bridge.choose(token))throw Error('无法打开系统保存窗口');
       notice.textContent='请选择保存位置';
-    }catch(error){bridge.cancel(token);studioGlobalExport=null;throw error;}
+    }catch(error){cancel();throw error;}
+    finally{dialog.removeEventListener('close',cancel);}
   }else{
     const d=popupStudio('保存全局编辑结果'),url=URL.createObjectURL(blob);
     const link=el('a',d,'下载 '+name);link.href=url;link.download=name;

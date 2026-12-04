@@ -34,7 +34,10 @@ const globalWriteMany = async changes => {
   studioGlobal.token = 'view-'+ ++commits;
   return true;
 };
-const globalDeliver = async (blob,name) => { delivery = {blob,name}; };
+const globalDeliver = async (blob,name,notice,dialog) => {
+  assert(dialog?.open && dialog.contains(notice),'delivery is bound to the open map editor');
+  delivery = {blob,name};
+};
 const studioDoc = () => null;
 """ + '\n'.join((MODULE / name).read_text() for name in
                  ('settings.js','global_presets.js','global_zip.js','global_map.js','global_map_tools.js'))
@@ -142,7 +145,9 @@ function input(parent,label,value,_changed,type) {
 }
 async function browser() {
   const map = await probeCore(), d = globalMapToolData;
-  const panel = el('section',document.body);
+  const dialog = el('dialog',document.body);
+  const panel = el('section',dialog);
+  dialog.showModal();
   await globalMapTools(panel,'地图工具');
   const control = label=>panel.querySelector('[aria-label="'+label+'"]');
   const action = label=>[...panel.querySelectorAll('button')].find(button=>button.textContent===label).onclick();
@@ -172,6 +177,9 @@ async function browser() {
   assert(delivery.name==='Fixture-map.png','print file name');
   const bytes = new Uint8Array(await delivery.blob.arrayBuffer());
   assert(bytes.slice(0,8).join(',')==='137,80,78,71,13,10,26,10','actual browser PNG');
+  await action('导出地图全局资源 ZIP');
+  assert(delivery.name==='Fixture-global-resources.zip','map archive name');
+  assert((await studioZip.open(delivery.blob)).entries.has('assets/'+base+'/data/predefined_borders/AAA'),'real map ZIP');
   await action('生成省份数据包');
   assert(fixtures.has(base+'/data/Fixture.dat'),message());
   control('重建省份编号（留空应用全部）').value = '99';

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""生成可下载的 1.12 制作台、游戏互通补丁、源码及 3 MiB 分卷。"""
+"""生成可下载的 1.12.1 制作台、游戏互通补丁、源码及 3 MiB 分卷。"""
 
 import argparse
 import base64
@@ -19,14 +19,14 @@ from package_kr_file_authority import split_patch, write_zip
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = "0e9029ed148734ec076f543406bb7aa9be973e1f"
-APK = "剧本制作台_1.12.apk"
+APK = "剧本制作台_1.12.1.apk"
 PATCH = "AoC2_v399s3_编辑器互通补丁.zip"
 SOURCE = "源码与验收.zip"
 GUIDE = "手机安装与验证.md"
 VERIFICATION = "功能与验收.md"
 BUNDLE = "AoC2_编辑器互通_完整下载.zip"
 CHECKSUMS = "SHA256SUMS.txt"
-RELEASE = ROOT / "release/v399s3-studio-editors"
+RELEASE = ROOT / "release/v399s3-studio-1.12.1"
 SOURCE_ROOTS = (
     "scripts/build388.py",
     "scripts/build_kr_editor_interop.py",
@@ -37,7 +37,7 @@ SOURCE_ROOTS = (
     "tests/v399s3-editor-interop/",
     "tools/studio-parity/",
     "tools/studio-interop/",
-    "release/v399s3-studio-editors/" + GUIDE,
+    "release/v399s3-studio-1.12.1/" + GUIDE,
 )
 SOURCE_SUFFIXES = {".css", ".html", ".java", ".js", ".json", ".md", ".mjs", ".py", ".sh", ".smali", ".xml"}
 LANGUAGES = {".py": "python", ".js": "javascript", ".mjs": "javascript", ".sh": "bash", ".md": "markdown"}
@@ -97,8 +97,8 @@ def verify_apk(path):
         verify_dex(archive.read("classes.dex"))
         html = archive.read("assets/studio.html").decode("utf-8")
         frame = re.search(r'<script id="page-events" type="application/octet-stream">([^<]+)</script>', html)
-        if not frame:
-            raise ValueError("制作台 APK 缺少编辑器页面")
+        if not frame or "function blockHeaderInput(event)" not in html:
+            raise ValueError("制作台 APK 缺少 1.12.1 编辑器页面或顶栏防重复打开修复")
         events = base64.b64decode(frame[1], validate=True)
         if b"globalMapTools" not in events or b"studioIndustryData" not in events:
             raise ValueError("制作台 APK 需要最终完整工作台页面")
@@ -201,7 +201,7 @@ def package(apk, dex, stage, guide, verification):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--apk", required=True, type=Path, help="已验签的 1.12 完整工作台 APK")
+    parser.add_argument("--apk", required=True, type=Path, help="已验签的 1.12.1 完整工作台 APK")
     parser.add_argument("--dex", required=True, type=Path, help="游戏互通版最终 classes.dex")
     parser.add_argument("--output", required=True, type=Path, help="新发行目录")
     parser.add_argument("--guide", default=RELEASE / GUIDE, type=Path)

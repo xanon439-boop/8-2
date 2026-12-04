@@ -47,7 +47,41 @@ def add_exchange(source):
     source = edit(source, "needsMap=selected.length>0", "needsMap=!!copy||selected.length>0")
     source = edit(source, "||'请勾选要导出的文件。'",
                   "||(copy?'按来源复制完整剧本。':'请勾选要导出的文件。')")
-    return edit(source, "if(!backup)for(const s of snaps)", "if(!backup&&!copy)for(const s of snaps)")
+    source = edit(source, "if(!backup)for(const s of snaps)", "if(!backup&&!copy)for(const s of snaps)")
+    source = edit(source, "window.openBundle=(copy=null)=>{", """window.openBundle=(copy=null)=>{
+ if(document.querySelector('dialog[data-studio-bundle][open]'))return;""")
+    source = edit(source, "const initial=parsedPath(M&&scenarioInfo.paths.get(M)||''),raw=eventScenario(),scope=projectScope;",
+                  """dlg.dataset.studioBundle='';
+ const initial=parsedPath(M&&scenarioInfo.paths.get(M)||''),raw=eventScenario(),scope=projectScope;""")
+    source = edit(source, " let backupButton;\n const update=()=>{const selected=rows(),needsMap=",
+                  """ let backupButton, generateButton, generating=false;
+ const update=()=>{if(generating)return;const selected=rows(),needsMap=""")
+    source = edit(source, " async function generate(backup){try{\n const map=", """ async function generate(backup){
+ if(generating||!dlg.open)return;
+ generating=true;generateButton.disabled=backupButton.disabled=true;
+ summary.textContent='正在生成文件…';
+ let failure;
+ try{
+ const map=""")
+    source = edit(source, "if(!backup&&hasScope())await studioBaselines(z,selected,map,tag,copy);",
+                  """if(!backup&&hasScope())await studioBaselines(z,selected,map,tag,copy);
+ if(!dlg.open)return;""")
+    source = edit(source, "const bytes=await z.generateAsync({type:'uint8array',compression:'DEFLATE'});const file=",
+                  """if(!dlg.open)return;
+ const bytes=await z.generateAsync({type:'uint8array',compression:'DEFLATE'});
+ if(!dlg.open)return;
+ const file=""")
+    return edit(source, """ dlg.close();deliver(file)
+ }catch(e){summary.textContent=e.message}}
+ btn(dlg,'生成修改包',()=>generate(false));backupButton=btn(dlg,'备份勾选文件的原稿',()=>generate(true));update();btn(dlg,'取消',()=>dlg.close())""",
+                """ deliver(file);dlg.close();
+ }catch(error){failure=error}
+ finally{
+  generating=false;
+  if(dlg.open){generateButton.disabled=false;update();if(failure)summary.textContent=failure.message;}
+ }}
+ generateButton=btn(dlg,'生成修改包',()=>generate(false));
+ backupButton=btn(dlg,'备份勾选文件的原稿',()=>generate(true));update();btn(dlg,'取消',()=>dlg.close())""")
 
 
 def map_tools(source):
@@ -103,6 +137,51 @@ def frame(source, name, modules):
     return edit(source, "</script></html>", modules_text + "\n</script></html>")
 
 
+def protect_dialogs(source):
+    source = edit(source, "</style></head>", """header [aria-disabled=true],header[data-modal] .pick{opacity:.55;cursor:default}
+</style></head>""")
+    source = edit(source, "function renderHead(){", """const studioHeader = document.querySelector('header');
+const studioHeaderControls = Array.from(studioHeader.querySelectorAll('button,input'),
+ control => [control, control.getAttribute('tabindex')]);
+function lastOpenDialog(doc) {
+ const dialogs=doc?.querySelectorAll('dialog[open]');
+ return dialogs?.[dialogs.length-1];
+}
+function activeDialog() {
+ return lastOpenDialog(document) || lastOpenDialog(frames[tab]?.contentDocument);
+}
+function syncHeaderDialogs() {
+ const blocked=!!activeDialog();
+ if (studioHeader.hasAttribute('data-modal')===blocked) return;
+ studioHeader.toggleAttribute('data-modal',blocked);
+ for (const [control,index] of studioHeaderControls) {
+  if (blocked) { control.setAttribute('aria-disabled','true'); control.tabIndex=-1; }
+  else {
+   control.removeAttribute('aria-disabled');
+   if (index===null) control.removeAttribute('tabindex'); else control.setAttribute('tabindex',index);
+  }
+ }
+}
+function blockHeaderInput(event) {
+ if (!activeDialog()) return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+}
+for (const type of ['pointerdown','click']) studioHeader.addEventListener(type,blockHeaderInput,true);
+const studioDialogObserver=new MutationObserver(syncHeaderDialogs);
+function watchDialogs(doc) {
+ studioDialogObserver.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
+}
+watchDialogs(document);
+function renderHead(){""")
+    source = edit(source, "$('delivery').textContent=exported}",
+                  "$('delivery').textContent=exported;syncHeaderDialogs()}")
+    source = edit(source, "await loaded;\n  if(!api(k)?.ready)",
+                  "await loaded;watchDialogs(frame.contentDocument);\n  if(!api(k)?.ready)")
+    return edit(source, "const d=document.querySelector('dialog[open]')||frames[tab]?.contentDocument.querySelector('dialog[open]:last-of-type');",
+                "const d=activeDialog();")
+
+
 def build(apk, output):
     if hashlib.sha256(apk.read_bytes()).hexdigest() != BASE_SHA:
         raise ValueError("请使用对应发布的 1.11 模组兼容版 APK")
@@ -142,6 +221,7 @@ $('global-editor').onclick=()=>{
  try{if(tab!=='events')go('events');api('events').globalEditor()}catch(e){say(e.message)}
 };
 $('focus').onclick=()=>go('focus');""")
+    source = protect_dialogs(source)
     source = edit(source, "async function open(file){", "async function open(file,reportError=false){")
     source = edit(source,
                   "}catch(e){say('未能打开剧本 · '+e.message);return}finally{busy=false;$('open').value=''}touch(frames[tab].contentWindow)",

@@ -61,6 +61,231 @@ class StudioIntegrationTest(unittest.TestCase):
             self.assertEqual(page.locator("iframe").count(), 0)
             browser.close()
 
+    def test_touch_keeps_one_editor_and_back_closes_top_layer(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox"])
+            page = browser.new_page(has_touch=True, is_mobile=True, viewport={"width": 980, "height": 720})
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            events = self.open_workbench(page)
+            scenario = ROOT / "release/kaissreich-6596/kaissreich_6596_完整剧本.zip"
+            page.locator("#open").set_input_files(str(scenario))
+            expect(page.locator("#project")).to_contain_text("kaissreich")
+
+            def tap(selector):
+                bounds = page.locator(selector).bounding_box()
+                self.assertIsNotNone(bounds, selector)
+                page.touchscreen.tap(bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2)
+
+            tap("#full-editor")
+            dialogs = events.locator("dialog[open]")
+            editor = dialogs.filter(has_text="剧本编辑器")
+            expect(editor).to_have_count(1)
+            author = editor.get_by_label("作者", exact=True)
+            author.fill("触屏连点草稿")
+            editor.get_by_role("button", name="应用剧本设置", exact=True).tap()
+            expect(editor.get_by_text("已应用剧本设置", exact=True)).to_be_visible()
+            author.focus()
+            for selector in ("#full-editor", "#full-editor", "#full-editor", "#global-editor", "#focus",
+                             "#events", "#audit", "#library", "#open", "#export"):
+                tap(selector)
+                expect(dialogs).to_have_count(1)
+                expect(page.locator("dialog[open]")).to_have_count(0)
+            expect(author).to_be_focused()
+            expect(author).to_have_value("触屏连点草稿")
+            expect(page.locator("#global-editor")).to_have_attribute("aria-disabled", "true")
+            self.assertEqual(page.locator("#global-editor").evaluate("button => button.tabIndex"), -1)
+            self.assertEqual(page.evaluate("workbench.tab"), "events")
+            page.locator("#global-editor").focus()
+            page.keyboard.press("Enter")
+            expect(dialogs).to_have_count(1)
+
+            events.evaluate("() => { projectAPI.scenarioEditor(); projectAPI.globalEditor(); }")
+            expect(dialogs).to_have_count(1)
+            editor.get_by_role("button", name="另存为新剧本", exact=True).tap()
+            expect(dialogs).to_have_count(2)
+            self.assertTrue(page.evaluate("dismissEditorLayer()"))
+            expect(dialogs).to_have_count(1)
+            expect(author).to_have_value("触屏连点草稿")
+            editor.get_by_role("button", name="另存为新剧本", exact=True).tap()
+            self.assertEqual(page.evaluate("[dismissEditorLayer(), dismissEditorLayer()]"), [True, True])
+            expect(dialogs).to_have_count(0)
+            expect(page.locator("#global-editor")).not_to_have_attribute("aria-disabled", "true")
+
+            tap("#global-editor")
+            expect(dialogs).to_have_count(1)
+            expect(dialogs.locator("strong").first).to_have_text("全局编辑器")
+            for selector in ("#global-editor", "#global-editor", "#full-editor"):
+                tap(selector)
+                expect(dialogs).to_have_count(1)
+            dialogs.get_by_role("button", name="关闭", exact=True).tap()
+            expect(dialogs).to_have_count(0)
+            page.reload()
+            events = self.open_workbench(page)
+            tap("#full-editor")
+            expect(events.get_by_label("作者", exact=True)).to_have_value("触屏连点草稿")
+            self.assertTrue(page.evaluate("dismissEditorLayer()"))
+            tap("#audit")
+            host_dialogs = page.locator("dialog[open]")
+            host_dialogs.get_by_role("button", name="设置剧本开局日期", exact=True).tap()
+            expect(host_dialogs).to_have_count(2)
+            self.assertTrue(page.evaluate("dismissEditorLayer()"))
+            expect(host_dialogs).to_have_count(1)
+            expect(host_dialogs.locator("h2")).to_have_text("检查国策与事件引用")
+            self.assertTrue(page.evaluate("dismissEditorLayer()"))
+            expect(host_dialogs).to_have_count(0)
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_scenario_export_ignores_repeat_taps_and_cancelled_compression(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox"])
+            page = browser.new_page(has_touch=True, is_mobile=True, viewport={"width": 980, "height": 720})
+            events = self.open_workbench(page)
+            page.locator("#open").set_input_files(str(ROOT / "release/kaissreich-6596/kaissreich_6596_完整剧本.zip"))
+            expect(page.locator("#project")).to_contain_text("kaissreich")
+            page.locator("#full-editor").tap()
+            editor = events.locator("dialog.studio-parity[open]")
+            editor.get_by_label("作者", exact=True).fill("验证导出连点")
+            editor.get_by_role("button", name="应用剧本设置", exact=True).tap()
+            expect(editor.get_by_text("已应用剧本设置", exact=True)).to_be_visible()
+            events.evaluate("""() => {
+                const original=JSZip.prototype.generateAsync;
+                window.compressions=[];
+                JSZip.prototype.generateAsync=function(...args){
+                    return new Promise((resolve,reject)=>compressions.push({
+                      finish:()=>original.apply(this,args).then(resolve,reject),
+                      fail:()=>reject(Error('测试压缩失败'))
+                    }));
+                };
+            }""")
+
+            def open_bundle():
+                editor.get_by_role("button", name="导出修改", exact=True).tap()
+                return events.locator("dialog[open]").filter(has_text="导出本次修改")
+
+            def tap_repeat(locator):
+                bounds = locator.bounding_box()
+                page.touchscreen.tap(bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2)
+
+            bundle = open_bundle()
+            generate = bundle.get_by_role("button", name="生成修改包", exact=True)
+            backup = bundle.get_by_role("button", name="备份勾选文件的原稿", exact=True)
+            expect(backup).to_be_enabled()
+            generate.tap()
+            for button in (generate, generate, backup):
+                tap_repeat(button)
+            self.assertEqual(events.evaluate("compressions.length"), 1)
+            expect(generate).to_be_disabled()
+            expect(backup).to_be_disabled()
+            events.evaluate("compressions[0].fail()")
+            expect(bundle.get_by_text("测试压缩失败", exact=True)).to_be_visible()
+            expect(generate).to_be_enabled()
+            expect(backup).to_be_enabled()
+
+            backup.tap()
+            self.assertEqual(events.evaluate("compressions.length"), 2)
+            self.assertTrue(page.evaluate("dismissEditorLayer()"))
+            page.locator("#full-editor").tap()
+            bundle = open_bundle()
+            bundle.get_by_role("button", name="生成修改包", exact=True).tap()
+            self.assertEqual(events.evaluate("compressions.length"), 3)
+            events.evaluate("compressions[1].finish()")
+            expect(events.locator("dialog[open]")).to_have_count(1)
+            expect(bundle).to_be_visible()
+            self.assertTrue(events.evaluate("studioDoc('_INFO.json').bytes !== studioDoc('_INFO.json').saved"))
+            events.evaluate("compressions[2].finish()")
+            expect(events.locator("dialog[open] h2")).to_have_text("保存 kaissreich_剧本修改.zip")
+            expect(events.locator("dialog[open]")).to_have_count(1)
+            browser.close()
+
+    def test_global_export_cancel_respects_native_save_lifecycle(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox"])
+            page = browser.new_page(has_touch=True, is_mobile=True, viewport={"width": 980, "height": 720})
+            page.add_init_script("""if (window === top) {
+                window.saveCalls=[];
+                window.ScenarioDocuments={
+                  begin(token,name){ saveCalls.push(['begin',token,name]);return true; },
+                  chunk(token){ saveCalls.push(['chunk',token]);return true; },
+                  choose(token){ saveCalls.push(['choose',token]);return true; },
+                  cancel(token){ saveCalls.push(['cancel',token]); }
+                };
+            }""")
+            events = self.open_workbench(page)
+            dialog = events.locator("dialog.studio-parity[open]")
+            repack = dialog.get_by_role("button", name="导出重打包资源", exact=True)
+
+            page.locator("#global-editor").tap()
+            dialog.get_by_label("打开完整游戏 APK 或资源 ZIP", exact=True).set_input_files({
+                "name": "native.zip", "mimeType": "application/zip", "buffer": global_fixture(),
+            })
+            expect(dialog.get_by_role("status")).to_contain_text("已打开 native.zip")
+            events.evaluate("""() => {
+                const rebuild=globalRebuild;
+                let signalRepack;
+                window.repackReady=new Promise(resolve=>{signalRepack=resolve;});
+                globalRebuild=async()=>{
+                  const blob=await rebuild();
+                  return new Promise(resolve=>{
+                    window.finishRepack=()=>{globalRebuild=rebuild;resolve(blob);};
+                    signalRepack();
+                  });
+                };
+            }""")
+            repack.tap()
+            events.evaluate("() => window.repackReady")
+            self.assertTrue(page.evaluate("dismissEditorLayer()"))
+            events.evaluate("async () => { finishRepack(); await new Promise(resolve=>setTimeout(resolve,0)); }")
+            self.assertEqual(page.evaluate("saveCalls"), [])
+            expect(events.locator("dialog[open]")).to_have_count(0)
+
+            page.locator("#global-editor").tap()
+            events.evaluate("""() => {
+                const rebuild=globalRebuild;
+                let signalFirstChunk;
+                window.firstChunkStarted=new Promise(resolve=>{signalFirstChunk=resolve;});
+                globalRebuild=async()=>{
+                  const blob=await rebuild();
+                  globalRebuild=rebuild;
+                  blob.slice=(start,end)=>{
+                    const part=Blob.prototype.slice.call(blob,start,end);
+                    if(start===0){
+                      const read=()=>Blob.prototype.arrayBuffer.call(part);
+                      part.arrayBuffer=async()=>{
+                        const bytes=await read();
+                        return new Promise(resolve=>{
+                          window.finishChunk=()=>resolve(bytes);
+                          signalFirstChunk();
+                        });
+                      };
+                    }
+                    return part;
+                  };
+                  return blob;
+                };
+            }""")
+            repack.tap()
+            events.evaluate("() => window.firstChunkStarted")
+            self.assertTrue(page.evaluate("dismissEditorLayer()"))
+            events.evaluate("async () => { finishChunk(); await new Promise(resolve=>setTimeout(resolve,0)); }")
+            calls = page.evaluate("saveCalls")
+            self.assertEqual([entry[0] for entry in calls], ["begin", "cancel"])
+            self.assertEqual(calls[0][1], calls[1][1])
+            self.assertTrue(events.evaluate("studioGlobalExport == null"))
+
+            page.locator("#global-editor").tap()
+            repack.tap()
+            page.wait_for_function("saveCalls.some(([kind])=>kind==='choose')")
+            calls = page.evaluate("saveCalls.slice(2)")
+            self.assertEqual([entry[0] for entry in calls], ["begin", "chunk", "choose"])
+            self.assertTrue(all(entry[1] == calls[0][1] for entry in calls))
+            self.assertTrue(page.evaluate("dismissEditorLayer()"))
+            page.evaluate("([token,name])=>scenarioSaved(token,true,name)", calls[0][1:])
+            self.assertTrue(events.evaluate("studioGlobalExport == null"))
+            self.assertEqual(page.evaluate("saveCalls.length"), 5)
+            browser.close()
+
     def test_global_presets_export_and_reopen_without_scenario(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox"])
