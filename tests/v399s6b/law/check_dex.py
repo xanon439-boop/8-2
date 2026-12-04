@@ -16,9 +16,10 @@ DIP = PKG + "DipDesk400;->"
 TRADE = PKG + "TradeDesk400;->"
 
 # 字库需要核对的外部类（面板里直接显示它们的文字）
+# 与 scripts/v399s6b_law.py 的 EXTERNAL 逐项一致（那边带 .smali 后缀）；check_font 之后另有一条断言守住这一点。
 EXTERNAL = ("Law341", "TradeLaw399s", "TradeMarket399s", "PartyDecisions", "PartyDecisions$Action",
-            "PartyDecisions$Preview", "PartyRoutes", "PartyGovernment", "PartyPolitics", "PartyElections",
-            "Dip345", "Equipment")
+            "PartyDecisions$Preview", "PartyRoutes", "PartyRoutes$Route", "PartyGovernment", "PartyPolitics",
+            "PartyElections", "Dip345", "Equipment")
 
 
 def methods(text):
@@ -46,6 +47,11 @@ def check_font(root, repo):
             for c in literal:
                 if cjk(c):
                     need.setdefault(c, source.name)
+    script = (repo / "scripts/v399s6b_law.py").read_text(encoding="utf-8")
+    block = re.search(r"^EXTERNAL = \((.*?)\)\n", script, re.M | re.S)
+    assert block, "找不到构建脚本里的 EXTERNAL"
+    built = tuple(re.findall(r'"([^"]+)\.smali"', block.group(1)))
+    assert built == EXTERNAL, f"构建脚本与静态核对扫描的外部类不一致：{built} / {EXTERNAL}"
     for name in EXTERNAL:
         text = (root / f"{name}.smali").read_text(encoding="utf-8")
         for m in re.finditer(r'const-string(?:/jumbo)? \w+, "((?:[^"\\\n]|\\.)*)"', text):
@@ -135,6 +141,7 @@ def main():
             assert re.search(re.escape(LAW + call) + r"\n\n    move-result v0\n\n    if-eqz v0, :\w+\n\n    return-void", body), f"{name}.{signature} 入口钩子形态"
         decide = (root / "Decide358.smali").read_text(encoding="utf-8")
         assert "法律与政党 · " in decode(decide) and "政党决议 · " not in decode(decide), "政党菜单入口文案"
+        assert "—— 法律与政党 ——" in decode(decide) and "—— 政党决议 ——" not in decode(decide), "政党菜单分隔条文案"
         # 5. 旧确认回调 lambda$6 改道到 Law400.partyLegacy，规则只有一份
         pd = read("PartyDecisions")
         lam = [b for s, b in pd.items() if s.startswith("lambda$6(")]

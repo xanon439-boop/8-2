@@ -26,6 +26,11 @@ import sun.misc.Unsafe;
  *  2. 占领法：Law400.doOcc 与旧菜单回调 Law341$2.choose 对 occLaw341 / occLawPrev341 / occLawTurn341 / Occ340.version 的写入一致；
  *  3. 政党：partyActions 与旧 PartyDecisions.choose 的行表一致，partyPrice / partyReason 与 price / unavailable 逐项相等，
  *     doParty 与旧确认回调 lambda$6 在克隆状态上对 shares / banned / nextDecision / nextBan / supportBeforeBan253 / 政治点 / 历史的写入一致；
+ *     旧确认回调 lambda$6 已改道到 doParty，所以与它互比只能证明“改道没改行为”；独立断言另外按规则书写的预期核对：
+ *     政治点减少量等于价格、宣传/削弱之后 nextDecision == TURN + 冷却、封禁之后 nextBan 同理、shares[idx] == targetShare(原值, supportChange)、
+ *     封禁集合只增减本党、历史条数每个支持率变化的党加 1；边界：冷却 TURN-3..TURN+2、同一预览重复执行、宣传后立即削弱（共用冷却）、
+ *     封禁后立即封禁另一党、canBan 与“民选政体须保留两个合法政党”、doParty 参数越界、Law341.occ 越界值与没有国家数据；
+ *  3b. 展示层 LawData400：tradeEffect 与 TradeLaw399s.rows 一致，占领法效果在进度 0 / 0.5 / 1 的值，cost / status / cool 各栏内容与 MAJORITY_WAR 代价；
  *  4. 没有新增存档字段：IndustryRules$Country、PartyPolitics$State、Save_Civ_GameData 的实例字段集合与基线一致。
  */
 public final class LawRuleProbe {
@@ -157,6 +162,7 @@ public final class LawRuleProbe {
         Class<?> states = type("Game_Action$TurnStates");
         field(Game_Action.class, "activeTurnAction").set(action, field(states, "INPUT_ORDERS").get(null));
         CFG.gameAction = action;
+        CFG.menuManager = new MenuManager();
         Game_Calendar.TURN_ID = TURN;
         OrderMenu.reset();
         FieldTouch.notes.clear();
@@ -564,6 +570,8 @@ public final class LawRuleProbe {
                         String tag = scenario[0] + " 点数" + pp + " 第" + idx + "党 " + name;
                         Object st = partyWorld(scenario[1], pp);
                         String before = partyState(st);
+                        Snapshot pre = Snapshot.of(st);
+                        int price = (Integer) call(PRICE, null, ME, st, idx, a);
                         String result = viaPanel(st, idx, a, NAMES[idx]);
                         String after = partyState(st);
                         String done = Law400.done;
@@ -571,6 +579,7 @@ public final class LawRuleProbe {
                         viaLegacy(legacyState, idx, a, NAMES[idx]);
                         eq(partyState(legacyState), after, tag + " 面板与旧确认回调写入一致");
                         if (result == null) {
+                            independent(tag, pre, st, idx, a, price);
                             check(!before.equals(after), tag + " 成功应改变状态");
                             wins.merge(name, 1, Integer::sum);
                             check(OrderMenu.shown == 1, tag + " 旧回调结束后重开决议菜单：面板放不下时回落旧菜单（本测试宿主没有屏幕）");
@@ -626,6 +635,301 @@ public final class LawRuleProbe {
         System.out.println("ok 政党执行 " + cases + " 种组合（成功 " + wins + "）：面板与旧确认回调（lambda$6）写入一致，路线类与预览后变化被拒绝");
     }
 
+
+    // ------------------------------------------------------------------ 3b. 政党执行的独立断言（不拿面板与旧回调互比）
+
+    /** 执行前的状态摘要。 */
+    private static final class Snapshot {
+        int[] shares;
+        java.util.Set<Object> banned;
+        int nextDecision;
+        int nextBan;
+        int pp;
+        Map<String, Integer> causes;
+
+        static Snapshot of(Object st) throws Exception {
+            Snapshot s = new Snapshot();
+            s.shares = ints(st);
+            java.util.Set<?> set = (java.util.Set<?>) field(STATE, "banned").get(st);
+            s.banned = new java.util.TreeSet<Object>(set == null ? java.util.Set.of() : set);
+            s.nextDecision = geti(st, "nextDecision");
+            s.nextBan = geti(st, "nextBan");
+            s.pp = PoliticalPower.get(ME);
+            s.causes = causes(st);
+            return s;
+        }
+    }
+
+    /** 当前回合历史里每个政党已有的原因条数（PartyHistory.current 的 Round.changes[党].causes）。 */
+    private static Map<String, Integer> causes(Object st) throws Exception {
+        Map<String, Integer> out = new HashMap<>();
+        Object history = field(STATE, "history").get(st);
+        if (history == null) return out;
+        for (String slot : new String[] {"current", "previous"}) {
+            Object round = field(PartyHistory.class, slot).get(history);
+            if (round == null) continue;
+            Map<?, ?> changes = (Map<?, ?>) field(round.getClass(), "changes").get(round);
+            for (Map.Entry<?, ?> e : changes.entrySet()) {
+                Map<?, ?> causes = (Map<?, ?>) field(e.getValue().getClass(), "causes").get(e.getValue());
+                out.merge(slot + "/" + e.getKey(), causes.size(), Integer::sum);
+            }
+        }
+        return out;
+    }
+
+    private static int total(Map<String, Integer> m) {
+        int n = 0;
+        for (int v : m.values()) n += v;
+        return n;
+    }
+
+    private static int cooldown(Object action) throws Exception {
+        return (Integer) call(decision("cooldown", Civilization.class, ACTION), null, me(), action);
+    }
+
+    private static int supportChange(Object action) throws Exception {
+        return (Integer) call(method(ACTION, "supportChange", Civilization.class), action, me());
+    }
+
+    private static int targetShare(int now, int delta) throws Exception {
+        return (Integer) call(decision("targetShare", int.class, int.class), null, now, delta);
+    }
+
+    /** 成功执行后的独立核对：点数、冷却回合、支持率、封禁集合、历史条数都按规则书写的预期，不与任何旧路径比。 */
+    private static void independent(String tag, Snapshot pre, Object st, int idx, Object a, int price)
+            throws Exception {
+        Snapshot now = Snapshot.of(st);
+        eq(pre.pp - price, now.pp, tag + " 政治点减少量等于价格");
+        check(price > 0, tag + " 价格为正");
+        boolean timed = a == action("CAMPAIGN") || a == action("OPPOSE");
+        if (timed) {
+            eq(TURN + cooldown(a), now.nextDecision, tag + " 宣传/削弱之后 nextDecision == TURN + 冷却");
+            eq(pre.nextBan, now.nextBan, tag + " 宣传/削弱不动 nextBan");
+            eq(targetShare(pre.shares[idx], supportChange(a)), now.shares[idx], tag + " 支持率 == targetShare(原值, supportChange)");
+            eq(pre.banned, now.banned, tag + " 宣传/削弱不改封禁集合");
+        } else if (a == action("BAN")) {
+            eq(TURN + cooldown(a), now.nextBan, tag + " 封禁之后 nextBan == TURN + 冷却");
+            eq(pre.nextDecision, now.nextDecision, tag + " 封禁不动 nextDecision");
+            java.util.Set<Object> expected = new java.util.TreeSet<Object>(pre.banned);
+            expected.add(NAMES[idx]);
+            eq(expected, now.banned, tag + " 封禁集合只多出本党");
+        } else {
+            eq(pre.nextDecision, now.nextDecision, tag + " 解除封禁不动 nextDecision");
+            eq(pre.nextBan, now.nextBan, tag + " 解除封禁不动 nextBan");
+            java.util.Set<Object> expected = new java.util.TreeSet<Object>(pre.banned);
+            expected.remove(NAMES[idx]);
+            eq(expected, now.banned, tag + " 封禁集合只少本党");
+        }
+        // 历史：每个支持率变了的政党，该决议的原因恰好多一条；没变的党不多。
+        int changed = 0;
+        for (int i = 0; i < now.shares.length; i++) if (now.shares[i] != pre.shares[i]) changed++;
+        eq(changed, total(now.causes) - total(pre.causes), tag + " 历史条数：每个支持率变化的政党加 1，共 " + changed);
+        if (now.shares[idx] != pre.shares[idx]) {
+            String key = "current/" + NAMES[idx];
+            eq(pre.causes.getOrDefault(key, 0) + 1, now.causes.getOrDefault(key, 0), tag + " 本党历史加 1");
+        }
+    }
+
+    private static void edges() throws Exception {
+        Object base = scenarios().get(0)[1];
+        // nextDecision 边界：小于 TURN、等于 TURN 可以；等于 TURN+1 被挡（还剩 1 回合）。
+        for (int delta : new int[] {-3, -1, 0, 1, 2}) {
+            Object st = partyWorld(base, 100000);
+            seti(st, "nextDecision", TURN + delta);
+            seti(st, "nextBan", TURN + delta);
+            for (String name : new String[] {"CAMPAIGN", "OPPOSE"}) {
+                String reason = (String) call(REASON, null, ME, st, 1, TURN, action(name));
+                eq(delta <= 0 ? null : "宣传冷却还剩 " + delta + " 回合", reason, name + " nextDecision=TURN+" + delta);
+                eq(delta <= 0 ? 0 : delta, call(WAIT, null, st, TURN, action(name)), name + " 剩余回合 TURN+" + delta);
+            }
+            String reason = (String) call(REASON, null, ME, st, 1, TURN, action("BAN"));
+            eq(delta <= 0 ? null : "封禁冷却还剩 " + delta + " 回合", reason, "BAN nextBan=TURN+" + delta);
+            if (delta <= 0) check(viaPanel(st, 1, action("CAMPAIGN"), NAMES[1]) == null, "冷却已过可执行 TURN+" + delta);
+            else {
+                String refuse = viaPanel(st, 1, action("CAMPAIGN"), NAMES[1]);
+                check(refuse != null, "冷却中 doParty 拒绝 TURN+" + delta);
+            }
+        }
+        // 成功后用同一份预览再执行一次：拒绝，不再扣点，不再改状态。
+        for (String name : new String[] {"CAMPAIGN", "BAN"}) {
+            Object st = partyWorld(base, 100000);
+            Object a = action(name);
+            Object snap = call(decision("snapshot", STATE), null, st);
+            Object p = preview(st, 1, a);
+            int price = geti(p, "price");
+            int points = geti(p, "points");
+            eq(null, call(DO_PARTY, null, CFG.game, ME, TURN, st, snap, NAMES[1], 1, a, price, points), name + " 第一次成功");
+            String after = partyState(st);
+            String again = (String) call(DO_PARTY, null, CFG.game, ME, TURN, st, snap, NAMES[1], 1, a, price, points);
+            eq("政党支持率、资格或点数已变化 · 请重新查看预览", again, name + " 同一份预览再执行被拒绝");
+            eq(after, partyState(st), name + " 再次执行不改状态、不扣点");
+        }
+        // 宣传之后立即削弱：共用冷却拒绝；宣传两次同理。
+        Object st = partyWorld(base, 100000);
+        eq(null, viaPanel(st, 1, action("CAMPAIGN"), NAMES[1]), "先宣传成功");
+        int cool = cooldown(action("CAMPAIGN"));
+        eq(TURN + cool, geti(st, "nextDecision"), "宣传冷却起点");
+        String after = partyState(st);
+        eq("宣传冷却还剩 " + cool + " 回合", call(REASON, null, ME, st, 2, TURN, action("OPPOSE")), "宣传后削弱被共用冷却挡住");
+        check(viaPanel(st, 2, action("OPPOSE"), NAMES[2]) != null, "doParty 拒绝宣传后立即削弱");
+        eq(after, partyState(st), "被拒绝不改状态");
+        check(viaPanel(st, 2, action("CAMPAIGN"), NAMES[2]) != null, "宣传后立即再宣传也被拒绝");
+        // 封禁之后立即封禁另一党：冷却拒绝。
+        st = partyWorld(base, 100000);
+        eq(null, viaPanel(st, 3, action("BAN"), NAMES[3]), "先封禁成功");
+        int banCool = cooldown(action("BAN"));
+        eq(TURN + banCool, geti(st, "nextBan"), "封禁冷却起点");
+        after = partyState(st);
+        eq("封禁冷却还剩 " + banCool + " 回合", call(REASON, null, ME, st, 2, TURN, action("BAN")), "封禁后立即封禁另一党被冷却挡住");
+        check(viaPanel(st, 2, action("BAN"), NAMES[2]) != null, "doParty 拒绝连续封禁");
+        eq(after, partyState(st), "连续封禁被拒绝不改状态");
+        // canBan 条件。
+        Method canBan = method(PartyPolitics.class, "canBan", STATE, int.class);
+        st = partyWorld(base, 100000);
+        eq(false, call(canBan, null, st, 0), "执政党不能封禁");
+        eq("只能封禁尚未封禁的在野党", call(REASON, null, ME, st, 0, TURN, action("BAN")), "执政党封禁的原因");
+        eq(true, call(canBan, null, st, 1), "在野党可以封禁");
+        st = partyWorld(scenarios().get(2)[1], 100000);
+        eq(false, call(canBan, null, st, 3), "已封禁的党不能再封禁");
+        eq("只能封禁尚未封禁的在野党", call(REASON, null, ME, st, 3, TURN, action("BAN")), "已封禁党的封禁原因");
+        st = partyWorld(scenarios().get(3)[1], 100000);
+        eq(false, call(canBan, null, st, 1), "只剩一个合法党时在野（已封禁）党不能封禁");
+        // 民选政体必须保留两个合法党：只剩两个合法党时，在野党的封禁被挡。
+        st = partyWorld(state(new int[] {500, 300, 0, 0}, NAMES[0], 2, 3), 100000);
+        boolean elected = (Boolean) call(method(PartyElections.class, "allowed", Civilization.class), null, me());
+        eq(true, call(canBan, null, st, 1), "两个合法党时 canBan 本身为真");
+        eq(elected ? "民选政体须保留两个合法政党" : null, call(REASON, null, ME, st, 1, TURN, action("BAN")), "民选政体须保留两个合法政党");
+        if (elected) {
+            check(viaPanel(st, 1, action("BAN"), NAMES[1]) != null, "doParty 拒绝把合法党压到一个");
+            eq(2, call(method(PartyPolitics.class, "legalCount", STATE), null, st), "合法党数量不变");
+        }
+        // doParty 的参数边界。
+        st = partyWorld(base, 100000);
+        Object snap = call(decision("snapshot", STATE), null, st);
+        for (int bad : new int[] {-1, 4, 99}) {
+            eq("政党数据已更新，请重新查看", call(DO_PARTY, null, CFG.game, ME, TURN, st, snap, NAMES[0], bad, action("CAMPAIGN"), 750, 480),
+                    "越界党序号 " + bad);
+        }
+        eq("政党数据已更新，请重新查看", call(DO_PARTY, null, CFG.game, ME, TURN, null, snap, NAMES[0], 0, action("CAMPAIGN"), 750, 480), "状态为空");
+        eq("政党数据已更新，请重新查看", call(DO_PARTY, null, CFG.game, ME, TURN, st, null, NAMES[0], 0, action("CAMPAIGN"), 750, 480), "快照为空");
+        eq("政党数据已更新，请重新查看", call(DO_PARTY, null, CFG.game, ME, TURN, st, snap, null, 0, action("CAMPAIGN"), 750, 480), "党名为空");
+        System.out.println("ok 政党边界：冷却 TURN-3..TURN+2、同一预览重复执行、共用冷却、连续封禁、canBan 与保留两党、参数越界");
+    }
+
+    // ------------------------------------------------------------------ 3c. 占领法越界值与展示层
+
+    private static void occRange() throws Exception {
+        // Law341.occ / occPrev 对越界值回落到 0；国家数据为空时同样安全。
+        for (int bad : new int[] {-5, -1, 3, 99}) {
+            occWorld(1, 2, TURN - 20);
+            seti(country(), "occLaw341", bad);
+            seti(country(), "occLawPrev341", bad);
+            eq(0, Law341.occ(ME), "occLaw341=" + bad + " 回落 0");
+            eq(0, Law341.occPrev(ME), "occLawPrev341=" + bad + " 回落 0");
+            eq(null, Law400.doOcc(ME, 1), "越界存档值下换到合法法 " + bad);
+            eq(1, Law341.occ(ME), "越界值之后换法成功");
+        }
+        occWorld(1, 2, TURN - 20);
+        seti(country(), "occLaw341", 99);
+        eq("已是当前占领法", Law400.doOcc(ME, 0), "越界值读作 0，换 0 号法是“已是当前”");
+        eq(0, Law341.occ(0), "国家编号 0 的占领法为 0");
+        eq(0, Law341.occ(-1), "负国家编号的占领法为 0");
+        eq(1.0, Law341.progress(0), "国家编号 0 的过渡进度为 1");
+        eq(0, Law341.occ(9), "没有国家数据的编号：占领法读作 0");
+        eq(0, Law341.occPrev(9), "没有国家数据的编号：前一部法读作 0");
+        eq(1.0, Law341.progress(9), "没有国家数据的编号：过渡进度读作 1");
+        eq(null, Law400.country(0), "country(0) 为空");
+        eq("无效的占领法", Law400.doOcc(-1, 1), "负国家编号被拒绝");
+        eq("无效的占领法", Law400.doOcc(ME, 3), "法号越界");
+        System.out.println("ok 占领法越界存档值回落为 0，没有国家数据的编号读作默认值，无效国家与法号被拒绝");
+    }
+
+    private static LawData400.Item item(List<LawData400.Item> rows, String key) {
+        for (LawData400.Item it : rows) if (it.key.equals(key)) return it;
+        throw new AssertionError("没有行 " + key);
+    }
+
+    private static void display() throws Exception {
+        // 贸易：tradeEffect 与 TradeLaw399s.rows 的效果行一致。
+        tradeWorld(0, 4000, 3, true);
+        List<String> all = TradeLaw399s.rows(ME);
+        for (int law = 0; law < 4; law++) {
+            String line = all.get(2 + law);
+            eq(Law400.tradeEffect(ME, law), line.substring(line.indexOf('\n') + 1), "tradeEffect 与 rows 第 " + law + " 部一致");
+        }
+        List<LawData400.Item> rows = LawData400.rows(Law400.TRADE, ME, TURN);
+        eq("当前", item(rows, "trade0").status, "当前法状态");
+        eq("—", item(rows, "trade0").cost, "当前法代价");
+        for (int law = 1; law < 4; law++) {
+            eq("可颁布", item(rows, "trade" + law).status, "可颁布状态 " + law);
+            eq("150.0 PP", item(rows, "trade" + law).cost, "贸易法代价 " + law);
+            eq(Law400.tradeEffect(ME, law), item(rows, "trade" + law).effect, "效果栏 " + law);
+            eq("无冷却", item(rows, "trade" + law).cool, "冷却栏 " + law);
+        }
+        tradeWorld(0, 100, 0, false);
+        rows = LawData400.rows(Law400.TRADE, ME, TURN);
+        eq("不能：政治点数不足，需要 150 PP", item(rows, "trade1").status, "点数不足原因完整");
+        eq("不能：需要部分动员、战时动员或总动员", item(rows, "trade2").status, "动员条件完整");
+        eq("不能：需要处于战争", item(rows, "trade3").status, "战争条件完整");
+        for (int law = 1; law < 4; law++) {
+            check(!item(rows, "trade" + law).buttons.get(0).enabled, "不可用按钮 " + law);
+            check(item(rows, "trade" + law).status.length() > 8, "状态不再被截成 8 个字：" + item(rows, "trade" + law).status);
+        }
+        // 占领法：progress 为 0 与 1 时的效果与现行值。
+        occWorld(1, 0, TURN);
+        eq(0.0, Law341.progress(ME), "进度 0");
+        rows = LawData400.rows(Law400.OCC, ME, TURN);
+        String eff0 = item(rows, "occ1").effect;
+        eq(Law400.occEffect(1) + "；现行（过渡插值）：" + Law400.occText(Law341.O_RESIST[0], Law341.O_COMPLY[0], Law341.O_GARRISON[0],
+                Law341.O_OUTPUT[0], Law341.O_MANPOWER[0]), eff0, "进度 0：现行值就是上一部法");
+        eq("过渡中 0%", item(rows, "occ1").status, "进度 0 的状态");
+        eq("免费", item(rows, "occ1").cost, "占领法免费");
+        eq(Law400.occEffect(0), item(rows, "occ0").effect, "非当前行只显示法定效果");
+        eq("过渡来源", item(rows, "occ0").status, "过渡来源状态");
+        occWorld(1, 0, TURN - 5);
+        double mid = Law341.progress(ME);
+        eq(0.5, mid, "进度 0.5");
+        rows = LawData400.rows(Law400.OCC, ME, TURN);
+        eq(Law400.occEffect(1) + "；现行（过渡插值）：" + Law400.occText(
+                (Law341.O_RESIST[0] + Law341.O_RESIST[1]) / 2, (Law341.O_COMPLY[0] + Law341.O_COMPLY[1]) / 2,
+                (Law341.O_GARRISON[0] + Law341.O_GARRISON[1]) / 2, (Law341.O_OUTPUT[0] + Law341.O_OUTPUT[1]) / 2,
+                (Law341.O_MANPOWER[0] + Law341.O_MANPOWER[1]) / 2), item(rows, "occ1").effect, "进度 0.5：现行是两法中点");
+        occWorld(1, 0, TURN - 10);
+        eq(1.0, Law341.progress(ME), "进度 1");
+        rows = LawData400.rows(Law400.OCC, ME, TURN);
+        eq(Law400.occEffect(1), item(rows, "occ1").effect, "进度 1：只显示法定效果，没有现行");
+        eq("当前", item(rows, "occ1").status, "进度 1 的状态");
+        eq("可更换", item(rows, "occ0").status, "进度 1 后其余法可更换");
+        eq(Law400.occCurrent(ME), Law400.occEffect(1), "进度 1 时现行值等于法定值");
+        // 政党：MAJORITY_WAR 代价栏带点数，数值与 PartyDecisions.price / PartyRoutes.cost 一致；各栏内容。
+        Object st = partyWorld(scenarios().get(0)[1], 100000);
+        Object maj = action("MAJORITY_WAR");
+        int price = (Integer) call(PRICE, null, ME, st, 1, maj);
+        Method routeCost = method(PartyRoutes.class, "cost", Civilization.class, type("PartyRoutes$Route"));
+        Object route = call(method(ACTION, "route"), maj);
+        eq(call(routeCost, null, me(), route), price, "partyPrice 与 PartyRoutes.cost 一致");
+        check(price > 0, "多数派内战有价格：" + price);
+        rows = LawData400.rows(Law400.PARTY, ME, TURN);
+        eq(Law400.pp(price) + " · 需支持率过半", item(rows, "p1a" + ((Enum<?>) maj).ordinal()).cost, "MAJORITY_WAR 代价栏");
+        check(item(rows, "p1a" + ((Enum<?>) maj).ordinal()).cost.startsWith(PoliticalPower.fmt(price)), "代价栏以点数开头");
+        LawData400.Item camp = item(rows, "p1a" + ((Enum<?>) action("CAMPAIGN")).ordinal());
+        eq("可执行", camp.status, "宣传状态");
+        eq(Law400.pp(750), camp.cost, "宣传代价");
+        eq("共用冷却 " + cooldown(action("CAMPAIGN")) + " 回合", camp.cool, "宣传冷却栏");
+        eq("冷却 " + cooldown(action("BAN")) + " 回合", item(rows, "p1a" + ((Enum<?>) action("BAN")).ordinal()).cool, "封禁冷却栏");
+        check(camp.effect.startsWith("本党 ") && camp.effect.contains("→"), "宣传效果以本党支持率变化开头：" + camp.effect);
+        check(camp.effect.contains("稳定度"), "效果含稳定度变化：" + camp.effect);
+        String banEffect = item(rows, "p1a" + ((Enum<?>) action("BAN")).ordinal()).effect;
+        check(banEffect.contains("暂停参选") && banEffect.contains("再次封禁需等 " + cooldown(action("BAN")) + " 回合")
+                && banEffect.contains("可花 " + PoliticalPower.fmt(1 * (Integer) call(PRICE, null, ME, st, 1, action("REPEAL"))) + " PP"),
+                "封禁预览的固定说明：" + banEffect);
+        // 党头冷却只在有宣传行时显示。
+        seti(st, "nextDecision", TURN + 3);
+        rows = LawData400.rows(Law400.PARTY, ME, TURN);
+        check(item(rows, "party1").effect.contains("宣传冷却 3 回合"), "有宣传行时党头显示冷却：" + item(rows, "party1").effect);
+        System.out.println("ok 展示层：tradeEffect 与 rows 一致，占领法进度 0 / 0.5 / 1 的效果，cost/status/cool 各栏，MAJORITY_WAR 代价");
+    }
+
     // ------------------------------------------------------------------ 4. 存档字段
 
     private static void fields() throws Exception {
@@ -646,6 +950,9 @@ public final class LawRuleProbe {
         tables();
         prices();
         execute();
+        edges();
+        occRange();
+        display();
         fields();
         System.out.println("PASS LawRuleProbe " + checks + " 项断言");
     }

@@ -56,6 +56,8 @@ final class LawData400 {
         final boolean wide;
         String cost;
         String sure;
+        /** 确认提示里补充的关键后果（支持率变化、稳定度、解封价格等）；没有为 null。 */
+        String after;
         Object data;
 
         Btn(int code, int param, String label, boolean enabled, String reason, String confirm, boolean wide) {
@@ -71,6 +73,11 @@ final class LawData400 {
         Btn ask(String cost, String sure) {
             this.cost = cost;
             this.sure = sure;
+            return this;
+        }
+
+        Btn then(String after) {
+            this.after = after == null || after.isEmpty() ? null : after;
             return this;
         }
 
@@ -113,8 +120,9 @@ final class LawData400 {
         int badge;
     }
 
+    /** 不可用原因：完整保留（金额、回合数、动员条件都不能截掉），放不下时由行布局折到行下方。 */
     static String why(String reason) {
-        return "不能：" + Dip345.shorten(reason);
+        return "不能：" + (reason == null ? "" : reason);
     }
 
     // ------------------------------------------------------------------ 左栏与概况
@@ -186,9 +194,10 @@ final class LawData400 {
             return note + "换法要连点两次确认，点别处取消。";
         }
         if (cat == Law400.OCC) {
-            return "占领法决定驻军多少、抵抗与顺从，以及从占领区拿多少东西；换法后效果在 10 回合内逐步生效。要连点两次确认，点别处取消。";
+            return "占领法决定驻军多少、抵抗与顺从，以及从占领区拿多少东西；换法后效果在 10 回合内逐步生效。"
+                    + "过渡中再换法会重新计时；进度未过半时，以上一部法为起点。要连点两次确认，点别处取消。";
         }
-        return "每个政党有自己的决议；宣传与削弱共用冷却；公投与内战点后要选路线。花点数的决议要连点两次确认，点别处取消。";
+        return "每个政党有自己的决议；宣传与削弱共用冷却，封禁单独冷却；公投与内战点后要选路线。花点数的决议要连点两次确认，点别处取消。";
     }
 
     // ------------------------------------------------------------------ 行表
@@ -219,7 +228,7 @@ final class LawData400 {
                 a.tone = r == null ? TONE_GOOD : TONE_BAD;
                 a.cost = Law400.pp(Law400.TRADE_COST);
                 a.btn(new Btn(ACT_TRADE_SET, law, "颁布", r == null, r, "颁布「" + Law341.TRADE[law] + "」贸易法", true)
-                        .ask(a.cost, a.cost));
+                        .ask(a.cost, a.cost).then(a.effect));
             }
             out.add(a);
         }
@@ -247,13 +256,16 @@ final class LawData400 {
             a.cool = "10 回合过渡";
             if (law == now) {
                 a.status = progress < 1.0 ? "过渡中 " + Math.round(progress * 100) + "%" : "当前";
+                if (progress < 1.0) a.effect += "；现行（过渡插值）：" + Law400.occCurrent(me);
                 a.tone = TONE_GOOD;
                 a.btn(new Btn(ACT_OCC_SET, law, "当前", false, "已是当前占领法", null, false));
             } else {
                 a.status = progress < 1.0 && law == prev ? "过渡来源" : "可更换";
                 a.tone = TONE_NORMAL;
                 a.btn(new Btn(ACT_OCC_SET, law, "更换", true, null, "更换为「" + Law341.OCC[law] + "」，10 回合内逐步生效", true)
-                        .ask(null, "换占领法"));
+                        .ask(null, "换占领法").then(progress < 1.0
+                                ? "过渡中换法会重新计时，起点是「" + Law341.OCC[progress >= 0.5 ? now : prev] + "」"
+                                : "换法后重新计 10 回合过渡"));
             }
             out.add(a);
         }
@@ -314,27 +326,56 @@ final class LawData400 {
             String suffix = trim(PartyPolitics.status(st, i, inc));
             h.status = PartyPolitics.percent(st.shares[i]) + (suffix.isEmpty() ? "" : " · " + suffix);
             h.tone = banned ? TONE_BAD : i == inc ? TONE_GOOD : TONE_NORMAL;
+            List<PartyDecisions$Action> actions = Law400.partyActions(st, i);
             StringBuilder cd = new StringBuilder();
-            if (!banned) {
+            if (actions.contains(PartyDecisions$Action.CAMPAIGN)) {
                 int w = Law400.partyWait(st, turn, PartyDecisions$Action.CAMPAIGN);
                 if (w > 0) cd.append("宣传冷却 ").append(w).append(" 回合");
-                int b = PartyPolitics.canBan(st, i) ? Law400.partyWait(st, turn, PartyDecisions$Action.BAN) : 0;
+            }
+            if (actions.contains(PartyDecisions$Action.BAN)) {
+                int b = Law400.partyWait(st, turn, PartyDecisions$Action.BAN);
                 if (b > 0) cd.append(cd.length() > 0 ? " · " : "").append("封禁冷却 ").append(b).append(" 回合");
             }
-            h.effect = banned ? "已被封禁：只能解除封禁" : cd.length() == 0 ? "决议没有冷却" : cd.toString();
+            h.effect = banned ? "已被封禁：只能解除封禁" : actions.isEmpty() ? "本党没有可办决议"
+                    : cd.length() == 0 ? "决议没有冷却" : cd.toString();
             out.add(h);
-            for (PartyDecisions$Action a : Law400.partyActions(st, i)) {
+            for (PartyDecisions$Action a : actions) {
                 out.add(action(game, me, turn, st, snap, i, a, civ));
             }
         }
     }
 
-    private static String effectOf(PartyDecisions$Preview p, PartyPolitics$State st, int idx) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("本党 ").append(PartyPolitics.percent(st.shares[idx])).append(" → ")
-                .append(PartyPolitics.percent(p.points));
+    /** 本党支持率变化：取预览标题里的“A → B”一行（封禁、解除封禁也是实际结果），取不到才用目标点数。 */
+    private static String ownRange(PartyDecisions$Preview p, PartyPolitics$State st, int idx) {
+        String own = Law400.ownRange(p);
+        return own.isEmpty() ? PartyPolitics.percent(st.shares[idx]) + " → " + PartyPolitics.percent(p.points) : own;
+    }
+
+    /** 关键后果：本党支持率、稳定度变化、封禁与解封的固定说明。 */
+    private static String consequence(PartyDecisions$Preview p, PartyPolitics$State st, int idx, Civilization civ,
+                                      PartyDecisions$Action a) {
+        StringBuilder sb = new StringBuilder("本党 ").append(ownRange(p, st, idx));
+        String stab = Law400.stabilityLine(p);
+        if (!stab.isEmpty()) sb.append("；").append(stab);
+        String hint = Law400.banHint(civ, a);
+        if (!hint.isEmpty()) sb.append("；").append(hint);
+        return sb.toString();
+    }
+
+    private static String effectOf(PartyDecisions$Preview p, PartyPolitics$State st, int idx, Civilization civ,
+                                   PartyDecisions$Action a) {
+        StringBuilder sb = new StringBuilder(consequence(p, st, idx, civ, a));
         for (Object line : p.effects) sb.append("；").append(Law400.flat(String.valueOf(line)));
         return sb.toString();
+    }
+
+    /** 冷却栏：封禁写“冷却 N 回合”，宣传与削弱写“共用冷却 N 回合”（N 取实际值）；剩余回合在状态里说。 */
+    private static String coolOf(Civilization civ, PartyDecisions$Action a) {
+        if (a == PartyDecisions$Action.BAN) return "冷却 " + PartyDecisions.cooldown(civ, a) + " 回合";
+        if (a == PartyDecisions$Action.CAMPAIGN || a == PartyDecisions$Action.OPPOSE) {
+            return "共用冷却 " + PartyDecisions.cooldown(civ, a) + " 回合";
+        }
+        return "无冷却";
     }
 
     private static Item action(Game game, int me, int turn, PartyPolitics$State st, PartyPolitics$State snap, int idx,
@@ -346,11 +387,8 @@ final class LawData400 {
         it.name = a.label;
         it.status = r == null ? "可执行" : why(r);
         it.tone = r == null ? TONE_GOOD : TONE_BAD;
-        it.cost = a == PartyDecisions$Action.MAJORITY_WAR ? "需支持率过半" : Law400.pp(price);
-        int wait = Law400.partyWait(st, turn, a);
-        int total = a == PartyDecisions$Action.CAMPAIGN || a == PartyDecisions$Action.OPPOSE || a == PartyDecisions$Action.BAN
-                ? PartyDecisions.cooldown(civ, a) : 0;
-        it.cool = wait > 0 ? "冷却 " + wait + " 回合" : total > 0 ? (a == PartyDecisions$Action.BAN ? "冷却 " : "共用 ") + total + " 回合冷却" : "无冷却";
+        it.cost = a == PartyDecisions$Action.MAJORITY_WAR ? Law400.pp(price) + " · 需支持率过半" : Law400.pp(price);
+        it.cool = coolOf(civ, a);
         String party = PartyPolitics.displayName(st, idx);
         PartyAct pa = new PartyAct();
         pa.game = game;
@@ -370,9 +408,9 @@ final class LawData400 {
             pa.price = p.price;
             pa.points = p.points;
             it.cost = Law400.pp(p.price);
-            it.effect = effectOf(p, st, idx);
+            it.effect = effectOf(p, st, idx, civ, a);
             it.btn(new Btn(ACT_PARTY_DO, idx, "执行", r == null, r, a.label + " · " + party, true)
-                    .ask(Law400.pp(p.price), Law400.pp(p.price)).with(pa));
+                    .ask(Law400.pp(p.price), Law400.pp(p.price)).then(consequence(p, st, idx, civ, a)).with(pa));
         }
         return it;
     }

@@ -71,6 +71,8 @@ public final class LawUiProbe {
         PartyDecisions$Preview.created = 0;
         PartyRoutes.confirmed.clear();
         PartyRoutes.reenter = false;
+        PartyRoutes.longPreview = null;
+        TradeDesk400.onClose = null;
         PartyElections.confirmed.clear();
         PartyElections.blocked = "";
         FieldTouch.notes.clear();
@@ -106,7 +108,7 @@ public final class LawUiProbe {
         int r = row(key);
         int b = btn(key, code);
         DipLayout400.Layout l = LawDesk400.layout();
-        LawDesk400.rowScroll = Math.max(0, Math.min(r, LawDesk400.rows.size() - l.visibleRows));
+        LawDesk400.rowScroll = Math.max(0, Math.min(r, LawDesk400.maxScroll()));
         DipLayout400.Hot h = hot(LawLayout400.HOT_BUTTON, r, b);
         expect(h != null, "按钮不可见 " + key + ":" + code);
         return h;
@@ -178,25 +180,54 @@ public final class LawUiProbe {
         }
     }
 
+    /** 文字 text 是否被完整画出：恰好是某一次绘制的内容，或由连续几次绘制（折行）依次拼成；带省略号的截断不算。 */
+    static boolean drawnFull(String text) {
+        if (text == null || text.isEmpty()) return true;
+        for (int i = 0; i < Draw.texts.size(); i++) {
+            StringBuilder sb = new StringBuilder();
+            for (int k = i; k < Draw.texts.size() && sb.length() < text.length(); k++) sb.append((String) Draw.texts.get(k)[0]);
+            if (sb.toString().equals(text)) return true;
+        }
+        return false;
+    }
+
     static void checkFit(String tag) {
         DipLayout400.Layout l = LawDesk400.layout();
         List<LawData400.Item> rows = LawDesk400.rows;
         DipView400.Cols c = LawView400.columns(l, rows);
+        eq(c.aW + "/" + c.bW + "/" + c.cx, LawDesk400.columns().aW + "/" + LawDesk400.columns().bW + "/" + LawDesk400.columns().cx,
+                tag + " 缓存的列位置与重新计算一致");
         int shown = Math.min(l.visibleRows, rows.size() - l.rowFirst);
+        expect(shown >= 1 || rows.isEmpty(), tag + " 至少上屏一行");
+        int prevBottom = Integer.MIN_VALUE;
         for (int k = 0; k < shown; k++) {
             int index = l.rowFirst + k;
             LawData400.Item it = rows.get(index);
             int limit = DipView400.limit(l, index);
+            int top = LawLayout400.rowTop(l, index);
+            int height = LawLayout400.rowHeight(l, index);
+            expect(top >= l.rowsY && top + height <= l.rowsY + l.rowsH, tag + " 行出了选项表 " + it.key);
+            expect(top >= prevBottom, tag + " 行与上一行重叠 " + it.key);
+            prevBottom = top + height + l.dp8;
             expect(c.tx + c.aW <= c.bx && c.bx + c.bW <= limit, tag + " 文字列越过本行按钮 " + it.key);
-            expect(CFG.frontTextWidth(it.cost) <= c.bW, tag + " 代价被截断 " + it.key + " " + it.cost);
             expect(CFG.frontTextWidth(it.name) <= c.aW, tag + " 名称被截断 " + it.key + " " + it.name);
-            boolean costDrawn = it.cost.isEmpty();
-            boolean nameDrawn = false;
+            expect(drawnFull(it.name), tag + " 名称没有完整绘制 " + it.key);
+            // 状态、代价、冷却、效果：要么完整放进列里，要么整段移到行下方，两种都必须完整画出，不允许省略号截断。
+            boolean statusIn = LawView400.statusInline(c, it);
+            boolean costIn = LawView400.costInline(c, it);
+            expect(drawnFull(it.status) && drawnFull(costIn ? it.cost : "代价 " + it.cost) && drawnFull(it.cool),
+                    tag + " 状态、代价或冷却没有完整绘制 " + it.key + " 状态=" + it.status + " 代价=" + it.cost + " 冷却=" + it.cool
+                            + " inline=" + statusIn + "/" + costIn);
+            expect(!statusIn || CFG.frontTextWidth(it.status) <= c.aW, tag + " 列内状态被截断 " + it.key);
+            expect(!costIn || CFG.frontTextWidth(it.cost) <= c.bW, tag + " 列内代价被截断 " + it.key);
+            expect(drawnFull(it.effect), tag + " 效果没有完整绘制（被静默丢弃或截断） " + it.key + " " + it.effect);
+            LawView400.Detail d = LawView400.detail(l, c, index, it);
+            expect(!d.clipped, tag + " 详情区被截断 " + it.key);
             for (Object[] t : Draw.texts) {
-                costDrawn |= t[0].equals(it.cost);
-                nameDrawn |= t[0].equals(it.name);
+                int ty = (Integer) t[2];
+                if (ty < l.rowsY || ty >= l.rowsY + l.rowsH) continue; // 概况条与提示条另有规则
+                expect(!((String) t[0]).endsWith("…") || it.effect.endsWith("…"), tag + " 选项表出现省略号截断：" + t[0]);
             }
-            expect(costDrawn && nameDrawn, tag + " 名称或代价没有完整绘制 " + it.key);
         }
     }
 
@@ -209,14 +240,15 @@ public final class LawUiProbe {
                 expect(LawDesk400.openParties(), tag + " 面板应能打开");
                 LawDesk400.select(cat);
                 DipLayout400.Layout l = LawDesk400.layout();
-                int maxRow = Math.max(0, LawDesk400.rows.size() - l.visibleRows);
+                int maxRow = LawDesk400.maxScroll();
                 for (int rs = 0; rs <= maxRow; rs++) {
                     LawDesk400.rowScroll = rs;
                     checkGeometry(LawDesk400.layout(), tag + " 滚动 " + rs);
                     checkDraw(tag + " 滚动 " + rs);
                     checkFit(tag + " 滚动 " + rs);
                 }
-                expect(LawDesk400.layout().visibleRows >= 3, tag + " 选项表至少 3 行");
+                // usable() 按基础行高要求至少 3 行；行下方有详情区的行更高，实际上屏行数可以更少，但至少 1 行。
+                expect(LawDesk400.layout().visibleRows >= 1, tag + " 选项表至少 1 行");
                 eq(3, LawDesk400.layout().visibleCountries >= 3 ? 3 : 0, tag + " 三个类别都可见");
             }
         }
@@ -450,7 +482,7 @@ public final class LawUiProbe {
         DipLayout400.Hot same = reveal("trade1", LawData400.ACT_TRADE_SET);
         LawDesk400.notice = null;
         tap(same);
-        expect(LawDesk400.liveNotice() == null && !LawDesk400.confirmLive(), "0.7 秒内同一位置的点击被忽略 notice=" + LawDesk400.liveNotice() + " confirm=" + LawDesk400.confirmLive() + " slot=" + LawDesk400.slotLocked + " " + LawDesk400.slotX + "," + LawDesk400.slotY + " hot=" + same.x + "," + same.y);
+        expect(LawDesk400.liveNotice() == null && !LawDesk400.confirmLive(), "0.7 秒内同一位置的点击被忽略 notice=" + LawDesk400.liveNotice() + " confirm=" + LawDesk400.confirmLive() + " slot=" + LawDesk400.slotLocked + " " + LawDesk400.slotRow + "," + LawDesk400.slotY + " hot=" + same.x + "," + same.y);
         unslot();
         tap(same);
         expect(LawDesk400.liveNotice() != null && LawDesk400.liveNotice().contains("已是当前"), "过了 0.7 秒才响应：" + LawDesk400.liveNotice());
@@ -604,6 +636,339 @@ public final class LawUiProbe {
         System.out.println("ok 政党决议：二次确认与冷却、预览失效、封禁，路线与换届交接且不递归，不在每帧构造预览");
     }
 
+
+    // ------------------------------------------------------------------ 5. 窄屏：原因与效果读得全
+
+    /** 逐个滚动位置检查：绘制不出安全区，状态、代价、冷却、效果都完整画出（列内或行下方详情区）。 */
+    static void sweep(String tag) {
+        DipLayout400.Layout l = LawDesk400.layout();
+        int max = LawDesk400.maxScroll();
+        for (int rs = 0; rs <= max; rs++) {
+            LawDesk400.rowScroll = rs;
+            checkGeometry(LawDesk400.layout(), tag + " 滚动 " + rs);
+            checkDraw(tag + " 滚动 " + rs);
+            checkFit(tag + " 滚动 " + rs);
+        }
+        LawDesk400.rowScroll = 0;
+    }
+
+    static boolean hasDigit(String s) {
+        return s.matches(".*\\d.*");
+    }
+
+    static void narrow() {
+        int[][] widths = {{1280, 720, 200, 0, 0}, {1920, 1080, 263, 0, 0}};
+        for (int[] s : widths) {
+            String tag = s[0] + "x" + s[1] + "@" + s[2];
+            // 贸易：和平、没有动员、点数不足，三种原因都要完整留在状态里（含金额与动员条件）。
+            world();
+            screen(s[0], s[1], s[2] / 100f, s[3], s[4]);
+            TradeLaw399s.war = false;
+            TradeLaw399s.mobilization = 0;
+            PoliticalPower.set(1, 100);
+            expect(LawDesk400.openParties(), tag + " 打开");
+            select(Law400.TRADE);
+            eq("不能：政治点数不足，需要 150 PP", LawDesk400.rows.get(row("trade1")).status, tag + " 点数不足的原因完整");
+            eq("不能：需要部分动员、战时动员或总动员", LawDesk400.rows.get(row("trade2")).status, tag + " 动员条件完整");
+            eq("不能：需要处于战争", LawDesk400.rows.get(row("trade3")).status, tag + " 战争条件完整");
+            expect(hasDigit(LawDesk400.rows.get(row("trade1")).status), tag + " 状态含金额数字");
+            expect(LawDesk400.rows.get(row("trade2")).status.indexOf('…') < 0, tag + " 状态不带省略号");
+            sweep(tag + " 贸易原因");
+            // 政党：冷却回合、封禁冷却、民选政体保留两党、提前换届的原因。
+            world();
+            screen(s[0], s[1], s[2] / 100f, s[3], s[4]);
+            PartyPolitics$State st = CFG.game.getCiv(1).party;
+            st.nextDecision = Game_Calendar.TURN_ID + 3;
+            st.nextBan = Game_Calendar.TURN_ID + 9;
+            PartyElections.blocked = "支持率还差 3.5 个百分点";
+            LawDesk400.openParties();
+            eq("不能：宣传冷却还剩 3 回合", LawDesk400.rows.get(row("p1a" + PartyDecisions$Action.CAMPAIGN.ordinal())).status, tag + " 宣传冷却");
+            eq("不能：封禁冷却还剩 9 回合", LawDesk400.rows.get(row("p3a" + PartyDecisions$Action.BAN.ordinal())).status, tag + " 封禁冷却");
+            eq("不能：支持率还差 3.5 个百分点", LawDesk400.rows.get(row("early")).status, tag + " 提前换届原因");
+            expect(hasDigit(LawDesk400.rows.get(row("early")).status), tag + " 换届原因含数字");
+            sweep(tag + " 政党冷却原因");
+            world();
+            screen(s[0], s[1], s[2] / 100f, s[3], s[4]);
+            st = CFG.game.getCiv(1).party;
+            st.banned.add(2);
+            st.banned.add(3);
+            LawDesk400.openParties();
+            eq("不能：民选政体须保留两个合法政党", LawDesk400.rows.get(row("p1a" + PartyDecisions$Action.BAN.ordinal())).status, tag + " 保留两党");
+            sweep(tag + " 保留两党");
+            // 窄屏效果：较长的路线预览整段移到行下方，完整画出；极端长文字才会以省略号收尾。
+            world();
+            screen(s[0], s[1], s[2] / 100f, s[3], s[4]);
+            PartyRoutes.longPreview = "支持率 31.0% → 52.0% · 公投成功后立即就任，重新计算任期；失败时在野党支持率减半，政府稳定度下降 5 点，"
+                    + "且 20 回合内不得再次发起；公投期间暂停提前换届。";
+            LawDesk400.openParties();
+            DipLayout400.Layout l = LawDesk400.layout();
+            DipView400.Cols c = LawDesk400.columns();
+            LawData400.Item ref = LawDesk400.rows.get(row("p1a" + PartyDecisions$Action.REFERENDUM.ordinal()));
+            expect(!LawView400.effectInline(l, c, row("p1a" + PartyDecisions$Action.REFERENDUM.ordinal()), ref),
+                    tag + " 长效果不能挤在窄效果列里");
+            sweep(tag + " 长路线预览");
+            PartyRoutes.longPreview = new String(new char[800]).replace('\0', '甲');
+            LawDesk400.refreshAll();
+            l = LawDesk400.layout();
+            c = LawDesk400.columns();
+            int rr = row("p1a" + PartyDecisions$Action.REFERENDUM.ordinal());
+            LawView400.Detail d = LawView400.detail(l, c, rr, LawDesk400.rows.get(rr));
+            expect(d.clipped && d.lines.get(d.lines.size() - 1).endsWith("…"), tag + " 超长文字以省略号收尾");
+            LawDesk400.rowScroll = rr;
+            checkGeometry(LawDesk400.layout(), tag + " 超长文字");
+            checkDraw(tag + " 超长文字");
+            expect(LawLayout400.rowHeight(LawDesk400.layout(), rr) <= LawDesk400.layout().rowsH, tag + " 超长行不超过选项表高度");
+        }
+        System.out.println("ok 窄屏：不可用原因完整（金额、回合数、动员条件），效果移到行下方完整画出，超长文字以省略号收尾且不出界");
+    }
+
+    // ------------------------------------------------------------------ 6. 防连点、交接、重开与文案
+
+    static int centerX(DipLayout400.Hot h) {
+        return h.x + h.w / 2;
+    }
+
+    static int centerY(DipLayout400.Hot h) {
+        return h.y + h.h / 2;
+    }
+
+    static void execTrade1() {
+        tapBtn("trade1", LawData400.ACT_TRADE_SET);
+        tapBtn("trade1", LawData400.ACT_TRADE_SET);
+        eq(1, Law341.tradeLaw, "换到自由贸易");
+    }
+
+    static void slots() {
+        screen(2400, 1080, 2.75f, 0, 0);
+        // 同一行同一位置被忽略，别的行不受影响。
+        world();
+        LawDesk400.openParties();
+        select(Law400.TRADE);
+        execTrade1();
+        expect(LawDesk400.slotLocked && LawDesk400.slotCat == Law400.TRADE && LawDesk400.slotRow == row("trade1"),
+                "记下的是（类别、数据行号）：" + LawDesk400.slotCat + "/" + LawDesk400.slotRow);
+        DipLayout400.Hot same = hot(LawLayout400.HOT_BUTTON, row("trade1"), 0);
+        DipLayout400.Hot other = hot(LawLayout400.HOT_BUTTON, row("trade2"), 0);
+        expect(same != null && other != null && same.y != other.y, "两行都可见且 y 不同");
+        // 被忽略的点击没有按下态；别的行有按下态。
+        LawDesk400.down(centerX(same), centerY(same), 0, 0);
+        expect(LawDesk400.pressed == null, "被防连点忽略的按钮不显示按下态");
+        LawDesk400.up(centerX(same), centerY(same), 0, 0);
+        expect(!LawDesk400.confirmLive() && LawDesk400.liveNotice() != null && !LawDesk400.liveNotice().contains("已是当前"),
+                "被忽略的点击没有任何效果：" + LawDesk400.liveNotice());
+        LawDesk400.down(centerX(other), centerY(other), 0, 0);
+        expect(LawDesk400.pressed != null, "别的行的按钮有按下态");
+        LawDesk400.up(centerX(other), centerY(other), 0, 0);
+        expect(LawDesk400.confirmLive() && LawDesk400.confirming("trade2", button("trade2", LawData400.ACT_TRADE_SET)),
+                "别的行不被 SLOT_MS 误伤，直接进入确认");
+        // 滚动、拖动、切类别都清除锁。
+        world();
+        LawDesk400.openParties();
+        select(Law400.TRADE);
+        execTrade1();
+        LawDesk400.scrolled(1f);
+        expect(!LawDesk400.slotLocked, "滚动清除防连点锁");
+        world();
+        LawDesk400.openParties();
+        select(Law400.TRADE);
+        execTrade1();
+        DipLayout400.Hot h = hot(LawLayout400.HOT_BUTTON, row("trade1"), 0);
+        LawDesk400.down(centerX(h), centerY(h), 0, 0);
+        LawDesk400.move(centerX(h), centerY(h) - 4 * LawDesk400.layout().dp8, 0);
+        expect(!LawDesk400.slotLocked, "拖动清除防连点锁");
+        LawDesk400.up(centerX(h), centerY(h) - 4 * LawDesk400.layout().dp8, 0, 0);
+        world();
+        LawDesk400.openParties();
+        select(Law400.TRADE);
+        execTrade1();
+        select(Law400.OCC);
+        expect(!LawDesk400.slotLocked, "切类别清除防连点锁");
+        // 类别不同则不拦：伪造锁在贸易类别，占领法同一行同一 y 的按钮不被忽略。
+        world();
+        LawDesk400.openParties();
+        select(Law400.OCC);
+        DipLayout400.Hot occBtn = hot(LawLayout400.HOT_BUTTON, row("occ1"), 0);
+        LawDesk400.slotLocked = true;
+        LawDesk400.slotCat = Law400.TRADE;
+        LawDesk400.slotRow = row("occ1");
+        LawDesk400.slotY = occBtn.y;
+        LawDesk400.slotAt = System.nanoTime() / 1000000L;
+        tap(occBtn);
+        expect(LawDesk400.confirmLive(), "类别不同的锁不拦截");
+        System.out.println("ok 防连点：按（类别、数据行号、y）判断，别的行不误伤，被忽略的点击无按下态，滚动、拖动、切类别清锁");
+    }
+
+    static void handoff() {
+        screen(2400, 1080, 2.75f, 0, 0);
+        final int[] ran = {0};
+        Runnable back = new Runnable() {
+            public void run() {
+                ran[0]++;
+            }
+        };
+        // 交接前存下返回动作与滚动位置，重开时取回一次。
+        world();
+        LawDesk400.openOcc(1, back);
+        select(Law400.PARTY);
+        int ref = PartyDecisions$Action.REFERENDUM.ordinal();
+        DipLayout400.Hot go = reveal("p1a" + ref, LawData400.ACT_PARTY_ROUTE);
+        int scroll = LawDesk400.rowScroll;
+        tap(go);
+        expect(!LawDesk400.open, "交接关面板");
+        eq(0, ran[0], "交接不运行返回动作");
+        expect(LawDesk400.openParties() && LawDesk400.open && LawDesk400.category == Law400.PARTY, "旧菜单返回后重开");
+        eq(scroll, LawDesk400.rowScroll, "重开后恢复滚动位置");
+        LawDesk400.close();
+        eq(1, ran[0], "重开后用户关闭仍运行原来的返回动作");
+        LawDesk400.openParties();
+        LawDesk400.close();
+        eq(1, ran[0], "返回动作只取回一次");
+        // 回合变了：不取回。
+        world();
+        LawDesk400.openOcc(1, back);
+        select(Law400.PARTY);
+        tap(reveal("p1a" + ref, LawData400.ACT_PARTY_ROUTE));
+        Game_Calendar.TURN_ID++;
+        LawDesk400.openParties();
+        LawDesk400.close();
+        eq(1, ran[0], "跨回合不取回过期的返回动作");
+        // 提前换届同样保存。
+        world();
+        LawDesk400.openOcc(1, back);
+        select(Law400.PARTY);
+        tap(reveal("early", LawData400.ACT_EARLY));
+        expect(!LawDesk400.open, "换届交接关面板");
+        LawDesk400.openParties();
+        LawDesk400.close();
+        eq(2, ran[0], "换届交接后重开也取回返回动作");
+        // 别的入口会清掉待取回的内容。
+        world();
+        LawDesk400.openOcc(1, back);
+        select(Law400.PARTY);
+        tap(reveal("p1a" + ref, LawData400.ACT_PARTY_ROUTE));
+        LawDesk400.openParty("工党");
+        LawDesk400.close();
+        eq(2, ran[0], "openParty 重开不取回旧返回动作");
+        // 面板已打开时再调 openParties：切到政党类别并清除确认态。
+        world();
+        LawDesk400.openParties();
+        select(Law400.TRADE);
+        tapBtn("trade1", LawData400.ACT_TRADE_SET);
+        expect(LawDesk400.confirmLive(), "先进入确认态");
+        expect(LawDesk400.openParties() && LawDesk400.open, "已打开时返回 true");
+        eq(Law400.PARTY, LawDesk400.category, "切到政党类别");
+        expect(!LawDesk400.confirmLive(), "清除确认态");
+        eq(0, Law341.tradeLaw, "不执行任何写入");
+        // 没有政党数据：openParties / openParty 返回 false（静默），占领法入口不受影响。
+        world();
+        CFG.game.getCiv(1).party = null;
+        expect(!LawDesk400.openParties() && !LawDesk400.open, "没有政党数据时 openParties 返回 false");
+        expect(!LawDesk400.openParty("工党") && !LawDesk400.open, "没有政党数据时 openParty 返回 false");
+        eq(0, FieldTouch.notes.size(), "回落旧菜单时面板自己不弹提示");
+        expect(LawDesk400.openOcc(1, null), "占领法入口不受影响");
+        // show() 重入：关闭贸易面板时经返回入口重开了面板，外层按重入后的 open 状态保留已登记的返回动作。
+        world();
+        TradeDesk400.open = true;
+        TradeDesk400.onClose = new Runnable() {
+            public void run() {
+                LawDesk400.openOcc(1, back);
+            }
+        };
+        expect(LawDesk400.openParties() && LawDesk400.open && LawDesk400.category == Law400.PARTY, "重入后外层仍打开政党类别");
+        int before = ran[0];
+        LawDesk400.close();
+        eq(before + 1, ran[0], "重入登记的返回动作没有被外层覆盖");
+        System.out.println("ok 交接与重开：返回动作和滚动位置取回一次，跨回合与别的入口不取回，已打开时切类别清确认，没有政党数据回落，show 重入");
+    }
+
+    static void texts() {
+        screen(2400, 1080, 2.75f, 0, 0);
+        int camp = PartyDecisions$Action.CAMPAIGN.ordinal();
+        int opp = PartyDecisions$Action.OPPOSE.ordinal();
+        int ban = PartyDecisions$Action.BAN.ordinal();
+        int rep = PartyDecisions$Action.REPEAL.ordinal();
+        int maj = PartyDecisions$Action.MAJORITY_WAR.ordinal();
+        world();
+        LawDesk400.openParties();
+        eq("冷却 20 回合", LawDesk400.rows.get(row("p3a" + ban)).cool, "封禁冷却文案");
+        eq("共用冷却 10 回合", LawDesk400.rows.get(row("p1a" + camp)).cool, "宣传冷却文案");
+        eq("共用冷却 10 回合", LawDesk400.rows.get(row("p1a" + opp)).cool, "削弱冷却文案");
+        eq("300.0 PP · 需支持率过半", LawDesk400.rows.get(row("p1a" + maj)).cost, "多数派内战代价栏带点数");
+        eq(PartyDecisions.price(1, CFG.game.getCiv(1).party, 1, PartyDecisions$Action.MAJORITY_WAR) / 10 + ".0 PP · 需支持率过半",
+                LawDesk400.rows.get(row("p1a" + maj)).cost, "代价栏与价格一致");
+        // 党头冷却：只在有宣传行时显示。
+        PartyPolitics$State st = CFG.game.getCiv(1).party;
+        st.nextDecision = Game_Calendar.TURN_ID + 3;
+        st.nextBan = Game_Calendar.TURN_ID + 9;
+        LawDesk400.refreshAll();
+        String head1 = LawDesk400.rows.get(row("party1")).effect;
+        expect(head1.contains("宣传冷却 3 回合") && head1.contains("封禁冷却 9 回合"), "有宣传行与封禁行时显示两种冷却：" + head1);
+        String head0 = LawDesk400.rows.get(row("party0")).effect;
+        expect(head0.contains("宣传冷却 3 回合") && !head0.contains("封禁冷却"), "执政党没有封禁行，不显示封禁冷却：" + head0);
+        st.banned.add(1);
+        st.banned.add(2);
+        st.banned.add(3);
+        LawDesk400.refreshAll();
+        head0 = LawDesk400.rows.get(row("party0")).effect;
+        expect(!head0.contains("冷却"), "只剩一个合法党、没有宣传行时党头不显示宣传冷却：" + head0);
+        // 封禁、解除封禁的固定说明与稳定度。
+        world();
+        LawDesk400.openParties();
+        String banEffect = LawDesk400.rows.get(row("p3a" + ban)).effect;
+        expect(banEffect.contains("暂停参选") && banEffect.contains("可花 60.0 PP 解除") && banEffect.contains("再次封禁需等 20 回合"),
+                "封禁预览有固定说明：" + banEffect);
+        expect(banEffect.contains("稳定度不变"), "预览含稳定度变化一行：" + banEffect);
+        expect(banEffect.contains("→ 0%"), "封禁后本党支持率取实际结果：" + banEffect);
+        st = CFG.game.getCiv(1).party;
+        st.banned.add(3);
+        LawDesk400.refreshAll();
+        String repEffect = LawDesk400.rows.get(row("p3a" + rep)).effect;
+        expect(repEffect.contains("恢复参选") && repEffect.contains("支持率从 0% 起") && repEffect.contains("稳定度"),
+                "解除封禁预览：" + repEffect);
+        String sentence = LawView400.confirmSentence(button("p3a" + rep, LawData400.ACT_PARTY_DO));
+        expect(sentence.contains("稳定度") && sentence.contains("支持率从 0% 起") && sentence.contains("花费 60.0 PP"), "确认句含关键后果：" + sentence);
+        world();
+        LawDesk400.openParties();
+        sentence = LawView400.confirmSentence(button("p3a" + ban, LawData400.ACT_PARTY_DO));
+        expect(sentence.contains("→") && sentence.contains("再次封禁需等 20 回合"), "封禁确认句含后果：" + sentence);
+        // 占领法：说明、过渡插值与确认句。
+        world();
+        LawDesk400.openOcc(1, null);
+        expect(LawDesk400.hint.contains("重新计时") && LawDesk400.hint.contains("上一部法为起点"), "占领法说明：" + LawDesk400.hint);
+        Law341.occLaw = 1;
+        Law341.occPrev = 0;
+        Law341.progress = 0.5;
+        LawDesk400.refreshAll();
+        String cur = LawDesk400.rows.get(row("occ1")).effect;
+        expect(cur.contains("现行") && cur.contains("抵抗 +5") && cur.contains("顺从增长 ×1.25") && cur.contains("驻军 ×0.75"),
+                "过渡一半时当前行追加现行插值：" + cur);
+        Law341.progress = 0.0;
+        LawDesk400.refreshAll();
+        cur = LawDesk400.rows.get(row("occ1")).effect;
+        expect(cur.contains("现行") && cur.contains("抵抗 0 ") && cur.contains("顺从增长 ×1.0 "), "进度 0 时现行就是上一部法：" + cur);
+        Law341.progress = 1.0;
+        LawDesk400.refreshAll();
+        expect(!LawDesk400.rows.get(row("occ1")).effect.contains("现行"), "过渡完成后不再显示现行");
+        expect(!LawDesk400.rows.get(row("occ0")).effect.contains("现行"), "非当前行不显示现行");
+        Law341.progress = 0.3;
+        LawDesk400.refreshAll();
+        String ask = button("occ2", LawData400.ACT_OCC_SET).after;
+        expect(ask.contains("重新计时") && ask.contains("「标准占领」"), "进度未过半时以上一部法为起点：" + ask);
+        Law341.progress = 0.6;
+        LawDesk400.refreshAll();
+        ask = button("occ2", LawData400.ACT_OCC_SET).after;
+        expect(ask.contains("「宽松占领」"), "进度过半时以当前法为起点：" + ask);
+        // notice 只进底部提示条，不同时写 FieldTouch.note。
+        world();
+        PoliticalPower.set(1, 100);
+        LawDesk400.openParties();
+        select(Law400.TRADE);
+        FieldTouch.notes.clear();
+        tapBtn("trade1", LawData400.ACT_TRADE_SET);
+        expect(LawDesk400.liveNotice() != null && FieldTouch.notes.isEmpty(), "提示只进底部提示条：" + FieldTouch.notes);
+        System.out.println("ok 文案：冷却去重、MAJORITY_WAR 代价、党头冷却、封禁与解封说明、占领法说明与过渡插值、确认句后果、notice 不重复");
+    }
+
     public static void main(String[] args) throws Exception {
         screen(2400, 1080, 2.75f, 0, 0);
         layoutSuite();
@@ -612,6 +977,10 @@ public final class LawUiProbe {
         modal();
         confirmation();
         party();
+        narrow();
+        slots();
+        handoff();
+        texts();
         System.out.println("PASS LawUiProbe");
     }
 }

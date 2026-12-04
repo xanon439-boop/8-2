@@ -8,7 +8,7 @@
   HudInput399s.cancel、Gesture379a.systemCancel 各追加一行取消手势；TradeDesk400.show 紧接外交面板之后先关本面板；
   DipDesk400.show（源码）先关本面板；
 - 入口：PartyDecisions.open() / openParty(String) 与 Law341.occMenu(int, Runnable) 方法头先尝试打开面板，
-  放不下或打开失败时落回原来的菜单；政党菜单（Decide358）那一行改名“法律与政党”；
+  放不下、没有政党数据或打开失败时落回原来的菜单；政党菜单（Decide358）的入口标题和分隔条都改名“法律与政党”；
 - PartyDecisions 的 blocked / price / unavailable / apply / cooldown / current / snapshot / targetShare / matches / choose
   改为包内可见（必须在生成桩之前），旧确认回调 lambda$6 的执行段改调 Law400.partyLegacy，玩家只有一套规则；
   电脑的 PartyDecisions.ai / aiRepeal / readyCount 与 Law341.ai 的方法体不变；
@@ -39,9 +39,11 @@ SOURCES = (
 )
 
 # 面板里直接显示的外部文字：法名、政党决议名与预览、路线、换届、稳定度、贸易面板的出口文字。
+# 与 tests/v399s6b/law/check_dex.py 的 EXTERNAL 逐项一致（那边没有 .smali 后缀），构建和静态核对扫描同一批类。
 EXTERNAL = ("Law341.smali", "TradeLaw399s.smali", "TradeMarket399s.smali", "PartyDecisions.smali",
             "PartyDecisions$Action.smali", "PartyDecisions$Preview.smali", "PartyRoutes.smali",
-            "PartyGovernment.smali", "PartyPolitics.smali", "PartyElections.smali")
+            "PartyRoutes$Route.smali", "PartyGovernment.smali", "PartyPolitics.smali", "PartyElections.smali",
+            "Dip345.smali", "Equipment.smali")
 
 PARTY_PUBLIC = ("blocked", "price", "unavailable", "apply", "cooldown", "current", "snapshot", "targetShare",
                 "matches", "choose")
@@ -223,8 +225,11 @@ def law341(source):
 
 
 def decide(source):
+    """政党菜单入口的两处文案：标题“政党决议 · ”和分隔条“—— 政党决议 ——”，都与“法律与政党”保持一致，其余不动。"""
     old = '"' + desk.escape("政党决议 · ") + '"'
-    return once(source, old, '"' + desk.escape("法律与政党 · ") + '"')
+    source = once(source, old, '"' + desk.escape("法律与政党 · ") + '"')
+    old = '"' + desk.escape("—— 政党决议 ——") + '"'
+    return once(source, old, '"' + desk.escape("—— 法律与政党 ——") + '"')
 
 
 # ---------------------------------------------------------------- 字库

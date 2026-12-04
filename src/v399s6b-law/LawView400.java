@@ -2,11 +2,14 @@ package age.of.civilizations2.jakowski.lukasz;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * v400：法律与政党面板的绘制。所有矩形都来自 LawLayout400（DipLayout400 的数据类），与触控命中用的是同一份结果；
  * 文字截断、折行和列宽分配沿用 DipView400 的同名方法。每行文字区只让到自己这一行的按钮左缘。
+ * 选项行高度不一：状态、代价、冷却、效果放不进列里时，整段移到该行按钮下方的详情区，占整行宽度并折行，行被撑高，
+ * 因此窄屏上不会再把原因截成几个字或静默丢掉效果；只有超过选项表高度的极端长文字才会以省略号收尾。
  */
 final class LawView400 {
     private static final Color SHADE = new Color(0.03f, 0.04f, 0.035f, 0.985f);
@@ -106,33 +109,115 @@ final class LawView400 {
         rect(b, x, ty, 3, th, GOLD);
     }
 
-    /** 选项表三列的位置：按当前可见行的内容测宽后分配，名称列和代价列优先，效果列拿剩下的。 */
+    /**
+     * 选项表三列的位置：对本类别的全部行测宽（与滚动位置无关，行高因此稳定）。名称列放名称和不长的状态，
+     * 代价列放不长的代价与冷却，效果列拿剩下的；放不进列里的状态、代价、冷却和效果整段移到该行下方的详情区。
+     */
     static DipView400.Cols columns(DipLayout400.Layout l, List<LawData400.Item> rows) {
         DipView400.Cols c = new DipView400.Cols();
         int pad = l.pad;
         c.tx = l.rightX + pad * 2;
-        int shown = Math.max(0, Math.min(l.visibleRows, rows.size() - l.rowFirst));
-        int needA = 0;
-        int needCost = 0;
-        int needCool = 0;
         int minTW = l.rightX + l.rightW - pad * 2 - c.tx;
-        for (int k = 0; k < shown; k++) {
-            LawData400.Item it = rows.get(l.rowFirst + k);
-            needA = Math.max(needA, Math.max(CFG.frontTextWidth(it.name), CFG.frontTextWidth(it.status)));
-            needCost = Math.max(needCost, CFG.frontTextWidth(it.cost));
-            needCool = Math.max(needCool, CFG.frontTextWidth(it.cool));
-            minTW = Math.min(minTW, DipView400.limit(l, l.rowFirst + k) - c.tx);
-        }
+        for (int i = 0; i < rows.size(); i++) minTW = Math.min(minTW, DipView400.limit(l, i) - c.tx);
         minTW = Math.max(1, minTW);
         c.minTW = minTW;
+        int capA = Math.max(1, minTW * 30 / 100);
+        int capB = Math.max(1, minTW * 35 / 100);
+        int needA = 0;
+        int needB = 0;
+        for (LawData400.Item it : rows) {
+            needA = Math.max(needA, CFG.frontTextWidth(it.name));
+            int status = CFG.frontTextWidth(it.status);
+            if (status <= capA) needA = Math.max(needA, status);
+            int cost = CFG.frontTextWidth(it.cost);
+            if (cost <= capB) needB = Math.max(needB, cost);
+            int cool = CFG.frontTextWidth(it.cool);
+            if (cool <= capB) needB = Math.max(needB, cool);
+        }
         int gap = pad;
-        int aMin = Math.min(needA, Math.max(1, minTW * 30 / 100));
-        int bFull = Math.max(needCost, Math.min(needCool, Math.max(1, minTW * 28 / 100)));
-        c.bW = Math.max(1, Math.min(bFull, minTW - gap - aMin));
+        int aMin = Math.min(needA, capA);
+        c.bW = Math.max(1, Math.min(needB, minTW - gap - aMin));
         c.aW = Math.max(1, Math.min(needA, minTW - gap - c.bW));
         c.bx = c.tx + c.aW + gap;
         c.cx = c.bx + c.bW + gap;
         return c;
+    }
+
+    static boolean statusInline(DipView400.Cols c, LawData400.Item it) {
+        return CFG.frontTextWidth(it.status) <= c.aW;
+    }
+
+    static boolean costInline(DipView400.Cols c, LawData400.Item it) {
+        return CFG.frontTextWidth(it.cost) <= c.bW;
+    }
+
+    static boolean coolInline(DipView400.Cols c, LawData400.Item it) {
+        return CFG.frontTextWidth(it.cool) <= c.bW;
+    }
+
+    /** 效果放进右侧效果列：列够宽，且折两行内能写完；否则整段移到行下方。 */
+    static boolean effectInline(DipLayout400.Layout l, DipView400.Cols c, int index, LawData400.Item it) {
+        if (it.effect == null || it.effect.isEmpty()) return true;
+        int ew = DipView400.limit(l, index) - c.cx;
+        if (ew < CFG.frontTextWidth("效果")) return false;
+        return DipView400.wrap(it.effect, ew, 99).size() <= 2;
+    }
+
+    /** 详情区文字的颜色类别。 */
+    static final int KIND_STATUS = 0;
+    static final int KIND_COST = 1;
+    static final int KIND_DIM = 2;
+
+    /** 一行下方的详情区：放不进列里的状态、代价、冷却、效果，按整行宽度折行。 */
+    static final class Detail {
+        final List<String> lines = new ArrayList<String>();
+        final List<Integer> kinds = new ArrayList<Integer>();
+        /** 为真表示行数超出可用高度，最后一行以省略号收尾。 */
+        boolean clipped;
+    }
+
+    static Detail detail(DipLayout400.Layout l, DipView400.Cols c, int index, LawData400.Item it) {
+        Detail d = new Detail();
+        int dw = l.rightX + l.rightW - l.pad * 2 - c.tx;
+        List<String> texts = new ArrayList<String>();
+        List<Integer> kinds = new ArrayList<Integer>();
+        if (!statusInline(c, it)) {
+            texts.add(it.status);
+            kinds.add(KIND_STATUS);
+        }
+        if (!costInline(c, it)) {
+            texts.add("代价 " + it.cost);
+            kinds.add(KIND_COST);
+        }
+        if (!coolInline(c, it)) {
+            texts.add(it.cool);
+            kinds.add(KIND_DIM);
+        }
+        if (!effectInline(l, c, index, it)) {
+            texts.add(it.effect);
+            kinds.add(KIND_DIM);
+        }
+        int cap = Math.max(1, (l.rowsH - l.rowH) / Math.max(1, l.th + l.pad));
+        for (int k = 0; k < texts.size(); k++) {
+            for (String line : DipView400.wrap(texts.get(k), dw, 99)) {
+                d.lines.add(line);
+                d.kinds.add(kinds.get(k));
+            }
+        }
+        if (d.lines.size() > cap) {
+            d.clipped = true;
+            while (d.lines.size() > cap) {
+                d.lines.remove(d.lines.size() - 1);
+                d.kinds.remove(d.kinds.size() - 1);
+            }
+            int last = d.lines.size() - 1;
+            d.lines.set(last, DipView400.fit(d.lines.get(last) + "…", dw));
+        }
+        return d;
+    }
+
+    private static Color kindColor(LawData400.Item it, int kind) {
+        return kind == KIND_STATUS ? tone(it.tone) : kind == KIND_COST ? TEXT : DIM;
     }
 
     private static void drawTable(SpriteBatch b, DipLayout400.Layout l) {
@@ -140,7 +225,7 @@ final class LawView400 {
         text(b, DipView400.fit(LawDesk400.info, l.rightW), l.rightX, l.infoY + (l.infoH - CFG.TEXT_HEIGHT) / 2,
                 l.rightW, GOLD, false);
         List<LawData400.Item> rows = LawDesk400.rows;
-        DipView400.Cols c = columns(l, rows);
+        DipView400.Cols c = LawDesk400.columns();
         int rightEdge = l.rightX + l.rightW - pad * 2;
         rect(b, l.rightX, l.headY, l.rightW, l.headH, HEAD);
         int hy = l.headY + (l.headH - CFG.TEXT_HEIGHT) / 2;
@@ -148,22 +233,33 @@ final class LawView400 {
         text(b, DipView400.fit("代价 · 冷却", c.bW), c.bx, hy, c.bW, DIM, false);
         text(b, DipView400.fit("效果", rightEdge - c.cx), c.cx, hy, Math.max(0, rightEdge - c.cx), DIM, false);
         int shown = Math.min(l.visibleRows, rows.size() - l.rowFirst);
-        int minEffect = CFG.frontTextWidth("效果");
         for (int k = 0; k < shown; k++) {
             int index = l.rowFirst + k;
             LawData400.Item it = rows.get(index);
-            int y = l.rowY(k);
-            frame(b, l.rightX, y, l.rightW, l.rowH, it.head ? GOLD : TRACK, ROW);
+            int y = LawLayout400.rowTop(l, index);
+            int h = LawLayout400.rowHeight(l, index);
+            if (y < 0) continue;
+            frame(b, l.rightX, y, l.rightW, h, it.head ? GOLD : TRACK, ROW);
             int y1 = y + pad;
             int y2 = y + pad * 2 + CFG.TEXT_HEIGHT;
             text(b, DipView400.fit(it.name, c.aW), c.tx, y1, c.aW, it.head ? GOLD : TEXT, false);
-            text(b, DipView400.fit(it.status, c.aW), c.tx, y2, c.aW, tone(it.tone), false);
-            text(b, DipView400.fit(it.cost, c.bW), c.bx, y1, c.bW, TEXT, false);
-            text(b, DipView400.fit(it.cool, c.bW), c.bx, y2, c.bW, DIM, false);
-            int ew = DipView400.limit(l, index) - c.cx;
-            if (ew < minEffect) continue;
-            List<String> lines = DipView400.wrap(it.effect, ew, 2);
-            for (int i = 0; i < lines.size(); i++) text(b, lines.get(i), c.cx, i == 0 ? y1 : y2, ew, DIM, false);
+            if (statusInline(c, it)) text(b, it.status, c.tx, y2, c.aW, tone(it.tone), false);
+            if (costInline(c, it)) text(b, it.cost, c.bx, y1, c.bW, TEXT, false);
+            if (coolInline(c, it)) text(b, it.cool, c.bx, y2, c.bW, DIM, false);
+            if (effectInline(l, c, index, it)) {
+                int ew = DipView400.limit(l, index) - c.cx;
+                if (ew >= CFG.frontTextWidth("效果")) {
+                    List<String> lines = DipView400.wrap(it.effect, ew, 2);
+                    for (int i = 0; i < lines.size(); i++) text(b, lines.get(i), c.cx, i == 0 ? y1 : y2, ew, DIM, false);
+                }
+            }
+            Detail d = detail(l, c, index, it);
+            int dw = rightEdge - c.tx;
+            int dy = y + l.rowH;
+            for (int i = 0; i < d.lines.size(); i++) {
+                text(b, d.lines.get(i), c.tx, dy, dw, kindColor(it, d.kinds.get(i)), false);
+                dy += CFG.TEXT_HEIGHT + pad;
+            }
         }
         scrollMark(b, l.rightX + l.rightW - 3, l.rowsY, l.rowsH, rows.size(), l.visibleRows, l.rowFirst);
         for (DipLayout400.Hot h : l.hots) {
@@ -195,9 +291,10 @@ final class LawView400 {
         return btn.sure != null ? btn.sure : btn.cost != null ? btn.cost : btn.confirm;
     }
 
-    /** 底部确认提示：动作说明和代价分开，免费动作不出现“花费”。 */
+    /** 底部确认提示：动作说明、代价和关键后果分开，免费动作不出现“花费”。 */
     static String confirmSentence(LawData400.Btn btn) {
-        return "再点一次确认：" + btn.confirm + (btn.cost != null ? "，花费 " + btn.cost : "") + "；点别处取消";
+        return "再点一次确认：" + btn.confirm + (btn.cost != null ? "，花费 " + btn.cost : "")
+                + (btn.after != null ? "；" + btn.after : "") + "；点别处取消";
     }
 
     /** 底部提示条：二次确认提示优先，其次是刚发生的结果，都没有时给本类别的说明；最多两行。 */

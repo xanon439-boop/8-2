@@ -11,12 +11,19 @@ final class CFG {
     static Toast toast;
     static Game_Action gameAction;
     static AoCMap map;
+    static MenuManager menuManager;
     static boolean SPECTATOR_MODE;
     static int PLAYER_TURNID;
     static int renders;
 
     static void setRender_3(boolean on) { if (on) renders++; }
     static void exceptionStack(Throwable error) { error.printStackTrace(System.err); }
+}
+
+/** 菜单管理器替身：LawData400 的“原材料贸易”行用 DivisionTouch.inputReady 判断能否进贸易面板，只需要这两个查询。 */
+final class MenuManager {
+    boolean getInGameView() { return true; }
+    boolean uiCanTopTouch() { return true; }
 }
 
 final class FieldTouch {

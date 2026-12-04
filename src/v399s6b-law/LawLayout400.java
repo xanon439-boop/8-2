@@ -32,6 +32,90 @@ final class LawLayout400 {
                 && l.noticeH >= DipLayout400.NOTICE_LINES * (l.th + l.pad) && m > 0;
     }
 
+    // ------------------------------------------------------------------ 选项表的逐行版面（行高不一）
+
+    /** rowText 的条目：{数据行号, 文字区右界, 行顶 y（未上屏为 -1）, 行高, 下方详情区高度}。 */
+    static final int R_INDEX = 0;
+    static final int R_RIGHT = 1;
+    static final int R_Y = 2;
+    static final int R_H = 3;
+    static final int R_EXTRA = 4;
+
+    static int[] entry(DipLayout400.Layout l, int index) {
+        for (int[] r : l.rowText) if (r[R_INDEX] == index) return r;
+        return null;
+    }
+
+    /** 数据行 index 的行顶 y；没有上屏返回 -1。 */
+    static int rowTop(DipLayout400.Layout l, int index) {
+        int[] r = entry(l, index);
+        return r == null ? -1 : r[R_Y];
+    }
+
+    /** 数据行 index 的整行高度（上方 48 dp 区加下方详情区）；没有登记返回基础行高。 */
+    static int rowHeight(DipLayout400.Layout l, int index) {
+        int[] r = entry(l, index);
+        return r == null || r[R_H] <= 0 ? l.rowH : r[R_H];
+    }
+
+    /** 按钮占用后的文字区右界：按钮右对齐、间距 8 dp，没有按钮的行让到右栏右缘。 */
+    static int textRightOf(DipLayout400.Layout l, int[] widths) {
+        int right = l.rightX + l.rightW;
+        int left = right;
+        for (int i = widths.length - 1; i >= 0; i--) {
+            left = right - widths[i];
+            right = left - l.dp8;
+        }
+        return widths.length == 0 ? l.rightX + l.rightW : left - l.dp8;
+    }
+
+    /** 在行顶 y 放一行的按钮（只占上方 48 dp 区，详情区不是点击目标）。 */
+    static void placeButtons(DipLayout400.Layout l, int index, int y, int[] widths) {
+        int right = l.rightX + l.rightW;
+        for (int i = widths.length - 1; i >= 0; i--) {
+            int left = right - widths[i];
+            l.hots.add(new DipLayout400.Hot(HOT_BUTTON, index, i, left, y, widths[i], l.rowH));
+            right = left - l.dp8;
+        }
+    }
+
+    /**
+     * 从 first 行起把选项行自上而下排进选项表：每行高度是 rowH 加详情区高度，行间距 8 dp，放不下就停。
+     * 返回上屏的行数（至少 1 行，除非没有数据），并把行顶与行高写进 rowText 条目。
+     */
+    static int stack(DipLayout400.Layout l, int first, int count) {
+        int y = l.rowsY;
+        int bottom = l.rowsY + l.rowsH;
+        int shown = 0;
+        for (int i = first; i < count; i++) {
+            int[] r = entry(l, i);
+            int h = l.rowH + (r == null ? 0 : r[R_EXTRA]);
+            if (shown > 0 && y + h > bottom) break;
+            if (r != null) {
+                r[R_Y] = y;
+                r[R_H] = h;
+            }
+            y += h + l.dp8;
+            shown++;
+        }
+        return shown;
+    }
+
+    /** 从最后一行往前数，最靠前、且它到末行都能排进选项表的行号：滚动的上限。 */
+    static int maxFirst(DipLayout400.Layout l, int count) {
+        int used = 0;
+        int first = count;
+        for (int i = count - 1; i >= 0; i--) {
+            int[] r = entry(l, i);
+            int h = l.rowH + (r == null ? 0 : r[R_EXTRA]);
+            int need = used + (used > 0 ? l.dp8 : 0) + h;
+            if (need > l.rowsH && first < count) break;
+            used = need;
+            first = i;
+        }
+        return Math.max(0, Math.min(first, count - 1));
+    }
+
     static DipLayout400.Layout compute(DipLayout400.Params p) {
         DipLayout400.Layout r = new DipLayout400.Layout();
         int m = DipLayout400.dp(p.density, 8);

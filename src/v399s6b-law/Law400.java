@@ -121,11 +121,25 @@ final class Law400 {
         return null;
     }
 
+    /** 倍率最多两位小数，整数倍率保留“1.0”写法。 */
+    static String num(double d) {
+        return String.valueOf(Math.round(d * 100.0) / 100.0);
+    }
+
+    static String occText(double resist, double comply, double garrison, double output, double manpower) {
+        return "抵抗 " + (resist > 0 ? "+" : "") + Math.round(resist) + " · 顺从增长 ×" + num(comply)
+                + " · 驻军 ×" + num(garrison) + " · 产出 ×" + num(output) + " · 人力 ×" + num(manpower);
+    }
+
     static String occEffect(int law) {
-        double resist = Law341.O_RESIST[law];
-        return "抵抗 " + (resist > 0 ? "+" : "") + Math.round(resist) + " · 顺从增长 ×" + Law341.O_COMPLY[law]
-                + " · 驻军 ×" + Law341.O_GARRISON[law] + " · 产出 ×" + Law341.O_OUTPUT[law]
-                + " · 人力 ×" + Law341.O_MANPOWER[law];
+        return occText(Law341.O_RESIST[law], Law341.O_COMPLY[law], Law341.O_GARRISON[law], Law341.O_OUTPUT[law],
+                Law341.O_MANPOWER[law]);
+    }
+
+    /** 过渡期的现行效果（Law341 按进度在上一部法与当前法之间插值）。 */
+    static String occCurrent(int civ) {
+        return occText(Law341.occResist(civ), Law341.occComply(civ), Law341.occGarrison(civ), Law341.occOutput(civ),
+                Law341.occManpower(civ));
     }
 
     // ------------------------------------------------------------------ 政党决议
@@ -176,6 +190,32 @@ final class Law400 {
     static PartyDecisions$Preview partyPreview(int me, PartyPolitics$State st, int idx, int turn,
                                                PartyDecisions$Action a) {
         return new PartyDecisions$Preview(me, st, idx, turn, a);
+    }
+
+    /** 预览标题里的稳定度变化一行（以“稳定度”开头）；取不到返回空串。 */
+    static String stabilityLine(PartyDecisions$Preview p) {
+        if (p == null || p.title == null) return "";
+        for (String line : p.title.split("\n")) {
+            if (line.startsWith("稳定度")) return line.trim();
+        }
+        return "";
+    }
+
+    /** 预览标题第二行是本党支持率变化“A → B（±N 个百分点）”；取不到返回空串。 */
+    static String ownRange(PartyDecisions$Preview p) {
+        if (p == null || p.title == null) return "";
+        String[] lines = p.title.split("\n");
+        return lines.length > 1 && lines[1].contains("→") ? lines[1].trim() : "";
+    }
+
+    /** 封禁与解除封禁的固定说明：暂停或恢复参选资格、解除价格、再次封禁的等待回合；其余动作返回空串。 */
+    static String banHint(Civilization civ, PartyDecisions$Action a) {
+        if (a == PartyDecisions$Action.BAN) {
+            return "暂停参选，可花 " + pp(PartyDecisions$Action.REPEAL.basePrice(civ)) + " 解除；再次封禁需等 "
+                    + PartyDecisions.cooldown(civ, a) + " 回合";
+        }
+        if (a == PartyDecisions$Action.REPEAL) return "恢复参选资格，支持率从 0% 起";
+        return "";
     }
 
     static String partyDone(PartyDecisions$Action a, int price, PartyPolitics$State st, int idx) {

@@ -42,11 +42,22 @@ final class LawDesk400 {
     static String confirmKey;
     static long confirmAt;
     static DipLayout400.Hot pressed;
-    /** 刚执行过动作的按钮位置（屏幕坐标）与时刻；slotLocked 为假时无效。 */
+    /** 刚执行过动作的按钮：类别、数据行号、屏幕 y 与时刻；slotLocked 为假时无效。只拦这一行的这个位置，别的行不受影响。 */
     static boolean slotLocked;
-    static int slotX;
+    static int slotCat;
+    static int slotRow;
     static int slotY;
     static long slotAt;
+    /** 交给旧确认菜单（路线、换届）前存下的返回动作和滚动位置；openParties 重开面板时取回一次，用完清空。 */
+    private static boolean pending;
+    private static Runnable pendingBack;
+    private static int pendingScroll;
+    private static Object pendingGame;
+    private static int pendingTurn;
+    private static int pendingMe;
+    private static long pendingAt;
+    private static final long PENDING_MS = 300000L;
+    private static DipView400.Cols cols;
     /** 从旧菜单（占领地图、省份详情）进来时的返回动作：用户关闭面板时运行，程序性关闭不运行。 */
     private static Runnable back;
     private static DipLayout400.Hot active;
@@ -71,15 +82,33 @@ final class LawDesk400 {
 
     // ------------------------------------------------------------------ 入口
 
-    /** PartyDecisions.open() 的入口：已打开时只刷新（避免路线返回时递归），放不下或失败时返回 false 回落旧菜单。 */
+    /**
+     * PartyDecisions.open() 的入口：已打开时切到政党类别、清掉确认态并刷新（避免路线返回时递归）；
+     * 没有政党数据、放不下或失败时返回 false 回落旧菜单。从路线、换届交接回来时取回交接前的返回动作与滚动位置。
+     */
     static boolean openParties() {
         try {
             if (open) {
+                if (category != Law400.PARTY) {
+                    category = Law400.PARTY;
+                    rowScroll = 0;
+                }
+                clearConfirmation();
                 refreshAll();
                 redraw();
                 return true;
             }
-            return show(Law400.PARTY, null, null);
+            if (Law400.partyState(Law400.me()) == null) return false;
+            boolean had = pendingLive();
+            Runnable keep = had ? pendingBack : null;
+            int scroll = had ? pendingScroll : 0;
+            clearPending();
+            if (!show(Law400.PARTY, keep, null)) return false;
+            if (had) {
+                rowScroll = scroll;
+                clampScroll();
+            }
+            return true;
         } catch (RuntimeException | LinkageError | StackOverflowError ex) {
             log(ex);
             clearView();
@@ -87,13 +116,14 @@ final class LawDesk400 {
         }
     }
 
-    /** PartyDecisions.openParty(名称) 的入口：打开政党类别并把该党滚进视野。 */
+    /** PartyDecisions.openParty(名称) 的入口：打开政党类别并把该党滚进视野；没有政党数据或党名未知返回 false。 */
     static boolean openParty(String name) {
         try {
             PartyPolitics$State st = Law400.partyState(Law400.me());
             if (st == null || name == null) return false;
             int idx = PartyPolitics.index(st, name);
             if (idx < 0) return false;
+            clearPending();
             if (open) {
                 category = Law400.PARTY;
                 rowScroll = 0;
@@ -115,6 +145,7 @@ final class LawDesk400 {
     static boolean openOcc(int civ, Runnable returnTo) {
         try {
             if (civ <= 0 || civ != Law400.me()) return false;
+            clearPending();
             if (open) {
                 category = Law400.OCC;
                 rowScroll = 0;
@@ -132,13 +163,29 @@ final class LawDesk400 {
         }
     }
 
+    private static boolean pendingLive() {
+        return pending && pendingGame != null && pendingGame == CFG.game && pendingTurn == Game_Calendar.TURN_ID
+                && pendingMe == Law400.me() && now() - pendingAt < PENDING_MS;
+    }
+
+    private static void clearPending() {
+        pending = false;
+        pendingBack = null;
+        pendingScroll = 0;
+        pendingGame = null;
+    }
+
     private static boolean show(int cat, Runnable returnTo, String focusKey) {
+        if (CFG.game == null || Law400.me() <= 0) return false;
+        if (cat == Law400.PARTY && Law400.partyState(Law400.me()) == null) return false;
+        if (!LawLayout400.usable(params())) return false;
+        DipDesk400.exclusive();
+        if (TradeDesk400.open) TradeDesk400.close();
+        // 关闭贸易面板可能经返回入口重入本面板：关完之后再读 open 状态、本国和屏幕。
         int self = Law400.me();
         if (self <= 0 || CFG.game == null) return false;
         DipLayout400.Params p = params();
         if (!LawLayout400.usable(p)) return false;
-        DipDesk400.exclusive();
-        if (TradeDesk400.open) TradeDesk400.close();
         boolean fresh = !open;
         me = self;
         turn = Game_Calendar.TURN_ID;
@@ -150,6 +197,7 @@ final class LawDesk400 {
         screen = p.copy();
         resetTouch();
         clearConfirmation();
+        slotLocked = false;
         notice = null;
         cancelExpiry();
         rebuild();
@@ -219,6 +267,7 @@ final class LawDesk400 {
         screen = null;
         key = null;
         cached = null;
+        cols = null;
         gameRef = null;
         back = null;
         slotLocked = false;
@@ -233,6 +282,7 @@ final class LawDesk400 {
 
     static void dispose() {
         clearView();
+        clearPending();
         capturedPointers.clear();
         capturedButtons.clear();
         capturedKeys.clear();
@@ -278,13 +328,24 @@ final class LawDesk400 {
             category = cat;
             rowScroll = 0;
         }
+        slotLocked = false;
         clearConfirmation();
         rebuild();
     }
 
     private static void clampScroll() {
-        DipLayout400.Layout l = layout();
-        rowScroll = Math.max(0, Math.min(rowScroll, Math.max(0, rows.size() - Math.max(1, l.visibleRows))));
+        rowScroll = Math.max(0, Math.min(rowScroll, maxScroll()));
+    }
+
+    /** 滚动上限：从这一行起往后的行（含各自的详情区）刚好都排得进选项表。 */
+    static int maxScroll() {
+        return LawLayout400.maxFirst(layout(), rows.size());
+    }
+
+    /** 当前布局下选项表三列的位置（对本类别全部行测宽，缓存在布局里）。 */
+    static DipView400.Cols columns() {
+        layout();
+        return cols;
     }
 
     /** 重新取数并保留滚动位置和类别（写入之后调用）。 */
@@ -295,7 +356,6 @@ final class LawDesk400 {
     static void notice(String text) {
         notice = text;
         noticeAt = now();
-        FieldTouch.note(text);
         scheduleExpiry();
         redraw();
     }
@@ -394,23 +454,38 @@ final class LawDesk400 {
         return p;
     }
 
-    /** 绘制、命中和滚动共用的布局，参数不变时复用；选项表按钮的命中区在这里一并生成。 */
+    /**
+     * 绘制、命中和滚动共用的布局，参数不变时复用。选项行高度不一：放不进列里的文字移到该行下方的详情区，
+     * 行被撑高；按钮的命中区只占每行上方 48 dp。
+     */
     static DipLayout400.Layout layout() {
         DipLayout400.Params p = params();
         if (cached == null || !p.equals(key)) {
             DipLayout400.Layout l = LawLayout400.compute(p);
-            int shown = Math.min(l.visibleRows, rows.size() - l.rowFirst);
-            for (int k = 0; k < shown; k++) {
-                LawData400.Item item = rows.get(l.rowFirst + k);
-                int[] widths = new int[item.buttons.size()];
-                for (int i = 0; i < widths.length; i++) {
-                    widths[i] = DipLayout400.dp(p.density, item.buttons.get(i).widthDp());
+            int n = rows.size();
+            int[][] widths = new int[n][];
+            for (int i = 0; i < n; i++) {
+                LawData400.Item item = rows.get(i);
+                widths[i] = new int[item.buttons.size()];
+                for (int k = 0; k < widths[i].length; k++) {
+                    widths[i][k] = DipLayout400.dp(p.density, item.buttons.get(k).widthDp());
                 }
-                int textRight = l.buttons(k, l.rowFirst + k, widths);
-                l.rowText.add(new int[] {l.rowFirst + k, textRight});
+                l.rowText.add(new int[] {i, LawLayout400.textRightOf(l, widths[i]), -1, 0, 0});
+            }
+            DipView400.Cols c = LawView400.columns(l, rows);
+            for (int i = 0; i < n; i++) {
+                LawView400.Detail d = LawView400.detail(l, c, i, rows.get(i));
+                LawLayout400.entry(l, i)[LawLayout400.R_EXTRA] = d.lines.size() * (l.th + l.pad);
+            }
+            l.rowFirst = Math.max(0, Math.min(p.rowScroll, Math.max(0, n - 1)));
+            l.visibleRows = LawLayout400.stack(l, l.rowFirst, n);
+            for (int k = 0; k < l.visibleRows; k++) {
+                int index = l.rowFirst + k;
+                LawLayout400.placeButtons(l, index, LawLayout400.rowTop(l, index), widths[index]);
             }
             cached = l;
             key = p;
+            cols = c;
         }
         return cached;
     }
@@ -479,7 +554,9 @@ final class LawDesk400 {
         dragged = false;
         owned = true;
         DipLayout400.Layout l = layout();
-        pressed = l.hit(x, y);
+        DipLayout400.Hot hit = l.hit(x, y);
+        // 被防连点忽略的按钮不显示按下态，抬起时也不会触发。
+        pressed = hit != null && hit.id == LawLayout400.HOT_BUTTON && slotIgnored(hit) ? null : hit;
         dragRows = l.inRows(x, y);
         baseScroll = rowScroll;
         if (confirmKey != null && !(pressed != null && pressed.id == LawLayout400.HOT_BUTTON && isConfirmButton(pressed))) {
@@ -513,6 +590,7 @@ final class LawDesk400 {
         if (!dragged && Math.abs(y - downY) + Math.abs(x - downX) > slop) {
             dragged = true;
             pressed = null;
+            slotLocked = false;
             clearConfirmation();
         }
         if (dragged && dragRows) {
@@ -545,6 +623,7 @@ final class LawDesk400 {
         DipLayout400.Layout l = layout();
         if (Math.abs(y - downY) + Math.abs(x - downX) > l.dp8) {
             wasDragged = true;
+            slotLocked = false;
             clearConfirmation();
         }
         resetTouch();
@@ -575,6 +654,7 @@ final class LawDesk400 {
                 int delta = amount > 0 ? 1 : amount < 0 ? -1 : 0;
                 rowScroll += delta;
                 clampScroll();
+                slotLocked = false;
                 clearConfirmation();
             }
         });
@@ -649,15 +729,17 @@ final class LawDesk400 {
         }
     }
 
-    /** 同一行刚执行过动作，0.7 秒内该行按钮的点击直接忽略。 */
+    /**
+     * 刚执行过动作的那一行，0.7 秒内该行同一屏幕位置的点击直接忽略。按（类别、数据行号、y）判断：
+     * 执行后按钮会变成“当前”等较窄的按钮，左缘会移动，所以不比较 x；别的行不受影响。
+     */
     private static boolean slotIgnored(DipLayout400.Hot h) {
         if (!slotLocked) return false;
         if (now() - slotAt >= SLOT_MS) {
             slotLocked = false;
             return false;
         }
-        // 执行后按钮会变成“当前”等较窄的按钮，左缘会移动，所以只按所在行（纵向位置）判断。
-        return h.y == slotY;
+        return h.id == LawLayout400.HOT_BUTTON && category == slotCat && h.arg == slotRow && h.y == slotY;
     }
 
     /** 点按钮：不可用只提示原因；要花点数或换法的第一次变确认态，3 秒内再点一次才执行。 */
@@ -727,7 +809,8 @@ final class LawDesk400 {
         refreshAll();
         if (changed && active != null) {
             slotLocked = true;
-            slotX = active.x;
+            slotCat = category;
+            slotRow = active.arg;
             slotY = active.y;
             slotAt = now();
         }
@@ -751,6 +834,14 @@ final class LawDesk400 {
             refreshAll();
             return;
         }
+        // 旧确认菜单返回时由入口改道重开面板：先把返回动作和滚动位置存起来，重开时取回一次。
+        pending = true;
+        pendingBack = back;
+        pendingScroll = rowScroll;
+        pendingGame = gameRef;
+        pendingTurn = turn;
+        pendingMe = me;
+        pendingAt = now();
         close(false);
         if (early) PartyElections.confirm(a.game, a.me, a.turn, a.st, a.cand);
         else PartyRoutes.confirm(a.game, a.me, a.turn, a.st, a.idx, a.action.route());

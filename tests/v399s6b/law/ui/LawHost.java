@@ -189,7 +189,7 @@ final class PartyPolitics {
     static PartyPolitics$State existing(Civilization c) { return c == null ? null : c.party; }
     static PartyPolitics$State state(int civ) { return civ > 0 && civ < CFG.game.getCivsSize() ? CFG.game.getCiv(civ).party : null; }
     static boolean banned(PartyPolitics$State s, int i) { return s.banned.contains(i); }
-    static boolean canBan(PartyPolitics$State s, int i) { return !s.banned.contains(i) && i != s.incumbent && legalCount(s) > 2; }
+    static boolean canBan(PartyPolitics$State s, int i) { return !s.banned.contains(i) && i != s.incumbent && legalCount(s) > 1; }
     static int legalCount(PartyPolitics$State s) { return s.parties.length - s.banned.size(); }
     static int incumbent(PartyPolitics$State s) { return s.incumbent; }
     static String displayName(PartyPolitics$State s, int i) { return s.parties[i]; }
@@ -279,7 +279,16 @@ final class Top397w {
 final class TradeDesk400 {
     static boolean open;
     static CampaignTrade$Desk desk;
-    static void close() { open = false; }
+    /** 关闭时同步运行一次的钩子，模拟关闭贸易面板经返回入口重入法律面板。 */
+    static Runnable onClose;
+    static void close() {
+        open = false;
+        if (onClose != null) {
+            Runnable r = onClose;
+            onClose = null;
+            r.run();
+        }
+    }
     /** 取消链调用次数：真实 HudInput399s.cancel 先调这里，面板打开后清手势要走到它。 */
     static int cancels;
     /** 模拟贸易面板打不开：enter 什么都不做（真实实现失败时会回调返回入口，这里连返回入口也不走）。 */
@@ -328,6 +337,13 @@ final class Law341 {
     static int occPrev(int civ) { return occPrev; }
     static double progress(int civ) { return progress; }
     static void setOcc(int civ, int law) { if (law != occLaw) { occPrev = occLaw; occLaw = law; progress = 0.0; occSets++; } }
+    /** 与真实 Law341.eff 一致：按进度在上一部法与当前法之间线性插值。 */
+    static double eff(double[] a, int civ) { return a[occPrev] + (a[occLaw] - a[occPrev]) * progress; }
+    static double occResist(int civ) { return eff(O_RESIST, civ); }
+    static double occComply(int civ) { return eff(O_COMPLY, civ); }
+    static double occGarrison(int civ) { return eff(O_GARRISON, civ); }
+    static double occOutput(int civ) { return eff(O_OUTPUT, civ); }
+    static double occManpower(int civ) { return eff(O_MANPOWER, civ); }
     static String pct(double d) { long n = Math.round(d * 100); return n == 0 ? "±0" : (n > 0 ? "+" : "") + n + "%"; }
 }
 final class TradeMarket399s {
@@ -376,6 +392,7 @@ enum PartyDecisions$Action {
                 : this == MAJORITY_WAR ? PartyRoutes$Route.MAJORITY_WAR : null;
     }
     int supportChange(Civilization civ) { return this == CAMPAIGN ? 80 : this == OPPOSE ? -50 : 0; }
+    int basePrice(Civilization civ) { return this == REPEAL ? 600 : this == BAN ? 2000 : this == CAMPAIGN ? 750 : 500; }
 }
 final class PartyDecisions$Preview {
     static int created;
@@ -392,7 +409,12 @@ final class PartyDecisions$Preview {
         for (int i = 0; i < st.parties.length; i++) {
             if (i != idx && a.supportChange(null) != 0) effects.add(st.shares[i] / 10 + "% → " + (st.shares[i] / 10 - 1) + "% · " + st.parties[i]);
         }
-        this.title = a.label + " · " + st.parties[idx];
+        // 与真实 Preview 的标题同形：第 0 行动作与党名，第 1 行本党支持率变化，随后是消耗、稳定度和固定说明。
+        int after = a == PartyDecisions$Action.BAN ? 0 : a == PartyDecisions$Action.REPEAL ? 0 : points;
+        this.title = a.label + " · " + st.parties[idx] + "\n" + st.shares[idx] / 10 + "% → " + after / 10 + "%（"
+                + (after - st.shares[idx]) / 10 + " 个百分点）\n消耗 " + PoliticalPower.fmt(price) + " PP\n稳定度不变 · 基础 50%"
+                + (a == PartyDecisions$Action.BAN ? "\n暂停参选 · 可花 60.0 PP 随时解除\n封禁持续至解禁 · 再次封禁需等 20 回合"
+                : a == PartyDecisions$Action.REPEAL ? "\n立即恢复参选资格，支持率从 0% 开始" : "\n宣传与削弱共用 10 回合冷却");
     }
 }
 final class PartyDecisions {
@@ -408,9 +430,17 @@ final class PartyDecisions {
         }
     }
     static String unavailable(int me, PartyPolitics$State st, int idx, int turn, PartyDecisions$Action a) {
+        // 与真实 PartyDecisions.blocked 同序：封禁先看资格与“民选政体须保留两个合法党”，再看冷却。
         if (a == PartyDecisions$Action.REPEAL && !PartyPolitics.banned(st, idx)) return "该党已恢复参选资格";
-        if ((a == PartyDecisions$Action.CAMPAIGN || a == PartyDecisions$Action.OPPOSE) && st.nextDecision > turn) {
-            return "宣传冷却还剩 " + (st.nextDecision - turn) + " 回合";
+        if (a == PartyDecisions$Action.BAN) {
+            if (!PartyPolitics.canBan(st, idx)) return "只能封禁尚未封禁的在野党";
+            if (PartyPolitics.legalCount(st) <= 2) return "民选政体须保留两个合法政党";
+            if (st.nextBan > turn) return "封禁冷却还剩 " + (st.nextBan - turn) + " 回合";
+        }
+        if (a == PartyDecisions$Action.CAMPAIGN || a == PartyDecisions$Action.OPPOSE) {
+            if (PartyPolitics.banned(st, idx)) return "须先解除封禁";
+            if (PartyPolitics.legalCount(st) <= 1) return "只剩一个合法政党，支持率为 100%";
+            if (st.nextDecision > turn) return "宣传冷却还剩 " + (st.nextDecision - turn) + " 回合";
         }
         int p = price(me, st, idx, a);
         return PoliticalPower.get(me) < p ? "需要 " + PoliticalPower.fmt(p) + " PP" : null;
@@ -426,6 +456,8 @@ final class PartyDecisions {
         applied++;
         st.shares[idx] = points;
         if (a == PartyDecisions$Action.CAMPAIGN || a == PartyDecisions$Action.OPPOSE) st.nextDecision = turn + 10;
+        if (a == PartyDecisions$Action.BAN) { st.banned.add(idx); st.nextBan = turn + 20; }
+        if (a == PartyDecisions$Action.REPEAL) st.banned.remove(idx);
     }
     static PartyPolitics$State snapshot(PartyPolitics$State st) {
         PartyPolitics$State c = new PartyPolitics$State();
@@ -442,7 +474,10 @@ final class PartyRoutes {
     static final List<String> confirmed = new ArrayList<>();
     /** 为真时 confirm 同步调回 PartyDecisions.open() 的入口（模拟“确认已过期”路径），验证不会递归。 */
     static boolean reenter;
+    /** 非空时作为路线预览返回（测试窄屏折行与超长文字）。 */
+    static String longPreview;
     static String preview(Game game, int me, PartyPolitics$State st, int idx, PartyRoutes$Route route) {
+        if (longPreview != null) return longPreview;
         return "路线预览\n第二行 " + idx;
     }
     static void confirm(Game game, int me, int turn, PartyPolitics$State st, int idx, PartyRoutes$Route route) {
