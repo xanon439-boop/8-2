@@ -1,0 +1,213 @@
+v399s3 Kaiserreich 游戏审计 · 2026-12-04
+对象提交 c45c9776367db0eb5d1f9837291d3dcf1c3a1716，发布标签 v399s3-studio-1.12.1
+以下为相同发布版上本轮对照的输出摘录。ART 为 Android 9 API 28 x86_64；JVM 为该 DEX 转译后的 JAR。运行使用临时数据和图形或应用宿主夹具。
+
+输入
+游戏 DEX SHA-256 cc7f0700254e08b4d8beb38ec7d76fd5d70a76863fbd3ecd0d0d277bb01cc020
+DEX 字符串条目 56527、方法引用 58505、已定义类 9498。
+
+归档对照（ZIP 指合并后的原分卷）
+4934cbae7ff7301fcd11565aa27b3ec2ad35945b6361d7c7e72adfc1182f0c55 /tmp/aoc2-studio-port/user-earth/combined.zip
+bf30d6985d6b40a3b222cae9a6d1795489e45a6a656aaab1388f15c669d08654 /tmp/aoc2-studio-port/user-game/combined.zip
+1065f42140427457d7f547f57bbbc34a6138b42b618fc999da97df5644f80c20 /workspace/8-2-studio/release/v399s3-file-authority/kaissreich_6596_文件化完整剧本.zip
+Shared files: 20 identical: 20
+Upload only: ['kaissreich_OWNER_RECOVERY.json']
+Release only: []
+
+项目内置剧本校验（退出码 0；下行是该脚本覆盖的范围）
+Warning/P1	kaissreich_INFO.json/iEventSize	元数据 76，与本文件实际 0 条不一致
+{"active_capitals": 113, "country_slots": 184, "divisions": 1344, "events": 0, "hubs": 460, "provinces": 6596, "rails": 519, "resource_provinces": 406, "scenario_focus_nodes": 1865, "templates": 860}
+
+地形、矿产及铁路对应（作者输入）
+kaissreich owner==0, sea, scenario W, terrain waste {(False, False, False, False): 6278, (False, False, False, True): 37, (True, True, False, False): 281}
+non-sea no owner []
+unique rail segments 1736 self [] sea [] no declared ordinary adjacency 0 []
+406 个省号和六维资源逐行相同，210 个矿省轮廓相同，196 个改变。
+钢、油、橡胶、铝、钨、铬原始总量 3562 1784 1869 1596 1733 1461
+
+作者自由 · 发布 DEX 全文检索口径
+classes 9498 corpus node IDs 1865 event-like source IDs 486
+unique hits 74 classes 12 distinct literal tokens 51
+国策文件同名 ID 47
+指定国家前缀的规则或资料键 13
+指定剧本或版本标记 8
+指定内容摘要 4
+事件资料同名 ID 2
+
+作者自由 · Android ART，无作者映射的同输入对照
+No authored aliases, CHN resolves QIE=1, RUS resolves RUS1=2, CAN resolves CANGV=4
+No authored focus redirect, Japanese subject=jap_subject generic nation=null
+Both author-defined trees present, Japanese subject selection=author_subject_node
+No authored ideology transition, ENG_home_rule completion gives radical gate=true labour gate=false
+No authored mission settings, fixed mission=true renamed mission=false
+No authored rights mapping, JAP/577=1 JAP/578=0 GER/232=1 CUSTOM/232=0
+
+作者自由 · JVM 正式条件方法
+CHECK hard-coded routing RUS1→rus, CANGV→can, subject JAP→jap_subject
+CHECK hard-coded ideology ENG_home_rule→激
+CHECK hard-coded ideology ENG_status_quo→工
+CHECK hard-coded ideology ENG_political_commissars→极
+CHECK hard-coded ideology AUS_sdap_industrial_workers_council→社
+CHECK hard-coded ideology AUS_cs_national_austerity_council→保
+CHECK hard-coded CHN target→QIE, Russian election special IDs .51/.52
+
+常量表的每行按分类、类、方法或字段、命中词去重。检查项包括文件国策 ID、事件档案中的点号 ID、剧情标记、国家前缀资料键和 4 个旧事件源摘要。通用单词同名、格式标签、死路径和当前会执行的剧情代码需要逐条判别。未把该表当成所有硬编码的计数。
+
+P0-01 · 游戏启动入口，Android ART，真实 Earth 全量地块
+old #11 water=false geometry=afe27708bf02fd6
+original startup preflight passed with 6596 ownership records
+new #11 water=true geometry=76888bb7f250e40f
+edited startup rejected: 无法载入剧本 · Internal map/Earth/scenarios/kaissreich/kaissreich_PD · 剧本主档的地图布局与当前地图不符 Earth:6596:shape-afe27708bf02fd6
+
+制作台导出的 33 个 scenarios/ 成员和 classes.dex 与输入逐字节相同；新地图没有 studio-map-layout.json。输入包是带发布 DEX 和实际地图的测试容器，未作为完整安卓 APK 安装。Menu_InitGame.loadAssets 的加载步骤公式是省数 × 3 + 18。
+
+P1-01 · 全局文件安装，Android ART
+attempt 1: 无法创建目录 /data/<测试目录>/world/local/game/civilizations_editor/new
+attempt 2: 无法创建目录 /data/<测试目录>/world/local/game/civilizations_editor/new
+CONFIRMED failed install and restart expose partial installation; no manifest skips pending recovery
+CONTROL fixed destination resumes to complete installation
+
+P1-02 · 剧本恢复，Android ART
+CONFIRMED recovery accepts imported focus sidecar corruption, publishes slot and archives old intact copy
+
+P1-03 · 列表刷新与国家槽，Android ART
+CONFIRMED failed switch after catalogue insertion restores historical row #0/inserted and tag existing simultaneously
+CONFIRMED Fill the Map preflight accepts BBB owner slots against live AAA/BBB; slot 1 becomes AAA, not BBB
+
+P1-04 · 新旧战役两种模型的地图预检，Android ART
+Actual early campaign guard accepted same-folder provinces=[0, 1] for old and split save models
+Actual early campaign guard accepted same-folder provinces=[1, 0] for old and split save models
+Actual early campaign guard accepted same-folder provinces=[0] for old and split save models
+Actual early campaign guard accepted same-folder provinces=[0, 1, 2] for old and split save models
+CONTROL guard rejected different folder: 存档地图为 Earth/，当前地图为 Other/
+
+没有取得一个完整旧战役在换图后成功读到底并再次写盘的对照。模拟整局尝试在宿主初始化阶段失败，因此该样本只支持前置校验结论；错误关联的风险另由发布版按下标还原省份的指令支持。
+
+P1-05 至 07 · 事件、国策、普通 AI
+CHECK authoritative event fragment: nativeCount=0 krRoot=null
+CHECK scenario script-enabled focus count=0
+CHECK parsed rules on 1865 nodes; failing nodes 0
+CHECK German mutually compatible outcomes 自由人民党：全部诉求已满足 at 12/8 and 自由人民党：退出执政联盟 at 13/8
+CHECK each German outcome can start after the other is completed
+CHECK AI German tied candidates=[GER_red_general, GER_conservative_revolution, GER_victory_of_democracy] winner=GER_red_general
+CHECK AI United States tied candidates=[USA_president_borah, USA_president_landon, USA_president_olson, USA_president_long] winner=USA_president_borah
+CHECK USA civil war victory eligible with only election completion and date reached, no war or event history
+PASS selected focus data, editor save, stock trees, clock, and scoped atlas
+
+P1-08、P2-02/04/10 · 调用正式市场、法案、库存、燃油、日期方法
+emergency fuel: success=true stock=350 PP=60.0 history before= 本期实际（第100回合）  入库 0.000 · 支出 0.000 · 净额 0 每 1 单位原油可炼成 6 燃油。 after= 本期实际（第100回合）  入库 0.000 · 支出 0.000 · 净额 0 每 1 单位原油可炼成 6 燃油。
+clock days=3 date 1936-01-31 -> 1936-02-03
+forecast 3 gain/9 use per turn becomes 1.0 gain 3.0 use -2.0 net per day, days=9
+actual draw 18 -> 9.0; same-turn replay -> 9.0; next turn -> 0.0
+stock display: opening=0, home=20 arrived=8 demand=40 red=-12
+stock display: opening=5, home=20 arrived=8 demand=40 red=-7
+stock display: opening=12, home=20 arrived=8 demand=40 red=0
+stock display: opening=20, home=20 arrived=8 demand=40 red=8
+export rounding: gross=100 spirit=0.0 share=0.500000000000 displayed=50% reserved=50 home=50
+export rounding: gross=100 spirit=-0.05 share=0.449999999255 displayed=45% reserved=44 home=56
+export rounding: gross=100 spirit=-0.2 share=0.299999997020 displayed=30% reserved=29 home=71
+export rounding: gross=100 spirit=0.1 share=0.600000001490 displayed=60% reserved=60 home=40
+manual stock: auto=false free=1 priority=false demand=[80, 0, 0, 0, 0, 0] arrived=[0, 0, 0, 0, 8, 0] paid=1 credited=1
+manual stock: auto=true free=1 priority=false demand=[80, 0, 0, 0, 0, 0] arrived=[8, 0, 0, 0, 0, 0] paid=1 credited=1
+manual stock: auto=true free=1 priority=true demand=[80, 0, 0, 0, 0, 0] arrived=[8, 0, 0, 0, 0, 0] paid=1 credited=1
+manual stock: auto=true free=2 priority=false demand=[80, 0, 0, 0, 0, 0] arrived=[16, 0, 0, 0, 0, 0] paid=2 credited=2
+
+P2-01 · 到货被覆盖的四个布局/账期对照
+saturated seller screen=2400x1080 forecast=false left=0 arrived=4 canPlus=true tradable=false reason=可预约 · 预计到货 0 drawsArrival=false drawsZero=true
+saturated seller screen=2400x1080 forecast=true left=0 arrived=4 canPlus=true tradable=false reason=可预约 · 预计到货 0 drawsArrival=false drawsZero=true
+saturated seller screen=640x360 forecast=false left=0 arrived=4 canPlus=true tradable=false reason=可预约 · 预计到货 0 drawsArrival=false drawsZero=true
+saturated seller screen=640x360 forecast=true left=0 arrived=4 canPlus=true tradable=false reason=可预约 · 预计到货 0 drawsArrival=false drawsZero=true
+
+P1-09 · 陆战与供油顺序，Android ART
+fleetDemand=7.50 currentStock=0.00 currentSupply=0.00
+Earth coast=1 neighborSea=3809 battleships=6 previousFull=0.150000 landPhaseStale=0.150000 afterCurrentZero=0.000000
+24-limit weights: 24=1.000000 25=0.791667 26=0.583333 27=0.375000 28=0.166667 29=0.000000
+
+将领/元帅同一 DEX 正常对照，Android ART
+configured 10-limit weights: 10=1.0 11=0.5 12=0.0 13=0.0
+Earth front [1, 4929] refreshed by positions, army 10: 1→[4929], army 20: 4929→[1], plan IDs 2/3 retained, reserved unit 2 retained
+
+P1-10 与 P2-05 · 和会方法对照，JVM；不同当前视图是构造的边界
+passTurn with 100 starting score: 0%=+1, 30%=+30
+settle A while viewing A: {0=80}
+settle A while viewing B: {1=80}
+
+P1-10 · 发布 DEX 内部调用者
+callers of applyTreatyDmz ['PeaceIdentity399.force']
+callers of transferEquipmentReparations ['PeaceIdentity399.force']
+separate conference UI reaches ordinary accept; extension equipment and DMZ effects only have a forced-settlement caller
+manual DMZ source: CFG.peaceTreatyData conference state; no mask field in serialized PeaceTreaty_GameData
+
+P1-11 · 实际地图和铁路文件，正式 Rail361.apply
+before 22 level=3 range=3 ; 20 level=3 range=3
+after 22 level=1 range=3 ; 20 level=0 range=0
+
+P2-03 · 贸易正文字高和可见行数
+1320x600 @ 2.000 font=28 insets=0,0 compact=false rows=2 statsH=55 cardX=866 cardY=128 cardW=422 cardH=344 rowsFit=0 sellerLabelW=170 rowH=96 secondLine=true
+1320x640 @ 2.000 font=28 insets=0,0 compact=false rows=2 statsH=95 cardX=866 cardY=128 cardW=422 cardH=384 rowsFit=1 sellerLabelW=170 rowH=96 secondLine=true
+1320x680 @ 2.000 font=28 insets=0,0 compact=false rows=2 statsH=135 cardX=866 cardY=128 cardW=422 cardH=424 rowsFit=3 sellerLabelW=170 rowH=96 secondLine=true
+
+P2-06 · 模态列表与原生对话框对照
+order view=1 bounds=[237,260..1043,460) blank=(32,300) down=false move=false up=false
+background pan pending=(-48,-25) while order.open=true
+native dialog at same blank down=true move=true up=true
+
+P2-07 · 地图模式面板与地图指令权限
+map mode visible=true formation modal=true field permitted=true
+map mode visible=false formation modal=false field permitted=true
+
+P2-08 · 窗口尺寸变化后的触点
+before resize active=true press=(720,360)
+after resize active=true old=(720,360), current=(900,450)
+fresh press=(900,450)
+
+P2-11 · 修改前后真正生效的文明名
+civ RUS2=俄罗斯苏维埃联邦社会主义共和国
+studio before 俄罗斯国 studio after 改名复验
+[ 'RUS2=改名复验', 'RUS2 = 俄罗斯苏维埃联邦社会主义共和国' ]
+civ RUS2=俄罗斯苏维埃联邦社会主义共和国
+
+三天事件窗，旧基线和发布版的差异
+BASELINE skipped Jan 2 and wrote a genuine pre-patch _11 stream
+PATCHED opening, skipped dates, month/year/negative era, late conditions, repeat and dedup, new/old save, krdef separation all passed
+
+紧张度来源与恢复
+purchase immediate and zero-day completion
+real project tick and reservation
+legal negative project reward and actor attribution
+event option, nested purchase, restored event, focus completion reward
+project and event sources restored after interpreter exceptions
+calendar event paths, AI option, project follow-up, and Record399e provenance
+formal declaration ledger callback preserved
+P1-12 fixture passed
+
+陆运、海运、工厂与贸易法控制
+Actual CampaignTrade.productionEstimate: gross 100, domestic usable 20
+出口导向 withheld 50 and domestic 50 before and after sales
+自由贸易 withheld 80 and domestic 20 before and after sales
+有限出口 withheld 25 and domestic 75 before and after sales
+封闭经济 withheld 0 and domestic 100 before and after sales
+Fixed actual land+sea shipments, crude, save-stock idempotence, no production and no resale passed.
+Actual military, construction, shipyard and research multipliers passed with effective factories unchanged.
+Fixed law PP, gate, same-turn repeat/change and recorded versus new preview passed.
+Actual CampaignTrade.productionEstimate: gross 100, domestic usable 20
+Actual Shipyards398z.transportEta at carry 0.9: [1, 2]
+Actual Shipyards398z.settle: one dock, 20 turns, multiplier 1.15, 92 transport hulls completed
+
+旧档、附庸订单和回合重试控制
+PASS subject direction, cumulative multi-resource fees, shipping and stock, saved tail, auto budget and competition
+
+运输重试控制
+current: country1 1000 troops, 4 ships, 2 deliveries, 1 retreats
+archived: country1 1000 troops, 4 ships, 2 deliveries, 1 retreats
+PASS old null, migrated format, per-country receipt and no port
+
+编辑器兼容地形对照
+PASS actual owners, ores, manual ore clear and tanks follow same-ID map; all unsafe layouts rejected
+
+项目内直接复核命令
+python3 -B scripts/check_kr_scenario.py release/v399s3-file-authority/kaissreich_6596_文件化完整剧本.zip
+python3 -B tests/v399s3-resources/author.py
+JAVA_HOME=/本机/JDK21 bash tests/v399s3-editor-interop/layout/run.sh candidate /发布DEX转译后的/game.jar
+
+真机需继续核对完整安装及渲染、挖孔/系统栏、分屏、已编辑地图和老玩家的真实战役文件。
