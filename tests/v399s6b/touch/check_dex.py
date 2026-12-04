@@ -74,10 +74,20 @@ def main():
         # 4. 集团军详情
         for name, target in (("down", "armyDown"), ("move", "armyMove"), ("up", "armyUp")):
             has("Army378", f"{name}(III)Z", TOUCH + f"{target}(III)Z")
-        up = read("Touch")["actionUp(III)V"]
+        up = read("Touch")["actionUp399s6bBase(III)V"]
         assert up.count(TOUCH + "closeDetailOnTap()Z") == 1
         assert up.index(PKG + "MenuManager;->actionUp(II)Z") < up.index(TOUCH + "closeDetailOnTap()Z") < up.index(
             PKG + "Map_TouchManager;->actionUp(II)V"), "关详情应在菜单之后、地图抬起之前"
+        # 修复：集团军台预留用放大前的行高；收尾清掉关闭标记；紧凑卖家行按压缩比去次要项
+        place = has("Army378", "placeBar()V", TOUCH + "deskRow()I")
+        assert place.count(PKG + "Army378;->rowH()I") == 1, "placeBar 里只剩命令条自己的 rowH"
+        up_shell = read("Touch")["actionUp(III)V"]
+        assert up_shell.count(TOUCH + "clearClose()V") == 1 and "actionUp399s6bBase(III)V" in up_shell, "actionUp 收尾清关闭标记"
+        base_up = read("Touch")["actionUp399s6bBase(III)V"]
+        assert base_up.count(TOUCH + "closeDetailOnTap()Z") == 1, "关详情挂钩在基础方法里"
+        has("Touch", "resetAllModes()V", TOUCH + "clearClose()V")
+        has("TradeDeskView400", f"drawCompactSellers(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;{PKG}TradeDeskLayout400$Layout;IZ)V",
+            TOUCH + "compactLine(")
         # 5. 提醒块
         has("Alert352", "drawText(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;IIZ)V", TOUCH + "dimAlert(")
         # 贸易面板

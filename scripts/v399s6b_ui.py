@@ -71,6 +71,25 @@ def trade_view(source):
     return method(source, signature, wrap)
 
 
+def army378_place(source):
+    """集团军台的两行预留按放大前的行高（Touch399s6b.deskRow），命令条自己的行高仍随 48 dp。"""
+    def change(body):
+        anchor = re.compile(r"(    \.line 275\n)    invoke-static \{\}, " + re.escape(P) + r"Army378;->rowH\(\)I\n")
+        if len(anchor.findall(body)) != 1:
+            raise ValueError("Army378.placeBar 的台下预留位置与预期不同")
+        return anchor.sub(lambda m: m.group(1) + f"    invoke-static {{}}, {TOUCH}->deskRow()I\n", body)
+    return method(source, "placeBar()V", change)
+
+
+def trade_compact(source):
+    """紧凑卖家行改走 Touch399s6b.compactLine，按压缩比 0.6 去掉次要项。"""
+    layout = P + "TradeDeskLayout400$Layout;"
+    old = f"    invoke-static {{v15, v5}}, {VIEW}->compactSellerLine({SELLER}Z)Ljava/lang/String;\n"
+    new = f"    invoke-static {{v15, v5, v8}}, {TOUCH}->compactLine({SELLER}Z{layout})Ljava/lang/String;\n"
+    return method(source, f"drawCompactSellers(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;{layout}IZ)V",
+                  lambda body: once(body, old, new))
+
+
 def edit(root, name, transform):
     path = root / f"{name}.smali"
     path.write_text(transform(path.read_text(encoding="utf-8")), encoding="utf-8")
@@ -79,6 +98,7 @@ def edit(root, name, transform):
 # ---------------------------------------------------------------- 1. 48 dp 触控下限
 
 def army378(source):
+    source = army378_place(source)
     source = method(source, "rowH()I", touch_height)
     # 详情打开时，面板内触控不穿透、面板外轻点先关详情（逻辑见 Touch399s6b.armyDown / armyMove / armyUp）。
     for name, target in (("down", "armyDown"), ("move", "armyMove"), ("up", "armyUp")):
@@ -304,7 +324,22 @@ def touch(source):
 
     if-nez p3, {m.group(2)}
 """, body)
-    return method(source, "actionUp(III)V", change)
+    source = method(source, "actionUp(III)V", change)
+    # 收尾：无论 actionUp 从哪个出口返回，都清掉未被消费的“面板外轻点”标记。
+    source = method(source, "actionUp(III)V", lambda body: body.replace(
+        ".method protected final actionUp(III)V", ".method private actionUp399s6bBase(III)V", 1) + f"""
+
+.method protected final actionUp(III)V
+    .registers 4
+
+    invoke-direct {{p0, p1, p2, p3}}, {P}Touch;->actionUp399s6bBase(III)V
+
+    invoke-static {{}}, {TOUCH}->clearClose()V
+
+    return-void
+.end method""")
+    return method(source, "resetAllModes()V", lambda body: once(
+        body, "    .registers 2\n", f"    .registers 2\n\n    invoke-static {{}}, {TOUCH}->clearClose()V\n"))
 
 
 EDITS = (
@@ -323,7 +358,7 @@ EDITS = (
     ("Alert352", alert352),
     ("AoCGame", ao_c_game),
     ("Touch", touch),
-    ("TradeDeskView400", trade_view),
+    ("TradeDeskView400", lambda source: trade_compact(trade_view(source))),
 )
 
 

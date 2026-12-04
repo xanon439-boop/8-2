@@ -37,6 +37,8 @@ class MenuManager {
     boolean modes;
     final SliderMenu panel = new SliderMenu();
     final SliderMenu hidden = new SliderMenu();
+    final SliderMenu dialog = new SliderMenu();
+    final SliderMenu keyboard = new SliderMenu();
     int downs, ups;
 
     boolean getInGameView() { return true; }
@@ -46,8 +48,8 @@ class MenuManager {
         HudInput399s.setModes(this, visible);
     }
     SliderMenu getInGame_MapModes() { return panel; }
-    SliderMenu getDialogMenu() { return hidden; }
-    SliderMenu getKeyboard() { return hidden; }
+    SliderMenu getDialogMenu() { return dialog; }
+    SliderMenu getKeyboard() { return keyboard; }
     int getViewID() { return 0; }
     void resetMobileHover() {}
     boolean actionDown(int x, int y) { downs++; return true; }

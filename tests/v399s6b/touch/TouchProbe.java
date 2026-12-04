@@ -53,6 +53,9 @@ public final class TouchProbe {
         slop();
         modeStrip();
         armyDetail();
+        backGuards();
+        deskBar();
+        compactRows();
         alerts();
         Touch399s6b.densityOverride = 0f;
         System.out.println("PASS TouchProbe");
@@ -208,6 +211,9 @@ public final class TouchProbe {
         FakeArmy fake = new FakeArmy();
         Touch399s6b.army = fake;
         Touch399s6b.reset();
+        MenuManager manager = new MenuManager();
+        CFG.menuManager = manager;
+        manager.setVisible_InGame_MapModes(false);
 
         // 面板外轻点：先关详情，这次点击不再传给地图。
         require(!Touch399s6b.armyDown(600, 600, 0), "面板外按下仍交给地图（保留拖动）");
@@ -238,6 +244,24 @@ public final class TouchProbe {
         require(Touch399s6b.armyUp(205, 205, 0) && fake.ups == 0, "面板内抬起被吞");
         require(!Touch399s6b.closeDetailOnTap() && fake.open, "面板内轻点不关详情");
 
+        // 第二指按下不得清掉主指的吞没状态（armyDown 只在 pointer 0 时复位）。
+        fake.open = true;
+        fake.moves = fake.ups = 0;
+        require(Touch399s6b.armyDown(200, 200, 0), "主指在面板内按下被吞");
+        require(!Touch399s6b.armyDown(600, 600, 1), "第二指按下交还地图");
+        require(Touch399s6b.armyUp(205, 205, 0) && fake.ups == 0, "第二指按下后主指抬起仍被吞");
+        Touch399s6b.armyDown(600, 600, 0);
+        Touch399s6b.armyDown(620, 620, 1);
+        Touch399s6b.armyUp(600, 600, 0);
+        require(Touch399s6b.closeDetailOnTap() && !fake.open, "第二指按下不清主指的面板外轻点，仍关详情");
+        fake.open = true;
+
+        // 未被消费的关闭标记：actionUp 收尾 / resetAllModes 调 clearClose 后不得留到下一次。
+        Touch399s6b.armyDown(600, 600, 0);
+        Touch399s6b.armyUp(600, 600, 0);
+        Touch399s6b.clearClose();
+        require(!Touch399s6b.closeDetailOnTap() && fake.open, "clearClose 作废待关标记");
+
         // 命令栏等控件自己处理的按下：不关详情。
         fake.handled = true;
         require(Touch399s6b.armyDown(600, 600, 0) && !Touch399s6b.armyUp(600, 600, 0) && !Touch399s6b.closeDetailOnTap(), "控件接手的点击不关详情");
@@ -267,6 +291,123 @@ public final class TouchProbe {
         require(!Touch399s6b.keyDown(4) && !Touch399s6b.keyUp(4) && fake.open, "详情不可见时不拦返回键");
         Touch399s6b.army = new Touch399s6b.Army();
         Touch399s6b.reset();
+    }
+
+    // ------------------------------------------------------------------ 4b. 返回键守卫
+
+    /** 上层有弹出物（命令菜单、对话框、软键盘、地图模式条）时，返回键交给原逻辑，详情不关。 */
+    private static void backGuards() throws Exception {
+        screen(2f, 16, 4, 40);
+        FakeArmy fake = new FakeArmy();
+        Touch399s6b.army = fake;
+        Touch399s6b.reset();
+        MenuManager manager = new MenuManager();
+        CFG.menuManager = manager;
+        manager.setVisible_InGame_MapModes(false);
+        Class<?> orderType = OrderMenu.class;
+        Object order = unsafe.allocateInstance(orderType);
+        field(orderType, "open").setBoolean(order, true);
+        field(orderType, "owner").set(null, manager);
+        field(orderType, "group").setInt(null, manager.getViewID());
+
+        require(Touch399s6b.keyDown(4) && Touch399s6b.keyUp(4) && !fake.open, "无上层弹出物：返回键关详情");
+
+        fake.open = true;
+        field(orderType, "active").set(null, order);
+        require(HudInput399s.order(manager), "测试前提：命令菜单已打开");
+        require(!Touch399s6b.keyDown(4) && !Touch399s6b.keyUp(4) && fake.open && fake.closed == 1, "命令菜单打开：返回键交还原逻辑");
+        require(!Touch399s6b.keyDown(131) && !Touch399s6b.keyUp(131) && fake.open, "命令菜单打开：Esc 同样交还");
+        field(orderType, "active").set(null, null);
+
+        manager.dialog.visible = true;
+        require(!Touch399s6b.keyDown(4) && !Touch399s6b.keyUp(4) && fake.open, "对话框可见：返回键交还原逻辑");
+        manager.dialog.visible = false;
+
+        manager.keyboard.visible = true;
+        require(!Touch399s6b.keyDown(4) && !Touch399s6b.keyUp(4) && fake.open, "软键盘可见：返回键交还原逻辑");
+        manager.keyboard.visible = false;
+
+        manager.setVisible_InGame_MapModes(true);
+        require(HudInput399s.mapModes(manager), "测试前提：地图模式条已打开");
+        require(!Touch399s6b.keyDown(4) && !Touch399s6b.keyUp(4) && fake.open, "地图模式条打开：返回键交还原逻辑");
+        manager.setVisible_InGame_MapModes(false);
+
+        // 按下时无弹出物、抬起前弹出物出现：抬起也交还，详情不关。
+        require(Touch399s6b.keyDown(4), "按下时无上层弹出物，先吞");
+        manager.dialog.visible = true;
+        require(!Touch399s6b.keyUp(4) && fake.open, "抬起前对话框出现：交还原逻辑");
+        manager.dialog.visible = false;
+        require(Touch399s6b.keyDown(4) && Touch399s6b.keyUp(4) && !fake.open, "上层弹出物关闭后，返回键再关详情");
+
+        Touch399s6b.army = new Touch399s6b.Army();
+        Touch399s6b.reset();
+    }
+
+    // ------------------------------------------------------------------ 4c. 集团军台上方的框选条
+
+    /**
+     * Army378.placeBar：命令条行高随 48 dp 放大，台下两行预留仍用放大前的行高。
+     * 640×360@1 与 1280×720@2：框选条必须落在屏内，且不低于“放大前”布局的位置减去命令条放大量。
+     */
+    private static void deskBar() throws Exception {
+        int[][] screens = {{1, 640, 360, 14, 3, 36}, {2, 1280, 720, 16, 4, 40}};
+        for (int[] s : screens) {
+            screen(s[0], s[3], s[4], s[5]);
+            CFG.GAME_WIDTH = s[1];
+            CFG.GAME_HEIGHT = s[2];
+            String tag = s[1] + "×" + s[2] + "@" + s[0];
+            int pad = Math.max(3, CFG.PADDING);
+            int original = Math.max(CFG.TEXT_HEIGHT + pad * 2, CFG.BUTTON_HEIGHT * 3 / 5);
+            int touch = Touch399s6b.touch();
+            require(Touch399s6b.deskRow() == original, tag + " 台下预留用放大前的行高：" + original);
+            require(Army378.rowH() == Math.max(original, touch), tag + " 命令条行高仍随 48 dp：" + Army378.rowH());
+            int bar = touch;
+            int top = ArmyDesk.bottom() - ArmyDesk.h();
+            int y = top - Army378.rowH() - pad * 2 - bar - 2 * (Touch399s6b.deskRow() + pad);
+            int scaled = top - Army378.rowH() - pad * 2 - bar - 2 * (Army378.rowH() + pad);
+            require(y >= 0 && y + bar <= top - Army378.rowH(), tag + " 框选条在屏内且不压命令条：y=" + y + " top=" + top);
+            require(y - scaled == 2 * (Army378.rowH() - original), tag + " 比同步放大的预留多出 " + (y - scaled) + " px");
+        }
+        CFG.GAME_WIDTH = 1280;
+        CFG.GAME_HEIGHT = 720;
+    }
+
+    // ------------------------------------------------------------------ 4d. 贸易紧凑卖家行
+
+    private static TradeDeskData400.Seller seller(int arrived, int mine, int ordered, int offered, String limit) throws Exception {
+        TradeDeskData400.Seller seller = (TradeDeskData400.Seller) unsafe.allocateInstance(TradeDeskData400.Seller.class);
+        seller.arrived = arrived;
+        seller.mine = mine;
+        seller.ordered = ordered;
+        seller.offered = offered;
+        seller.limit = limit;
+        seller.unitsPerFactory = 8;
+        return seller;
+    }
+
+    /** 紧凑行压缩比低于 0.6 时按优先级去掉次要项，不改 0.6 阈值。 */
+    private static void compactRows() throws Exception {
+        screen(1f, 16, 4, 40);
+        TradeDeskLayout400.Layout layout = (TradeDeskLayout400.Layout) unsafe.allocateInstance(TradeDeskLayout400.Layout.class);
+        TradeDeskData400.Seller seller = seller(4, 4, 4, 32, "现：民工用尽");
+        String full = TradeDeskView400.compactSellerLine(seller, true);
+        layout.nameW = (int) Math.ceil(CFG.frontTextWidth(full) * 0.6);
+        require(Touch399s6b.compactLine(seller, true, layout).equals(full), "刚好 0.6 时保留完整四项");
+        layout.nameW -= 1;
+        String second = Touch399s6b.compactLine(seller, true, layout);
+        require(!second.contains("现订") && second.contains("可出口") && second.contains("实到 4") && second.contains("现：民工用尽"),
+                "略窄：去掉现订，保留实到、可出口、瓶颈：" + second);
+        layout.nameW = (int) Math.ceil(CFG.frontTextWidth("实到 4 · 现：民工用尽") * 0.6);
+        String third = Touch399s6b.compactLine(seller, true, layout);
+        require(third.equals("实到 4 · 现：民工用尽"), "更窄：只留实到与瓶颈：" + third);
+        require(CFG.frontTextWidth(third) * 0.6 <= layout.nameW, "留下的行压缩比不低于 0.6");
+        layout.nameW = 1;
+        require(Touch399s6b.compactLine(seller, true, layout).equals("现：民工用尽"), "极窄：保住瓶颈原因");
+        TradeDeskData400.Seller quiet = seller(4, 4, 4, 32, null);
+        layout.nameW = 1;
+        require(Touch399s6b.compactLine(quiet, true, layout).equals("实到 4"), "极窄且无瓶颈：保住实到");
+        layout.nameW = 1;
+        require(Touch399s6b.compactLine(seller, false, layout).equals(TradeDeskView400.compactSellerLine(seller, false)), "报价页不改");
     }
 
     // ------------------------------------------------------------------ 5. 提醒块

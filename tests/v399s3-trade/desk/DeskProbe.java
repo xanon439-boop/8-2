@@ -256,8 +256,20 @@ public final class DeskProbe {
     // ------------------------------------------------------------------ 1. 布局
 
     private static final float[][] SCREENS = {
-        {1280, 720, 2f, 0, 0}, {1920, 1080, 2.625f, 0, 0}, {2400, 1080, 2.75f, 0, 0}, {2340, 1080, 3f, 132, 66}
+        {1280, 720, 2f, 0, 0}, {1920, 1080, 2.625f, 0, 0}, {2400, 1080, 2.75f, 0, 0}, {2340, 1080, 3f, 132, 66},
+        {1000, 900, 2f, 0, 0}
     };
+
+    /**
+     * 允许回落紧凑工作台的屏幕，必须在此逐个列出：宽 x 高 @ 密度。
+     * 1000×900@2 的概况卡（8 dp 间距）放不下 9 项数字，按设计回落；其余屏幕一律要求整屏可用。
+     */
+    private static final float[][] FALLBACK_SCREENS = {{1000, 900, 2f}};
+
+    private static boolean fallbackScreen(float[] s) {
+        for (float[] f : FALLBACK_SCREENS) if (f[0] == s[0] && f[1] == s[1] && f[2] == s[2]) return true;
+        return false;
+    }
 
     private static void layoutChecks() {
         int checked = 0;
@@ -276,6 +288,10 @@ public final class DeskProbe {
                         p.tab = tab;
                         p.rowCount = rows;
                         p.scroll = scroll;
+                        if (fallbackScreen(s)) {
+                            expect(!TradeDeskLayout400.usable(p), "列入回落名单的屏幕应回落紧凑工作台 " + s[0] + "x" + s[1]);
+                            continue;
+                        }
                         expect(TradeDeskLayout400.usable(p), "屏幕应当能放下面板 " + s[0] + "x" + s[1]);
                         var l = TradeDeskLayout400.compute(p);
                         hotRules(p, l, s);
@@ -298,7 +314,8 @@ public final class DeskProbe {
         narrow.height = 900;
         narrow.textHeight = 28;
         narrow.padding = 5;
-        expect(!TradeDeskLayout400.usable(narrow), "1000×900@2 的概况卡放不下 9 项数字，按设计回落紧凑工作台（8 dp 间距仅用于整屏布局）");
+        expect(!TradeDeskLayout400.usable(narrow) && fallbackScreen(new float[] {1000, 900, 2f}),
+                "1000×900@2 的概况卡放不下 9 项数字，按设计回落紧凑工作台（8 dp 间距仅用于整屏布局）");
         System.out.println("布局：" + checked + " 个可点区域全部合格");
     }
 
@@ -600,6 +617,7 @@ public final class DeskProbe {
 
     private static void drawing() throws Exception {
         for (float[] s : SCREENS) {
+            if (fallbackScreen(s)) continue;
             screen((int) s[0], (int) s[1], s[2], (int) s[3], (int) s[4]);
             for (int tab = 0; tab < TradeDeskLayout400.TABS; tab++) {
                 fresh();
@@ -796,7 +814,7 @@ public final class DeskProbe {
                     boolean usable = TradeDeskLayout400.usable(p);
                     if (!usable) {
                         // 放不下时必须走旧菜单，而不是画一个被截断的面板
-                        // 窄屏放不下概况卡的 9 项数字时按设计回落紧凑工作台（6b21a37 起），不再要求竖屏必须整屏。
+                        expect(heightDp == 360, "竖屏 " + widthDp + "dp 应当放得下：" + h);
                         continue;
                     }
                     enter();
@@ -1267,9 +1285,8 @@ public final class DeskProbe {
             if (sc[0] >= 2400) expect(texts("实到 4 · 现订 4批") && texts("现：民工用尽"), "宽屏实到、现订与瓶颈同行");
             double ratio = secondLineRatio();
             // 要求：472 dp 全布局（944x1280@2）与 640x360 紧凑布局；其余屏幕只记录
-            // 6b21a37 起紧凑行同时写“实到 · 现订 · 可出口 · 瓶颈”，640×360 的压缩比实测 0.36，下限放宽到 0.3，需真机确认可读性。
-            if (sc[0] == 944) expect(ratio >= 0.6, "第二行压缩比 " + ratio + " " + tag);
-            if (sc[0] == 640) expect(ratio >= 0.3, "紧凑第二行压缩比 " + ratio + " " + tag);
+            // 紧凑行同时写“实到 · 现订 · 可出口 · 瓶颈”会压到 0.36：窄行由 Touch399s6b.compactLine 去掉次要项，阈值保持 0.6。
+            if (sc[0] == 944 || sc[0] == 640) expect(ratio >= 0.6, "第二行压缩比 " + ratio + " " + tag);
             System.out.println("到货说明 " + tag + (compact ? " 紧凑" : "") + "：民工用尽行压缩比 " + String.format("%.2f", ratio));
             // 2 预测账页：只有“预计 x/y”，没有瓶颈
             row = arrivalCase(sc, 2);

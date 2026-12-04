@@ -171,7 +171,7 @@ final class Touch399s6b {
     private static int armyX, armyY;
 
     static boolean armyDown(int x, int y, int pointer) {
-        armyOutside = armySwallow = armyClose = false;
+        if (pointer == 0) armyOutside = armySwallow = armyClose = false;
         boolean live = pointer == 0 && army.visible();
         if (army.down(x, y, pointer)) return true;
         if (!live) return false;
@@ -219,9 +219,17 @@ final class Touch399s6b {
         return true;
     }
 
+    /** 上层有弹出物时返回键归原逻辑：命令菜单、对话框、软键盘、地图模式条任一打开。 */
+    static boolean overlay() {
+        MenuManager manager = CFG.menuManager;
+        if (manager == null) return false;
+        return HudInput399s.order(manager) || manager.getDialogMenu().getVisible()
+                || manager.getKeyboard().getVisible() || HudInput399s.mapModes(manager);
+    }
+
     static boolean keyDown(int keycode) {
         if (keycode != KEY_BACK && keycode != KEY_ESCAPE) return false;
-        backCaptured = army.open() && army.visible();
+        backCaptured = !overlay() && army.open() && army.visible();
         return backCaptured;
     }
 
@@ -230,8 +238,24 @@ final class Touch399s6b {
         boolean captured = backCaptured;
         backCaptured = false;
         if (!captured) return false;
+        // 按下到抬起之间上层弹出物出现：把抬起交给原逻辑，先关上层。
+        if (overlay()) return false;
         if (army.open()) army.close();
         return true;
+    }
+
+    /** Touch.actionUp 收尾与 resetAllModes：未被消费的“面板外轻点”标记作废，不留到下一次抬起。 */
+    static void clearClose() {
+        armyClose = false;
+    }
+
+    /**
+     * Army378.placeBar 里集团军台的预留高度仍按放大前的行高：命令条自己的行高才随 48 dp 放大，
+     * 台下两行预留若同步放大，小横屏上框选条会被挤出屏幕。
+     */
+    static int deskRow() {
+        int pad = Math.max(3, CFG.PADDING);
+        return Math.max(CFG.TEXT_HEIGHT + pad * 2, CFG.BUTTON_HEIGHT * 3 / 5);
     }
 
     // ------------------------------------------------------------------ 取消与复位
@@ -266,6 +290,40 @@ final class Touch399s6b {
         if (limit == null) return fitted;
         String shortLine = arrival + " · " + limit;
         return CFG.frontTextWidth(shortLine) * 0.6 <= width ? shortLine : limit;
+    }
+
+    // 紧凑卖家行：压缩比低于 0.6 时去掉次要项，不再把四项硬压进一行。
+    private static final double COMPACT_RATIO = 0.6;
+
+    private static boolean fits(String text, int width) {
+        return CFG.frontTextWidth(text) * COMPACT_RATIO <= width;
+    }
+
+    private static String join(String... parts) {
+        StringBuilder text = new StringBuilder();
+        for (String part : parts) {
+            if (part == null) continue;
+            if (text.length() > 0) text.append(" · ");
+            text.append(part);
+        }
+        return text.toString();
+    }
+
+    /**
+     * drawCompactSellers 的第二行。下单页按优先级逐级去掉次要项，直到压缩比不低于 0.6：
+     * 全部（实到 · 现订 · 可出口 · 瓶颈） -> 实到 · 可出口 · 瓶颈 -> 实到 · 瓶颈 -> 只留瓶颈（无瓶颈则留实到）。
+     */
+    static String compactLine(TradeDeskData400$Seller s, boolean orders, TradeDeskLayout400.Layout l) {
+        String full = TradeDeskView400.compactSellerLine(s, orders);
+        if (!orders || fits(full, l.nameW)) return full;
+        String arrival = TradeDeskView400.showArrival(s) ? TradeDeskView400.arrivalText(s) : null;
+        String tail = s.limit != null ? s.limit : arrival == null ? s.reason : null;
+        String offered = "可出口 " + s.offered;
+        String second = join(arrival, offered, tail);
+        if (fits(second, l.nameW)) return second;
+        String third = arrival == null && tail == null ? offered : join(arrival, tail);
+        if (fits(third, l.nameW)) return third;
+        return tail != null ? tail : third;
     }
 
     // ------------------------------------------------------------------ 提醒块
