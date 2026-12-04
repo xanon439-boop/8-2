@@ -1,5 +1,6 @@
 package age.of.civilizations2.jakowski.lukasz;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.JsonWriter$OutputType;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -33,7 +35,7 @@ final class ScenarioStudioImport {
 
     private ScenarioStudioImport() {}
 
-    static void apply(String directory, String tag, boolean internal, InputStream source) throws IOException {
+    static String apply(String directory, String tag, boolean internal, InputStream source) throws IOException {
         if (source == null || directory == null || !directory.startsWith("map/")
                 || !directory.endsWith("/scenarios/") || !ScenarioIndex399s.isTag(tag)
                 || !safePath(tag) || tag.indexOf('/') >= 0) {
@@ -41,20 +43,79 @@ final class ScenarioStudioImport {
         }
         String map = directory.substring(4, directory.length() - "/scenarios/".length());
         if (!safePath(map) || map.indexOf('/') >= 0) throw invalid("无效的地图目录 " + directory);
-        ScenarioGeneration399s.importSelected(directory, tag, internal,
-                stage -> applyToStage(stage, map, tag, source));
-        ScenarioStudioMedia.changed();
+        File temporary = Gdx.files.local("temp/scenario-studio/" + UUID.randomUUID()).file().getCanonicalFile();
+        DirectorySync399s.mkdirs(temporary);
+        Map<String, Part> archive = new LinkedHashMap<>();
+        try {
+            read(source, temporary, archive);
+            Part descriptor = archive.get(BASELINE);
+            JsonValue manifest = descriptor == null ? null : json(descriptor.file);
+            String targetTag = importTag(manifest, map, tag);
+            boolean copying = !tag.equals(targetTag);
+            if (copying && "new".equals(string(manifest.get("mode")))) {
+                JsonValue files = manifest.get("files");
+                if (archive.size() != 1 || files == null || !files.isObject() || files.size != 0) {
+                    throw invalid("新建空白剧本包应仅含初始化说明");
+                }
+                ScenarioGeneration399s.importNew(directory, tag, targetTag, internal,
+                        (stage, template) -> ScenarioStudioNew.create(stage, template, tag, targetTag, manifest.get("scenario")));
+            } else {
+                Map<String, Part> parts = targetParts(archive, map, targetTag);
+                if (copying) {
+                    ScenarioGeneration399s.importCopy(directory, tag, targetTag, internal,
+                            stage -> applyToStage(stage, map, targetTag, manifest, parts, true));
+                } else {
+                    ScenarioGeneration399s.importSelected(directory, tag, internal,
+                            stage -> applyToStage(stage, map, tag, manifest, parts, false));
+                }
+            }
+            ScenarioStudioMedia.changed();
+            return targetTag;
+        } finally {
+            for (Part part : archive.values()) part.file.delete();
+            temporary.delete();
+        }
     }
 
-    private static void applyToStage(File stage, String map, String tag, InputStream source) throws IOException {
+    private static String importTag(JsonValue manifest, String map, String selected) throws IOException {
+        if (manifest == null) return selected;
+        JsonValue version = manifest.get("version");
+        if (version == null || !version.isLong()) throw invalid("修改包缺少有效的协议版本");
+        if (version.asLong() == 1) return selected;
+        String target = string(manifest.get("tag"));
+        String mode = string(manifest.get("mode"));
+        if (version.asLong() != 2 || !("copy".equals(mode) || "new".equals(mode))
+                || !map.equals(string(manifest.get("map"))) || !selected.equals(string(manifest.get("sourceTag")))
+                || target == null || selected.equals(target) || !ScenarioIndex399s.isTag(target)
+                || !safePath(target) || target.indexOf('/') >= 0) {
+            throw invalid("新剧本包与当前所选地图模板或新剧本标签不符");
+        }
+        return target;
+    }
+
+    private static String string(JsonValue value) {
+        return value != null && value.isString() ? value.asString() : null;
+    }
+
+    private static Map<String, Part> targetParts(Map<String, Part> archive, String map, String tag)
+            throws IOException {
         Map<String, Part> parts = new LinkedHashMap<>();
+        String prefix = "assets/map/" + map + "/scenarios/" + tag + "/";
+        for (Part part : archive.values()) {
+            String target = target(part.archivePath, prefix, tag);
+            if (parts.containsKey(target)) throw invalid("同一剧本文件存在多个改件 " + part.archivePath);
+            parts.put(target, new Part(part.archivePath, target, part.file));
+        }
+        return parts;
+    }
+
+    private static void applyToStage(File stage, String map, String tag, JsonValue baseline,
+                                     Map<String, Part> parts, boolean copying) throws IOException {
         try {
-            read(source, stage.getParentFile(), "assets/map/" + map + "/scenarios/" + tag + "/", tag, parts);
-            if (parts.isEmpty() || (parts.size() == 1 && parts.containsKey(BASELINE))) {
+            if (parts.isEmpty() || (!copying && parts.size() == 1 && parts.containsKey(BASELINE))) {
                 throw invalid("修改包没有剧本改件");
             }
-            Part baseline = parts.get(BASELINE);
-            if (baseline != null) checkBaseline(json(baseline.file), map, tag, stage, parts);
+            if (baseline != null) checkBaseline(baseline, map, tag, stage, parts, copying);
             Part focus = parts.get(tag + "_FOCUSES.json");
             if (focus != null) validateFocus(json(focus.file));
             for (Part part : parts.values()) {
@@ -63,19 +124,17 @@ final class ScenarioStudioImport {
                     if (leader.getLeaderOfCiv() == null) throw invalid("人物档案缺少人物 " + part.archivePath);
                 }
             }
-            int events = ScenarioStudioData.validate(stage, tag, parts);
-            if (events >= 0) updateEventCount(stage, tag, events);
+            ScenarioStudioData.Validation validation = ScenarioStudioData.validate(stage, tag, parts, baseline == null ? null : baseline.get("countrySlots"));
             for (Part part : parts.values()) {
                 if (!part.target.equals(BASELINE)) write(stage, part);
             }
+            if (validation.events >= 0 || validation.civs >= 0) updateCounts(stage, tag, validation);
         } catch (RuntimeException failure) {
             throw new IOException("无法导入工作台修改 · " + failure.getMessage(), failure);
-        } finally {
-            for (Part part : parts.values()) part.file.delete();
         }
     }
 
-    private static void read(InputStream source, File work, String prefix, String tag, Map<String, Part> parts)
+    private static void read(InputStream source, File work, Map<String, Part> parts)
             throws IOException {
         Set<String> paths = new HashSet<>();
         long total = 0;
@@ -93,11 +152,8 @@ final class ScenarioStudioImport {
                     zip.closeEntry();
                     continue;
                 }
-                String target = target(path, prefix, tag);
-                if (parts.containsKey(target)) throw invalid("同一剧本文件存在多个改件 " + path);
                 File temporary = File.createTempFile("studio-", ".part", work);
-                Part part = new Part(path, target, temporary);
-                parts.put(target, part);
+                parts.put(path, new Part(path, path, temporary));
                 long size = 0;
                 try (FileOutputStream out = new FileOutputStream(temporary)) {
                     int length;
@@ -122,8 +178,10 @@ final class ScenarioStudioImport {
         if (path.startsWith(prefix)) {
             String name = path.substring(prefix.length());
             if (name.equals("focuses.json")) return tag + "_FOCUSES.json";
-            if (name.equals(tag) || name.equals(tag + "_PD") || name.equals(tag + "_C")
-                    || name.equals(tag + "_A") || name.equals(tag + "_FOCUSES.json")
+            if (name.equals(tag) || name.equals(tag + "_PD") || name.equals(tag + "_C") || name.equals(tag + "_A")
+                    || name.equals(tag + "_D") || name.equals(tag + "_W") || name.equals(tag + "_HRE")
+                    || name.equals(tag + "_Zetvl") || name.equals(tag + "_PB") || name.equals(tag + "_INFO.json")
+                    || name.equals(tag + "_FOCUSES.json") || name.equals(tag + "_PROVINCES.json")
                     || name.equals("events/" + tag + "_E")) return name;
             if (picture(name)) return name;
             if (name.startsWith(MEDIA + "game/leaders/")
@@ -167,12 +225,12 @@ final class ScenarioStudioImport {
     }
 
     private static void checkBaseline(JsonValue baseline, String map, String tag, File stage,
-                                      Map<String, Part> parts) throws IOException {
+                                      Map<String, Part> parts, boolean copying) throws IOException {
         JsonValue version = baseline.get("version");
         JsonValue targetMap = baseline.get("map");
         JsonValue targetTag = baseline.get("tag");
         JsonValue files = baseline.get("files");
-        if (!baseline.isObject() || version == null || !version.isLong() || version.asLong() != 1
+        if (!baseline.isObject() || version == null || !version.isLong() || version.asLong() != (copying ? 2 : 1)
                 || targetMap == null || !targetMap.isString() || !map.equals(targetMap.asString())
                 || targetTag == null || !targetTag.isString() || !tag.equals(targetTag.asString())
                 || files == null || !files.isObject()) {
@@ -193,9 +251,13 @@ final class ScenarioStudioImport {
             if (current.exists() && !current.isFile()) throw invalid("目标不是文件 " + part.target);
             String existing = current.isFile() ? digest(current) : null;
             String original = entry.isNull() ? null : entry.asString();
-            if (!java.util.Objects.equals(existing, original) && !java.util.Objects.equals(existing, digest(part.file))) {
+            if (!java.util.Objects.equals(existing, original)
+                    && (copying || !java.util.Objects.equals(existing, digest(part.file)))) {
                 throw invalid("剧本文件自导出后已改变 " + part.target + "，请重新导出后合并修改");
             }
+        }
+        if ((copying || baseline.get("countrySlots") != null) && seen.size() != byPath.size()) {
+            throw invalid("修改包的改件缺少来源校验值");
         }
     }
 
@@ -232,16 +294,15 @@ final class ScenarioStudioImport {
         ScenarioFocusAuthority.prepareLegacy(focus, parsed);
     }
 
-    private static void updateEventCount(File stage, String tag, int events) throws IOException {
+    private static void updateCounts(File stage, String tag, ScenarioStudioData.Validation validation) throws IOException {
         String name = tag + "_INFO.json";
         JsonValue metadata = json(child(stage, name));
         JsonValue list = metadata.get("Data_Scenario_Info");
         JsonValue first = list != null && list.isArray() ? list.child : null;
         if (first == null || !first.isObject()) throw invalid("剧本 _INFO 缺少有效标题记录");
-        JsonValue count = first.get("iEventSize");
-        if (count != null && count.isLong() && count.asLong() == events) return;
-        if (count == null) first.addChild("iEventSize", new JsonValue((long) events));
-        else count.set(events, String.valueOf(events));
+        boolean changed = setCount(first, "iEventSize", validation.events);
+        changed |= setCount(first, "Civs", validation.civs);
+        if (!changed) return;
         File temporary = File.createTempFile("studio-info-", ".part", stage.getParentFile());
         try {
             try (FileOutputStream out = new FileOutputStream(temporary)) {
@@ -253,6 +314,15 @@ final class ScenarioStudioImport {
         } finally {
             temporary.delete();
         }
+    }
+
+    private static boolean setCount(JsonValue record, String key, int value) {
+        if (value < 0) return false;
+        JsonValue count = record.get(key);
+        if (count != null && count.isLong() && count.asLong() == value) return false;
+        if (count == null) record.addChild(key, new JsonValue((long) value));
+        else count.set(value, String.valueOf(value));
+        return true;
     }
 
     private static String digest(File file) throws IOException {

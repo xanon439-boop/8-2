@@ -22,6 +22,7 @@ final class ScenarioGeneration399s {
     private static final String ROOT = ".scenario-editor-399s";
     private static final int MANIFEST = 0x53473931;
     private static final int IMPORT_MANIFEST = 0x53473932;
+    private static final int PROVINCE_MANIFEST = 0x53473933;
     private static final ThreadLocal<Transaction> WRITING = new ThreadLocal<Transaction>();
     private static volatile EditorSource editorSource;
 
@@ -119,6 +120,16 @@ final class ScenarioGeneration399s {
         writeBytes(handle, data == null ? null : data.getBytes(encoding), append);
     }
 
+    static FileHandle editorStagePart(String relative) throws IOException {
+        Transaction transaction = WRITING.get();
+        if (transaction == null) throw new IOException("没有进行中的剧本保存");
+        String part = transaction.part(transaction.directory + transaction.tag + "/" + relative);
+        File file = transaction.partFile(part);
+        if (!exists(file)) return null;
+        if (!file.isFile()) throw new IOException("无效的剧本文件 " + file);
+        return new FileHandle(file);
+    }
+
     static void writeBuffs() throws IOException, ClassNotFoundException {
         Transaction transaction = WRITING.get();
         if (transaction == null) throw new IOException("没有进行中的剧本保存");
@@ -160,17 +171,60 @@ final class ScenarioGeneration399s {
         void apply(File stage) throws IOException;
     }
 
+    interface NewScenario {
+        void apply(File stage, FileHandle template) throws IOException;
+    }
+
     static void importSelected(String directory, String tag, boolean internal, ImportEdits edits) throws IOException {
+        importScenario(directory, tag, tag, internal, edits, null);
+    }
+
+    static void importCopy(String directory, String source, String tag, boolean internal, ImportEdits edits)
+            throws IOException {
+        if (tag.equals(source)) throw new IOException("新剧本标签必须与原稿不同");
+        importScenario(directory, source, tag, internal, edits, null);
+    }
+
+    static void importNew(String directory, String source, String tag, boolean internal, NewScenario creator)
+            throws IOException {
+        if (tag.equals(source)) throw new IOException("新剧本标签必须与地图模板不同");
+        importScenario(directory, source, tag, internal, null, creator);
+    }
+
+    private static void importScenario(String directory, String source, String tag, boolean internal, ImportEdits edits,
+                                       NewScenario creator) throws IOException {
         synchronized (ScenarioIndex399s.class) {
-            if (WRITING.get() != null || !ScenarioIndex399s.isTag(tag)
+            if (WRITING.get() != null || !ScenarioIndex399s.isTag(tag) || !ScenarioIndex399s.isTag(source)
                     || !directory.equals("map/" + CFG.map.getFile_ActiveMap_Path() + "scenarios/")) {
                 throw new IOException("不能导入修改到当前剧本 " + directory + tag);
             }
             Transaction transaction = new Transaction(directory, tag);
             try {
                 transaction.recover();
-                transaction.begin(internal);
-                edits.apply(transaction.stage);
+                if (tag.equals(source)) {
+                    transaction.begin(internal);
+                } else {
+                    Transaction original = new Transaction(directory, source);
+                    original.recover();
+                    if (exists(transaction.target) || ScenarioIndex399s.bundledTags(directory).contains(tag)
+                            || exists(transaction.index) && transaction.hasIndexTag(transaction.readIndex(transaction.index))) {
+                        throw new IOException("新剧本标签已存在 " + tag);
+                    }
+                    if (!internal && !exists(original.target)) {
+                        throw new IOException("找不到用于复制的本地剧本 " + source);
+                    }
+                    transaction.begin(false);
+                    if (creator != null) {
+                        FileHandle template = internal ? Gdx.files.internal(directory + source)
+                                : Gdx.files.local(directory + source);
+                        creator.apply(transaction.stage, template);
+                    } else {
+                        if (internal) copyBundled(directory + source, transaction.target, transaction.stage);
+                        else copy(original.target, transaction.stage);
+                        renameScenario(transaction.stage, source, tag);
+                    }
+                }
+                if (edits != null) edits.apply(transaction.stage);
                 transaction.recordImport();
                 transaction.commit();
             } catch (IOException | RuntimeException failure) {
@@ -178,6 +232,18 @@ final class ScenarioGeneration399s {
                 throw failure;
             }
         }
+    }
+
+    private static void renameScenario(File stage, String from, String to) throws IOException {
+        for (File file : list(stage)) {
+            String name = file.getName();
+            if (name.equals(from) || name.startsWith(from + "_")) {
+                move(child(stage, name), child(stage, to + name.substring(from.length())));
+            }
+        }
+        File events = child(stage, "events");
+        File sourceEvents = child(events, from + "_E");
+        if (exists(sourceEvents)) move(sourceEvents, child(events, to + "_E"));
     }
 
     static void writeSingleBuff(FileHandle file, byte[] bytes, boolean append) throws IOException {
@@ -295,20 +361,21 @@ final class ScenarioGeneration399s {
 
     static void stageSelectedSource(String directory, String tag, boolean internal, File local, File stage)
             throws IOException {
-        if (internal) {
-            String path = directory + tag;
-            FileHandle source = Gdx.files.internal(path);
-            if (CFG.isDesktop()) {
-                File file = source.file().getAbsoluteFile();
-                File root = child(file.getParentFile().getCanonicalFile(), file.getName());
-                if (!root.isDirectory()) throw new IOException("找不到内置剧本目录 " + path);
-                if (!root.equals(local)) copy(root, stage);
-            } else {
-                if (!source.isDirectory()) throw new IOException("找不到内置剧本目录 " + path);
-                copyInternal(source, stage);
-            }
-        }
+        if (internal) copyBundled(directory + tag, local, stage);
         if (exists(local)) copy(local, stage);
+    }
+
+    private static void copyBundled(String path, File local, File stage) throws IOException {
+        FileHandle source = Gdx.files.internal(path);
+        if (CFG.isDesktop()) {
+            File file = source.file().getAbsoluteFile();
+            File root = child(file.getParentFile().getCanonicalFile(), file.getName());
+            if (!root.isDirectory()) throw new IOException("找不到内置剧本目录 " + path);
+            if (!root.equals(local)) copy(root, stage);
+        } else {
+            if (!source.isDirectory()) throw new IOException("找不到内置剧本目录 " + path);
+            copyInternal(source, stage);
+        }
     }
 
     private static void copyInternal(FileHandle source, File target) throws IOException {
@@ -404,6 +471,7 @@ final class ScenarioGeneration399s {
         boolean hadLocal;
         boolean hadIndex;
         boolean imported;
+        boolean withProvinceStats;
 
         Transaction(String directory, String tag) throws IOException {
             this.directory = directory;
@@ -439,6 +507,7 @@ final class ScenarioGeneration399s {
             String prefix = directory + tag + "/";
             if (path.startsWith(prefix)) {
                 String relative = path.substring(prefix.length());
+                if (relative.equals(provinceStats())) return relative;
                 for (String candidate : required) if (candidate.equals(relative)) return relative;
             }
             throw new IOException("剧本写入路径不属于本次保存 " + path);
@@ -457,6 +526,10 @@ final class ScenarioGeneration399s {
         void record(String part, File file, byte[] data) throws IOException {
             if (file.length() != data.length) throw new IOException("剧本分片写入不完整 " + file);
             written.put(part, newDigest().digest(data));
+        }
+
+        private String provinceStats() {
+            return tag + "_PROVINCES.json";
         }
 
         void recordImport() throws IOException {
@@ -481,9 +554,20 @@ final class ScenarioGeneration399s {
                     throw new IOException("剧本分片校验失败 " + part);
                 }
             }
+            if (withProvinceStats) {
+                File stats = partFile(generation, provinceStats());
+                if (!Arrays.equals(written.get(provinceStats()), digest(stats))) {
+                    throw new IOException("剧本分片校验失败 " + provinceStats());
+                }
+            }
         }
 
         void commit() throws IOException {
+            File stats = partFile(provinceStats());
+            if (exists(stats)) {
+                withProvinceStats = true;
+                if (!written.containsKey(provinceStats())) written.put(provinceStats(), digest(stats));
+            }
             validate(stage);
             File info = child(stage, tag + "_INFO.json");
             ScenarioIndex399s.readInfoFile(info.getPath(), new FileHandle(info));
@@ -517,14 +601,16 @@ final class ScenarioGeneration399s {
             File file = child(work, "intent.tmp");
             try (FileOutputStream stream = new FileOutputStream(file);
                  DataOutputStream data = new DataOutputStream(stream)) {
-                data.writeInt(imported ? IMPORT_MANIFEST : MANIFEST);
+                data.writeInt(withProvinceStats ? PROVINCE_MANIFEST : imported ? IMPORT_MANIFEST : MANIFEST);
                 data.writeBoolean(hadLocal);
                 data.writeBoolean(hadIndex);
+                if (withProvinceStats) data.writeBoolean(imported);
                 for (String part : required) {
                     byte[] hash = written.get(part);
                     if (imported) data.writeBoolean(hash != null);
                     if (hash != null) data.write(hash);
                 }
+                if (withProvinceStats) data.write(written.get(provinceStats()));
                 data.flush();
                 stream.getFD().sync();
             }
@@ -536,18 +622,24 @@ final class ScenarioGeneration399s {
             if (!intent.isFile()) throw new IOException("缺少剧本保存记录 " + intent);
             try (DataInputStream data = new DataInputStream(new FileInputStream(intent))) {
                 int format = data.readInt();
-                if (format != MANIFEST && format != IMPORT_MANIFEST) {
+                if (format != MANIFEST && format != IMPORT_MANIFEST && format != PROVINCE_MANIFEST) {
                     throw new IOException("无效的剧本保存记录 " + intent);
                 }
-                imported = format == IMPORT_MANIFEST;
                 hadLocal = data.readBoolean();
                 hadIndex = data.readBoolean();
+                withProvinceStats = format == PROVINCE_MANIFEST;
+                imported = format == IMPORT_MANIFEST || withProvinceStats && data.readBoolean();
                 written.clear();
                 for (String part : required) {
                     if (imported && !data.readBoolean()) continue;
                     byte[] expected = new byte[32];
                     data.readFully(expected);
                     written.put(part, expected);
+                }
+                if (withProvinceStats) {
+                    byte[] expected = new byte[32];
+                    data.readFully(expected);
+                    written.put(provinceStats(), expected);
                 }
                 if (imported && (!written.containsKey(tag) || !written.containsKey(tag + "_PD")
                         || !written.containsKey(tag + "_INFO.json"))) {

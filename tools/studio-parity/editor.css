@@ -1,0 +1,16 @@
+dialog.studio-parity{padding:0;width:98vw;width:min(98vw,1100px);max-width:none;height:94vh;height:min(94vh,850px);height:min(94dvh,850px);max-height:96vh;box-sizing:border-box;overflow:hidden;color:#22352e;border:1px solid #75877c;background:#f6f6ef;border-radius:9px;font:15px/1.4 system-ui,sans-serif}
+dialog.studio-parity[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.studio-parity .studio-head,.studio-parity .studio-footer{display:flex;align-items:center;gap:8px;min-height:46px;padding:3px max(8px,env(safe-area-inset-right)) 3px max(8px,env(safe-area-inset-left));background:#e4e9df}
+.studio-head strong{font-size:18px}.studio-head span{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.studio-close{margin-left:auto}
+.studio-body{min-height:0;display:grid;grid-template-columns:clamp(126px,20vw,194px) minmax(0,1fr)}
+.studio-body nav,.studio-fields{min-height:0;overflow:auto;overscroll-behavior:contain}
+.studio-body nav{display:flex;flex-direction:column;gap:3px;padding:6px;background:#edf0e6;border-right:1px solid #bec9bc}
+.studio-parity button,.studio-parity select,.studio-parity input:not([type=checkbox]),.studio-parity textarea{min-height:42px;max-width:100%;font:inherit;box-sizing:border-box}
+.studio-body nav button{display:block;text-align:left;white-space:normal;line-height:1.25}
+.studio-body nav [aria-current=page]{color:white;background:#285745;border-color:#285745}
+.studio-fields{padding:10px clamp(10px,2vw,22px);overflow-wrap:anywhere}
+.studio-fields>h2{margin:0 0 12px;font-size:21px}.studio-fields fieldset,.studio-fields details{min-width:0;margin:8px 0}
+.studio-fields label{display:inline-flex;max-width:100%;flex-wrap:wrap;gap:5px;align-items:center;margin:3px 8px 3px 0}
+.studio-fields button,.studio-footer button{margin:2px}.studio-footer output{margin-right:auto}
+@media(max-width:650px){.studio-body{grid-template-columns:110px minmax(0,1fr)}.studio-fields{padding:8px}.studio-head strong{font-size:16px}.studio-parity .studio-footer{gap:2px;flex-wrap:wrap}.studio-footer button{font-size:13px}}
+@media(max-height:480px){dialog.studio-parity{width:99vw;height:98vh;height:98dvh;max-height:98vh}.studio-parity .studio-head,.studio-parity .studio-footer{min-height:37px;padding-top:0;padding-bottom:0}.studio-footer button,.studio-head button{min-height:36px}}

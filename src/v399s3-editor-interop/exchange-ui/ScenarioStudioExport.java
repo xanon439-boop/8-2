@@ -8,8 +8,10 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -20,6 +22,8 @@ final class ScenarioStudioExport {
     private static final String FOCUS = "frontline/focuses/";
     private static final String SCENARIO_ICON = FOCUS + "scenario/";
     private static final String ATLAS = "frontline/focus392/";
+    private static final String PALETTES = "game/pallets_of_civs_colors/";
+    private static final String INDEX = "Age_of_Civilizations";
     private static final String[] SHARED_MEDIA = {
         "gfx/events", "UI/events", "frontline/focuses", "frontline/focus392", "game/leaders", "game/leadersIMG"
     };
@@ -70,7 +74,63 @@ final class ScenarioStudioExport {
             for (Map.Entry<String, FileHandle> media : compatibleMedia.entrySet()) {
                 copyFile(zip, media.getValue(), "assets/" + media.getKey());
             }
+            copyReferences(zip, map);
             return missing.size();
+        }
+    }
+
+    private static void copyReferences(ZipOutputStream zip, String map) throws IOException {
+        for (String path : new String[] {"game/Governments.json", "game/Ages.json", "game/civilizations/" + INDEX,
+                "map/" + map + "/data/regions"}) {
+            FileHandle file = Gdx.files.internal(path);
+            if (file.exists() && !file.isDirectory()) copyFile(zip, file, "assets/" + path);
+        }
+        String userCountries = "game/civilizations_editor/" + INDEX;
+        FileHandle localCountries = Gdx.files.local(userCountries);
+        if (ScenarioIndex399s.localExists(localCountries) && localCountries.file().isFile()) {
+            copyFile(zip, new FileHandle(ScenarioIndex399s.readableLocalFile(localCountries)), "assets/" + userCountries);
+        } else {
+            FileHandle bundledCountries = Gdx.files.internal(userCountries);
+            if (bundledCountries.exists() && !bundledCountries.isDirectory()) {
+                copyFile(zip, bundledCountries, "assets/" + userCountries);
+            }
+        }
+        for (String name : new String[] {"parties.json", "political_rules.json"}) {
+            FileHandle file = CatalogFilesAuthority.source(Gdx.files, name);
+            if (file.exists() && !file.isDirectory()) copyFile(zip, file, "assets/frontline/" + name);
+        }
+
+        Map<String, FileHandle> palettes = new LinkedHashMap<>();
+        addPalettes(palettes, Gdx.files.internal(PALETTES), false);
+        if (CFG.readLocalFiles()) addPalettes(palettes, Gdx.files.local(PALETTES), true);
+        StringBuilder tags = new StringBuilder();
+        for (Map.Entry<String, FileHandle> palette : palettes.entrySet()) {
+            tags.append(palette.getKey()).append(';');
+            copyFile(zip, palette.getValue(), "assets/" + PALETTES + palette.getKey() + "/" + INDEX);
+        }
+        if (tags.length() > 0) {
+            zip.putNextEntry(new ZipEntry("assets/" + PALETTES + INDEX));
+            zip.write(tags.toString().getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+    }
+
+    private static void addPalettes(Map<String, FileHandle> available, FileHandle folder, boolean local)
+            throws IOException {
+        FileHandle index = folder.child(INDEX);
+        if (local ? !ScenarioIndex399s.localExists(index) : !index.exists()) return;
+        if (index.isDirectory()) throw new IOException("调色板索引不是文件 " + index.path());
+        for (String entry : index.readString("UTF-8").split(";")) {
+            String id = entry.trim();
+            if (id.isEmpty() || available.containsKey(id)) continue;
+            requireName(id);
+            FileHandle path = folder.child(id).child(INDEX);
+            if (local ? ScenarioIndex399s.localExists(path) && path.file().isFile()
+                    : path.exists() && !path.isDirectory()) {
+                requireLocalChild(folder, folder.child(id));
+                requireLocalChild(folder.child(id), path);
+                available.put(id, path);
+            }
         }
     }
 

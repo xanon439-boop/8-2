@@ -275,6 +275,7 @@ class CFG {
     static final MenuManager menuManager = new MenuManager();
     static final ViewsManager viewsManager = new ViewsManager();
     static boolean isAndroid() { return true; }
+    static boolean readLocalFiles() { return true; }
     static void exceptionStack(Throwable error) { throw new AssertionError(error); }
 }
 

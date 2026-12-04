@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""基于已发布的 1.11 模组版制作台生成离线剧本编辑器。"""
+import argparse
+import base64
+import hashlib
+from pathlib import Path
+import re
+from zipfile import ZipFile
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+BASE = ROOT / "release/v399s3-editor-interop/剧本制作台_模组兼容版.apk"
+BASE_SHA = "5bf1d72866000f7eb062ede8fb037b62eab73667f63ad088dd8da6cceb8409ca"
+MODULES = (
+    "settings", "countries", "provinces", "diplomacy", "industry", "forces", "politics",
+    "new_scenario", "navigation", "global_zip", "global_workspace", "global_civilizations",
+    "global_presets", "global_map", "global_map_tools", "global_map_sets", "global_navigation",
+)
+
+
+def edit(source, old, new):
+    if source.count(old) != 1:
+        raise ValueError("找不到唯一的工作台 1.11 接入位置 · " + old[:100])
+    return source.replace(old, new)
+
+
+def add_files(source):
+    source = edit(source, "  const art=await collectArt(entries.filter(",
+                  "  await studioExtraFiles(o,entries,read,docs,scope);\n  const art=await collectArt(entries.filter(")
+    return edit(source, "const isNew = baselineKinds[k] === 'new'",
+                "const isNew = (doc && doc.original == null) || baselineKinds[k] === 'new'")
+
+
+def add_exchange(source):
+    source = edit(source, "window.openBundle=()=>{", "window.openBundle=(copy=null)=>{")
+    source = edit(source, "scenario=input(dlg,'剧本目录',scope?.tag||",
+                  "scenario=input(dlg,'剧本目录',copy?.tag||scope?.tag||")
+    source = edit(source, "r.doc.name}));", "studioMappedName(r.doc,scenario.value)}));")
+    source = edit(source, "if(!selected.length)fail('请至少勾选一个文件');",
+                  "if(!selected.length&&!copy)fail('请至少勾选一个文件');")
+    source = edit(source, "scope.tag!==tag", "scope.tag!==(copy?.sourceTag||tag)")
+    source = edit(source, "doc.scenario!==tag||doc.map", "doc.scenario!==(copy?.sourceTag||tag)||doc.map")
+    source = edit(source, "await addBaselines(z,selected,map,tag);", "await studioBaselines(z,selected,map,tag,copy);")
+    source = edit(source, "doc.name+' · 地图批量修改'", "doc.name+' · 剧本修改'")
+    source = edit(source, "if(backupButton)backupButton.disabled=!selected.length",
+                  "if(backupButton)backupButton.disabled=!!copy||!selected.length")
+    source = edit(source, "needsMap=selected.length>0", "needsMap=!!copy||selected.length>0")
+    source = edit(source, "||'请勾选要导出的文件。'",
+                  "||(copy?'按来源复制完整剧本。':'请勾选要导出的文件。')")
+    return edit(source, "if(!backup)for(const s of snaps)", "if(!backup&&!copy)for(const s of snaps)")
+
+
+def map_tools(source):
+    source = edit(source, "function showMap(w,multi){", "function showMap(w,multi,options={}){studioCheckGlobalGeometry();")
+    source = edit(source, "loader.onchange=async()=>{try{info.textContent='正在读取省份轮廓…';",
+                  """const fromWorkspace=btn(modal,'读取全局工作区的同一地图',async()=>{
+    fromWorkspace.disabled=loader.disabled=true;
+    try {
+      info.textContent='正在读取全局工作区地图…';
+      const count=await studioLoadGlobalShapes((loaded,total)=>{
+        info.textContent='正在读取全局工作区地图 · '+loaded+' / '+total;
+      },()=>modal.open);
+      if(count&&modal.open){info.textContent='已核对 '+count+' 个省份。点选省份，拖动平移。';fit()}
+    } catch(error) { info.textContent=error.message; }
+    finally { fromWorkspace.disabled=loader.disabled=false; }
+  });
+  loader.insertAdjacentElement('afterend',fromWorkspace);
+  loader.onchange=async()=>{fromWorkspace.disabled=loader.disabled=true;try{info.textContent='正在读取省份轮廓…';""")
+    source = edit(source, "finally{loader.value=''}};modal.showModal();fit();paint()}",
+                  "finally{loader.value='';fromWorkspace.disabled=loader.disabled=false}};modal.showModal();fit();paint()}")
+    source = edit(source, "  geometry = result;", "  geometry = result; studioGlobalGeometryToken = null;")
+    source = edit(source, "multi?'选择多个省份':'选择一个省份'", "options.preview?'剧本地图预览':multi?'选择多个省份':'选择一个省份'")
+    source = edit(source, "ctx.fillStyle=selected.has(a.id)?'#d49e49':'#d7e2d4';",
+                  """const owner=options.owners?.[a.id];
+  ctx.fillStyle=selected.has(a.id)?'#d49e49':owner?'hsl('+((owner*137.5)%360)+' 34% 62%)':'#d7e2d4';""")
+    source = edit(source, "ctx.fill(path);ctx.stroke(path)}", """ctx.fill(path);ctx.stroke(path);
+  if(options.capitals?.has(a.id)){
+   const cx=(a.minX+a.maxX)/2,cy=(a.minY+a.maxY)/2;
+   ctx.beginPath();ctx.arc(cx,cy,3/s,0,Math.PI*2);ctx.fillStyle='#f8d76e';ctx.fill();ctx.strokeStyle='#382e1e';ctx.stroke();
+  }}""")
+    return edit(source, "into.set(id,{id,points:",
+                """const info=o.parts.find(part=>Object.hasOwn(part.vals,'provinceInfo'))?.vals.provinceInfo;
+    const index=key=>info?.parts.some(part=>Object.hasOwn(part.vals,key))?val(info,key):undefined;
+    into.set(id,{id,region:index('iRegionID'),continent:index('iContinentID'),sea:o.parts.some(part=>Object.hasOwn(part.vals,'iLevelOfPort'))&&val(o,'iLevelOfPort')< -1,points:""")
+
+
+def frame(source, name, modules):
+    source = add_files(source)
+    modules_text = (HERE / "project.js").read_text()
+    if name == "events":
+        source = add_exchange(map_tools(source))
+        source = edit(source, "clearGeometry();provinceProject.docs=new Map((docs||[])", "clearGeometry();studioHistory.length=0;provinceProject.docs=new Map((docs||[])")
+        source = edit(source, "original=new Uint8Array(d.original);", "original=d.original==null?null:new Uint8Array(d.original);")
+        source = edit(source, "saved:sameBytes(d.bytes,d.saved)?bytes:new Uint8Array(d.saved)",
+                      "saved:d.saved==null?null:sameBytes(d.bytes,d.saved)?bytes:new Uint8Array(d.saved)")
+        source = edit(source, "clearGeometry();\n provinceProject.docs=docs;", """clearGeometry();studioHistory.length=0;
+ for(const [key,doc] of provinceProject.docs)if(!docs.has(key)&&(doc.readOnly||doc.map===projectScope.map&&doc.scenario===scenario))docs.set(key,doc);
+ provinceProject.docs=docs;""")
+        modules_text += "\n" + (HERE / "exchange.js").read_text()
+        modules_text += "\n" + "\n".join((HERE / (module + ".js")).read_text() for module in modules)
+        source = edit(source, "</style>", (HERE / "editor.css").read_text() + "\n</style>")
+    # 同一个源码作用域可复用原版 Java 对象流、事件模型和安卓文件桥。
+    return edit(source, "</script></html>", modules_text + "\n</script></html>")
+
+
+def build(apk, output):
+    if hashlib.sha256(apk.read_bytes()).hexdigest() != BASE_SHA:
+        raise ValueError("请使用对应发布的 1.11 模组兼容版 APK")
+    with ZipFile(apk) as archive:
+        source = archive.read("assets/studio.html").decode("utf-8")
+    source = edit(source, '正在打开制作台…',
+                  '正在打开制作台… 如果无法启动，请更新 Android System WebView 或 Chrome。')
+    source = edit(source, '</header><main></main>',
+                  """</header><main></main>
+<script>
+(function () {
+  var status = document.getElementById('draft');
+  var hasObjectStreams = typeof window.BigInt === 'function' &&
+    typeof DataView.prototype.getBigInt64 === 'function' && typeof Object.hasOwn === 'function';
+  var hasFileReaders = window.Blob && typeof Blob.prototype.arrayBuffer === 'function' &&
+    typeof window.TextDecoder === 'function' && typeof Array.prototype.at === 'function';
+  if (!hasObjectStreams || !hasFileReaders) {
+    window.workbenchUnsupported = true;
+    status.textContent = '当前浏览组件无法启动制作台。请更新 Android System WebView 或 Chrome 后重开。';
+  } else {
+    status.textContent = '正在打开制作台…';
+  }
+}());
+</script>""")
+    source = edit(source, "(async()=>{\n for(const k of ['focus','events'])",
+                  "(async()=>{\n if(window.workbenchUnsupported)return;\n for(const k of ['focus','events'])")
+    source = edit(source, '<button id="focus">国策画布</button>',
+                  '<button id="full-editor">剧本编辑器</button><button id="global-editor">全局编辑器</button>'
+                  '<button id="focus">国策画布</button>')
+    source = edit(source, "$('focus').onclick=()=>go('focus');",
+                  """$('full-editor').onclick=()=>{
+ if(!ready||busy||openOwner||exportOwner)return;
+ try{if(tab!=='events')go('events');api('events').scenarioEditor()}catch(e){say(e.message)}
+};
+$('global-editor').onclick=()=>{
+ if(!ready||busy||openOwner||exportOwner)return;
+ try{if(tab!=='events')go('events');api('events').globalEditor()}catch(e){say(e.message)}
+};
+$('focus').onclick=()=>go('focus');""")
+    source = edit(source, "async function open(file){", "async function open(file,reportError=false){")
+    source = edit(source,
+                  "}catch(e){say('未能打开剧本 · '+e.message);return}finally{busy=false;$('open').value=''}touch(frames[tab].contentWindow)",
+                  """}catch(e){say('未能打开剧本 · '+e.message);if(reportError)throw e;return false}
+ finally{busy=false;$('open').value=''}
+ touch(frames[tab].contentWindow);return true;""")
+    source = edit(source, "window.workbench={calendar:gameCalendar,",
+                  """window.workbench={async openGlobalScenario(w,file){
+ if(w!==frames.events?.contentWindow||!checkOwner(w)||!await open(file,true))return false;
+ go('events');return true;
+},calendar:gameCalendar,""")
+    for key in ("focus", "events"):
+        pattern = rf'(<script id="page-{key}" type="application/octet-stream">)([^<]+)(</script>)'
+        match, = re.finditer(pattern, source)
+        html = base64.b64decode(match[2], validate=True).decode("utf-8")
+        patched = frame(html, key, MODULES)
+        b64 = base64.b64encode(patched.encode()).decode("ascii")
+        source = source[:match.start(2)] + b64 + source[match.end(2):]
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(source.encode("utf-8"))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base", type=Path, default=BASE)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    build(args.base, args.output)

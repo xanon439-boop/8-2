@@ -121,8 +121,9 @@ final class ScenarioStudioUi {
 
     static void apply(Selection selection, File staging) {
         if (!confirm(selection)) return;
+        String imported;
         try (InputStream stream = new java.io.FileInputStream(staging)) {
-            ScenarioStudioImport.apply(selection.directory, selection.tag, selection.internal, stream);
+            imported = ScenarioStudioImport.apply(selection.directory, selection.tag, selection.internal, stream);
         } catch (IOException | RuntimeException failure) {
             report("制作台导入失败", failure);
             return;
@@ -131,8 +132,8 @@ final class ScenarioStudioUi {
             Game_Scenarios rows = selection.game.getGameScenarios();
             rows.loadGame_Scenarios(false);
             List<?> tags = rows.lScenarios_TagsList;
-            int next = tags.indexOf(selection.tag);
-            if (next < 0) throw new IllegalStateException("剧本目录中缺少 " + selection.tag);
+            int next = tags.indexOf(imported);
+            if (next < 0) throw new IllegalStateException("剧本目录中缺少 " + imported);
             selection.menu.disposeStudioFlags();
             Menu_OutputFile_Scenarios.disposePreview();
             CFG.menuManager.disposeChooseScenarioFlags();

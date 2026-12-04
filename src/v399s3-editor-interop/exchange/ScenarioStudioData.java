@@ -1,5 +1,6 @@
 package age.of.civilizations2.jakowski.lukasz;
 
+import com.badlogic.gdx.files.FileHandle;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
@@ -7,6 +8,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InvalidClassException;
+import java.io.InputStream;
 import java.io.ObjectStreamClass;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -29,8 +31,11 @@ final class ScenarioStudioData {
             "java.util.HashSet", "java.util.LinkedHashMap", "java.util.LinkedHashSet", "java.util.LinkedList",
             "java.util.TreeMap", "java.util.TreeSet", "java.util.concurrent.CopyOnWriteArrayList"));
     private static final Set<String> GAME_TYPES = new HashSet<>(Arrays.asList(
-            "Color_GameData", "Events_GameData", "Flow399g", "Leader_GameData", "LeaderOfCiv_GameData",
-            "PartyHistory", "ProvinceBuff_GameData", "Province_CoreType", "Scenario_GameData"));
+            "Civilization_GameData3", "Civilization_ServiceRibbon_GameData", "Color_GameData",
+            "Events_GameData", "Flow399g", "HolyRomanEmpire_GameData",
+            "Leader_GameData", "LeaderOfCiv_GameData", "PartyHistory", "ProvinceBuff_GameData",
+            "ProvinceBuffs_GameData", "Province_Core", "Province_CoreType", "Save_Scenarios_Zetvl",
+            "Scenario_GameData", "Scenario_WastelandProvinces_GameData"));
     private static final List<String> GAME_GROUPS = Arrays.asList(
             "CampaignTrade$", "DivisionModel$", "EventData$", "Event_", "Flow399g$", "FuelLogistics$",
             "IndustrialPlan291$", "IndustryRules$", "Kr398g$", "Music358$", "NavalRules$", "PartyGovernment$",
@@ -39,72 +44,206 @@ final class ScenarioStudioData {
 
     private ScenarioStudioData() {}
 
-    static int validate(File stage, String tag, Map<String, ScenarioStudioImport.Part> parts) throws IOException {
-        File oldMainFile = ScenarioStudioImport.child(stage, tag);
-        File oldOwnersFile = ScenarioStudioImport.child(stage, tag + "_PD");
-        Scenario_GameData original = decode(oldMainFile, Scenario_GameData.class);
-        List<?> originalOwners = decode(oldOwnersFile, Scenario_GameData_Province2.class).getProvinceOwners();
+    static final class Validation {
+        final int events;
+        final int civs;
+
+        Validation(int events, int civs) {
+            this.events = events;
+            this.civs = civs;
+        }
+    }
+
+    static Validation validate(File stage, String tag, Map<String, ScenarioStudioImport.Part> parts,
+                               com.badlogic.gdx.utils.JsonValue slots) throws IOException {
+        Scenario_GameData original = load(stage, tag, parts, Scenario_GameData.class, false);
+        List<?> originalOwners = load(stage, tag + "_PD", parts, Scenario_GameData_Province2.class, false)
+                .getProvinceOwners();
         if (originalOwners == null || originalOwners.isEmpty()) throw invalid("来源省份表为空");
         int provinces = originalOwners.size();
-        int civs = original.getCivSize();
-        for (int i = 0; i < civs; i++) {
-            String tagAtSlot = original.getCivTag(i);
-            if (tagAtSlot == null || tagAtSlot.isEmpty()) throw invalid("来源主档缺少国家槽 " + (i + 1));
-        }
-        validateOwners(originalOwners, provinces, civs);
+        int oldCivs = original.getCivSize();
+        validateOwners(originalOwners, provinces, oldCivs);
         validateLayout(original.depositsMapKey, provinces);
 
-        ScenarioStudioImport.Part main = parts.get(tag);
-        if (main != null) {
-            Scenario_GameData next = decode(main.file, Scenario_GameData.class);
-            if (!Objects.equals(layout(original.depositsMapKey), layout(next.depositsMapKey))) {
-                throw invalid("工作台主档的地图布局与原剧本不同");
-            }
-            if (next.getCivSize() != civs) throw invalid("工作台主档的国家槽数量与原剧本不同");
-            for (int i = 0; i < civs; i++) {
-                if (!original.getCivTag(i).equals(next.getCivTag(i))) {
-                    throw invalid("工作台主档的国家槽顺序与原剧本不同，编号 " + (i + 1));
+        boolean editedMain = parts.containsKey(tag);
+        if (slots != null && (!editedMain || !parts.containsKey(tag + "_PD"))) {
+            throw invalid("国家槽映射须同时提交主档和省份归属表");
+        }
+        Scenario_GameData next = editedMain ? load(stage, tag, parts, Scenario_GameData.class, true) : original;
+        int civs = next.getCivSize();
+        int stablePrefix = countrySlots(original, next, slots);
+        if (editedMain) validateMain(original, next, provinces, civs);
+
+        List<?> owners = parts.containsKey(tag + "_PD")
+                ? load(stage, tag + "_PD", parts, Scenario_GameData_Province2.class, true).getProvinceOwners()
+                : originalOwners;
+        if (owners != originalOwners) validateOwners(owners, provinces, civs);
+        if (editedMain) validateCapitals(stage, tag, parts, original, next, owners, slots);
+        boolean moved = stablePrefix < oldCivs;
+        String cores = tag + "_C";
+        String armies = tag + "_A";
+        String events = "events/" + tag + "_E";
+        String metadata = tag + "_INFO.json";
+        File oldCores = ScenarioStudioImport.child(stage, cores);
+        if (verify(stage, cores, parts, moved)) {
+            validateCores(load(stage, cores, parts, Province_Cores_GameData.class, true), oldCores,
+                    provinces, slotLimit(cores, parts, civs, stablePrefix), parts.containsKey(cores) ? slots : null);
+        }
+        if (verify(stage, armies, parts, moved)) {
+            validateArmies(load(stage, armies, parts, Scenario_GameData_Armies.class, true), provinces,
+                    slotLimit(armies, parts, civs, stablePrefix));
+        }
+        ScenarioStudioNative.validate(stage, tag, parts, provinces, civs, moved, stablePrefix);
+        boolean editedInfo = parts.containsKey(metadata);
+        if (editedInfo) ScenarioStudioNative.validateMetadata(parts.get(metadata).file);
+        int eventCount = -1;
+        if (verify(stage, events, parts, moved)) {
+            Events_GameData definition = load(stage, events, parts, Events_GameData.class, true);
+            if (parts.containsKey(events) || moved) {
+                validateEvents(definition, slotLimit(events, parts, civs, stablePrefix));
+                if (moved && definition.krContent398j != null && !definition.krContent398j.isEmpty()
+                        && slots != null && !ScenarioStudioNative.onlyTail(slots, stablePrefix)) {
+                    throw invalid("事件脚本含有原生无法核对的国家引用，不能重排国家槽");
                 }
-                int capital = next.getCivCapital(i);
-                if (capital < -1 || capital >= provinces) throw invalid("主档的首都省份无效，国家槽 " + (i + 1));
             }
-            if (next.initialCountrySetup != null && next.initialCountrySetup.size() != civs) {
-                throw invalid("主档的开局配置与国家槽数量不同");
+            if (parts.containsKey(events)) eventCount = definition.lEvents.size();
+        }
+        int previousOwned = countriesWithProvinces(originalOwners);
+        int currentOwned = owners == originalOwners ? previousOwned : countriesWithProvinces(owners);
+        int shownCountries = previousOwned != currentOwned ? currentOwned : -1;
+        if (editedInfo && (eventCount < 0 || shownCountries < 0)) {
+            File previous = ScenarioStudioImport.child(stage, metadata);
+            CFG$Data_Scenario_Info info = ScenarioIndex399s.readInfoFile(previous.getPath(), new FileHandle(previous));
+            if (eventCount < 0) eventCount = info.iEventSize;
+            if (shownCountries < 0) shownCountries = info.Civs;
+        }
+        return new Validation(eventCount, shownCountries);
+    }
+
+    private static int countriesWithProvinces(List<?> owners) {
+        Set<?> known = new HashSet<>(owners);
+        return known.size() - (known.contains(0) ? 1 : 0);
+    }
+
+    static <T> T load(File stage, String name, Map<String, ScenarioStudioImport.Part> parts, Class<T> type,
+                      boolean edited) throws IOException {
+        ScenarioStudioImport.Part part = edited ? parts.get(name) : null;
+        return decode(part == null ? ScenarioStudioImport.child(stage, name) : part.file, type);
+    }
+
+    static boolean verify(File stage, String name, Map<String, ScenarioStudioImport.Part> parts, boolean inherited)
+            throws IOException {
+        return parts.containsKey(name) || inherited && ScenarioStudioImport.child(stage, name).isFile();
+    }
+
+    static int slotLimit(String name, Map<String, ScenarioStudioImport.Part> parts, int civs, int stablePrefix) {
+        return parts.containsKey(name) ? civs : stablePrefix;
+    }
+
+    private static int countrySlots(Scenario_GameData original, Scenario_GameData next,
+                                    com.badlogic.gdx.utils.JsonValue mapping) throws IOException {
+        int oldSize = original.getCivSize();
+        int newSize = next.getCivSize();
+        if (mapping == null && oldSize != newSize) throw invalid("工作台主档的国家槽数量与原剧本不同");
+        if (mapping != null && (!mapping.isArray() || mapping.size != oldSize)) {
+            throw invalid("国家槽映射与原剧本不一致");
+        }
+        Set<String> tags = new HashSet<>();
+        Set<String> changes = new HashSet<>();
+        int prefix = oldSize;
+        int nextId = 1;
+        for (int index = 0; index < oldSize; index++) {
+            String oldTag = original.getCivTag(index);
+            if (oldTag == null || oldTag.isEmpty()) throw invalid("来源主档缺少国家槽 " + (index + 1));
+            com.badlogic.gdx.utils.JsonValue item = mapping == null ? null : mapping.get(index);
+            long newId = item == null ? index + 1 : item.isLong() ? item.asLong() : -1;
+            if (newId == 0) {
+                prefix = Math.min(prefix, index);
+                continue;
             }
-            for (Map<?, ?> values : Arrays.<Map<?, ?>>asList(next.resourceDeposits, next.resourceEdits148,
-                    next.supplyHubs, next.fuelTanks234, next.fuelGeometry235, next.music358)) {
-                if (values != null) {
-                    for (Object key : values.keySet()) {
-                        if (!(key instanceof Integer) || (Integer) key < 0 || (Integer) key >= provinces) {
-                            throw invalid("主档的省份扩展引用无效 " + key);
-                        }
+            if (newId != nextId || newId > newSize) throw invalid("国家槽映射必须保留原顺序且连续");
+            String tag = next.getCivTag(nextId - 1);
+            if (!oldTag.equals(tag)) {
+                if (tag == null || !ScenarioStudioNative.sameCountry(oldTag, tag)) {
+                    throw invalid("工作台主档的国家槽顺序与原剧本不同，编号 " + (index + 1));
+                }
+                changes.add(tag);
+            }
+            if (!tags.add(tag) && changes.contains(tag)) throw invalid("政府变更产生重复的国家标签 " + tag);
+            nextId++;
+        }
+        for (int id = nextId; id <= newSize; id++) {
+            String tag = next.getCivTag(id - 1);
+            String canonical = ScenarioStudioNative.canonicalCountry(tag);
+            if (canonical == null || !tags.add(tag)) {
+                throw invalid("新增的国家标签不存在或重复 " + tag);
+            }
+            if (!canonical.equals(tag)) throw invalid("请使用游戏中的国家标签 " + canonical);
+        }
+        return prefix;
+    }
+
+    private static void validateMain(Scenario_GameData original, Scenario_GameData next, int provinces, int civs)
+            throws IOException {
+        if (!Objects.equals(layout(original.depositsMapKey), layout(next.depositsMapKey))) {
+            throw invalid("工作台主档的地图布局与原剧本不同");
+        }
+        ScenarioStudioNative.validateOpening(next, provinces, civs);
+        for (int index = 0; index < civs; index++) {
+            int capital = next.getCivCapital(index);
+            if (capital < -1 || capital >= provinces) throw invalid("主档的首都省份无效，国家槽 " + (index + 1));
+        }
+        for (Map<?, ?> values : Arrays.<Map<?, ?>>asList(next.resourceDeposits, next.resourceEdits148,
+                next.supplyHubs, next.fuelTanks234, next.fuelGeometry235, next.music358)) {
+            if (values != null) {
+                for (Object key : values.keySet()) {
+                    if (!(key instanceof Integer) || (Integer) key < 0 || (Integer) key >= provinces) {
+                        throw invalid("主档的省份扩展引用无效 " + key);
                     }
                 }
             }
         }
-        ScenarioStudioImport.Part owners = parts.get(tag + "_PD");
-        if (owners != null) {
-            validateOwners(decode(owners.file, Scenario_GameData_Province2.class).getProvinceOwners(), provinces, civs);
-        }
-        ScenarioStudioImport.Part cores = parts.get(tag + "_C");
-        if (cores != null) validateCores(decode(cores.file, Province_Cores_GameData.class),
-                ScenarioStudioImport.child(stage, tag + "_C"), provinces, civs);
-        ScenarioStudioImport.Part armies = parts.get(tag + "_A");
-        if (armies != null) validateArmies(decode(armies.file, Scenario_GameData_Armies.class), provinces, civs);
-        ScenarioStudioImport.Part events = parts.get("events/" + tag + "_E");
-        if (events == null) return -1;
-        Events_GameData definition = decode(events.file, Events_GameData.class);
-        validateEvents(definition, civs);
-        return definition.lEvents.size();
     }
 
-    private static String layout(String signature) {
+    private static void validateCapitals(File stage, String tag, Map<String, ScenarioStudioImport.Part> parts,
+                                         Scenario_GameData original, Scenario_GameData next, List<?> owners,
+                                         com.badlogic.gdx.utils.JsonValue slots) throws IOException {
+        int oldSize = original.getCivSize();
+        int[] previous = new int[next.getCivSize()];
+        Arrays.fill(previous, -1);
+        for (int index = 0; index < oldSize; index++) {
+            int id = slots == null ? index + 1 : slots.get(index).asInt();
+            if (id > 0) previous[id - 1] = original.getCivCapital(index);
+        }
+        Set<Integer> wasteland = null;
+        for (int index = 0; index < previous.length; index++) {
+            int capital = next.getCivCapital(index);
+            if (capital < 0 || capital == previous[index]) continue;
+            if (wasteland == null) {
+                String name = tag + "_W";
+                if (verify(stage, name, parts, true)) {
+                    Scenario_WastelandProvinces_GameData data = load(stage, name, parts,
+                            Scenario_WastelandProvinces_GameData.class, true);
+                    wasteland = new HashSet<>(data.lWastelandProvincesIDs);
+                } else {
+                    wasteland = java.util.Collections.emptySet();
+                }
+            }
+            Game game = CFG.game;
+            if (!owners.get(capital).equals(index + 1) || wasteland.contains(capital)
+                    || game != null && game.getProvincesSize() == owners.size() && game.getProvince(capital).getSeaProvince()) {
+                throw invalid("新首都必须为该国拥有的非荒地陆省，国家槽 " + (index + 1));
+            }
+        }
+    }
+
+    static String layout(String signature) {
         if (signature == null || signature.isEmpty()) return null;
         int divider = signature.indexOf('|');
         return divider < 0 ? signature : signature.substring(0, divider);
     }
 
-    private static void validateLayout(String signature, int provinces) throws IOException {
+    static void validateLayout(String signature, int provinces) throws IOException {
         String authored = layout(signature);
         Game game = CFG.game;
         if (game == null || game.getProvincesSize() == 0) return;
@@ -123,7 +262,8 @@ final class ScenarioStudioData {
             return;
         }
         String liveShape = ResourceDeposits.stableGeometry(game);
-        if (liveMap == null || liveShape == null || !authored.equals(liveMap + ":shape-" + liveShape)) {
+        if (!authored.substring(0, shape).equals(liveMap)
+                || !ScenarioStudioMapLayout.keepsProvinceIds(game, authored.substring(shape + 7), liveShape)) {
             throw invalid("剧本的地图布局与当前地图不一致 " + authored);
         }
     }
@@ -138,8 +278,8 @@ final class ScenarioStudioData {
         }
     }
 
-    private static void validateCores(Province_Cores_GameData cores, File originalFile, int provinces, int civs)
-            throws IOException {
+    private static void validateCores(Province_Cores_GameData cores, File originalFile, int provinces, int civs,
+                                      com.badlogic.gdx.utils.JsonValue slots) throws IOException {
         Map<String, Integer> legacy = null;
         if (cores.lProvinces == null) throw invalid("核心省份文件缺少省份列表");
         for (Object value : cores.lProvinces) {
@@ -156,8 +296,8 @@ final class ScenarioStudioData {
                 if (core.Type == null) {
                     // Stock scenarios use null in older core ownership records. A workbench edit may
                     // keep or remove those records, but may not introduce new untyped records.
-                    if (legacy == null) legacy = legacyCores(originalFile);
-                    String key = coreKey(province, core);
+                    if (legacy == null) legacy = legacyCores(originalFile, slots);
+                    String key = coreKey(province, core, core.iCivID);
                     Integer count = legacy.get(key);
                     if (count == null) {
                         throw invalid("新增核心记录缺少类型，省份 " + province.iProvinceID + " 国家 " + core.iCivID);
@@ -169,7 +309,7 @@ final class ScenarioStudioData {
         }
     }
 
-    private static Map<String, Integer> legacyCores(File file) throws IOException {
+    private static Map<String, Integer> legacyCores(File file, com.badlogic.gdx.utils.JsonValue slots) throws IOException {
         Map<String, Integer> records = new HashMap<>();
         if (!file.isFile()) return records;
         Province_Cores_GameData original = decode(file, Province_Cores_GameData.class);
@@ -178,7 +318,10 @@ final class ScenarioStudioData {
             for (Object item : province.lCores) {
                 Province_Cores_Civs_GameData core = (Province_Cores_Civs_GameData) item;
                 if (core.Type == null) {
-                    String key = coreKey(province, core);
+                    int id = core.iCivID;
+                    if (slots != null && id > 0 && id <= slots.size) id = slots.get(id - 1).asInt();
+                    if (id <= 0) continue;
+                    String key = coreKey(province, core, id);
                     Integer count = records.get(key);
                     records.put(key, count == null ? 1 : count + 1);
                 }
@@ -187,8 +330,8 @@ final class ScenarioStudioData {
         return records;
     }
 
-    private static String coreKey(Province_Cores_Provinces_GameData province, Province_Cores_Civs_GameData core) {
-        return province.iProvinceID + ":" + core.iCivID + ":" + Float.floatToRawIntBits(core.fPercPop);
+    private static String coreKey(Province_Cores_Provinces_GameData province, Province_Cores_Civs_GameData core, int id) {
+        return province.iProvinceID + ":" + id + ":" + Float.floatToRawIntBits(core.fPercPop);
     }
 
     private static void validateArmies(Scenario_GameData_Armies armies, int provinces, int civs) throws IOException {
@@ -241,15 +384,19 @@ final class ScenarioStudioData {
     }
 
     static <T> T decode(File file, Class<T> type) throws IOException {
+        return decode(new FileHandle(file), type);
+    }
+
+    static <T> T decode(FileHandle file, Class<T> type) throws IOException {
         long size = file.length();
-        if (size <= 0 || size > BINARY_LIMIT) throw invalid("二进制文件缺失、为空或过大 " + file.getName());
+        if (size <= 0 || size > BINARY_LIMIT) throw invalid("二进制文件缺失、为空或过大 " + file.path());
         byte[] bytes;
-        try (FileInputStream in = new FileInputStream(file);
+        try (InputStream in = file.read();
              ByteArrayOutputStream data = new ByteArrayOutputStream((int) size)) {
             byte[] buffer = new byte[32768];
             int length;
             while ((length = in.read(buffer)) != -1) {
-                if ((long) data.size() + length > BINARY_LIMIT) throw invalid("二进制文件过大 " + file.getName());
+                if ((long) data.size() + length > BINARY_LIMIT) throw invalid("二进制文件过大 " + file.path());
                 data.write(buffer, 0, length);
             }
             bytes = data.toByteArray();
