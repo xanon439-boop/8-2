@@ -44,11 +44,20 @@ function mwCountryDisplay(world, civId) {
   return (zh && zh !== tag ? zh + ' · ' : '') + tag + ' #' + civId;
 }
 
+function mwFill(row, owner, colorMap, isWaste) {
+  if (row && row.sea === true) return '#a9cbe0';
+  if (isWaste || (row && row.wasteland === true)) return '#cfc8b8';
+  if (!owner || owner <= 0) return '#e6e1d3';
+  const mapped = colorMap && typeof colorMap.get === 'function' ? colorMap.get(owner) : '';
+  if (mapped) return mapped;
+  const hue = Math.round((((owner * 137.508) % 360) + 360) % 360);
+  const sat = 55 + ((owner * 3) % 11);
+  const light = [52, 62, 72][owner % 3];
+  return 'hsl(' + hue + ', ' + sat + '%, ' + light + '%)';
+}
+
 function mwCountryColor(civId, colors) {
-  if (typeof atlasProvinceColor === 'function') {
-    return atlasProvinceColor({ sea: false }, civId, colors);
-  }
-  return civId ? 'hsl(' + ((civId * 137.5) % 360) + ' 34% 62%)' : '#d7e2d4';
+  return mwFill({ sea: false }, civId, colors, false);
 }
 
 function mwEnsureBounds(row) {
@@ -194,6 +203,14 @@ function studioOpenMapWorkspace(options = {}) {
 
   let paths = [];
   let pathCache = new Map();
+  let landEdges = [];
+  let avgProvSize = 16;
+  let fillCache = new Map();
+  let countryStats = new Map();
+  let sortedCountryLabels = [];
+  let coastBorderPath = null;
+  let countryBorderPath = null;
+  let currentCountryBorderPath = null;
   let bounds = [0, 0, 1, 1];
   let viewX = 0, viewY = 0, zoom = 1, base = 1;
   let rafId = 0;
@@ -319,6 +336,44 @@ function studioOpenMapWorkspace(options = {}) {
   canvas.setAttribute('aria-label', '剧本地图画布');
   canvasWrap.append(canvas);
 
+  // 画布右下角悬浮控制按钮组
+  const fabGroup = document.createElement('div');
+  fabGroup.className = 'mw-fab-group';
+  fabGroup.setAttribute('role', 'group');
+  fabGroup.setAttribute('aria-label', '地图视图控制');
+  fabGroup.hidden = true;
+
+  const zoomInBtn = document.createElement('button');
+  zoomInBtn.type = 'button';
+  zoomInBtn.className = 'mw-fab mw-fab-zoom-in';
+  zoomInBtn.textContent = '＋';
+  zoomInBtn.setAttribute('aria-label', '放大');
+  zoomInBtn.title = '放大';
+
+  const zoomOutBtn = document.createElement('button');
+  zoomOutBtn.type = 'button';
+  zoomOutBtn.className = 'mw-fab mw-fab-zoom-out';
+  zoomOutBtn.textContent = '－';
+  zoomOutBtn.setAttribute('aria-label', '缩小');
+  zoomOutBtn.title = '缩小';
+
+  const locateBtn = document.createElement('button');
+  locateBtn.type = 'button';
+  locateBtn.className = 'mw-fab mw-fab-locate';
+  locateBtn.textContent = '定位';
+  locateBtn.setAttribute('aria-label', '定位当前国家');
+  locateBtn.title = '定位当前国家';
+
+  const fitFabBtn = document.createElement('button');
+  fitFabBtn.type = 'button';
+  fitFabBtn.className = 'mw-fab mw-fab-fit';
+  fitFabBtn.textContent = '全图';
+  fitFabBtn.setAttribute('aria-label', '全图');
+  fitFabBtn.title = '全图';
+
+  fabGroup.append(zoomInBtn, zoomOutBtn, locateBtn, fitFabBtn);
+  canvasWrap.append(fabGroup);
+
   // 无轮廓占位层
   const emptyOverlay = document.createElement('div');
   emptyOverlay.className = 'mw-empty';
@@ -369,15 +424,21 @@ function studioOpenMapWorkspace(options = {}) {
 
   const panelHead = document.createElement('div');
   panelHead.className = 'mw-panel-head';
+  const panelHeading = document.createElement('div');
+  panelHeading.className = 'mw-panel-heading';
   const panelTitle = document.createElement('h3');
   panelTitle.className = 'mw-panel-title';
   panelTitle.textContent = '省份详情';
+  const panelSub = document.createElement('div');
+  panelSub.className = 'mw-panel-sub';
+  panelSub.hidden = true;
+  panelHeading.append(panelTitle, panelSub);
   const panelToggle = document.createElement('button');
   panelToggle.type = 'button';
   panelToggle.className = 'mw-panel-toggle';
   panelToggle.textContent = panelCollapsed ? '‹' : '›';
   panelToggle.setAttribute('aria-label', panelCollapsed ? '展开省份面板' : '收起省份面板');
-  panelHead.append(panelTitle, panelToggle);
+  panelHead.append(panelHeading, panelToggle);
 
   const panelBody = document.createElement('div');
   panelBody.className = 'mw-panel-body';
@@ -402,7 +463,7 @@ function studioOpenMapWorkspace(options = {}) {
     swatch.style.background = mwCountryColor(currentCountry, colors);
   }
 
-  function setCurrentCountry(civId) {
+  function setCurrentCountry(civId, focus = true) {
     const max = world ? world.tags.length : 0;
     const clamped = Number.isInteger(civId) && civId >= 0 && civId <= max ? civId : 0;
     currentCountry = clamped;
@@ -413,7 +474,9 @@ function studioOpenMapWorkspace(options = {}) {
     }
     countrySelect.value = String(currentCountry);
     updateSwatch();
+    rebuildCurrentCountryBorderPath();
     renderPanel();
+    if (focus && currentCountry > 0) focusCountry(currentCountry, false);
     schedulePaint();
   }
 
@@ -443,6 +506,198 @@ function studioOpenMapWorkspace(options = {}) {
     }
   }
 
+  function rebuildFillCache() {
+    fillCache = new Map();
+    fillCache.set(0, mwFill({ sea: false }, 0, colors, false));
+    const count = world ? world.tags.length : 0;
+    for (let i = 1; i <= count; i++) {
+      fillCache.set(i, mwFill({ sea: false }, i, colors, false));
+    }
+  }
+
+  function buildLandEdges() {
+    landEdges = [];
+    if (!paths.length) {
+      avgProvSize = 16;
+      return;
+    }
+    const edgeBuckets = new Map();
+    let sizeSum = 0;
+    let landCount = 0;
+    for (let i = 0; i < paths.length; i++) {
+      const a = paths[i];
+      if (a.sea === true) continue;
+      sizeSum += ((a.maxX - a.minX) + (a.maxY - a.minY)) * 0.5;
+      landCount++;
+      const pts = a.points;
+      const n = pts.length;
+      if (n < 2) continue;
+      for (let j = 0; j < n; j++) {
+        const p1 = pts[j];
+        const p2 = pts[(j + 1) % n];
+        const k1 = (Math.round(p1[0]) + 1048576) * 4194304 + (Math.round(p1[1]) + 1048576);
+        const k2 = (Math.round(p2[0]) + 1048576) * 4194304 + (Math.round(p2[1]) + 1048576);
+        if (k1 === k2) continue;
+        const lo = k1 < k2 ? k1 : k2;
+        const hi = k1 < k2 ? k2 : k1;
+        let bucket = edgeBuckets.get(lo);
+        let matched = false;
+        if (bucket) {
+          for (let b = 0; b < bucket.length; b += 2) {
+            if (bucket[b] === hi) {
+              const edge = landEdges[bucket[b + 1]];
+              if (edge[5] < 0 && edge[4] !== a.id) {
+                edge[5] = a.id;
+                matched = true;
+                break;
+              }
+            }
+          }
+        } else {
+          bucket = [];
+          edgeBuckets.set(lo, bucket);
+        }
+        if (!matched) {
+          const idx = landEdges.length;
+          landEdges.push([p1[0], p1[1], p2[0], p2[1], a.id, -1]);
+          bucket.push(hi, idx);
+        }
+      }
+    }
+    avgProvSize = landCount ? sizeSum / landCount : 16;
+  }
+
+  function rebuildCurrentCountryBorderPath() {
+    if (!landEdges.length || !world || !currentCountry || currentCountry <= 0) {
+      currentCountryBorderPath = null;
+      return;
+    }
+    const owners = world.owners;
+    const p = new Path2D();
+    let hasAny = false;
+    for (let i = 0; i < landEdges.length; i++) {
+      const e = landEdges[i];
+      const oa = owners[e[4]] || 0;
+      const ob = e[5] >= 0 ? (owners[e[5]] || 0) : 0;
+      if ((oa === currentCountry) !== (ob === currentCountry)) {
+        p.moveTo(e[0], e[1]);
+        p.lineTo(e[2], e[3]);
+        hasAny = true;
+      }
+    }
+    currentCountryBorderPath = hasAny ? p : null;
+  }
+
+  function rebuildBorderPaths() {
+    if (!landEdges.length || !world) {
+      coastBorderPath = null;
+      countryBorderPath = null;
+      currentCountryBorderPath = null;
+      return;
+    }
+    const owners = world.owners;
+    const coast = new Path2D();
+    const border = new Path2D();
+    const curBorder = new Path2D();
+    let hasCoast = false, hasBorder = false, hasCur = false;
+    for (let i = 0; i < landEdges.length; i++) {
+      const e = landEdges[i];
+      const oa = owners[e[4]] || 0;
+      if (e[5] < 0) {
+        coast.moveTo(e[0], e[1]);
+        coast.lineTo(e[2], e[3]);
+        hasCoast = true;
+        if (currentCountry > 0 && oa === currentCountry) {
+          curBorder.moveTo(e[0], e[1]);
+          curBorder.lineTo(e[2], e[3]);
+          hasCur = true;
+        }
+      } else {
+        const ob = owners[e[5]] || 0;
+        if (oa !== ob) {
+          border.moveTo(e[0], e[1]);
+          border.lineTo(e[2], e[3]);
+          hasBorder = true;
+        }
+        if (currentCountry > 0 && ((oa === currentCountry) !== (ob === currentCountry))) {
+          curBorder.moveTo(e[0], e[1]);
+          curBorder.lineTo(e[2], e[3]);
+          hasCur = true;
+        }
+      }
+    }
+    coastBorderPath = hasCoast ? coast : null;
+    countryBorderPath = hasBorder ? border : null;
+    currentCountryBorderPath = hasCur ? curBorder : null;
+  }
+
+  function rebuildCountryStats() {
+    countryStats = new Map();
+    sortedCountryLabels = [];
+    if (!paths.length || !world) return;
+    const groups = new Map();
+    for (let i = 0; i < paths.length; i++) {
+      const a = paths[i];
+      if (a.sea === true) continue;
+      const owner = world.owners[a.id] || 0;
+      if (owner <= 0) continue;
+      const area = Math.max(1, (a.maxX - a.minX) * (a.maxY - a.minY));
+      const cx = (a.minX + a.maxX) * 0.5;
+      const cy = (a.minY + a.maxY) * 0.5;
+      const cont = Number.isInteger(a.continent) ? a.continent : -1;
+      let g = groups.get(owner);
+      if (!g) {
+        g = { civId: owner, totalArea: 0, count: 0, byCont: new Map() };
+        groups.set(owner, g);
+      }
+      g.totalArea += area;
+      g.count++;
+      let c = g.byCont.get(cont);
+      if (!c) {
+        c = { area: 0, count: 0, sumX: 0, sumY: 0, minX: a.minX, minY: a.minY, maxX: a.maxX, maxY: a.maxY };
+        g.byCont.set(cont, c);
+      }
+      c.area += area;
+      c.count++;
+      c.sumX += cx * area;
+      c.sumY += cy * area;
+      if (a.minX < c.minX) c.minX = a.minX;
+      if (a.minY < c.minY) c.minY = a.minY;
+      if (a.maxX > c.maxX) c.maxX = a.maxX;
+      if (a.maxY > c.maxY) c.maxY = a.maxY;
+    }
+    for (const [civId, g] of groups) {
+      const capId = world.capitals[civId - 1];
+      const capRow = capId >= 0 ? geometry?.get(capId) : null;
+      let main = null;
+      if (capRow && capRow.sea !== true && (world.owners[capId] || 0) === civId) {
+        const capCont = Number.isInteger(capRow.continent) ? capRow.continent : -1;
+        main = g.byCont.get(capCont) || null;
+      }
+      if (!main) {
+        for (const c of g.byCont.values()) {
+          if (!main || c.area > main.area) main = c;
+        }
+      }
+      if (!main) continue;
+      const stat = {
+        civId,
+        count: g.count,
+        totalArea: g.totalArea,
+        minX: main.minX,
+        minY: main.minY,
+        maxX: main.maxX,
+        maxY: main.maxY,
+        cx: main.sumX / main.area,
+        cy: main.sumY / main.area,
+        label: mwCountryShortName(world, civId),
+      };
+      countryStats.set(civId, stat);
+      sortedCountryLabels.push(stat);
+    }
+    sortedCountryLabels.sort((u, v) => v.totalArea - u.totalArea || v.count - u.count);
+  }
+
   function refreshWorld() {
     world = studioProvinceWorld();
     wasteland = typeof studioProvinceClosed === 'function' ? studioProvinceClosed() : new Set();
@@ -456,6 +711,38 @@ function studioOpenMapWorkspace(options = {}) {
       }
     }
     if (currentCountry > world.tags.length) currentCountry = world.tags.length ? 1 : 0;
+    rebuildFillCache();
+    rebuildBorderPaths();
+    rebuildCountryStats();
+  }
+
+  function focusCountry(civId, forceZoom = false) {
+    if (!paths.length || !world || !civId || civId <= 0) return false;
+    const capId = world.capitals[civId - 1];
+    const capRow = capId >= 0 ? geometry?.get(capId) : null;
+    const stats = countryStats.get(civId) || null;
+    if (!capRow && !stats) return false;
+    if (capRow) {
+      viewX = (capRow.minX + capRow.maxX) * 0.5;
+      viewY = (capRow.minY + capRow.maxY) * 0.5;
+    } else {
+      viewX = stats.cx;
+      viewY = stats.cy;
+    }
+    if (forceZoom || zoom <= 1.5) {
+      const box = stats || capRow;
+      const bw = Math.max(1, box.maxX - box.minX);
+      const bh = Math.max(1, box.maxY - box.minY);
+      const width = canvas.clientWidth || 1;
+      const height = canvas.clientHeight || 1;
+      const curBase = Math.min(width / Math.max(1, bounds[2] - bounds[0]), height / Math.max(1, bounds[3] - bounds[1])) * 0.96;
+      if (curBase > 0) base = curBase;
+      const targetS = Math.min((width * 0.6) / bw, (height * 0.6) / bh);
+      const targetZoom = base > 0 ? targetS / base : 1;
+      zoom = Math.max(1, Math.min(24, targetZoom));
+    }
+    schedulePaint();
+    return true;
   }
 
   let countryFilterSearch = null;
@@ -480,6 +767,7 @@ function studioOpenMapWorkspace(options = {}) {
     currentCountry = Number(countrySelect.value) || 0;
     if (typeof studioCountryFilter === 'function') {
       countryFilterSearch = studioCountryFilter(countrySelect);
+      if (countryFilterSearch) countryFilterSearch.placeholder = '搜国家';
     }
     updateSwatch();
   }
@@ -487,7 +775,9 @@ function studioOpenMapWorkspace(options = {}) {
   countrySelect.addEventListener('change', () => {
     currentCountry = Number(countrySelect.value) || 0;
     updateSwatch();
+    rebuildCurrentCountryBorderPath();
     renderPanel();
+    if (currentCountry > 0) focusCountry(currentCountry, false);
     schedulePaint();
   });
 
@@ -498,6 +788,7 @@ function studioOpenMapWorkspace(options = {}) {
       if (closed || snapshotScope !== projectScope) return;
       if (result?.colors instanceof Map) {
         colors = result.colors;
+        rebuildFillCache();
         updateSwatch();
         schedulePaint();
       }
@@ -509,9 +800,16 @@ function studioOpenMapWorkspace(options = {}) {
     const hasGeo = geometry && geometry.size > 0;
     emptyOverlay.hidden = hasGeo;
     canvas.hidden = !hasGeo;
+    fabGroup.hidden = !hasGeo;
     if (!hasGeo) {
       paths = [];
       pathCache = new Map();
+      landEdges = [];
+      coastBorderPath = null;
+      countryBorderPath = null;
+      currentCountryBorderPath = null;
+      countryStats = new Map();
+      sortedCountryLabels = [];
       adjacency = null;
       adjacencyReady = false;
       updateFillButton();
@@ -519,6 +817,9 @@ function studioOpenMapWorkspace(options = {}) {
     }
     paths = Array.from(geometry.values(), mwEnsureBounds).filter(a => a && Array.isArray(a.points) && a.points.length >= 2);
     pathCache = new Map();
+    buildLandEdges();
+    rebuildBorderPaths();
+    rebuildCountryStats();
     if (autoFit) fit();
     else schedulePaint();
 
@@ -622,7 +923,7 @@ function studioOpenMapWorkspace(options = {}) {
     }
     const ctx = canvas.getContext('2d');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#dfe7df';
+    ctx.fillStyle = '#cfe1ec';
     ctx.fillRect(0, 0, targetW, targetH);
 
     base = Math.min(width / Math.max(1, bounds[2] - bounds[0]), height / Math.max(1, bounds[3] - bounds[1])) * 0.96;
@@ -636,78 +937,120 @@ function studioOpenMapWorkspace(options = {}) {
     const minVY = viewY - height / (2 * s);
     const maxVY = viewY + height / (2 * s);
 
-    const currentCountryPaths = [];
+    const showProvBorders = avgProvSize * s >= 6;
+    const visibleWastes = [];
     const visibleCapitals = [];
-    const labelAnchors = showLabels ? new Map() : null;
+    const previewPaths = [];
 
-    ctx.lineWidth = 0.65 / s;
+    // 1. 填充省份 + 放大时描陆地省界（海省永不描边）
+    ctx.lineWidth = 0.6 / s;
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
     for (let i = 0; i < paths.length; i++) {
       const a = paths[i];
       if (a.maxX < minVX || a.minX > maxVX || a.maxY < minVY || a.minY > maxVY) continue;
       const path = getPath(a);
-      const owner = previewOverrides.has(a.id) ? previewOverrides.get(a.id) : (world.owners[a.id] || 0);
-      ctx.fillStyle = typeof atlasProvinceColor === 'function'
-        ? atlasProvinceColor(a, owner, colors)
-        : (a.sea ? '#9ebdce' : mwCountryColor(owner, colors));
-      ctx.fill(path);
-
+      if (a.sea === true) {
+        ctx.fillStyle = '#a9cbe0';
+        ctx.fill(path);
+        continue;
+      }
       const isWaste = wasteland.has(a.id);
+      const hasPreview = previewOverrides.has(a.id);
+      const owner = hasPreview ? previewOverrides.get(a.id) : (world.owners[a.id] || 0);
       if (isWaste) {
-        ctx.strokeStyle = '#4e4236';
-        ctx.setLineDash([2 / s, 2 / s]);
-        ctx.stroke(path);
-        ctx.setLineDash([]);
+        ctx.fillStyle = '#cfc8b8';
+        visibleWastes.push(path);
       } else {
-        ctx.strokeStyle = '#51695e';
+        ctx.fillStyle = fillCache.get(owner) || mwFill(a, owner, colors, false);
+      }
+      ctx.fill(path);
+      if (showProvBorders && !isWaste) {
         ctx.stroke(path);
       }
-
-      if (currentCountry > 0 && owner === currentCountry && a.sea !== true) {
-        currentCountryPaths.push(path);
-      }
-      const isCap = capitalSet.has(a.id);
-      if (showCapitals && isCap) {
+      if (hasPreview) previewPaths.push(path);
+      if (showCapitals && capitalSet.has(a.id)) {
         visibleCapitals.push(a);
       }
-      if (labelAnchors && owner > 0 && a.sea !== true) {
-        const area = (a.maxX - a.minX) * (a.maxY - a.minY);
-        const existing = labelAnchors.get(owner);
-        const isOwnerCap = isCap && capitalByProvince.get(a.id) === owner;
-        if (!existing || isOwnerCap || (!existing.isCap && area > existing.area)) {
-          labelAnchors.set(owner, {
-            cx: (a.minX + a.maxX) / 2,
-            cy: (a.minY + a.maxY) / 2,
-            area,
-            isCap: isOwnerCap,
-          });
+    }
+
+    // 2. 荒地虚线边
+    if (visibleWastes.length) {
+      ctx.save();
+      ctx.strokeStyle = '#6b5f50';
+      ctx.lineWidth = 0.8 / s;
+      ctx.setLineDash([3 / s, 2 / s]);
+      for (let i = 0; i < visibleWastes.length; i++) {
+        ctx.stroke(visibleWastes[i]);
+      }
+      ctx.restore();
+    }
+
+    // 3. 海岸线与国界（缓存 Path2D，单次描边）
+    if (coastBorderPath) {
+      ctx.strokeStyle = 'rgba(55,75,90,0.45)';
+      ctx.lineWidth = (showProvBorders ? 0.9 : 0.7) / s;
+      ctx.stroke(coastBorderPath);
+    }
+    if (countryBorderPath) {
+      ctx.strokeStyle = showProvBorders ? 'rgba(30,30,30,0.68)' : 'rgba(40,40,40,0.55)';
+      ctx.lineWidth = (showProvBorders ? 1.2 : 0.8) / s;
+      ctx.stroke(countryBorderPath);
+    }
+
+    // 4. 当前国家领土描 2 屏幕像素深色边
+    if (currentCountryBorderPath) {
+      ctx.strokeStyle = '#143326';
+      ctx.lineWidth = 2 / s;
+      ctx.stroke(currentCountryBorderPath);
+    }
+    if (previewPaths.length) {
+      ctx.strokeStyle = '#143326';
+      ctx.lineWidth = 1.6 / s;
+      for (let i = 0; i < previewPaths.length; i++) {
+        ctx.stroke(previewPaths[i]);
+      }
+    }
+
+    // 5. 选中省高亮：白内黑外双描边（≥3 屏幕像素），全图缩放下加半径 14px 定位圈
+    if (selectedProvince !== null) {
+      const selRow = geometry?.get(selectedProvince);
+      if (selRow) {
+        const selPath = getPath(selRow);
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#111111';
+        ctx.lineWidth = 4.6 / s;
+        ctx.stroke(selPath);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.2 / s;
+        ctx.stroke(selPath);
+
+        const provScreenSpan = Math.max(selRow.maxX - selRow.minX, selRow.maxY - selRow.minY) * s;
+        if (zoom < 2.2 || provScreenSpan < 22) {
+          const scx = (selRow.minX + selRow.maxX) * 0.5;
+          const scy = (selRow.minY + selRow.maxY) * 0.5;
+          const ringR = 14 / s;
+          ctx.beginPath();
+          ctx.arc(scx, scy, ringR, 0, Math.PI * 2);
+          ctx.strokeStyle = '#111111';
+          ctx.lineWidth = 3.2 / s;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(scx, scy, ringR, 0, Math.PI * 2);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.6 / s;
+          ctx.stroke();
         }
       }
     }
 
-    // 当前国家领土描深色边
-    if (currentCountryPaths.length) {
-      ctx.strokeStyle = '#1b3b2d';
-      ctx.lineWidth = 1.8 / s;
-      for (let i = 0; i < currentCountryPaths.length; i++) {
-        ctx.stroke(currentCountryPaths[i]);
-      }
-    }
-
-    // 选中省高亮描边
-    if (selectedProvince !== null && pathCache.has(selectedProvince)) {
-      ctx.strokeStyle = '#8b410c';
-      ctx.lineWidth = 2.4 / s;
-      ctx.stroke(pathCache.get(selectedProvince));
-    }
-
-    // 首都小圆点
+    // 6. 首都小圆点
     if (showCapitals && visibleCapitals.length) {
       const radius = 3.2 / s;
       ctx.lineWidth = 1 / s;
       for (let i = 0; i < visibleCapitals.length; i++) {
         const a = visibleCapitals[i];
-        const cx = (a.minX + a.maxX) / 2;
-        const cy = (a.minY + a.maxY) / 2;
+        const cx = (a.minX + a.maxX) * 0.5;
+        const cy = (a.minY + a.maxY) * 0.5;
         ctx.beginPath();
         ctx.arc(cx, cy, radius, 0, Math.PI * 2);
         ctx.fillStyle = '#f8d76e';
@@ -717,20 +1060,44 @@ function studioOpenMapWorkspace(options = {}) {
       }
     }
 
-    // 国家名称标签
-    if (labelAnchors && labelAnchors.size) {
+    // 7. 国家名称标签（按领土面积降序 + 宽度筛选 + 矩形碰撞避让）
+    if (showLabels && sortedCountryLabels.length) {
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      ctx.font = '600 11px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-      ctx.fillStyle = '#1b2b24';
-      for (const [civId, info] of labelAnchors) {
-        const sx = width / 2 + (info.cx - viewX) * s;
-        const sy = height / 2 + (info.cy - viewY) * s;
-        if (sx < 10 || sx > width - 10 || sy < 10 || sy > height - 10) continue;
-        const text = mwCountryShortName(world, civId);
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.fillStyle = '#182620';
+      const placed = [];
+      for (let i = 0; i < sortedCountryLabels.length; i++) {
+        const info = sortedCountryLabels[i];
+        const sx = width * 0.5 + (info.cx - viewX) * s;
+        const sy = height * 0.5 + (info.cy - viewY) * s;
+        if (sx < 8 || sx > width - 8 || sy < 8 || sy > height - 8) continue;
+        const screenW = (info.maxX - info.minX) * s;
+        if (screenW < 18) continue;
+        const fontSize = Math.max(10, Math.min(16, Math.round(screenW / 8)));
+        ctx.font = '600 ' + fontSize + 'px system-ui, sans-serif';
+        const text = info.label;
+        const textW = ctx.measureText(text).width;
+        if (screenW < textW) continue;
+        const padX = 4;
+        const padY = 2;
+        const x1 = sx - textW * 0.5 - padX;
+        const x2 = sx + textW * 0.5 + padX;
+        const y1 = sy - fontSize * 0.5 - padY;
+        const y2 = sy + fontSize * 0.5 + padY;
+        let overlaps = false;
+        for (let j = 0; j < placed.length; j++) {
+          const r = placed[j];
+          if (x1 < r[2] && x2 > r[0] && y1 < r[3] && y2 > r[1]) {
+            overlaps = true;
+            break;
+          }
+        }
+        if (overlaps) continue;
+        placed.push([x1, y1, x2, y2]);
+        ctx.lineWidth = Math.max(2.5, fontSize * 0.24);
         ctx.strokeText(text, sx, sy);
         ctx.fillText(text, sx, sy);
       }
@@ -1087,6 +1454,27 @@ function studioOpenMapWorkspace(options = {}) {
     if (e.key === 'Enter') openFallbackProvince();
   });
 
+  // 悬浮视图控制按钮
+  zoomInBtn.addEventListener('click', () => {
+    if (!paths.length) return;
+    zoom = Math.max(0.5, Math.min(128, zoom * 1.5));
+    schedulePaint();
+  });
+  zoomOutBtn.addEventListener('click', () => {
+    if (!paths.length) return;
+    zoom = Math.max(0.5, Math.min(128, zoom / 1.5));
+    schedulePaint();
+  });
+  locateBtn.addEventListener('click', () => {
+    if (!paths.length) return;
+    if (!focusCountry(currentCountry, true)) {
+      setStatus('当前国家暂无领土或首都');
+    }
+  });
+  fitFabBtn.addEventListener('click', () => {
+    fit();
+  });
+
   // 右侧省份面板逻辑
   function selectProvince(id, forceExpand = false) {
     selectedProvince = id;
@@ -1097,7 +1485,7 @@ function studioOpenMapWorkspace(options = {}) {
 
   function mwProvinceTitle(id) {
     const name = projectHost?.provinceName?.(id) || '';
-    return name ? name + ' #' + id : '#' + id;
+    return name ? name + ' #' + id : '省份 #' + id;
   }
 
   function mwSection(labelText) {
@@ -1170,6 +1558,8 @@ function studioOpenMapWorkspace(options = {}) {
     panelBody.replaceChildren();
     if (selectedProvince === null || !world || selectedProvince < 0 || selectedProvince >= world.owners.length) {
       panelTitle.textContent = '省份详情';
+      panelSub.textContent = '';
+      panelSub.hidden = true;
       const hint = document.createElement('p');
       hint.className = 'mw-panel-placeholder';
       hint.textContent = '在“查看”模式下点击地图省份，或输入省号以查看和编辑该省信息。';
@@ -1181,6 +1571,15 @@ function studioOpenMapWorkspace(options = {}) {
     panelTitle.textContent = mwProvinceTitle(id);
 
     const geoRow = geometry?.get(id);
+    const subParts = [];
+    if (geoRow && Number.isInteger(geoRow.continent) && geoRow.continent >= 0) {
+      subParts.push('大洲 #' + geoRow.continent);
+    }
+    if (geoRow && Number.isInteger(geoRow.region) && geoRow.region >= 0) {
+      subParts.push('地区 #' + geoRow.region);
+    }
+    panelSub.textContent = subParts.join(' · ');
+    panelSub.hidden = subParts.length === 0;
     const isSea = geoRow?.sea === true;
     const isWaste = wasteland.has(id);
     const owner = world.owners[id] || 0;
@@ -1383,7 +1782,13 @@ function studioOpenMapWorkspace(options = {}) {
     setStatus();
   }
 
-  const instance = { close, refreshAll, selectProvince };
+  const instance = {
+    close,
+    refreshAll,
+    selectProvince,
+    focusCountry,
+    getView: () => ({ viewX, viewY, zoom, base }),
+  };
   mwActiveInstance = instance;
 
   document.body.append(root);
@@ -1429,3 +1834,4 @@ projectAPI.closeMapWorkspace = (fromPopstate = false) => {
   return true;
 };
 projectAPI.isMapWorkspaceOpen = () => !!mwActiveInstance;
+projectAPI.getMapWorkspaceView = () => mwActiveInstance?.getView?.() || null;

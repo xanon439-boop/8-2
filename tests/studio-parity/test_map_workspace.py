@@ -1,6 +1,7 @@
 import functools
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import threading
@@ -227,6 +228,37 @@ class MapWorkspaceTest(unittest.TestCase):
             self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 844)
             self.assertLessEqual(events.evaluate("document.documentElement.scrollWidth"), 844)
 
+            # W5b 新增：回退配色下相邻编号两国颜色不同且与海色不同
+            palette = events.evaluate(
+                """() => ({
+                  sea: mwFill({ sea: true }, 0, new Map(), false),
+                  neutral: mwFill({ sea: false }, 0, new Map(), false),
+                  waste: mwFill({ sea: false }, 0, new Map(), true),
+                  c1: mwFill({ sea: false }, 1, new Map(), false),
+                  c2: mwFill({ sea: false }, 2, new Map(), false),
+                  c3: mwFill({ sea: false }, 3, new Map(), false),
+                })"""
+            )
+            self.assertEqual(palette["sea"], "#a9cbe0")
+            self.assertEqual(palette["neutral"], "#e6e1d3")
+            self.assertEqual(palette["waste"], "#cfc8b8")
+            self.assertNotEqual(palette["c1"], palette["c2"])
+            self.assertNotEqual(palette["c2"], palette["c3"])
+            self.assertNotEqual(palette["c1"], palette["sea"])
+            self.assertNotEqual(palette["c2"], palette["sea"])
+
+            # W5b 新增：844x390 下顶栏按钮与悬浮按钮均可见且 >=44px
+            fab_sizes = events.evaluate(
+                """() => Array.from(document.querySelectorAll('#studio-map-workspace .mw-fab')).map(b => {
+                  const r = b.getBoundingClientRect();
+                  return { text: b.textContent, w: r.width, h: r.height };
+                })"""
+            )
+            self.assertEqual(len(fab_sizes), 4)
+            for item in fab_sizes:
+                self.assertGreaterEqual(item["w"], 44)
+                self.assertGreaterEqual(item["h"], 44)
+
             # 选择当前国家为 targetCiv
             ws.locator("select.mw-country-select").select_option(str(setup["targetCiv"]))
 
@@ -291,6 +323,24 @@ class MapWorkspaceTest(unittest.TestCase):
             expect(ws.locator("select.mw-country-select")).to_have_value(str(setup["otherCiv"]))
             expect(ws.locator('button[data-tool="paint"]')).to_have_attribute("aria-pressed", "true")
 
+            # W5b 新增：切换当前国家后视图中心靠近其首都 (col=4, row=0 -> 450, 50)
+            view_after_focus = events.evaluate("projectAPI.getMapWorkspaceView()")
+            self.assertIsNotNone(view_after_focus)
+            self.assertAlmostEqual(view_after_focus["viewX"], 450, delta=5)
+            self.assertAlmostEqual(view_after_focus["viewY"], 50, delta=5)
+            self.assertGreater(view_after_focus["zoom"], 1.0)
+
+            # W5b 新增：悬浮“＋”使缩放变大，“全图”恢复到全图视图
+            ws.locator(".mw-fab-zoom-in").tap()
+            view_after_zoom_in = events.evaluate("projectAPI.getMapWorkspaceView()")
+            self.assertGreater(view_after_zoom_in["zoom"], view_after_focus["zoom"])
+
+            ws.locator(".mw-fab-fit").tap()
+            view_after_fit = events.evaluate("projectAPI.getMapWorkspaceView()")
+            self.assertAlmostEqual(view_after_fit["zoom"], 1.0, delta=0.01)
+            self.assertAlmostEqual(view_after_fit["viewX"], 300, delta=5)
+            self.assertAlmostEqual(view_after_fit["viewY"], 300, delta=5)
+
             # 7. 右侧面板：查看模式点击已涂成 targetCiv 的省 (col=0, row=0)
             ws.locator('button[data-tool="view"]').tap()
             self._dispatch_pointer(events, "pointerdown", p0["x"], p0["y"])
@@ -298,6 +348,7 @@ class MapWorkspaceTest(unittest.TestCase):
 
             p0_id = setup["paintLands"][0]
             expect(ws.locator(".mw-panel-title")).to_contain_text(f"#{p0_id}")
+            expect(ws.locator(".mw-panel-title")).to_have_text(re.compile(rf"^(?:.+|省份) #{p0_id}$"))
             expect(ws.locator(".mw-panel")).to_contain_text(f"#{setup['targetCiv']}")
 
             # 设为该国首都 -> 生效并可撤销
