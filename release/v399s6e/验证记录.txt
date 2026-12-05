@@ -1,0 +1,36 @@
+v399s6e 游戏 DEX 改动 / 验证记录
+
+基线 release/v399s6d/classes.dex  935c5c59888abd3f353fc295024fc137db682040de92484e2b05fe68c8de1582  (13,084,084 bytes)
+新 classes.dex                   4abcdd3ba8e499423da0908f3e5ec6ac54272a0048ad692a2f5f9f98acbfef9d  (13,112,844 bytes)
+补丁 ZIP                          bad0ec9b7314f6fb0532aad3a3b5086188bc75c2334f55e612e4922d70c0ee7f  (4,622,993 bytes, 唯一条目 classes.dex, deflate 9, 0o644, 1980-01-01)
+原 release/classes.dex            935c5c59888abd3f353fc295024fc137db682040de92484e2b05fe68c8de1582  (v399s6d, 已被本版 DEX 覆盖)
+分卷                              每卷 3,145,728 字节：.001 3,145,728 字节，.002 1,477,265 字节，拼接后与 ZIP 字节相同
+
+构建
+DEX 由 scripts/build_v399s6e.py 从提交 288ad1d 构建。
+两次独立构建字节一致：4abcdd3b…fef9d。
+打包方式对 v399s6d 的 DEX 复现出与发行 ZIP 相同的字节（8b1261f7…c49d）。
+
+测试（以下全部 PASS）
+PASS tests/v399s6e/board（LayoutProbe 版式探针 + 静态挂钩、存档字段、字库核对）
+PASS tests/v399s6b/touch
+PASS tests/v399s6b/dip
+PASS tests/v399s6b/law
+PASS tests/v399s6b/army
+PASS tests/v399s3-trade
+PASS tests/v399s6a/country
+PASS tests/v399s6a/hud candidate
+PASS tests/v399s6a/tempo
+PASS test_release_dependencies
+
+看板版式探针
+8 组屏幕（1280x720@2 至 2560x1600@2.5，含左/上与右/下刘海安全区）× 政治、建设、海军三页 × 5 种滚动位置：
+安全区、48dp 触控、8dp 间距、卡片不重叠、文字与按钮截断、说明高度、可点行可达性全部通过；640x360@2 判为放不下。
+反向验证：把触控间距改回 4dp 时探针报“Hot间距不足”。
+
+审查
+界面审查（ui_map_review_sol）与 DEX 审查（dex_review_sol）由 Antigravity 子代理完成；采纳的问题已在 288ad1d 修复，
+未采纳两条低优先级视觉建议（半截行箭头弱化、提示到期自动重绘）。
+
+存档
+.field 集合与基线 8235 个类完全一致；Board400、BoardData400、BoardLayout400 只有静态字段。
