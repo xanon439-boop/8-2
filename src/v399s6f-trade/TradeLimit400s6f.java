@@ -20,7 +20,6 @@ final class TradeLimit400s6f {
         if (importsPaused) return "进口已暂停";
         if (orderPaused) return "本单已暂停";
         if (!hasRecord && !settledLastTurn) return tradable ? "待下次结算" : (reason == null ? "" : reason);
-        if (!tradable) return reason == null ? "" : reason;
         if (offered <= 0) return "现：出口不足";
         if (shipsShort) return "现：船位不足";
         if (influenceZero) return "现：影响力配额用尽";
