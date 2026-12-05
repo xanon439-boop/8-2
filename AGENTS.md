@@ -36,3 +36,20 @@ Claude Code 的主代理从 `.claude/agents/` 调度与上述相同的六个角�
 python3 .gemini/run_agent.py read_only_analyst_sol '分析施工单与现有入口的冲突。'
 python3 .gemini/run_agent.py code_executor_sol '按施工单修改指定文件并验证。'
 ```
+
+## Antigravity 子代理（当前使用）
+
+用户的 Gemini 和 Antigravity 都是订阅制，没有 API key，所以子代理改用 Antigravity CLI（`agy`），走订阅额度。主代理在 Bash 中执行 `python3 .antigravity/run_agent.py 角色 '任务'`。
+
+- 六个角色及其说明与 `.codex/roles/*.toml` 相同。
+- 五个审查角色用 `agy` 的 `plan` 模式（只读，不改文件）；`code_executor_sol` 用 `accept-edits` 模式，只改任务指定的文件，不提交。
+- 无界面模式不能弹窗请求权限：启动器用 `--settings` 放行一组命令（审查角色只放行只读命令），并要求子代理每次只运行一条简单命令。被拒时加 `--log-file 路径` 排查。
+- 模型默认 `gemini-4-neon-high`，可用环境变量 `AGY_MODEL` 或 `--model` 改；`agy models` 列出可选模型。
+- 安装：`curl -fsSL https://antigravity.google/cli/install.sh | bash`。云环境需放行 `antigravity.google` 和 `antigravity-cli-auto-updater-974169037036.us-central1.run.app`。
+- 登录：每个新的云会话都要运行一次 `agy`，选 Google OAuth，用户打开登录链接后把授权码交给主代理输入；数据共享选项保持不勾选。
+- 主代理负责独立重建、跑回归、提交和推送。
+
+```bash
+python3 .antigravity/run_agent.py dex_review_sol '核对 DEX 改动的方法签名、寄存器和旧存档兼容。'
+python3 .antigravity/run_agent.py code_executor_sol '按施工单修改指定文件并验证。'
+```
