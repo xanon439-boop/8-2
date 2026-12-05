@@ -1208,7 +1208,7 @@ public final class DeskProbe {
         }
     }
 
-    /** 4 批订单 + 账页只到 4：mode 0 默认（民工充足）、1 民工用尽、2 预测账页、3 战争卖家、4 附庸卖家且民工用尽、5 新订单无账、6 上期已结算无到货、7 上期已结算无到货且民工用尽。 */
+    /** 4 批订单 + 账页只到 4：mode 0 默认（民工充足）、1 民工用尽、2 预测账页、3 战争卖家、4 附庸卖家且民工用尽、5 新订单无账、6 上期已结算无到货、7 上期已结算无到货且民工用尽、8 他项有到货本项无到货、9 上期暂停本回合恢复。 */
     private static TradeDeskData400.Seller arrivalCase(int[] sc, int mode) throws Exception {
         fresh();
         CFG.game.getCiv(2).puppetOf = 0;
@@ -1222,6 +1222,19 @@ public final class DeskProbe {
             // 账页存在且上期开盘有 4 批订单，但 deliveries 里没有该卖家记录
             int[] opened = new int[Res322.N];
             opened[STEEL] = 4;
+            country(BUYER).materialResult.ordersAtOpening399s4 = new HashMap<>(Map.of(KEYS[2], opened));
+        } else if (mode == 8) {
+            // 同一卖家上回合有别的原料到货（got 非空但 got[STEEL]==0）、开盘快照里 STEEL 有 4 批
+            int[] opened = new int[Res322.N];
+            opened[STEEL] = 4;
+            country(BUYER).materialResult.ordersAtOpening399s4 = new HashMap<>(Map.of(KEYS[2], opened));
+            int[] otherGot = new int[Res322.N];
+            otherGot[1] = 8;
+            country(BUYER).materialResult.deliveries.put(KEYS[2], otherGot);
+        } else if (mode == 9) {
+            // 开盘快照里 STEEL 为 -4（上回合暂停，本回合已恢复为 4 批）、无到货
+            int[] opened = new int[Res322.N];
+            opened[STEEL] = -4;
             country(BUYER).materialResult.ordersAtOpening399s4 = new HashMap<>(Map.of(KEYS[2], opened));
         } else if (mode == 2) {
             var forecast = result(TURN + 1, 100, 27, 20);
@@ -1321,6 +1334,12 @@ public final class DeskProbe {
             // 7 上期已结算无到货且当前民工用尽：“现：民工用尽”
             row = arrivalCase(sc, 7);
             expect("现：民工用尽".equals(row.limit) && !row.limitSoft, "上期已结算无到货且民工用尽：" + row.limit + " soft=" + row.limitSoft);
+            // 8 同一卖家上回合他项有到货、本项无到货、开盘快照为正数：仍报“上回合未成交”
+            row = arrivalCase(sc, 8);
+            expect("上回合未成交".equals(row.limit) && row.limitSoft, "他项有到货本项无到货：" + row.limit + " soft=" + row.limitSoft);
+            // 9 上回合开盘快照为暂停单（-4）、本回合已恢复为 4 批、无到货：“待下次结算”
+            row = arrivalCase(sc, 9);
+            expect("待下次结算".equals(row.limit) && !row.limitSoft, "上期暂停本回合恢复：" + row.limit + " soft=" + row.limitSoft);
             // 默认提示：两行内放得下并完整显示
             TradeDesk400.close();
             fresh();

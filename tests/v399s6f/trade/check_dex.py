@@ -21,7 +21,8 @@ CHOOSE_SIG = (
     f"{PKG}CampaignTrade$Market$ContractPlan;)V"
 )
 LIMIT_CALL = f"invoke-static/range {{p0 .. p4}}, {PKG}TradeLimit400s6f;->{LIMIT_SIG}"
-SCORE_CALL = f"{PKG}SubjectTrade399s;->score(DI)D"
+SCORE_CALL = f"{PKG}TradeScore400s6f;->score(DI)D"
+OLD_SCORE_CALL = f"{PKG}SubjectTrade399s;->score"
 
 
 def methods(text):
@@ -114,6 +115,7 @@ def main():
         ch_prev = mk_prev[CHOOSE_SIG]
 
         assert ch_new.count(SCORE_CALL) == 1, f"chooseContract 应含 1 处 {SCORE_CALL}，实际 {ch_new.count(SCORE_CALL)}"
+        assert OLD_SCORE_CALL not in ch_new, f"chooseContract 不应再调用 {OLD_SCORE_CALL}"
         assert not re.search(r"int-to-double v2, v12\s+div-double/2addr v0, v2", ch_new), \
             "chooseContract 仍残留 int-to-double v2, v12 / div-double/2addr v0, v2"
         assert not re.search(r"if-nez v12, :\w+\s+return-void", ch_new), \
