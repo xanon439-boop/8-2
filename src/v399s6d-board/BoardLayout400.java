@@ -329,7 +329,7 @@ final class BoardLayout400 {
         }
         int titleW = (pc.buttonW > 0 ? pc.buttonX - l.pad : x + w) - (x + l.pad * 2);
         pc.title = fit(card.title, titleW, m);
-        int cy = pc.headH + l.pad;
+        int cy = pc.headH + l.gap;
         for (Line line : card.lines) {
             PlacedLine pl = new PlacedLine();
             pl.y = cy;
@@ -362,7 +362,7 @@ final class BoardLayout400 {
             }
             pl.h = h;
             pc.lines.add(pl);
-            cy += h + (line.action >= 0 ? l.gap / 2 : 0);
+            cy += h + (line.action >= 0 ? l.gap : 0);
         }
         pc.h = cy + l.pad;
         return pc;
