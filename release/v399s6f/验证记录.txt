@@ -1,0 +1,40 @@
+v399s6f 游戏 DEX 改动 / 验证记录
+
+基线 release/v399s6e/classes.dex  4abcdd3ba8e499423da0908f3e5ec6ac54272a0048ad692a2f5f9f98acbfef9d  (13,112,844 bytes)
+新 classes.dex                   57c88c48220074f66a7835fe467d1367369c1baba456412b7ba0cf276e209ef1  (13,114,152 bytes)
+补丁 ZIP                          8306981d2b508fbf60907b4e0d4462003e033758750b996cd7f4435ec0fe8d82  (4,623,852 bytes, 唯一条目 classes.dex, deflate 9, 0o644, 1980-01-01)
+原 release/classes.dex            4abcdd3ba8e499423da0908f3e5ec6ac54272a0048ad692a2f5f9f98acbfef9d  (v399s6e, 已被本版 DEX 覆盖)
+分卷                              每卷 3,145,728 字节：.001 3,145,728 字节，.002 1,478,124 字节，拼接后与 ZIP 字节相同
+
+构建
+DEX 由 scripts/build_v399s6f.py 从提交 22d1e62 构建。
+两次独立构建字节一致：57c88c48…e9ef1。打包方式与 v399s6e 相同。
+
+改动
+TradeDeskData400.limit 方法体整体转发到 TradeLimit400s6f.limit（方法头不变）。
+CampaignTrade$Market.chooseContract 去掉“占用民工为 0 即丢弃”的提前返回，增益/民工改为 TradeScore400s6f.score。
+SubjectTrade399s.score 与自动贸易不变。
+
+测试（以下全部 PASS）
+PASS tests/v399s6f/trade（诊断与评分全分支 + 静态核对 + 存档字段 + 字库）
+PASS tests/v399s6e/board
+PASS tests/v399s6b/touch
+PASS tests/v399s6b/dip
+PASS tests/v399s6b/law
+PASS tests/v399s6b/army
+PASS tests/v399s3-trade（新增：面板场景 6–9、附庸 0 民工手动单成交）
+PASS tests/v399s6a/country
+PASS tests/v399s6a/hud candidate
+PASS tests/v399s6a/tempo
+PASS test_release_dependencies
+
+反向验证
+tests/v399s3-trade 在 v399s6e DEX 上失败于“zero-factory manual contract using subject free tail should settle: got 0”，
+说明附庸 0 民工场景确实区分新旧版本。
+
+审查
+规则审查（gameplay_review_sol）与 DEX 审查（dex_review_sol）由 Antigravity 子代理完成，采纳的问题已在 22d1e62 修复；
+未采纳一条：0 民工方案胜出后批量扩单可能顺带使用付费民工（不超预算与附庸额度，与原有付费方案的扩单方式相同）。
+
+存档
+.field 集合与 v399s6e 的 8320 个类完全一致；TradeLimit400s6f、TradeScore400s6f 没有字段。
