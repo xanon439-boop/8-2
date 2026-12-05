@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * v399s6g：剧本保存前体检（空剧本名、零省国家、缺首都、首都归属错位）。
+ * v399s6g：剧本保存前体检（空剧本名、缺首都、首都归属错位）。
  *
  * issues() 为离线纯函数，不依赖任何游戏类；show() / beforeSave() 使用 OrderMenu 展示结果，
  * 任何运行时异常均捕获记日志并回落原版保存流程。所有成员均为 static，不改动存档类字段。
@@ -37,10 +37,11 @@ final class ScenarioGuard400 {
             int cap = (capital != null && i < capital.length) ? capital[i] : -1;
             int owner = (capitalOwner != null && i < capitalOwner.length) ? capitalOwner[i] : -1;
 
-            String msg = null;
             if (pCount <= 0) {
-                msg = "#" + i + " 没有任何省份";
-            } else if (cap < 0) {
+                continue;
+            }
+            String msg = null;
+            if (cap < 0) {
                 msg = "#" + i + " 没有首都";
             } else if (owner != i) {
                 msg = "#" + i + " 的首都不在本国领土内";

@@ -55,16 +55,14 @@ function creatorScenarioStructureIssues(original) {
     if(owner>=1&&owner<=tags.length)counts[owner]++;
   }
   for(let i=0;i<tags.length;i++){
-    const civ=i+1, tag=tags[i], cap=i<capitals.length?capitals[i]:-1, pCount=counts[civ];
+    const civ=i+1, pCount=counts[civ];
+    if(pCount<=0)continue;
+    const tag=tags[i], cap=i<capitals.length?capitals[i]:-1;
     const zh=(typeof countryNames==='object'&&countryNames&&typeof countryAlias==='function')
       ?(countryNames[countryAlias(tag)]||''):'';
     const hasZh=!!(zh&&zh!==tag);
     const label=hasZh?zh+'（'+tag+'）':tag;
-    if(pCount<=0){
-      rows.push(creatorFrameRow('warning','scenario-empty-country','events',
-        {section:'国家与首都',country:civ,fixLabel:'去修改',
-         message:'国家 '+label+(hasZh?'':' ')+'没有任何省份'},[tag,civ]));
-    } else if(cap<0){
+    if(cap<0){
       rows.push(creatorFrameRow('error','scenario-missing-capital','events',
         {section:'国家与首都',country:civ,fixLabel:'去修改',
          message:label+'没有首都'},[tag,civ]));
