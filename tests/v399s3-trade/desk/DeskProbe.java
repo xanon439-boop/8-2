@@ -1208,7 +1208,7 @@ public final class DeskProbe {
         }
     }
 
-    /** 4 批订单 + 账页只到 4：mode 0 默认（民工充足）、1 民工用尽、2 预测账页、3 战争卖家、4 附庸卖家且民工用尽、5 新订单无账。 */
+    /** 4 批订单 + 账页只到 4：mode 0 默认（民工充足）、1 民工用尽、2 预测账页、3 战争卖家、4 附庸卖家且民工用尽、5 新订单无账、6 上期已结算无到货、7 上期已结算无到货且民工用尽。 */
     private static TradeDeskData400.Seller arrivalCase(int[] sc, int mode) throws Exception {
         fresh();
         CFG.game.getCiv(2).puppetOf = 0;
@@ -1218,6 +1218,11 @@ public final class DeskProbe {
         expect(orders(2)[STEEL] == 4, "四批订单");
         if (mode == 5) {
             // 账页里没有该卖家的整行记录
+        } else if (mode == 6 || mode == 7) {
+            // 账页存在且上期开盘有 4 批订单，但 deliveries 里没有该卖家记录
+            int[] opened = new int[Res322.N];
+            opened[STEEL] = 4;
+            country(BUYER).materialResult.ordersAtOpening399s4 = new HashMap<>(Map.of(KEYS[2], opened));
         } else if (mode == 2) {
             var forecast = result(TURN + 1, 100, 27, 20);
             forecast.demand[STEEL] = 80;
@@ -1228,7 +1233,7 @@ public final class DeskProbe {
         } else {
             seedArrival(4, 1, 3);
         }
-        if (mode == 1 || mode == 4) market.factories[BUYER] = 0;
+        if (mode == 1 || mode == 4 || mode == 7) market.factories[BUYER] = 0;
         if (mode == 3) Game.WAR.add((long) BUYER * 100 + 2);
         if (mode == 4) CFG.game.getCiv(2).puppetOf = BUYER;
         TradeDesk400.rebuild(true);
@@ -1310,6 +1315,12 @@ public final class DeskProbe {
             row = arrivalCase(sc, 5);
             expect("待下次结算".equals(row.limit), "新订单无账：" + row.limit);
             if (!compact || texts("待下次结算")) expect(texts("待下次结算"), "显示待下次结算 " + tag);
+            // 6 上期已结算无到货且当前条件正常：软提示“上回合未成交”
+            row = arrivalCase(sc, 6);
+            expect("上回合未成交".equals(row.limit) && row.limitSoft, "上期已结算无到货：" + row.limit + " soft=" + row.limitSoft);
+            // 7 上期已结算无到货且当前民工用尽：“现：民工用尽”
+            row = arrivalCase(sc, 7);
+            expect("现：民工用尽".equals(row.limit) && !row.limitSoft, "上期已结算无到货且民工用尽：" + row.limit + " soft=" + row.limitSoft);
             // 默认提示：两行内放得下并完整显示
             TradeDesk400.close();
             fresh();

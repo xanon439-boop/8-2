@@ -245,6 +245,27 @@ final class SubjectRegression {
         expect(competition.results[BUYER].imports[STEEL], 32, "subject budget enters scarce bidding at actual capacity");
         expect(competition.results[OTHER].imports[STEEL], 8, "ordinary competitor gets usable quota");
         expect(competition.results[SELLER].exportFactories, 2, "influence trial produced no actual revenue");
+
+        Fixture manualTail = new Fixture(true, 1, 0);
+        manualTail.supply(SELLER, OIL, 80);
+        manualTail.supply(SELLER, RUBBER, 80);
+        manualTail.commit(manualTail.quote(BUYER, SELLER, OIL, TradeRoutes.LAND, 1, 8));
+        manualTail.results[BUYER].workloads[2] = 16;
+        manualTail.results[BUYER].equipmentLines[2] = true;
+        manualTail.results[BUYER].domestic[STEEL] = 40;
+        method(CampaignTrade.class, "finishDemand", CampaignTrade.Result.class).invoke(null, manualTail.results[BUYER]);
+        int[] manualOrders = new int[6];
+        manualOrders[RUBBER] = 2;
+        manualTail.countries[BUYER].materialOrders = new HashMap<>(Map.of("SUB", manualOrders));
+        manualTail.countries[BUYER].tradeManual323 = true;
+        manualTail.market.allocate();
+        int[] delivered = (int[]) manualTail.results[BUYER].deliveries.get("SUB");
+        if (delivered == null || delivered[RUBBER] <= 0) {
+            throw new AssertionError("zero-factory manual contract using subject free tail should settle: got "
+                    + (delivered == null ? "null" : delivered[RUBBER]));
+        }
+        manualTail.receive(SELLER, BUYER, RUBBER, 16, 16);
+        expect(manualTail.results[BUYER].importFactories, 1, "manual contract on subject free tail spends zero extra factories");
         System.out.println("PASS subject direction, cumulative multi-resource fees, shipping and stock, saved tail, auto budget and competition");
     }
 }
