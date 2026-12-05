@@ -24,6 +24,8 @@ final class DipDesk400 {
     static final long CONFIRM_MS = 3000L;
     /** 按钮执行成功后，同一屏幕位置在这段时间内忽略点击，防止连点后新按钮顶到同一位置被误触。 */
     static final long SLOT_MS = 700L;
+    /** 进入确认态后，第二下与第一下的间隔不到这个时间视为连点，忽略（确认态保留），与军队面板一致。 */
+    static final long CONFIRM_GUARD_MS = 350L;
 
     static boolean open;
     static int me;
@@ -726,6 +728,8 @@ final class DipDesk400 {
                 redraw();
                 return;
             }
+            // 第二下与第一下间隔太短是连点：忽略，确认态保留，等有意的第二下。
+            if (now() - confirmAt < CONFIRM_GUARD_MS) return;
             clearConfirmation();
         } else {
             clearConfirmation();

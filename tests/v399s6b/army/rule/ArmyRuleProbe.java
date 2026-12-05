@@ -471,7 +471,10 @@ public final class ArmyRuleProbe {
             eq(ArmyLimit389.status(fill + 1), ArmyLimit389.status(Army400.count(st, a)), "状态读新师数");
             String preview = Army400.overPreview(Army400.count(st, a), 1);
             check(preview != null, "overPreview 非空");
-            eq(ArmyLimit389.preview(Army400.count(st, a), 1, 1, ""), preview, "overPreview 与 ArmyLimit389.preview 一致");
+            String raw = ArmyLimit389.preview(Army400.count(st, a), 1, 1, "");
+            String tail = " · 编入 1 师";
+            eq(raw.endsWith(tail) ? raw.substring(0, raw.length() - tail.length()) : raw, preview, "overPreview 是 ArmyLimit389.preview 去掉重复的“编入 N 师”");
+            check(!preview.contains("编入"), "overPreview 不含重复的“编入 N 师”：" + preview);
         }
     }
 
@@ -546,6 +549,20 @@ public final class ArmyRuleProbe {
         int start = PoliticalPower.get(ME);
         eq("集团军已变化，请重新选择", Army400.doAppoint(ME, st, 4242L, g1.id), "集团军不存在");
         eq("任命失败，请重新打开将领名单", Army400.doAppoint(ME, st, a, "no_such_general"), "将领不存在");
+        // 复核名单：存在但已不在本国可任命名单（Generals.availableFor）里的将领被拒绝，不扣点、不写入
+        Generals.General unlisted = null;
+        for (Generals.General x : Generals.CATALOG) {
+            boolean listed = false;
+            for (Generals.General c : list) if (c.id.equals(x.id)) listed = true;
+            if (!listed && Generals.get(x.id) != null) {
+                unlisted = x;
+                break;
+            }
+        }
+        check(unlisted != null, "目录里有不在可任命名单中的将领");
+        eq("该将领已不在可任命名单中，请重新打开将领名单", Army400.doAppoint(ME, st, a, unlisted.id), "不在名单中的将领被拒绝");
+        eq("", Army400.generalId(st, a), "被拒绝不写入");
+        eq(start, PoliticalPower.get(ME), "被拒绝不扣点");
         eq(start, PoliticalPower.get(ME), "失败不扣点");
         eq(null, Army400.doAppoint(ME, st, a, g1.id), "首次任命成功");
         eq(g1.id, Army400.generalId(st, a), "任命写入 armySlots");

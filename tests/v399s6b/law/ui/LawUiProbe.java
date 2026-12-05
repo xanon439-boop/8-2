@@ -114,7 +114,13 @@ public final class LawUiProbe {
         return h;
     }
 
+    /** 模拟有意的第二下：确认态里连续两次点按之间让时间过去一点（快速连点的保护另有专门用例 doubleTap）。 */
+    static void settle() {
+        if (LawDesk400.confirmLive()) LawDesk400.confirmAt -= LawDesk400.CONFIRM_GUARD_MS + 10;
+    }
+
     static void tap(DipLayout400.Hot h) {
+        settle();
         int x = h.x + h.w / 2;
         int y = h.y + h.h / 2;
         expect(LawDesk400.down(x, y, 0, 0), "面板打开时按下必须被吞");
@@ -432,6 +438,34 @@ public final class LawUiProbe {
     }
 
     // ------------------------------------------------------------------ 3. 二次确认与防连点
+
+    /** 快速双击不会跳过二次确认：第二下与第一下间隔不到 CONFIRM_GUARD_MS 被忽略，确认态保留。 */
+    static void doubleTap() {
+        screen(2400, 1080, 2.75f, 0, 0);
+        world();
+        LawDesk400.openParties();
+        select(Law400.TRADE);
+        DipLayout400.Hot h = reveal("trade1", LawData400.ACT_TRADE_SET);
+        int x = h.x + h.w / 2;
+        int y = h.y + h.h / 2;
+        int pp = PoliticalPower.get(1);
+        for (int i = 0; i < 2; i++) {
+            LawDesk400.down(x, y, 0, 0);
+            LawDesk400.up(x, y, 0, 0);
+        }
+        eq(0, Law341.tradeLaw, "快速双击：第二下被忽略，没有换法");
+        eq(pp, PoliticalPower.get(1), "快速双击不扣点数");
+        expect(LawDesk400.confirmLive() && LawDesk400.confirming("trade1", button("trade1", LawData400.ACT_TRADE_SET)), "快速双击后确认态仍在");
+        LawDesk400.confirmAt -= LawDesk400.CONFIRM_GUARD_MS - 100;
+        LawDesk400.down(x, y, 0, 0);
+        LawDesk400.up(x, y, 0, 0);
+        eq(0, Law341.tradeLaw, "间隔不到 350 ms 的第二下仍被忽略");
+        LawDesk400.confirmAt -= 200;
+        LawDesk400.down(x, y, 0, 0);
+        LawDesk400.up(x, y, 0, 0);
+        eq(1, Law341.tradeLaw, "间隔足够的第二下才执行");
+        System.out.println("ok 快速双击不跳过二次确认");
+    }
 
     static void confirmation() {
         screen(2400, 1080, 2.75f, 0, 0);
@@ -975,6 +1009,7 @@ public final class LawUiProbe {
         entries();
         exclusive();
         modal();
+        doubleTap();
         confirmation();
         party();
         narrow();

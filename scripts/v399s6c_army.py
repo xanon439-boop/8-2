@@ -10,7 +10,7 @@
   DipDesk400.show、LawDesk400.show（源码）各先关本面板；
 - 入口（都落回旧界面作为后备）：提醒条“未编入集团军的师”的回调 Unassigned391$1.run 方法头先 openPool；
   FormationDockUi.createFromDock 在地图上没有选中师时打开面板并聚焦“新建集团军”；命令台“集团军与将领”菜单后加一行“调拨面板 ›”；
-  集团军详情卡（Army378Detail）加一个“调拨面板 ›”按钮（四个按钮并排，代码 3）；
+  集团军详情卡（Army378Detail）没有框选师时中间一格是“调拨面板”（代码 3），有框选时仍是“编入已选”，按钮最多三个，每格不够 48 dp 就不加；
   底部卡片轻点、地图框选编入、长按都保持原样；
 - ArmyGroups.locked 改为包内可见（必须在生成桩之前）；Army378Ops.commit、ArmyGroups.remove、Create379a.empty、ArmySlots.appoint、
   Unassigned391.roster、ArmyLimit389.* 与电脑的 DivisionAi、FrontlineAi、AI_* 方法体不变；
@@ -194,32 +194,38 @@ def army_desk(source):
 
 
 def army_detail(source):
-    """集团军详情卡的按钮条：任命将领 / [编入已选] / 调拨面板 › / 关闭。nb 加 1，按钮代码 3 是调拨面板，位置在“关闭”之前。"""
+    """集团军详情卡的按钮条：没有框选师时是 任命将领 / 调拨面板 / 关闭，有框选时仍是 任命将领 / 编入已选 / 关闭，按钮最多三个（与原来一样）。
+
+    ArmyDesk400.detailButtons(picked, 内宽, 间距) 决定按钮数：没有框选时只有每格不小于 48 dp 且放得下文字才是 3 个，否则退回原来的 2 个；
+    它同时把“本帧是否画了调拨面板按钮”记在 ArmyDesk400.detailPanel，buttonAt 据此把中间一格映射成按钮代码 3。
+    """
     button = f"{DETAIL}->button(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;IIIILjava/lang/String;)V"
+    flag = f"{ARMY}detailPanel:Z"
 
     def draw(body):
         body = plain(body)
+        # picked 在 v0，内宽在 v26，按钮间距在 v4；v1~v3 此时空闲（随后都会被重新赋值）。非 range 调用放不下 v26，所以先挪到连续的低寄存器。
         nb = f"    sput v7, {DETAIL}->nb:I\n"
-        body = once(body, nb, "    add-int/lit8 v7, v7, 0x1\n\n" + nb)
-        pattern = re.compile(r"(    sget v1, " + re.escape(DETAIL) + r"->nb:I\n\n)    const/4 v2, 0x3\n\n"
-                             r"(    if-ne v1, v2, :cond_\w+\n)")
+        call = (f"    move v1, v0\n\n    move/from16 v2, v26\n\n    move v3, v4\n\n"
+                f"    invoke-static/range {{v1 .. v3}}, {ARMY}detailButtons(III)I\n\n    move-result v7\n\n")
+        body = once(body, nb, call + nb)
+        # “编入已选”只在框选了师（picked > 0）时画；原来用 nb == 3 判断，现在 nb == 3 也可能是调拨面板。
+        pattern = re.compile(r"    sget v1, " + re.escape(DETAIL) + r"->nb:I\n\n    const/4 v2, 0x3\n\n    if-ne v1, v2, (:cond_\w+)\n")
         if len(pattern.findall(body)) != 1:
             raise ValueError("Army378Detail.draw 的“编入已选”条件与预期不同")
-        body = pattern.sub(lambda m: m.group(1) + "    const/4 v2, 0x4\n\n" + m.group(2), body)
+        body = pattern.sub(lambda m: f"    if-lez v0, {m.group(1)}\n", body)
         pattern = re.compile(r"(    :cond_\w+\n)(    sget v14, " + re.escape(DETAIL) + r"->bwid:I\n\n    add-int/2addr v4, v14\n)")
         if len(pattern.findall(body)) != 1:
             raise ValueError("Army378Detail.draw 的“关闭”按钮位置与预期不同")
-        block = f"""    sget v14, {DETAIL}->bwid:I
+        block = f"""    sget-boolean v12, {flag}
 
-    add-int v13, v4, v14
+    if-eqz v12, :army_nopanel400
 
-    sget v12, {DETAIL}->nb:I
+    sget v14, {DETAIL}->bwid:I
 
-    add-int/lit8 v12, v12, -0x2
+    add-int v12, v27, v14
 
-    mul-int/2addr v13, v12
-
-    add-int v12, v27, v13
+    add-int/2addr v12, v4
 
     sget v13, {DETAIL}->btnY:I
 
@@ -233,6 +239,7 @@ def army_detail(source):
 
     invoke-static/range {{v11 .. v16}}, {button}
 
+    :army_nopanel400
 """
         return pattern.sub(lambda m: m.group(1) + block + m.group(2), body)
 
@@ -241,16 +248,17 @@ def army_detail(source):
         pattern = re.compile(r"(    const/4 p0, 0x1\n\n    sub-int/2addr v3, p0\n\n)    if-ne v2, v3, :(cond_\w+)\n\n    const/4 p0, 0x2\n\n")
         if len(pattern.findall(body)) != 1:
             raise ValueError("Army378Detail.buttonAt 的按钮序号映射与预期不同")
-        return pattern.sub(lambda m: m.group(1) + f"""    if-ne v2, v3, :army_last400
+        # 最后一格仍是关闭（2）；中间一格原来是编入已选（1），本帧画了调拨面板按钮时改为 3。
+        return pattern.sub(lambda m: m.group(1) + f"""    if-ne v2, v3, :army_mid400
 
     const/4 p0, 0x2
 
     goto :{m.group(2)}
 
-    :army_last400
-    sub-int/2addr v3, p0
+    :army_mid400
+    sget-boolean v3, {flag}
 
-    if-ne v2, v3, :{m.group(2)}
+    if-eqz v3, :{m.group(2)}
 
     const/4 p0, 0x3
 

@@ -132,9 +132,14 @@ final class Army400 {
         return s.startsWith(" · ") ? s.substring(3) : s;
     }
 
-    /** 超编调入的确认文案：调入后的将领加成保留比例。 */
+    /**
+     * 超编调入的确认文案：调入后的将领加成保留比例与超编数。来自 ArmyLimit389.preview，
+     * 但去掉它末尾与按钮文案重复的“ · 编入 N 师”（师数写在确认句的动作里），后果因此排在确认句最前面、不会被截断。
+     */
     static String overPreview(int current, int incoming) {
-        return ArmyLimit389.preview(current, incoming, incoming, "");
+        String text = ArmyLimit389.preview(current, incoming, incoming, "");
+        String tail = " · 编入 " + incoming + " 师";
+        return text.endsWith(tail) ? text.substring(0, text.length() - tail.length()) : text;
     }
 
     /** 集团军所属的集团军群名称与元帅（只读，不新建 Command375 状态）；不在任何群里返回 null。 */
@@ -264,7 +269,8 @@ final class Army400 {
 
     /**
      * 新建空集团军：委托 Create379a.empty（编号分配与存档字段都在那里）。
-     * 它在 ArmyDesk.s == st 时才会改 ArmyDesk.first / pickArmy；面板只在命令台关闭时可用，所以不会碰命令台的选择。失败返回 0。
+     * 它的 commit 只在待编入的 units 非空时才改 ArmyDesk.first / pickArmy；这里传入的是空集合，所以不会碰命令台的选择，
+     * 只会在 ArmyDesk.s == st 时把 ArmyDesk.dirty 置真，并刷新提醒条。失败返回 0。
      */
     static long doCreate(int civ, DivisionModel$State st) {
         if (st == null || civ <= 0 || civ != FrontRoster.country()) return 0L;
@@ -305,6 +311,15 @@ final class Army400 {
         Generals$General g = gid.isEmpty() ? null : Generals.get(gid);
         if (!gid.isEmpty()) {
             if (g == null) return "任命失败，请重新打开将领名单";
+            // 执行前复核：将领必须仍在本国可任命名单（Generals.availableFor）里，名单在面板打开后可能已变化。
+            boolean listed = false;
+            for (Generals$General c : candidates(civ)) {
+                if (gid.equals(c.id)) {
+                    listed = true;
+                    break;
+                }
+            }
+            if (!listed) return "该将领已不在可任命名单中，请重新打开将领名单";
             if (Command375Ui.actingMarshal(civ, gid)) return "请先卸任集团军群元帅";
             for (Object o : st.armySlots.entrySet()) {
                 Map.Entry e = (Map.Entry) o;

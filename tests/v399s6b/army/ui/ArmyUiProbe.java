@@ -23,7 +23,10 @@ import sun.misc.Unsafe;
  *  3. 打开时触控、滚轮、返回键全部被拦截，返回键关闭；回合、国家、存档对象变化或屏幕变小后关闭；
  *  4. 勾选多个师调入、全部调入只补到上限、超编调入两次确认并显示预览、3 秒过期、点别处取消、SLOT_MS 防连点；
  *  5. 解散两次确认、任命将领的价格确认与扣点、卸任；
- *  6. 80 个师时滚动与拖动；缓存键不变时绘制与命中不重新取数，写入后只取数一次。
+ *  6. 80 个师时滚动与拖动；缓存键不变时绘制与命中不重新取数，写入后只取数一次；
+ *  7. 修复轮：调入已选 / 调到目标超编被禁用、第 10 集团军与确认态下顶栏按钮不越界且政治点可见、详情卡按钮数与 48 dp、确认连点保护、
+ *     确认文案两行内、左栏跟随选择、长按设目标、按实际行高拖动、详情折行缓存、show 先判断放得下再关别的面板、写入后清撤销快照、
+ *     缓存键含计划状态、记忆目标用弱引用。
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
 public final class ArmyUiProbe {
@@ -314,11 +317,20 @@ public final class ArmyUiProbe {
         ArmyLayout400.Layout l = ArmyDesk400.layout();
         List<DipLayout400.Hot> hots = l.hots;
         expect(!hots.isEmpty(), tag + " 有可点区域");
-        expect(l.statsW <= 0 || ArmyView400.statsFit(ArmyDesk400.stats(), l.statsW).length() > 0 || CFG.frontTextWidth("未编 9") > l.statsW, tag + " 统计文字整段显示或整段隐藏");
+        String shownStats = ArmyView400.statsFit(ArmyDesk400.stats(), l.statsW);
+        expect(l.headFits && l.statsW >= l.headMin, tag + " 顶栏左侧够宽：" + l.statsW + " < " + l.headMin);
+        expect(shownStats.startsWith("政治点 "), tag + " 最短一段（政治点）必须能显示：" + shownStats + " / " + ArmyDesk400.stats() + " 宽 " + l.statsW);
+        expect(CFG.frontTextWidth(shownStats) <= l.statsW, tag + " 统计文字不超宽");
         for (DipLayout400.Hot h : hots) {
             String t = tag + " 区域 id=" + h.id + " arg=" + h.arg;
             expect(h.w >= l.dp48 && h.h >= l.dp48, t + " 不小于 48dp：" + h.w + "x" + h.h + " 阈值 " + l.dp48);
             expect(h.x >= l.x0 && h.y >= l.y0 && h.x + h.w <= l.x1 && h.y + h.h <= l.y1, t + " 不出安全区");
+            if (h.id == ArmyLayout400.HOT_ACT) {
+                expect(h.x >= l.statsX + l.statsW + l.dp8 - 1 || h.x >= l.titleX + l.titleW, t + " 行动按钮不盖住顶栏左侧的标题与统计");
+                DipLayout400.Hot close = null;
+                for (DipLayout400.Hot c : hots) if (c.id == ArmyLayout400.HOT_CLOSE) close = c;
+                expect(close != null && h.x + h.w <= close.x - l.dp8, t + " 行动按钮在关闭按钮左侧");
+            }
             if (h.id == ArmyLayout400.HOT_ACT || h.id == ArmyLayout400.HOT_OP) {
                 List<ArmyData400.Op> list = h.id == ArmyLayout400.HOT_ACT ? ArmyDesk400.acts : ArmyDesk400.ops;
                 ArmyData400.Op o = list.get(h.arg);
@@ -457,7 +469,7 @@ public final class ArmyUiProbe {
         screen(2400, 1080, 2.75f, 0, 0);
         expect(ArmyDesk400.openCreate(), "openCreate 打开");
         expect(ArmyDesk400.focusNew && ArmyDesk400.selected == Army400.POOL, "openCreate 聚焦新建");
-        expect(ArmyDesk400.liveNotice() != null, "openCreate 给出新建提示");
+        eq("点左下“+ 新建集团军”新建，再从“未编师”调入", ArmyDesk400.liveNotice(), "openCreate 给出精简的新建提示");
         ArmyDesk400.close();
     }
 
@@ -607,6 +619,7 @@ public final class ArmyUiProbe {
             expect(!ArmyDesk400.confirmLive(), "3 秒后确认过期");
             tapOp(ArmyData400.OP_OVER);
             eq(before, count(a), "过期后再点只重新进入确认态");
+            age("confirmAt", ArmyDesk400.CONFIRM_GUARD_MS + 50);
             tapOp(ArmyData400.OP_OVER);
             expect(count(a) > before, "确认态内再点一次才写入：" + before + " -> " + count(a));
             expect(count(a) > limit, "超编后师数超过上限");
@@ -629,6 +642,7 @@ public final class ArmyUiProbe {
         expect(disband.enabled && disband.confirm != null, "解散需要确认");
         tapOp(ArmyData400.ACT_DISBAND);
         expect(st.armySlots.containsKey(Long.valueOf(a)), "第一次点解散只进入确认态");
+        age("confirmAt", ArmyDesk400.CONFIRM_GUARD_MS + 50);
         tapOp(ArmyData400.ACT_DISBAND);
         expect(!st.armySlots.containsKey(Long.valueOf(a)), "第二次点解散执行");
         eq(Army400.POOL, ArmyDesk400.selected, "解散后回到未编池");
@@ -658,6 +672,7 @@ public final class ArmyUiProbe {
         tapOp(ArmyData400.OP_APPOINT);
         eq("", Army400.generalId(st, b), "第一次点任命只进入确认态");
         eq(pp, PoliticalPower.get(ME), "第一次点任命不扣点");
+        age("confirmAt", ArmyDesk400.CONFIRM_GUARD_MS + 50);
         tapOp(ArmyData400.OP_APPOINT);
         eq(g.id, Army400.generalId(st, b), "第二次点任命写入");
         eq(pp - price, PoliticalPower.get(ME), "首次聘用扣点 = 价格");
@@ -754,6 +769,511 @@ public final class ArmyUiProbe {
         eq(before, count(a), "已被别处调走的师不会再被调入");
     }
 
+
+    // ------------------------------------------------------------------ 7. 修复轮
+
+    private static void longTap(DipLayout400.Hot h) throws Exception {
+        expect(h != null, "找不到要长按的区域");
+        int x = h.x + h.w / 2;
+        int y = h.y + h.h / 2;
+        ArmyDesk400.draw(BATCH);
+        ArmyDesk400.down(x, y, 0, 0);
+        age("downAt", ArmyDesk400.LONG_MS + 100);
+        ArmyDesk400.up(x, y, 0, 0);
+    }
+
+    private static int entryIndex(long slot) {
+        for (int i = 0; i < ArmyDesk400.entries.size(); i++) {
+            ArmyData400.Entry e = ArmyDesk400.entries.get(i);
+            if (e.kind == ArmyData400.ENTRY_ARMY && e.slot == slot) return i;
+        }
+        return -1;
+    }
+
+    /** P1-1：目标集团军有 limit-1 个师，勾选 3 个，调入已选 / 调到目标不执行（禁用并给出原因），超编调入仍走二次确认。 */
+    private static void overLimitMove() throws Exception {
+        world();
+        int limit = Army400.limit();
+        long a = army();
+        long b = army();
+        fill(a, limit - 1);
+        List<Long> pool = fill(0, 6);
+        fill(b, 4);
+        expect(ArmyDesk400.openPool(), "打开");
+        ArmyDesk400.draw(BATCH);
+        for (int i = 0; i < 4 && ArmyDesk400.target != a; i++) tapOp(ArmyData400.OP_TARGET);
+        eq(a, ArmyDesk400.target, "目标是 A");
+        rowsFor(3);
+        eq(3, ArmyDesk400.checked.size(), "勾选 3 个师");
+        ArmyData400.Op move = op(ArmyData400.OP_MOVE);
+        expect(!move.enabled && move.reason != null && move.reason.equals("调入后超编，请用超编调入"), "调入已选超编时禁用并说明原因：" + move.reason);
+        tapOp(ArmyData400.OP_MOVE);
+        eq(limit - 1, count(a), "点调入已选不执行");
+        eq(6, Army400.pool(ME).size(), "池里没有师被调走");
+        expect(!ArmyDesk400.confirmLive(), "没有进入确认态（超编只能走超编调入）");
+        eq("调入后超编，请用超编调入", ArmyDesk400.liveNotice(), "给出原因");
+        ArmyData400.Op over = op(ArmyData400.OP_OVER);
+        expect(over.enabled && over.confirm != null, "超编调入可用且要确认");
+        // 执行层再挡一次：即使按钮状态过期，execute 也不写入
+        ArmyDesk400.execute(new ArmyData400.Op(ArmyData400.OP_MOVE, "调入已选", true, null, null));
+        eq(limit - 1, count(a), "execute 直接调用同样不写入");
+        // 刚好到上限仍可直接调入
+        ArmyDesk400.checked.clear();
+        rowsFor(1);
+        expect(op(ArmyData400.OP_MOVE).enabled, "调入后正好满编仍可直接调入");
+        // 超编调入的 whyOver 文案
+        ArmyDesk400.checked.clear();
+        for (int i = 0; i < 4 && ArmyDesk400.target != b; i++) tapOp(ArmyData400.OP_TARGET);
+        rowsFor(1);
+        ArmyData400.Op notOver = op(ArmyData400.OP_OVER);
+        expect(!notOver.enabled && notOver.reason.equals("调入后不超编，请用“调入已选”或“全部调入”"), "不超编时超编调入禁用：" + notOver.reason);
+        // 集团军视图的“调到目标”同样挡超编
+        ArmyDesk400.close();
+        expect(ArmyDesk400.show(b, false), "打开 B");
+        ArmyDesk400.draw(BATCH);
+        for (int i = 0; i < 4 && ArmyDesk400.target != a; i++) tapOp(ArmyData400.OP_TARGET);
+        rowsFor(2);
+        ArmyData400.Op toA = op(ArmyData400.OP_MOVE);
+        expect(!toA.enabled && toA.reason.startsWith("调入后超编，请用超编调入"), "调到目标超编时禁用：" + toA.reason);
+        tapOp(ArmyData400.OP_MOVE);
+        eq(limit - 1, count(a), "调到目标超编不执行");
+        eq(4, count(b), "B 的师没有被调走");
+        ArmyDesk400.close();
+    }
+
+    /** P2-2：超编确认句后果在前，“点别处取消”之前的部分两行内放得下，不再重复“编入 N 师”。 */
+    private static void confirmText() throws Exception {
+        for (int[] sc : SCREENS) {
+            world();
+            screen(sc[0], sc[1], sc[2] / 100f, sc[3], sc[4]);
+            int limit = Army400.limit();
+            long a = army();
+            fill(a, limit);
+            fill(0, 12);
+            String tag = sc[0] + "x" + sc[1] + "@" + sc[2] / 100f;
+            expect(ArmyDesk400.openPool(), tag + " 打开");
+            ArmyDesk400.draw(BATCH);
+            for (int i = 0; i < 4 && ArmyDesk400.target != a; i++) tapOp(ArmyData400.OP_TARGET);
+            tapOp(ArmyData400.OP_OVER);
+            ArmyData400.Op over = op(ArmyData400.OP_OVER);
+            expect(ArmyDesk400.confirming(over), tag + " 进入超编确认态");
+            ArmyLayout400.Layout l = ArmyDesk400.layout();
+            String core = ArmyView400.confirmCore(over);
+            List<String> lines = DipView400.wrap(core, l.noticeW - l.pad * 2, 99);
+            expect(lines.size() <= DipLayout400.NOTICE_LINES, tag + " 取消提示之前的内容两行内放得下：" + lines.size() + " 行 " + core);
+            expect(!core.contains("编入"), tag + " 不重复“编入 N 师”：" + core);
+            expect(core.indexOf("将领加成") >= 0 && core.indexOf("将领加成") < core.indexOf("超编调入 "), tag + " 后果排在动作说明前：" + core);
+            expect(ArmyView400.status().endsWith("点别处取消"), tag + " 提示条以取消提示结尾");
+            ArmyDesk400.close();
+            if (sc[0] == 1280) System.out.println("超编确认句：" + ArmyView400.confirmSentence(over));
+        }
+        // 解散、任命的确认句同样后果在前、两行内
+        for (int[] sc : SCREENS) {
+            world();
+            screen(sc[0], sc[1], sc[2] / 100f, sc[3], sc[4]);
+            long a = army();
+            fill(a, 5);
+            String tag = sc[0] + "x" + sc[1] + "@" + sc[2] / 100f;
+            expect(ArmyDesk400.show(a, false), tag + " 打开");
+            ArmyDesk400.draw(BATCH);
+            tapOp(ArmyData400.ACT_DISBAND);
+            ArmyLayout400.Layout l = ArmyDesk400.layout();
+            ArmyData400.Op disband = op(ArmyData400.ACT_DISBAND);
+            List<String> lines = DipView400.wrap(ArmyView400.confirmCore(disband), l.noticeW - l.pad * 2, 99);
+            expect(lines.size() <= DipLayout400.NOTICE_LINES, tag + " 解散确认句两行内：" + ArmyView400.confirmCore(disband));
+            ArmyDesk400.close();
+        }
+    }
+
+    /** P2-1：快速双击不会跳过二次确认；军队面板（外交、法律由各自探针测）。 */
+    private static void doubleTap() throws Exception {
+        world();
+        long a = army();
+        long b = army();
+        fill(a, 4);
+        fill(b, 1);
+        expect(ArmyDesk400.show(a, false), "打开");
+        ArmyDesk400.draw(BATCH);
+        DipLayout400.Hot h = opHot(ArmyData400.ACT_DISBAND);
+        tap(h);
+        tap(h);
+        expect(st.armySlots.containsKey(Long.valueOf(a)), "快速双击解散：第二下被忽略，没有执行");
+        expect(ArmyDesk400.confirming(op(ArmyData400.ACT_DISBAND)), "快速双击后确认态仍在");
+        age("confirmAt", ArmyDesk400.CONFIRM_GUARD_MS - 100);
+        tap(h);
+        expect(st.armySlots.containsKey(Long.valueOf(a)), "间隔不到 350 ms 的第二下仍被忽略");
+        age("confirmAt", 200);
+        tap(h);
+        expect(!st.armySlots.containsKey(Long.valueOf(a)), "间隔足够的第二下才执行");
+        ArmyDesk400.close();
+    }
+
+    /** P1-3、P1-4：新建到第 10 个集团军、确认态加宽后，行动按钮不越界、不盖住标题与统计，政治点可见；放不下时整排不登记点击区。 */
+    private static void header() throws Exception {
+        for (int[] sc : SCREENS) {
+            world();
+            screen(sc[0], sc[1], sc[2] / 100f, sc[3], sc[4]);
+            long first = 0;
+            long last = 0;
+            for (int i = 0; i < 10; i++) {
+                last = army();
+                if (first == 0) first = last;
+            }
+            fill(first, 3);
+            fill(last, 2);
+            fill(0, 4);
+            String tag = sc[0] + "x" + sc[1] + "@" + sc[2] / 100f + " 顶栏";
+            expect(ArmyDesk400.show(first, false), tag + " 打开");
+            ArmyDesk400.draw(BATCH);
+            expect(Army400.name(st, last).contains("10"), tag + " 第 10 个集团军：" + Army400.name(st, last));
+            ArmyDesk400.target = last;
+            ArmyDesk400.select(first);
+            ArmyDesk400.draw(BATCH);
+            eq(last, ArmyDesk400.target, tag + " 目标是第 10 集团军");
+            geometry(tag);
+            ArmyLayout400.Layout before = ArmyDesk400.layout();
+            DipLayout400.Hot target = opHot(ArmyData400.OP_TARGET);
+            ArmyData400.Op targetOp = op(ArmyData400.OP_TARGET);
+            expect(targetOp.label.contains("10"), tag + " 目标按钮带第 10：" + targetOp.label);
+            String shown = ArmyData400.fitTarget(targetOp.label, target.w - 4);
+            expect(CFG.frontTextWidth(shown) <= target.w - 4 && shown.contains("10"), tag + " 目标按钮文字放得下且数字完整：" + shown);
+            // 超长名字：截短的是集团军名，不是数字
+            String cut = ArmyData400.fitTarget("目标：第 10 集团军 ›", CFG.frontTextWidth("目标：第 10 集团 ›"));
+            expect(cut.contains("第 10 ") && cut.endsWith("›") && CFG.frontTextWidth(cut) <= CFG.frontTextWidth("目标：第 10 集团 ›"), tag + " 截短时保留数字：" + cut);
+            expect(ArmyData400.fitTarget("目标：第 10 集团军 ›", CFG.frontTextWidth("目标：第 10 ›")).contains("第 10"), tag + " 再窄也保留数字");
+            // 确认态加宽：先点解散进入确认态，布局不变，按钮宽度已为确认文字留好
+            DipLayout400.Hot dh = opHot(ArmyData400.ACT_DISBAND);
+            int[] rect = {dh.x, dh.y, dh.w, dh.h};
+            tap(dh);
+            expect(ArmyDesk400.confirming(op(ArmyData400.ACT_DISBAND)), tag + " 进入确认态");
+            ArmyDesk400.draw(BATCH);
+            ArmyLayout400.Layout after = ArmyDesk400.layout();
+            expect(after == before, tag + " 进入确认态不重排");
+            DipLayout400.Hot dh2 = opHot(ArmyData400.ACT_DISBAND);
+            expect(rect[0] == dh2.x && rect[2] == dh2.w, tag + " 确认态按钮位置宽度不变");
+            expect(dh2.w - 4 >= CFG.frontTextWidth("再点一次确认"), tag + " 确认文字放得下：" + dh2.w);
+            geometry(tag + " 确认态");
+            ArmyDesk400.close();
+            System.out.println("          顶栏 左侧宽 " + before.statsW + "/最少 " + before.headMin + "，行动按钮 " + countActs(before) + " 个");
+        }
+        // 放不下：不登记行动按钮点击区，headFits 为假，不出安全区
+        DipLayout400.Params p = new DipLayout400.Params();
+        p.width = 1280;
+        p.height = 720;
+        p.density = 2f;
+        p.textHeight = 28;
+        p.padding = 5;
+        ArmyLayout400.Layout tight = ArmyLayout400.compute(p, new int[] {300, 300, 300, 300, 300}, new int[] {200}, 0, 200);
+        expect(!tight.headFits, "行动按钮放不下时 headFits 为假");
+        expect(countActs(tight) == 0, "放不下时不登记行动按钮点击区");
+        ArmyLayout400.Layout fine = ArmyLayout400.compute(p, new int[] {300, 200}, new int[] {200}, 0, 200);
+        expect(fine.headFits && fine.statsW >= 200 && fine.statsW + fine.statsX < fine.x1, "放得下时左侧不小于要求");
+        for (DipLayout400.Hot h : fine.hots) expect(h.x >= fine.x0 && h.x + h.w <= fine.x1, "行动按钮在安全区内");
+        ArmyLayout400.Layout noStats = ArmyLayout400.compute(p, new int[] {300, 300}, new int[] {200}, 0, 900);
+        expect(!noStats.headFits, "左侧要求的宽度放不下时不可用");
+    }
+
+    private static int countActs(ArmyLayout400.Layout l) {
+        int n = 0;
+        for (DipLayout400.Hot h : l.hots) if (h.id == ArmyLayout400.HOT_ACT) n++;
+        return n;
+    }
+
+    /** P1-3：取数之后仍放不下就提示并关闭面板（模拟：打开后把字号调大使最坏组合放不下）。 */
+    private static void refitClose() throws Exception {
+        world();
+        screen(1280, 720, 2f, 0, 0);
+        long a = army();
+        fill(a, 3);
+        expect(ArmyDesk400.show(a, false), "打开");
+        ArmyDesk400.draw(BATCH);
+        field(ArmyDesk400.class, "refit").setBoolean(null, true);
+        int old = CFG.TEXT_HEIGHT;
+        CFG.TEXT_HEIGHT = old * 2;
+        FieldTouch.notes.clear();
+        ArmyDesk400.draw(BATCH);
+        CFG.TEXT_HEIGHT = old;
+        expect(!ArmyDesk400.open, "取数后复核放不下就关闭面板");
+        expect(FieldTouch.last() != null && FieldTouch.last().contains("屏幕空间不足"), "关闭前提示：" + FieldTouch.last());
+    }
+
+    /** P1-2：详情卡按钮最多三个、每格不小于 48 dp 且放得下文字（Army378Detail 的几何依赖整套字库，无法离线实测，这里对同一公式逐屏核对）。 */
+    private static void detailCard() throws Exception {
+        for (int[] sc : SCREENS) {
+            world();
+            screen(sc[0], sc[1], sc[2] / 100f, sc[3], sc[4]);
+            int p = Math.max(3, CFG.PADDING);
+            int th = CFG.TEXT_HEIGHT;
+            int pw = Math.min(Math.max(CFG.GAME_WIDTH * 3 / 10, th * 16), CFG.GAME_WIDTH / 2);
+            int iw = pw - p * 4;
+            int touch = DipLayout400.dp(CFG.DENSITY, 48);
+            String tag = sc[0] + "x" + sc[1] + "@" + sc[2] / 100f;
+            int nb = ArmyDesk400.detailButtons(0, iw, p);
+            expect(nb <= 3, tag + " 详情卡按钮不超过三个：" + nb);
+            expect(ArmyDesk400.detailPanel == (nb == 3), tag + " detailPanel 与按钮数一致");
+            int bw = (iw - p * (nb - 1)) / nb;
+            if (ArmyDesk400.detailPanel) {
+                expect(bw >= touch, tag + " 调拨面板按钮每格不小于 48dp：" + bw + " < " + touch);
+                expect(CFG.frontTextWidth(ArmyDesk400.detailLabel()) <= bw - 4, tag + " 调拨面板按钮文字放得下");
+            }
+            expect(ArmyDesk400.detailPanel, tag + " 参考屏幕上详情卡有调拨面板按钮（每格 " + bw + " px = " + (bw / (float) touch * 48) + " dp）");
+            eq(3, ArmyDesk400.detailButtons(2, iw, p), tag + " 有框选时仍是任命将领 / 编入已选 / 关闭");
+            expect(!ArmyDesk400.detailPanel, tag + " 有框选时不显示调拨面板按钮");
+        }
+        eq(2, ArmyDesk400.detailButtons(0, 3 * DipLayout400.dp(CFG.DENSITY, 48) - 20, 4), "每格不够 48dp 时退回两个按钮");
+        expect(!ArmyDesk400.detailPanel, "退回两个按钮时不显示调拨面板");
+        expect(CFG.frontTextWidth(ArmyDesk400.menuLabel()) > CFG.frontTextWidth(ArmyDesk400.detailLabel()), "详情卡标签比菜单标签短");
+    }
+
+    /** P2-4：左栏跟随选择、新建与命令台带 slot 进入。 */
+    private static void entryScrollFollow() throws Exception {
+        world();
+        screen(1280, 720, 2f, 0, 0);
+        List<Long> armies = new ArrayList<>();
+        for (int i = 0; i < 12; i++) armies.add(army());
+        for (Long a : armies) fill(a, 1);
+        expect(ArmyDesk400.openPool(), "打开");
+        ArmyDesk400.draw(BATCH);
+        int visible = ArmyDesk400.layout().visibleEntries;
+        expect(visible >= 2 && visible < 12, "左栏放不下全部：" + visible);
+        long far = armies.get(10);
+        ArmyDesk400.select(far);
+        ArmyDesk400.draw(BATCH);
+        expect(hot(ArmyLayout400.HOT_ENTRY, entryIndex(far)) != null, "select 后选中的集团军条目可见 scroll=" + ArmyDesk400.entryScroll);
+        ArmyDesk400.select(armies.get(0));
+        ArmyDesk400.draw(BATCH);
+        expect(hot(ArmyLayout400.HOT_ENTRY, entryIndex(armies.get(0))) != null, "回到第一个集团军时条目可见 scroll=" + ArmyDesk400.entryScroll);
+        // 新建：新集团军（目标）可见
+        tap(hot(ArmyLayout400.HOT_ENTRY, ArmyLayout400.ARG_NEW));
+        long created = ArmyDesk400.target;
+        expect(created != 0 && entryIndex(created) >= 0, "新建后目标是新集团军");
+        ArmyDesk400.draw(BATCH);
+        expect(hot(ArmyLayout400.HOT_ENTRY, entryIndex(created)) != null, "新建的集团军条目可见 scroll=" + ArmyDesk400.entryScroll);
+        ArmyDesk400.close();
+        // 命令台带 slot 进入
+        ArmyDesk400.openFromDesk(armies.get(11));
+        ArmyDesk400.draw(BATCH);
+        expect(ArmyDesk400.open && ArmyDesk400.selected == armies.get(11), "从命令台带 slot 进入");
+        expect(hot(ArmyLayout400.HOT_ENTRY, entryIndex(armies.get(11))) != null, "带 slot 进入时条目可见 scroll=" + ArmyDesk400.entryScroll);
+        ArmyDesk400.close();
+    }
+
+    /** P2-5：长按左栏集团军条目直接设为调入目标，不弹菜单、不改选择。 */
+    private static void longPressTarget() throws Exception {
+        world();
+        long a = army();
+        long b = army();
+        long c = army();
+        fill(a, 2);
+        fill(b, 2);
+        fill(c, 2);
+        fill(0, 3);
+        expect(ArmyDesk400.openPool(), "打开");
+        ArmyDesk400.draw(BATCH);
+        eq(Army400.POOL, ArmyDesk400.selected, "池视图");
+        long before = ArmyDesk400.target;
+        long want = before == c ? b : c;
+        longTap(hot(ArmyLayout400.HOT_ENTRY, entryIndex(want)));
+        eq(want, ArmyDesk400.target, "长按条目把它设为调入目标");
+        eq(Army400.POOL, ArmyDesk400.selected, "长按不改变所选视图");
+        expect(ArmyDesk400.liveNotice() != null && ArmyDesk400.liveNotice().startsWith("已设为调入目标"), "给出提示：" + ArmyDesk400.liveNotice());
+        expect(op(ArmyData400.OP_TARGET).label.contains(Army400.name(st, want)), "目标按钮显示新目标：" + op(ArmyData400.OP_TARGET).label);
+        // 轻点仍是选择
+        tap(hot(ArmyLayout400.HOT_ENTRY, entryIndex(a)));
+        eq(a, ArmyDesk400.selected, "轻点是选择");
+        // 集团军视图下长按另一个条目同样设目标，长按已选中的那个仍是普通点按
+        longTap(hot(ArmyLayout400.HOT_ENTRY, entryIndex(b)));
+        eq(b, ArmyDesk400.target, "集团军视图下长按另一个条目设目标");
+        eq(a, ArmyDesk400.selected, "选择不变");
+        longTap(hot(ArmyLayout400.HOT_ENTRY, entryIndex(a)));
+        eq(a, ArmyDesk400.selected, "长按已选中的条目仍是普通点按");
+        eq(b, ArmyDesk400.target, "目标不变");
+        ArmyDesk400.close();
+    }
+
+    /** P2-6：拖动滚动按每行实际高度（含详情区）累计，而不是统一的行高。 */
+    private static void dragStep() throws Exception {
+        world();
+        screen(1280, 720, 2f, 0, 0);
+        long a = army();
+        List<Long> ids = fill(0, 30);
+        // 前几行名字很长：放不进列里，被撑出详情区
+        String longName = "第一百零一装甲掷弹兵近卫突击师团（荣誉称号：不屈者）".repeat(3);
+        for (int i = 0; i < 6; i++) {
+            DivisionModel.Division d = DivisionModel.find(st, ids.get(i));
+            d.name = longName + i;
+        }
+        expect(ArmyDesk400.openPool(), "打开");
+        ArmyDesk400.draw(BATCH);
+        ArmyLayout400.Layout l = ArmyDesk400.layout();
+        int extra = l.rowText.get(0)[ArmyLayout400.R_EXTRA];
+        expect(extra > 0, "长名字的行有详情区：" + extra);
+        expect(ArmyLayout400.span(l, 0) > l.rowH + l.dp8, "该行的实际步长大于统一行高");
+        int s0 = ArmyLayout400.span(l, 0);
+        int s1 = ArmyLayout400.span(l, 1);
+        eq(0, ArmyLayout400.scrollBy(l, 30, 0, s0 - 1), "不足一行不翻");
+        eq(1, ArmyLayout400.scrollBy(l, 30, 0, s0), "正好一行");
+        eq(2, ArmyLayout400.scrollBy(l, 30, 0, s0 + s1 + 3), "两行累计（含详情区）");
+        eq(1, ArmyLayout400.scrollBy(l, 30, 2, -s1), "反向拖动按上一行的高度回退");
+        eq(0, ArmyLayout400.scrollBy(l, 30, 1, -(s0 + 50)), "不越过第一行");
+        int uniform = (s0 + s1 + 3) / (l.rowH + l.dp8);
+        expect(uniform > 2, "统一行高会比实际多翻：" + uniform);
+        // 真实拖动
+        int x = l.rightX + l.rightW / 2;
+        int y = l.rowsY + l.rowsH - 4;
+        int dy = s0 + s1 + 3;
+        ArmyDesk400.down(x, y, 0, 0);
+        ArmyDesk400.move(x, y - dy, 0);
+        ArmyDesk400.up(x, y - dy, 0, 0);
+        eq(2, ArmyDesk400.rowScroll, "拖动 " + dy + " px 恰好滚过前两行（含详情区）");
+        ArmyDesk400.close();
+    }
+
+    /** P2-7：详情折行在布局阶段缓存，绘制时直接用，同一份布局内是同一个对象。 */
+    private static void detailCache() throws Exception {
+        world();
+        screen(1280, 720, 2f, 0, 0);
+        army();
+        List<Long> ids = fill(0, 8);
+        DivisionModel.find(st, ids.get(0)).name = "第一百零一装甲掷弹兵近卫突击师团（荣誉称号：不屈者）".repeat(3);
+        expect(ArmyDesk400.openPool(), "打开");
+        ArmyDesk400.draw(BATCH);
+        ArmyView400.Detail d0 = ArmyDesk400.detailOf(0);
+        expect(d0 != null && !d0.lines.isEmpty(), "长名字行有详情折行");
+        for (int i = 0; i < 5; i++) ArmyDesk400.draw(BATCH);
+        expect(ArmyDesk400.detailOf(0) == d0, "多次绘制复用同一份详情折行");
+        int builds = ArmyDesk400.builds;
+        ArmyDesk400.rowScroll = 1;
+        ArmyDesk400.draw(BATCH);
+        expect(ArmyDesk400.detailOf(0) == d0 || ArmyDesk400.detailOf(0) != null, "滚动后仍有缓存");
+        eq(builds, ArmyDesk400.builds, "滚动不重新取数");
+        ArmyDesk400.close();
+    }
+
+    /** P2-10：放不下时 show 不关别的面板。 */
+    private static void showFitsFirst() throws Exception {
+        world();
+        army();
+        fill(0, 3);
+        screen(480, 270, 1.0f, 0, 0);
+        TradeDesk400.open = true;
+        int closes = TradeDesk400.closes;
+        expect(!ArmyDesk400.show(0L, false), "放不下时 show 返回 false");
+        expect(TradeDesk400.open && TradeDesk400.closes == closes, "放不下时没有关闭贸易面板");
+        for (String name : List.of("DipDesk400", "LawDesk400")) {
+            Field open = field(Class.forName(PACKAGE + name), "open");
+            open.setBoolean(null, true);
+            expect(!ArmyDesk400.show(0L, false), "放不下时 show 返回 false");
+            expect(open.getBoolean(null), "放不下时没有关闭 " + name);
+            open.setBoolean(null, false);
+        }
+        TradeDesk400.open = false;
+    }
+
+    /** P2-12、P2-13、P2-15、P2-3、P2-14：撤销快照、弱引用、缓存键、说明文字。 */
+    private static void bookkeeping() throws Exception {
+        world();
+        long a = army();
+        long b = army();
+        List<Long> m = fill(a, 3);
+        fill(0, 2);
+        // 写入后清掉命令台的撤销快照
+        expect(ArmyDesk400.show(a, false), "打开");
+        ArmyDesk400.draw(BATCH);
+        ArmyDesk.undoState = st;
+        rowsFor(1);
+        tapOp(ArmyData400.OP_OUT);
+        eq(null, ArmyDesk.undoState, "调出成功后撤销快照置空");
+        ArmyDesk.undoState = st;
+        tap(hot(ArmyLayout400.HOT_ENTRY, ArmyLayout400.ARG_NEW));
+        eq(null, ArmyDesk.undoState, "新建成功后撤销快照置空");
+        ArmyDesk.undoState = st;
+        age("slotAt", 5000L);
+        ArmyDesk400.select(a);
+        ArmyDesk400.draw(BATCH);
+        ArmyDesk.undoState = st;
+        tapOp(ArmyData400.ACT_APPOINT);
+        ArmyDesk400.draw(BATCH);
+        int gi = -1;
+        for (int i = 0; i < ArmyDesk400.rows.size(); i++) if (ArmyDesk400.rows.get(i).kind == ArmyData400.ROW_GENERAL && ArmyDesk400.rows.get(i).usable) { gi = i; break; }
+        tap(hot(ArmyLayout400.HOT_ROW, gi));
+        tapOp(ArmyData400.OP_APPOINT);
+        age("confirmAt", ArmyDesk400.CONFIRM_GUARD_MS + 50);
+        ArmyDesk.undoState = st;
+        tapOp(ArmyData400.OP_APPOINT);
+        eq(null, ArmyDesk.undoState, "任命成功后撤销快照置空");
+        age("slotAt", 5000L);
+        ArmyDesk.undoState = st;
+        ArmyDesk400.select(a);
+        ArmyDesk400.draw(BATCH);
+        tapOp(ArmyData400.ACT_DISBAND);
+        age("confirmAt", ArmyDesk400.CONFIRM_GUARD_MS + 50);
+        ArmyDesk.undoState = st;
+        tapOp(ArmyData400.ACT_DISBAND);
+        eq(null, ArmyDesk.undoState, "解散成功后撤销快照置空");
+        // 失败的写入不动快照
+        age("slotAt", 5000L);
+        ArmyDesk.undoState = st;
+        ArmyDesk400.select(Army400.POOL);
+        ArmyDesk400.draw(BATCH);
+        tapOp(ArmyData400.OP_MOVE);
+        eq(st, ArmyDesk.undoState, "不可用的按钮不动撤销快照");
+        ArmyDesk.undoState = null;
+        // 弱引用
+        ArmyDesk400.close();
+        Object memory = field(ArmyDesk400.class, "memory").get(null);
+        expect(memory != null && field(memory.getClass(), "game").get(memory) instanceof java.lang.ref.WeakReference, "记忆目标里的 Game 是弱引用");
+        // 缓存键含计划状态
+        ArmyData400.Key k0 = ArmyData400.key(ME);
+        BattlePlans.Plan plan = (BattlePlans.Plan) construct(BattlePlans.Plan.class);
+        plan.armySlot = b;
+        plan.units = new java.util.concurrent.CopyOnWriteArrayList<Long>(List.of(m.get(0)));
+        st.battlePlans.add(plan);
+        ArmyData400.Key k1 = ArmyData400.key(ME);
+        expect(!k0.equals(k1), "新增计划后缓存键变化");
+        plan.enabled = true;
+        ArmyData400.Key k2 = ArmyData400.key(ME);
+        expect(!k1.equals(k2), "计划启用后缓存键变化");
+        plan.launched = true;
+        ArmyData400.Key k3 = ArmyData400.key(ME);
+        expect(!k2.equals(k3), "计划发动后缓存键变化");
+        eq(k3, ArmyData400.key(ME), "状态不变时缓存键相等");
+        st.battlePlans.remove(plan);
+        // 说明文字：将领视图的首次聘用说明并入 info，hint 已删除
+        ArmyDesk400.openPool();
+        ArmyDesk400.select(b);
+        ArmyDesk400.draw(BATCH);
+        tapOp(ArmyData400.ACT_APPOINT);
+        expect(ArmyDesk400.info.contains("首次聘用") && ArmyView400.status().contains("首次聘用"), "将领视图的 info 含首次聘用扣点说明：" + ArmyDesk400.info);
+        boolean hasHint = true;
+        try {
+            ArmyDesk400.class.getDeclaredMethod("hint");
+        } catch (NoSuchMethodException ex) {
+            hasHint = false;
+        }
+        expect(!hasHint, "死代码 hint 已删除");
+        ArmyDesk400.close();
+    }
+
+    /** P1-3 补充：缓存键变化后布局仍满足 compute 的约束（actX 不小于 statsX）。 */
+    private static void layoutBounds() throws Exception {
+        DipLayout400.Params p = new DipLayout400.Params();
+        p.width = 2400;
+        p.height = 1080;
+        p.density = 2.75f;
+        p.textHeight = 38;
+        p.padding = 7;
+        for (int n = 0; n <= 6; n++) {
+            int[] acts = new int[n];
+            Arrays.fill(acts, 400);
+            ArmyLayout400.Layout l = ArmyLayout400.compute(p, acts, new int[] {300}, 0, 0);
+            for (DipLayout400.Hot h : l.hots) {
+                if (h.id != ArmyLayout400.HOT_ACT) continue;
+                expect(h.x >= l.statsX && h.x >= l.x0 && h.x + h.w <= l.x1, n + " 个按钮时 actX 不小于 statsX 且在安全区内");
+            }
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         Gdx.files = new DataFiles(Path.of(args[0]));
         layoutScreens();
@@ -762,6 +1282,19 @@ public final class ArmyUiProbe {
         moving();
         disbandAndAppoint();
         scrolling();
+        overLimitMove();
+        confirmText();
+        doubleTap();
+        header();
+        refitClose();
+        detailCard();
+        entryScrollFollow();
+        longPressTarget();
+        dragStep();
+        detailCache();
+        showFitsFirst();
+        bookkeeping();
+        layoutBounds();
         System.out.println("PASS ArmyUiProbe " + checks + " 项断言");
     }
 }

@@ -40,6 +40,11 @@ final class ArmyData400 {
     static final int OP_SELECT = 15;
     static final int OP_APPOINT = 16;
 
+    /** 调入已选、调到目标会超编时按钮不可用的原因（超编要走“超编调入”的二次确认）。 */
+    static final String OVER_REASON = "调入后超编，请用超编调入";
+    /** 目标按钮按“第 99 集团军”估算固定宽度（集团军名的格式是“第 N 集团军”）。 */
+    static final String TARGET_WIDEST = "目标：第 99 集团军 ›";
+
     static final int TONE_NORMAL = 0;
     static final int TONE_GOOD = 1;
     static final int TONE_BAD = 2;
@@ -57,13 +62,17 @@ final class ArmyData400 {
         int divisions;
         int slots;
         int plans;
+        /** 计划状态摘要：每个计划的启用、已发动、师数，以及被计划锁定的师数；锁定显示因此随计划状态及时刷新。 */
+        int planState;
+        int locks;
 
         @Override
         public boolean equals(Object o) {
             if (!(o instanceof Key)) return false;
             Key k = (Key) o;
             return game == k.game && turn == k.turn && civ == k.civ && st == k.st && revision == k.revision
-                    && divisions == k.divisions && slots == k.slots && plans == k.plans;
+                    && divisions == k.divisions && slots == k.slots && plans == k.plans && planState == k.planState
+                    && locks == k.locks;
         }
 
         @Override
@@ -185,6 +194,16 @@ final class ArmyData400 {
         k.divisions = st.divisions.size();
         k.slots = st.armySlots.hashCode();
         k.plans = st.battlePlans == null ? 0 : st.battlePlans.size();
+        int summary = 0;
+        if (st.battlePlans != null) {
+            for (Object o : st.battlePlans) {
+                if (!(o instanceof BattlePlans$Plan)) continue;
+                BattlePlans$Plan p = (BattlePlans$Plan) o;
+                summary = summary * 31 + (p.enabled ? 1 : 0) + (p.launched ? 2 : 0) + (p.units == null ? 0 : p.units.size() * 4);
+            }
+        }
+        k.planState = summary;
+        k.locks = Army400.locks(st).size();
         return k;
     }
 
@@ -375,14 +394,14 @@ final class ArmyData400 {
 
     static String info(Snap s, long slot, boolean generals) {
         if (slot == Army400.POOL) {
-            return "未编入集团军的师 " + s.pool.size() + " 个 · 调入后即时生效，没有代价";
+            return "未编入集团军的师 " + s.pool.size() + " 个 · 调入后即时生效，没有代价 · 长按左栏集团军可设为调入目标";
         }
         Army a = s.bySlot.get(Long.valueOf(slot));
         if (a == null) return "";
         String head = a.name + " · " + (a.general.isEmpty() ? "将领空缺" : "将领 " + a.general) + " · " + a.count + "/"
                 + s.limit + (a.status.isEmpty() ? "" : " · " + a.status);
         if (!a.group.isEmpty()) head += " · " + a.group;
-        return generals ? head + " · 选择要任命的将领" : head;
+        return generals ? "选择要任命的将领，首次聘用要扣政治点，连点两次确认 · " + head : head;
     }
 
     /** 师行（某个集团军或未编池里的师）。 */
@@ -398,7 +417,7 @@ final class ArmyData400 {
             r.c1 = d.men + "/" + d.max;
             r.c2 = "组织 " + d.org + "%";
             r.c3 = "装备 " + d.equip + "%";
-            r.status = d.locked ? "正在执行计划，不能调动" : !d.usable ? "不受本国指挥或无兵力，不能调动"
+            r.status = d.locked ? "正在执行计划，不能调入、调出" : !d.usable ? "不受本国指挥或无兵力，不能调入、调出"
                     : d.moving ? "行军中" : "驻守";
             r.usable = d.usable && !d.locked;
             r.tone = d.locked || !d.usable ? TONE_BAD : TONE_NORMAL;
@@ -525,7 +544,8 @@ final class ArmyData400 {
         out.add(new Op(OP_TARGET, haveTarget ? "目标：" + tn + " ›" : "目标：未选 ›", haveTarget || !(s.armies.isEmpty() || (!pool && s.armies.size() < 2)),
                 haveTarget ? null : noTarget, null));
         if (pool) {
-            String why = block != null ? block : !haveTarget ? noTarget : checked == 0 ? "先在右侧点选要调入的师" : null;
+            String why = block != null ? block : !haveTarget ? noTarget : checked == 0 ? "先在右侧点选要调入的师"
+                    : count + checked > s.limit ? OVER_REASON : null;
             out.add(new Op(OP_MOVE, "调入已选" + (checked > 0 ? " " + checked : ""), why == null, why, null));
             int room = haveTarget ? s.limit - count : 0;
             int fill = Math.min(room, usableRows);
@@ -534,7 +554,7 @@ final class ArmyData400 {
             out.add(new Op(OP_ALL, "全部调入（到上限）", whyAll == null, whyAll, null));
             int incoming = checked > 0 ? checked : usableRows;
             String whyOver = block != null ? block : !haveTarget ? noTarget : incoming == 0 ? "没有可调入的师"
-                    : count + incoming <= s.limit ? "调入后不超编，用“调入已选”或“全部调入”即可" : null;
+                    : count + incoming <= s.limit ? "调入后不超编，请用“调入已选”或“全部调入”" : null;
             Op over = new Op(OP_OVER, "超编调入", whyOver == null, whyOver,
                     "超编调入 " + incoming + " 个师到" + tn);
             over.ask(null, Army400.overPreview(count, incoming) + "（编制 " + s.limit + "）");
@@ -542,13 +562,32 @@ final class ArmyData400 {
         } else {
             String whyOut = block != null ? block : checked == 0 ? "先在下方点选要调出的师" : null;
             out.add(new Op(OP_OUT, "调出到未编池" + (checked > 0 ? " " + checked : ""), whyOut == null, whyOut, null));
-            String whyMove = block != null ? block : !haveTarget ? noTarget : checked == 0 ? "先在下方点选要调动的师" : null;
+            String whyMove = block != null ? block : !haveTarget ? noTarget : checked == 0 ? "先在下方点选要调到目标的师"
+                    : count + checked > s.limit ? OVER_REASON + "：先调出到未编池，再回“未编师”超编调入" : null;
             out.add(new Op(OP_MOVE, "调到" + (haveTarget ? tn : "目标") + (checked > 0 ? " " + checked : ""), whyMove == null,
                     whyMove, null));
         }
         out.add(new Op(OP_SELECT, checked > 0 && checked >= usableRows ? "清除选择" : "全选", usableRows > 0,
                 usableRows > 0 ? null : "没有可选的师", null));
         return out;
+    }
+
+    /**
+     * 目标按钮的文字按宽度截短：数字永远保留，超出的部分从集团军名（“第 N ”之后的“集团军”）末尾截掉，再放不下才整体截断。
+     * label 形如“目标：第 10 集团军 ›”。
+     */
+    static String fitTarget(String label, int width) {
+        if (label == null || width <= 0 || CFG.frontTextWidth(label) <= width) return label == null ? "" : label;
+        String tail = label.endsWith(" ›") ? " ›" : "";
+        String body = label.substring(0, label.length() - tail.length());
+        int head = body.indexOf('第');
+        int keep = head < 0 ? 0 : head + 1;
+        while (keep < body.length() && (Character.isDigit(body.charAt(keep)) || body.charAt(keep) == ' ')) keep++;
+        for (int n = body.length(); n >= keep && keep > 0; n--) {
+            String cut = body.substring(0, n) + (n < body.length() ? "…" : "") + tail;
+            if (CFG.frontTextWidth(cut) <= width) return cut;
+        }
+        return DipView400.fit(label, width);
     }
 
     /**

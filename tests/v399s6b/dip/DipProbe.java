@@ -105,7 +105,13 @@ public final class DipProbe {
         return DipDesk400.rows.get(row(key)).buttons.get(btn(key, code));
     }
 
+    /** 模拟有意的第二下：确认态里连续两次点按之间让时间过去一点（快速连点的保护另有专门用例 doubleTap）。 */
+    static void settle() {
+        if (DipDesk400.confirmLive()) DipDesk400.confirmAt -= DipDesk400.CONFIRM_GUARD_MS + 10;
+    }
+
     static void press(String key, int code) {
+        settle();
         DipDesk400.press(row(key), btn(key, code));
     }
 
@@ -137,6 +143,7 @@ public final class DipProbe {
     }
 
     static void tap(DipLayout400.Hot h) {
+        settle();
         int x = h.x + h.w / 2;
         int y = h.y + h.h / 2;
         expect(DipDesk400.down(x, y, 0, 0), "面板打开时按下必须被吞");
@@ -411,6 +418,33 @@ public final class DipProbe {
     }
 
     // ------------------------------------------------------------------ 3. 二次确认
+
+    /** 快速双击不会跳过二次确认：第二下与第一下间隔不到 CONFIRM_GUARD_MS 被忽略，确认态保留。 */
+    static void doubleTap() throws Exception {
+        screen(2400, 1080, 2.75f, 0, 0);
+        world();
+        DipDesk400.open(2);
+        DipLayout400.Hot h = reveal("embargo", DipData400.ACT_EMBARGO);
+        int x = h.x + h.w / 2;
+        int y = h.y + h.h / 2;
+        int pp = PoliticalPower.get(1);
+        for (int i = 0; i < 2; i++) {
+            DipDesk400.down(x, y, 0, 0);
+            DipDesk400.up(x, y, 0, 0);
+        }
+        eq(pp, PoliticalPower.get(1), "快速双击：第二下被忽略，没有花点数");
+        expect(DipDesk400.confirmLive() && DipDesk400.confirming("embargo", button("embargo", DipData400.ACT_EMBARGO)), "快速双击后确认态仍在");
+        DipDesk400.confirmAt -= DipDesk400.CONFIRM_GUARD_MS - 100;
+        DipDesk400.down(x, y, 0, 0);
+        DipDesk400.up(x, y, 0, 0);
+        eq(pp, PoliticalPower.get(1), "间隔不到 350 ms 的第二下仍被忽略");
+        DipDesk400.confirmAt -= 200;
+        DipDesk400.down(x, y, 0, 0);
+        DipDesk400.up(x, y, 0, 0);
+        expect(PoliticalPower.get(1) < pp, "间隔足够的第二下才执行");
+        DipDesk400.dispose();
+        System.out.println("ok 快速双击不跳过二次确认");
+    }
 
     static void confirmation() throws Exception {
         screen(2400, 1080, 2.75f, 0, 0);
@@ -1015,6 +1049,7 @@ public final class DipProbe {
         screen(2400, 1080, 2.75f, 0, 0);
         layoutSuite();
         parity();
+        doubleTap();
         confirmation();
         lend();
         guarantee();

@@ -2,6 +2,7 @@ package age.of.civilizations2.jakowski.lukasz;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.ConcurrentModificationException;
@@ -31,6 +32,11 @@ final class ArmyDesk400 {
     static final long CONFIRM_MS = 3000L;
     /** 按钮执行成功后，同一屏幕位置在这段时间内忽略点击，防止连点后新按钮顶到同一位置被误触。 */
     static final long SLOT_MS = 700L;
+    /** 进入确认态后，第二下与第一下的间隔不到这个时间视为连点，忽略（确认态保留）；外交、法律面板同样。 */
+    static final long CONFIRM_GUARD_MS = 350L;
+    /** 长按左栏集团军条目：按住不动超过这个时间再抬起，把它设为调入目标。 */
+    static final long LONG_MS = 500L;
+    private static final String CREATE_HINT = "点左下“+ 新建集团军”新建，再从“未编师”调入";
 
     static boolean open;
     static int me;
@@ -76,9 +82,16 @@ final class ArmyDesk400 {
     private static DipLayout400.Params key;
     private static DipLayout400.Params screen;
     private static ArmyView400.Cols cols;
+    /** 与 cached 布局同时生成的每行详情折行（绘制直接用，不再逐帧重算）。 */
+    private static List<ArmyView400.Detail> details = new ArrayList<ArmyView400.Detail>();
+    /** 取数后要在下一次绘制或输入前复核屏幕是否仍放得下。 */
+    private static boolean refit;
+    /** 集团军详情卡本帧是否画了“调拨面板”按钮（Army378Detail 的 draw 与 buttonAt 之间传递，非存档）。 */
+    static boolean detailPanel;
     private static DipLayout400.Hot active;
     private static int downX;
     private static int downY;
+    private static long downAt;
     private static int baseScroll;
     private static boolean owned;
     private static boolean dragged;
@@ -94,7 +107,8 @@ final class ArmyDesk400 {
 
     /** 上次关闭时的调入目标：同一局、同一回合、同一国家再打开时恢复，换局、换回合、换国时作废。 */
     static final class Memory {
-        Object game;
+        /** 弱引用：面板关闭后不拖住旧的 Game 对象。 */
+        WeakReference<Object> game;
         int turn;
         int me;
         long target;
@@ -118,7 +132,7 @@ final class ArmyDesk400 {
             if (open) {
                 focusNew = create;
                 select(slot);
-                if (create) notice("点左下“+ 新建集团军”新建，再回到“未编师”调入");
+                if (create) notice(CREATE_HINT);
                 redraw();
                 return true;
             }
@@ -150,9 +164,26 @@ final class ArmyDesk400 {
         return "调拨面板 ›";
     }
 
-    /** 集团军详情卡里的按钮文字。 */
+    /** 集团军详情卡里的按钮文字（比命令台菜单那一行短，三个按钮并排时放得进一格）。 */
     static String detailLabel() {
-        return "调拨面板 ›";
+        return "调拨面板";
+    }
+
+    /**
+     * 集团军详情卡（Army378Detail.draw）的按钮数：没有框选师时是“任命将领 / 调拨面板 / 关闭”，有框选时是“任命将领 / 编入已选 / 关闭”，
+     * 最多三个，和原来一样；每格宽不小于 48 dp 且放得下文字才加“调拨面板”，否则只留“任命将领 / 关闭”两个（命令台菜单里仍有入口）。
+     * innerW 是详情卡内宽（px），gap 是按钮间距。结果记在 detailPanel，buttonAt 据此把中间一格映射为调拨面板。
+     */
+    static int detailButtons(int picked, int innerW, int gap) {
+        detailPanel = false;
+        if (picked > 0) return 3;
+        int bw = (innerW - gap * 2) / 3;
+        int touch = DipLayout400.dp(CFG.DENSITY * MenuSurface.tradeScale400(), 48);
+        if (bw >= touch && CFG.frontTextWidth(detailLabel()) <= bw - 4) {
+            detailPanel = true;
+            return 3;
+        }
+        return 2;
     }
 
     /** 命令台菜单的回调：打开面板并定位到命令台当前的集团军。 */
@@ -176,9 +207,14 @@ final class ArmyDesk400 {
         return self > 0 && Army400.live(self) && fits(ArmyData400.build(self), params());
     }
 
-    /** 打开面板：先关其他三个整屏面板（Dip、Law、Trade），关完再读状态防重入；成功后清掉地图手势并关闭集团军详情卡。 */
+    /**
+     * 打开面板：先判断放不放得下，放不下什么都不动（不关别的面板）；放得下再关其他三个整屏面板（Dip、Law、Trade），关完再读一遍状态防重入；
+     * 成功后清掉地图手势并关闭集团军详情卡。
+     */
     static boolean show(long slot, boolean create) {
         if (legacyOpen() || CFG.game == null || Army400.me() <= 0) return false;
+        int early = Army400.me();
+        if (!Army400.live(early) || !fits(ArmyData400.build(early), params())) return false;
         DipDesk400.exclusive();
         LawDesk400.exclusive();
         if (TradeDesk400.open) TradeDesk400.close();
@@ -208,11 +244,13 @@ final class ArmyDesk400 {
         target = 0;
         restore(fresh, slot);
         rebuild();
+        refit = false;
         if (snap == null) {
             clearView();
             return false;
         }
-        if (create) notice("点左下“+ 新建集团军”新建，再回到“未编师”调入");
+        showEntry(selected);
+        if (create) notice(CREATE_HINT);
         cancelMapGestures();
         legacyDetailOff();
         redraw();
@@ -223,7 +261,7 @@ final class ArmyDesk400 {
     private static void restore(boolean fresh, long slot) {
         selected = slot;
         Memory m = memory;
-        if (m != null && m.game == gameRef && m.turn == turn && m.me == me) target = m.target;
+        if (m != null && m.game != null && m.game.get() == gameRef && m.turn == turn && m.me == me) target = m.target;
     }
 
     /**
@@ -257,7 +295,7 @@ final class ArmyDesk400 {
     private static void remember() {
         if (!open || gameRef == null) return;
         Memory m = new Memory();
-        m.game = gameRef;
+        m.game = new WeakReference<Object>(gameRef);
         m.turn = turn;
         m.me = me;
         m.target = target;
@@ -276,6 +314,8 @@ final class ArmyDesk400 {
         acts = new ArrayList<ArmyData400.Op>();
         ops = new ArrayList<ArmyData400.Op>();
         generalRows = new ArrayList<ArmyData400.Row>();
+        details = new ArrayList<ArmyView400.Detail>();
+        refit = false;
         checked.clear();
         info = "";
         stats = "";
@@ -357,6 +397,7 @@ final class ArmyDesk400 {
         stale = false;
         snap = s;
         cachedKey = s.key;
+        refit = true;
         builds++;
         stats = statsText(s);
         if (generalsMode) generalRows = ArmyData400.generalRows(s, selected);
@@ -451,6 +492,24 @@ final class ArmyDesk400 {
         slotLocked = false;
         clearConfirmation();
         refreshView();
+        showEntry(slot);
+    }
+
+    /** 左栏跟随选择：让集团军 slot 的条目落在可见范围内（它上面紧挨着集团军群标题时一并露出）；池和固定行不在滚动区里，不处理。 */
+    private static void showEntry(long slot) {
+        int at = -1;
+        for (int i = 0; i < entries.size(); i++) {
+            ArmyData400.Entry e = entries.get(i);
+            if (e.kind == ArmyData400.ENTRY_ARMY && e.slot == slot) at = i;
+        }
+        if (at < 0) return;
+        int visible = Math.max(1, layout().visibleEntries);
+        if (at < entryScroll) {
+            entryScroll = at > 0 && entries.get(at - 1).kind == ArmyData400.ENTRY_GROUP ? at - 1 : at;
+        } else if (at >= entryScroll + visible) {
+            entryScroll = at - visible + 1;
+        }
+        clampEntryScroll();
     }
 
     private static void clampEntryScroll() {
@@ -480,16 +539,6 @@ final class ArmyDesk400 {
                     && pickGeneral.equals(((Generals$General) r.data).id);
         }
         return r.kind == ArmyData400.ROW_DIV && checked.contains(Long.valueOf(r.id));
-    }
-
-    static String hint() {
-        if (generalsMode) {
-            return "点选要任命的将领，再点下方“任命”；首次聘用要扣政治点，需连点两次确认，点别处取消。";
-        }
-        if (selected == Army400.POOL) {
-            return "勾选未编师后调入目标集团军；“全部调入”只填到编制上限，要超编请用“超编调入”（连点两次确认）。调入即时生效，没有代价。";
-        }
-        return "勾选师后可调出到未编池或调到另一集团军；解散要连点两次确认，点别处取消。";
     }
 
     static void notice(String text) {
@@ -593,7 +642,12 @@ final class ArmyDesk400 {
         return p;
     }
 
-    /** 按钮宽度（px）：文字宽度加内边距，确认态文字取较大者，确认前后不变宽。 */
+    /** 顶栏左侧必须放得下的宽度：标题，或最宽的“政治点 X”（任命相关视图里政治点必须看得见）。 */
+    static int headMin() {
+        return Math.max(CFG.frontTextWidth(TITLE), CFG.frontTextWidth("政治点 9999.9"));
+    }
+
+    /** 按钮宽度（px）：文字宽度加内边距，确认态文字取较大者，确认前后不变宽；目标按钮按“第 99 集团军”固定宽度，名字更长的在按钮里截短。 */
     private static int[] widths(List<ArmyData400.Op> list, DipLayout400.Params p, int avail) {
         int[] w = new int[list.size()];
         int sure = CFG.frontTextWidth("再点一次确认");
@@ -601,7 +655,8 @@ final class ArmyDesk400 {
             ArmyData400.Op op = list.get(i);
             // 确认态只预留“再点一次确认”和代价（如 150 PP）的宽度；动作短语太长，在按钮里按宽度截断，完整说明在底部提示条。
             int confirm = op.confirm == null ? 0 : Math.max(sure, op.cost == null ? 0 : CFG.frontTextWidth("· " + op.cost));
-            w[i] = ArmyLayout400.buttonWidth(p.density, Math.max(2, p.padding), CFG.frontTextWidth(op.label), confirm, avail);
+            int text = op.code == ArmyData400.OP_TARGET ? CFG.frontTextWidth(ArmyData400.TARGET_WIDEST) : CFG.frontTextWidth(op.label);
+            w[i] = ArmyLayout400.buttonWidth(p.density, Math.max(2, p.padding), text, confirm, avail);
         }
         return w;
     }
@@ -615,12 +670,15 @@ final class ArmyDesk400 {
         if (cached == null || !p.equals(key)) {
             ArmyLayout400.Layout probe = ArmyLayout400.compute(p, new int[0], new int[0]);
             int avail = Math.max(1, probe.rightW);
-            ArmyLayout400.Layout l = ArmyLayout400.compute(p, widths(acts, p, avail), widths(ops, p, avail));
+            ArmyLayout400.Layout l = ArmyLayout400.compute(p, widths(acts, p, avail), widths(ops, p, avail), 0, headMin());
             int n = rows.size();
             for (int i = 0; i < n; i++) l.rowText.add(new int[] {i, -1, 0, 0});
             ArmyView400.Cols c = ArmyView400.columns(l, rows);
+            // 每行的详情折行在这里算一次并缓存，绘制直接用。
+            List<ArmyView400.Detail> ds = new ArrayList<ArmyView400.Detail>(n);
             for (int i = 0; i < n; i++) {
                 ArmyView400.Detail d = ArmyView400.detail(l, c, rows.get(i));
+                ds.add(d);
                 ArmyLayout400.entry(l, i)[ArmyLayout400.R_EXTRA] = d.lines.size() * (l.th + l.pad);
             }
             l.rowFirst = Math.max(0, Math.min(p.rowScroll, Math.max(0, n - 1)));
@@ -633,8 +691,15 @@ final class ArmyDesk400 {
             cached = l;
             key = p;
             cols = c;
+            details = ds;
         }
         return cached;
+    }
+
+    /** 第 index 行的详情折行（布局阶段缓存的，没有则为 null）。 */
+    static ArmyView400.Detail detailOf(int index) {
+        layout();
+        return index >= 0 && index < details.size() ? details.get(index) : null;
     }
 
     /**
@@ -669,7 +734,8 @@ final class ArmyDesk400 {
             probe.countryScroll = 0;
             probe.rowScroll = 0;
             int avail = Math.max(1, ArmyLayout400.compute(probe, new int[0], new int[0]).rightW);
-            if (!ArmyLayout400.usable(p, widths(a, p, avail), widths(o, p, avail))) return false;
+            // 最坏情况：目标按钮固定宽度（第 99 集团军）、确认态最宽（widths 已把“再点一次确认”与代价计入）、名字最长的集团军。
+            if (!ArmyLayout400.usable(p, widths(a, p, avail), widths(o, p, avail), headMin())) return false;
         }
         return true;
     }
@@ -708,7 +774,7 @@ final class ArmyDesk400 {
         try {
             if (!stillValid() || !updateScreen()) return;
             ensureFresh();
-            if (!open) return;
+            if (!open || !refit()) return;
             ArmyView400.draw(b);
         } catch (RuntimeException | LinkageError | StackOverflowError ex) {
             log(ex);
@@ -737,6 +803,7 @@ final class ArmyDesk400 {
         if (!inputReady() || pointer != 0 || button != 0) return;
         downX = x;
         downY = y;
+        downAt = now();
         dragged = false;
         owned = true;
         ArmyLayout400.Layout l = layout();
@@ -788,8 +855,8 @@ final class ArmyDesk400 {
             clearConfirmation();
         }
         if (dragged && dragRows) {
-            int step = Math.max(1, l.rowH + l.dp8);
-            rowScroll = baseScroll + (downY - y) / step;
+            // 按每一行的实际高度（含详情区）累计换算，手指走多远行表就跟多远。
+            rowScroll = ArmyLayout400.scrollBy(l, rows.size(), baseScroll, downY - y);
             clampScroll();
         } else if (dragged && dragEntries) {
             int step = Math.max(1, l.listStep);
@@ -827,7 +894,30 @@ final class ArmyDesk400 {
         resetTouch();
         if (wasDragged || start == null) return;
         DipLayout400.Hot end = l.hit(x, y);
-        if (end != null && end.id == start.id && end.arg == start.arg && end.arg2 == start.arg2) activate(end);
+        if (end != null && end.id == start.id && end.arg == start.arg && end.arg2 == start.arg2) {
+            if (end.id == ArmyLayout400.HOT_ENTRY && now() - downAt >= LONG_MS && setTargetFromEntry(end)) return;
+            activate(end);
+        }
+    }
+
+    /**
+     * 长按左栏的集团军条目：不动、按住超过 LONG_MS 后抬起，直接把它设为调入目标（不弹菜单）；
+     * 已选中的那个集团军、集团军群标题、固定行不处理，仍按普通点按。成功返回 true。
+     */
+    private static boolean setTargetFromEntry(final DipLayout400.Hot h) {
+        if (h.arg < 0 || h.arg >= entries.size()) return false;
+        final ArmyData400.Entry e = entries.get(h.arg);
+        if (e.kind != ArmyData400.ENTRY_ARMY || e.slot == selected || snap == null || !snap.bySlot.containsKey(Long.valueOf(e.slot))) return false;
+        runInput(new Runnable() {
+            public void run() {
+                clearConfirmation();
+                focusNew = false;
+                target = e.slot;
+                refreshView();
+                notice("已设为调入目标：" + e.line1);
+            }
+        });
+        return true;
     }
 
     /** 只有主指针的取消才重置手势。 */
@@ -882,7 +972,17 @@ final class ArmyDesk400 {
     private static boolean inputReady() {
         if (!stillValid() || !updateScreen()) return false;
         ensureFresh();
-        return open;
+        return open && refit();
+    }
+
+    /** 取数之后复核：用最长名称与确认态最宽的组合再查一次，仍放不下就提示并关闭面板。 */
+    private static boolean refit() {
+        if (!refit) return true;
+        refit = false;
+        if (fits(snap, params())) return true;
+        close(false);
+        FieldTouch.note("屏幕空间不足，军队调拨面板已关闭");
+        return false;
     }
 
     private static void runInput(Runnable action) {
@@ -1015,6 +1115,8 @@ final class ArmyDesk400 {
                 redraw();
                 return;
             }
+            // 第二下与第一下间隔太短是连点：忽略，确认态保留，等有意的第二下。
+            if (now() - confirmAt < CONFIRM_GUARD_MS) return;
             clearConfirmation();
         } else {
             clearConfirmation();
@@ -1071,10 +1173,17 @@ final class ArmyDesk400 {
         String result = null;
         boolean changed = false;
         switch (op.code) {
-            case ArmyData400.OP_MOVE:
-                result = assign(st, target, checkedIds(), op);
+            case ArmyData400.OP_MOVE: {
+                List<Long> ids = checkedIds();
+                // 调入后超编的走“超编调入”的二次确认；按钮已禁用，这里再按最新数据挡一次。
+                if (target != Army400.POOL && Army400.count(st, target) + ids.size() > s.limit) {
+                    notice(ArmyData400.OVER_REASON);
+                    return;
+                }
+                result = assign(st, target, ids, op);
                 changed = result == null;
                 break;
+            }
             case ArmyData400.OP_OUT:
                 result = assign(st, Army400.POOL, checkedIds(), op);
                 changed = result == null;
@@ -1125,7 +1234,10 @@ final class ArmyDesk400 {
                 return;
         }
         String text = changed ? Army400.done : result;
+        // 写入成功：命令台自己的撤销快照作废，与旧版解散一致（Army382Undo 由成员表的写入钩子自行标记已变化的师，不必处理）。
+        if (changed) ArmyDesk.undoState = null;
         rebuild();
+        if (!refit()) return;
         if (changed) lockSlot();
         if (text != null) notice(text);
         else redraw();
@@ -1175,9 +1287,12 @@ final class ArmyDesk400 {
             notice("新建失败，请稍后再试");
             return;
         }
+        ArmyDesk.undoState = null;
         rebuild();
+        if (!refit()) return;
         if (slot != selected && snap != null && snap.bySlot.containsKey(Long.valueOf(slot))) target = slot;
         refreshView();
+        showEntry(slot);
         lockSlot();
         notice(Army400.done);
     }

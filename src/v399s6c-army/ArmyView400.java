@@ -67,23 +67,28 @@ final class ArmyView400 {
         return null;
     }
 
-    /** 统计文字按宽度逐段缩短（先去掉政治点，再去掉总师数），整段放得下才画，从不把数字截断。 */
+    /**
+     * 统计文字按宽度逐段缩短：“政治点”排在最前、最后才会被去掉（任命相关视图里必须看得见），先去掉末尾的“未编”，再去掉“师”；
+     * 整段放得下才画，从不把数字截断。
+     */
     static String statsFit(String full, int width) {
         if (full == null || width <= 0) return "";
         String[] parts = full.split(" · ");
-        for (int from = 0; from < parts.length; from++) {
+        for (int to = parts.length; to >= 1; to--) {
             StringBuilder sb = new StringBuilder();
-            for (int i = from; i < parts.length; i++) sb.append(i > from ? " · " : "").append(parts[i]);
+            for (int i = 0; i < to; i++) sb.append(i > 0 ? " · " : "").append(parts[i]);
             if (CFG.frontTextWidth(sb.toString()) <= width) return sb.toString();
         }
         return "";
     }
 
     private static void drawHeader(SpriteBatch b, ArmyLayout400.Layout l) {
-        int ty = l.y0 + (l.headerH - CFG.TEXT_HEIGHT) / 2;
+        int block = CFG.TEXT_HEIGHT * 2 + l.pad;
+        int ty = l.y0 + Math.max(0, (l.headerH - block) / 2);
+        int sy = ty + CFG.TEXT_HEIGHT + l.pad;
         text(b, DipView400.fit(ArmyDesk400.TITLE, l.titleW), l.titleX, ty, l.titleW, GOLD, false);
         String stats = statsFit(ArmyDesk400.stats(), l.statsW);
-        if (!stats.isEmpty()) text(b, stats, l.statsX, ty, l.statsW, TEXT, false);
+        if (!stats.isEmpty()) text(b, stats, l.statsX, sy, l.statsW, TEXT, false);
         DipLayout400.Hot close = find(l, ArmyLayout400.HOT_CLOSE);
         if (close != null) {
             frame(b, close.x, close.y, close.w, close.h, EDGE, down(close) ? BTN_DOWN : BTN);
@@ -272,11 +277,13 @@ final class ArmyView400 {
             text(b, DipView400.fit(r.c2, c.c2W), c.c2x, y1, c.c2W, main, false);
             text(b, DipView400.fit(r.c3, c.c3W), c.c3x, y1, c.c3W, main, false);
             if (statusFits(c, r)) text(b, r.status, c.c1x, y2, Math.max(1, c.edge - c.c1x), tone(r.tone), false);
-            Detail d = detail(l, c, r);
+            Detail d = ArmyDesk400.detailOf(index);
             int dy = y + l.rowH;
-            for (int i = 0; i < d.lines.size(); i++) {
-                text(b, d.lines.get(i), c.ax, dy, c.detailW, kindColor(r, d.kinds.get(i)), false);
-                dy += CFG.TEXT_HEIGHT + pad;
+            if (d != null) {
+                for (int i = 0; i < d.lines.size(); i++) {
+                    text(b, d.lines.get(i), c.ax, dy, c.detailW, kindColor(r, d.kinds.get(i)), false);
+                    dy += CFG.TEXT_HEIGHT + pad;
+                }
             }
         }
         scrollMark(b, l.rightX + l.rightW - 3, l.rowsY, l.rowsH, rows.size(), l.visibleRows, l.rowFirst);
@@ -304,7 +311,8 @@ final class ArmyView400 {
             text(b, "再点一次确认", h.x + 2, line1, h.w - 4, TEXT, true);
             text(b, DipView400.fit("· " + sureText(op), h.w - 4), h.x + 2, line2, h.w - 4, GOLD, true);
         } else {
-            text(b, DipView400.fit(op.label, h.w - 4), h.x + 2, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - 4, c, true);
+            String label = op.code == ArmyData400.OP_TARGET ? ArmyData400.fitTarget(op.label, h.w - 4) : DipView400.fit(op.label, h.w - 4);
+            text(b, label, h.x + 2, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - 4, c, true);
         }
     }
 
@@ -313,20 +321,25 @@ final class ArmyView400 {
         return op.cost != null ? op.cost : op.confirm;
     }
 
-    /** 底部确认提示：动作说明、代价和关键后果分开。 */
-    static String confirmSentence(ArmyData400.Op op) {
-        return "再点一次确认：" + op.confirm + (op.cost != null ? "，花费 " + op.cost : "")
-                + (op.after != null ? "；" + op.after : "") + "；点别处取消";
+    /** “点别处取消”之前的部分：花费和后果（关键数字）排在最前，动作说明在后；整句最多两行，取消提示放最后。 */
+    static String confirmCore(ArmyData400.Op op) {
+        return "再点一次确认：" + (op.cost != null ? "花费 " + op.cost + "；" : "") + (op.after != null ? op.after + "；" : "")
+                + op.confirm;
     }
 
-    /** 底部提示条：二次确认提示优先，其次是刚发生的结果，都没有时给当前模式的说明；最多两行。 */
+    /** 底部确认提示：后果在前、动作说明在后，最后是取消提示。 */
+    static String confirmSentence(ArmyData400.Op op) {
+        return confirmCore(op) + "；点别处取消";
+    }
+
+    /** 底部提示条：二次确认提示优先，其次是刚发生的结果，都没有时给当前视图的概况（info，将领视图里含首次聘用扣点的说明）；最多两行。 */
     static String status() {
         String confirm = confirmText();
         if (confirm != null) return confirm;
         String note = ArmyDesk400.liveNotice();
         if (note != null) return note;
         String info = ArmyDesk400.info;
-        return info != null && !info.isEmpty() ? info : ArmyDesk400.hint();
+        return info == null ? "" : info;
     }
 
     private static String confirmText() {

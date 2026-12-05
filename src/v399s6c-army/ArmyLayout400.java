@@ -9,7 +9,9 @@ import java.util.List;
  *
  * 结构：顶栏（标题、统计、行动按钮、关闭）／左栏（集团军群与集团军条目，可滚动；底部固定“未编师”“新建集团军”两行）／
  * 右栏（师行表、底部操作条）／底部提示条（最多两行，空闲时显示所选集团军的概况）。
- * 顶栏的行动按钮右对齐、操作条的按钮自左向右排，操作条放不下就折行；师行高度不一：放不进列里的文字移到该行下方的详情区。
+ * 顶栏左侧是上下两行（标题、统计），右侧是行动按钮（右对齐）和关闭；统计里“政治点”排在最前，空间不够时先去掉后面的段落，
+ * usable 要求左侧至少放得下“政治点”那一段，行动按钮放不下时整排都不登记点击区（面板随即因不可用而关闭）。
+ * 操作条的按钮自左向右排，放不下就折行；师行高度不一：放不进列里的文字移到该行下方的详情区。
  */
 final class ArmyLayout400 {
     static final int HOT_CLOSE = DipLayout400.HOT_CLOSE;
@@ -43,6 +45,8 @@ final class ArmyLayout400 {
         int titleW;
         int statsX;
         int statsW;
+        /** 顶栏左侧（标题与统计上下两行）至少要有的宽度。 */
+        int headMin;
         int noticeX;
         int noticeY;
         int noticeW;
@@ -148,9 +152,37 @@ final class ArmyLayout400 {
         return Math.max(0, Math.min(first, count - 1));
     }
 
+    /** 第 index 行向下滚过去要走的像素：行高（含详情区）加行间距。 */
+    static int span(Layout l, int index) {
+        int[] r = entry(l, index);
+        return l.rowH + (r == null ? 0 : r[R_EXTRA]) + l.dp8;
+    }
+
+    /**
+     * 拖动滚动：从第 base 行出发，把手指移动的像素 dy（向上拖为正）按每一行的实际高度（含详情区）累计换算成行序号，
+     * 不再用统一的行高估算；结果在 [0, count - 1] 内，调用方再按 maxFirst 收口。
+     */
+    static int scrollBy(Layout l, int count, int base, int dy) {
+        int index = Math.max(0, Math.min(base, count - 1));
+        int rest = dy;
+        while (rest > 0 && index < count - 1) {
+            int h = span(l, index);
+            if (rest < h) break;
+            rest -= h;
+            index++;
+        }
+        while (rest < 0 && index > 0) {
+            int h = span(l, index - 1);
+            if (-rest < h) break;
+            rest += h;
+            index--;
+        }
+        return index;
+    }
+
     // ------------------------------------------------------------------ 按钮条
 
-    /** 按钮宽度（px）：文字宽度加内边距，不小于 88 dp，不超过整行。confirmWidth 是确认态文字的宽度（取较大者，确认前后不变宽）。 */
+    /** 按钮宽度（px）：文字宽度加内边距，不小于 72 dp，不超过整行。confirmWidth 是确认态文字的宽度（取较大者，确认前后不变宽）。 */
     static int buttonWidth(float density, int pad, int textWidth, int confirmWidth, int avail) {
         int w = Math.max(DipLayout400.dp(density, 72), Math.max(textWidth, confirmWidth) + pad * 4);
         return Math.max(1, Math.min(w, avail));
@@ -192,16 +224,17 @@ final class ArmyLayout400 {
     }
 
     /**
-     * 面板在当前尺寸下可用：右栏够宽、左栏至少 2 个集团军条目（外加固定的“未编师”“新建”两行，共 4 行）、师行表至少 3 行、顶栏放得下行动按钮、提示条够宽。actW / opW 是要核对的那个视图里行动条与操作条的按钮宽度
-     * （调用方对池、集团军、将领三个视图的最坏按钮组合各查一次）；按钮排不进一行时折行，师行表随之变矮。
+     * 面板在当前尺寸下可用：右栏够宽、左栏至少 2 个集团军条目（外加固定的“未编师”“新建”两行，共 4 行）、师行表至少 3 行、顶栏放得下行动按钮与最短的统计、提示条够宽。
+     * actW / opW 是要核对的那个视图里行动条与操作条的按钮宽度（调用方对池、集团军、将领三个视图的最坏按钮组合各查一次）；
+     * headMin 是顶栏左侧必须放得下的宽度（标题与“政治点 X”两者中较宽的那个）；按钮排不进一行时折行，师行表随之变矮。
      */
-    static boolean usable(DipLayout400.Params p, int[] actW, int[] opW) {
+    static boolean usable(DipLayout400.Params p, int[] actW, int[] opW, int headMin) {
         DipLayout400.Params probe = p.copy();
         probe.countryCount = 99;
         probe.rowCount = 99;
         probe.countryScroll = 0;
         probe.rowScroll = 0;
-        Layout l = compute(probe, actW, opW, 0, 1);
+        Layout l = compute(probe, actW, opW, 1, headMin);
         int m = DipLayout400.dp(p.density, 8);
         return l.rightW >= DipLayout400.dp(p.density, DipLayout400.RIGHT_MIN_DP) && l.visibleRows >= 3 && l.headFits
                 && l.visibleEntries >= 2 && l.leftW >= DipLayout400.dp(p.density, 96)
@@ -213,8 +246,12 @@ final class ArmyLayout400 {
         return compute(p, actW, opW, 0, 0);
     }
 
-    /** minOp 为估算用的操作条最少行数（minAct 保留旧签名，不再使用：行动按钮在顶栏，不占行）。 */
-    static Layout compute(DipLayout400.Params p, int[] actW, int[] opW, int minAct, int minOp) {
+    /**
+     * minOp 为估算用的操作条最少行数；headMin 为顶栏左侧至少要有的宽度（0 表示不要求）。
+     * 顶栏：左侧是标题与统计上下两行（宽度一致，从 titleX 到行动按钮之前），行动按钮右对齐、紧靠关闭按钮；
+     * actX 不会小于 statsX，也不会出安全区：放不下时 headFits 为假，且不登记行动按钮的点击区。
+     */
+    static Layout compute(DipLayout400.Params p, int[] actW, int[] opW, int minOp, int headMin) {
         Layout r = new Layout();
         int m = DipLayout400.dp(p.density, 8);
         int touch = DipLayout400.dp(p.density, 48);
@@ -230,20 +267,23 @@ final class ArmyLayout400 {
         r.y0 = Math.max(0, p.top) + m / 2;
         r.y1 = p.height - Math.max(0, p.bottom) - m / 2;
 
-        // 顶栏：标题、统计、行动按钮（目标、全选、任命、解散，右对齐）、关闭；按钮放顶栏是为了把整个右栏的高度留给师行
-        r.headerH = Math.max(touch, th + pad * 2);
+        // 顶栏：左侧标题与统计（两行）、行动按钮（目标、全选、任命、解散，右对齐）、关闭；按钮放顶栏是为了把整个右栏的高度留给师行
+        r.headerH = Math.max(touch, th * 2 + pad * 3);
         int closeX = r.x1 - touch;
         r.hots.add(new DipLayout400.Hot(HOT_CLOSE, 0, 0, closeX, r.y0, touch, r.headerH));
         r.titleX = r.x0;
-        r.titleW = DipLayout400.dp(p.density, 72);
+        r.statsX = r.titleX;
+        r.headMin = Math.max(DipLayout400.dp(p.density, 72), headMin);
         int actTotal = 0;
         for (int w : actW) actTotal += w + m;
         actTotal = Math.max(0, actTotal - m);
-        int actX = closeX - m - actTotal;
-        r.statsX = r.titleX + r.titleW + m;
-        r.headFits = actX >= r.statsX;
-        r.statsW = Math.max(0, (actW.length == 0 ? closeX - m : actX - m) - r.statsX);
-        flow(r, HOT_ACT, actW, actX, r.y0, actTotal + 1, r.headerH);
+        int limitX = closeX - m;
+        int actX = actW.length == 0 ? limitX : limitX - actTotal;
+        int headRight = actW.length == 0 ? limitX : actX - m;
+        r.titleW = Math.max(0, headRight - r.titleX);
+        r.statsW = r.titleW;
+        r.headFits = r.titleW >= r.headMin && actX >= r.statsX && actX + actTotal <= limitX && actX >= r.x0;
+        if (r.headFits) flow(r, HOT_ACT, actW, actX, r.y0, actTotal + 1, r.headerH);
 
         // 底部提示条：最多两行
         int footH = th * 2 + pad * 3;

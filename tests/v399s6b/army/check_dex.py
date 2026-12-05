@@ -157,13 +157,24 @@ def main():
         detail = read("Army378Detail")
         draw_hits = [b for s, b in detail.items() if ARMY + "detailLabel()Ljava/lang/String;" in b]
         assert len(draw_hits) == 1 and draw_hits[0].count(ARMY + "detailLabel()") == 1, "详情卡应恰好新增一个调拨面板按钮"
+        # 详情卡按钮数仍不超过三个：按钮数由 detailButtons(picked, 内宽, 间距) 决定，没有框选时每格不小于 48 dp 且放得下文字才加调拨面板按钮。
+        # 这里的几何（Army378Detail 的静态像素状态依赖整套 GL 字库）无法离线实测，由 ArmyUiProbe 对同一公式逐屏核对，这里只核对字节码结构。
+        draw = [b for s, b in detail.items() if s.startswith("draw(")]
+        assert len(draw) == 1, "Army378Detail.draw 只应有一个"
+        assert draw[0].count(ARMY + "detailButtons(III)I") == 1, "详情卡按钮数应由 detailButtons 决定且只调一次"
+        assert "invoke-static/range {v1 .. v3}, " + ARMY + "detailButtons(III)I" in draw[0], "detailButtons 的参数应为 picked、内宽、间距"
+        assert "add-int/lit8 v7, v7, 0x1" not in draw[0], "不能再把按钮数加一（会变成四个按钮）"
+        assert draw[0].count("sget-boolean v12, " + ARMY + "detailPanel:Z") == 1 and "if-lez v0, :cond_" in draw[0], \
+            "调拨面板按钮只在 detailPanel 为真时画，编入已选只在 picked > 0 时画"
+        at = [b for s, b in detail.items() if s.startswith("buttonAt(")]
+        assert len(at) == 1 and at[0].count(ARMY + "detailPanel:Z") == 1, "buttonAt 应按 detailPanel 把中间一格映射为调拨面板"
         up_hits = [s for s, b in detail.items() if ARMY + "openFromDetail()V" in b]
         assert up_hits == ["up(II)V"], f"详情卡按钮回调只应在 up(II)V：{up_hits}"
         other = sum(text.count(ARMY + "openFromDetail()V") for text in (b for s, b in detail.items()))
         assert other == 1
         # 全局：每个入口调用在全部类里各自只出现预期次数
         expected = {"openPool()Z": 1, "openCreate()Z": 1, "openFromDetail()V": 1, "menuLabel()Ljava/lang/String;": 1,
-                    "desk()Ljava/lang/Runnable;": 1, "detailLabel()Ljava/lang/String;": 1}
+                    "desk()Ljava/lang/Runnable;": 1, "detailLabel()Ljava/lang/String;": 1, "detailButtons(III)I": 1}
         counts = Counter()
         for path in sorted(root.glob("*.smali")):
             if path.name.startswith(("ArmyDesk400", "ArmyView400", "ArmyLayout400", "ArmyData400", "Army400")):
