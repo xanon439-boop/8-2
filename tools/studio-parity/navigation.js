@@ -187,7 +187,6 @@ function studioOpen(section, options={}) {
   el('span',head,hasScenario?projectScope.map+' / '+projectScope.tag:'尚未打开剧本');
   const draftMirror=el('span',head,'');
   draftMirror.className='studio-draft-status';
-  draftMirror.setAttribute('role','status');
   const hostDraft=parent?.document?.getElementById?.('draft');
   const syncDraft=()=>{if (hostDraft) draftMirror.textContent=hostDraft.textContent||'';};
   syncDraft();
