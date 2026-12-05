@@ -44,7 +44,7 @@ python3 .gemini/run_agent.py code_executor_sol '按施工单修改指定文件�
 - 六个角色及其说明与 `.codex/roles/*.toml` 相同。
 - 五个审查角色用 `agy` 的 `plan` 模式（只读，不改文件）；`code_executor_sol` 用 `accept-edits` 模式，只改任务指定的文件，不提交。
 - 无界面模式不能弹窗请求权限：启动器用 `--settings` 放行一组命令（审查角色只放行只读命令），并要求子代理每次只运行一条简单命令。被拒时加 `--log-file 路径` 排查。
-- 模型默认 `gemini-4-neon-high`，可用环境变量 `AGY_MODEL` 或 `--model` 改；`agy models` 列出可选模型。
+- 模型默认 `gemini-4-neon-medium`（Gemini 4 Neon 中档），可用环境变量 `AGY_MODEL` 或 `--model` 改；`agy models` 列出可选模型。
 - 安装：`curl -fsSL https://antigravity.google/cli/install.sh | bash`。云环境需放行 `antigravity.google` 和 `antigravity-cli-auto-updater-974169037036.us-central1.run.app`。
 - 登录：每个新的云会话都要运行一次 `agy`，选 Google OAuth，用户打开登录链接后把授权码交给主代理输入；数据共享选项保持不勾选。
 - 主代理负责独立重建、跑回归、提交和推送。

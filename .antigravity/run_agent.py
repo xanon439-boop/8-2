@@ -18,7 +18,7 @@ import shutil
 import subprocess
 import tomllib
 
-DEFAULT_MODEL = "gemini-4-neon-high"
+DEFAULT_MODEL = "gemini-4-neon-medium"
 WRITER = "code_executor_sol"
 
 # 无界面模式不能弹窗请求权限，没有允许规则的命令会被直接拒绝。
