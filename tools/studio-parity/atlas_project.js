@@ -14,6 +14,44 @@ const atlasGameLoads=new Map();
 const atlasGameErrors=new Map();
 const atlasColorMemory=new Map();
 const atlasUncachedNotice='省份轮廓在本次会话可用。设备未能保存轮廓缓存，下次将从版图包重新读取。';
+const atlasBuiltinArchiveName='KR-Studio 内置 Earth 6596.zip';
+const atlasBuiltinErrors=new Map();
+const atlasBuiltinAttempted=new Set();
+const atlasBuiltinPending=new Map();
+let atlasBuiltinFileCache=null;
+
+function atlasBuiltinSpec() {
+  const node=parent.document?.getElementById('studio-builtin-earth');
+  if(!node)return null;
+  const text=node.textContent?.trim();
+  if(!text)return null;
+  return {
+    node,
+    map:node.dataset.map||'Earth',
+    provinces:Number(node.dataset.provinces||0),
+    sha256:node.dataset.sha256||'',
+  };
+}
+
+function atlasBuiltinMatches(layout,spec=atlasBuiltinSpec()) {
+  return !!(spec&&layout&&layout.map===spec.map&&layout.count===spec.provinces);
+}
+
+function atlasBuiltinFile() {
+  const spec=atlasBuiltinSpec();
+  if(!spec)return null;
+  if(atlasBuiltinFileCache)return atlasBuiltinFileCache;
+  const binary=atob(spec.node.textContent.trim());
+  const bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  atlasBuiltinFileCache=new File([bytes],atlasBuiltinArchiveName,{type:'application/zip'});
+  return atlasBuiltinFileCache;
+}
+
+function atlasSetDraftStatus(text) {
+  const node=parent.document?.getElementById('draft');
+  if(node)node.textContent=text;
+}
 
 async function atlasGet(store,key) {
   const db=await atlasResourcesDatabase();
@@ -263,6 +301,7 @@ async function atlasBindProjectResource(role,files,progress=()=>{}) {
   try {await atlasStoreBinding(project.id,role,binding,{files:[...files]});}
   catch(error){throw Error('设备未能保存本次资源绑定 · '+error.message);}
   if(record){
+    atlasBuiltinErrors.delete(project.id);
     const cached=await atlasRememberGeometry(record);
     if(scope===projectScope&&(await atlasCurrentProject())?.id===project.id){
       geometry=record.shapes;
@@ -282,6 +321,8 @@ async function atlasDetachProjectResource(role) {
   await atlasStoreBinding(project.id,role,null,null);
   if(scope!==projectScope||(await atlasCurrentProject())?.id!==project.id)return;
   if(role==='map'){
+    atlasBuiltinAttempted.add(project.id);
+    atlasBuiltinErrors.delete(project.id);
     clearGeometry();studioGlobalGeometryToken=null;
   }else{
     atlasGameErrors.delete(project.id);
@@ -325,7 +366,12 @@ function atlasProjectPanel(panel,onGeometryReady=()=>{}) {
   el('legend',box,'项目资源');
   const state=el('p',box);state.setAttribute('role','status');
   const rows=new Map();
-  let busy=false;
+  let busy=false,builtinStatus=null,builtinUse=null;
+  const builtinSpec=atlasBuiltinSpec();
+  let builtinEligible=false;
+  if(builtinSpec){
+    try {builtinEligible=atlasBuiltinMatches(atlasScenarioLayout(),builtinSpec);}catch{}
+  }
   for(const [role,title] of [['map','版图'],['game','游戏注册资料（可选）']]){
     const row=el('div',box),caption=el('strong',row,title);
     const description=el('small',row);
@@ -349,6 +395,22 @@ function atlasProjectPanel(panel,onGeometryReady=()=>{}) {
         return cached?'项目资源已关联':'项目资源已关联。'+atlasUncachedNotice;
       });
     };
+    if(role==='map'&&builtinEligible){
+      const builtinRow=el('div',box);builtinRow.dataset.atlasBuiltin='map';
+      el('strong',builtinRow,'内置 '+builtinSpec.map+' '+builtinSpec.provinces+' 地图');
+      builtinStatus=el('small',builtinRow);
+      builtinUse=btn(builtinRow,'使用内置地图',()=>run(async()=>{
+        const file=atlasBuiltinFile();
+        if(!file)fail('当前页面未包含内置地图');
+        const {cached}=await atlasBindProjectResource('map',[file],(count,total)=>{
+          state.textContent='正在载入内置 '+builtinSpec.map+' 地图 · '+count+' / '+total;
+        });
+        onGeometryReady();
+        atlasSetDraftStatus('已使用内置 '+builtinSpec.map+' 地图');
+        return cached?'已使用内置 '+builtinSpec.map+' 地图':'已使用内置 '+builtinSpec.map+' 地图。'+atlasUncachedNotice;
+      }));
+      builtinUse.disabled=true;
+    }
   }
   const refresh=async()=>{
     const project=await atlasCurrentProject();
@@ -365,16 +427,31 @@ function atlasProjectPanel(panel,onGeometryReady=()=>{}) {
       loader.disabled=busy||!project?.persisted;
       remove.disabled=busy||!binding;
     }
+    if(builtinStatus&&builtinUse){
+      const usingBuiltin=!!(latest.map&&latest.map.name===atlasBuiltinArchiveName&&!latest.map.missing);
+      const autoLoading=atlasBuiltinPending.has(project?.id);
+      const autoError=atlasBuiltinErrors.get(project?.id);
+      builtinStatus.textContent=(usingBuiltin?' · 使用中':autoLoading?' · 正在载入…':' · 可用')+
+        (autoError&&!latest.map?' · 自动关联失败：'+autoError:'');
+      if(autoError&&!latest.map&&!state.textContent)state.textContent='内置 '+builtinSpec.map+' 地图未能自动关联 · '+autoError;
+      builtinUse.disabled=busy||autoLoading||!project?.persisted||usingBuiltin;
+    }
   };
   async function run(action){
     if(busy)return;
     busy=true;
     for(const {loader,remove} of rows.values())loader.disabled=remove.disabled=true;
+    if(builtinUse)builtinUse.disabled=true;
     state.textContent='正在核对项目资源…';
     try {state.textContent=await action();}
     catch(error) {state.textContent=error.message;}
     finally {busy=false;await refresh().catch(error=>{state.textContent=error.message;});}
   }
+  const onBindingsChanged=()=>{
+    if(!box.isConnected){parent.removeEventListener('studio-atlas-bindings-changed',onBindingsChanged);return;}
+    if(!busy)refresh().then(()=>{if(geometry.size)onGeometryReady();}).catch(error=>{state.textContent=error.message;});
+  };
+  parent.addEventListener('studio-atlas-bindings-changed',onBindingsChanged);
   refresh().catch(error=>{state.textContent=error.message;});
   return box;
 }
@@ -440,6 +517,49 @@ projectAPI.atlasForget=async id=>{
   await atlasStoreBinding(id,'map',null,null);
   await atlasStoreBinding(id,'game',null,null);
 };
+async function atlasAutoBindBuiltin() {
+  const project=await atlasCurrentProject(), scope=projectScope;
+  if(!project?.id||!scope||!studioDoc('_PD'))return;
+  const binding=(await atlasGet('bindings',project.id))?.map;
+  if(binding){
+    if(!geometry.size&&binding.geometryKey&&await atlasGet('geometry',binding.geometryKey).catch(()=>null)){
+      await atlasRestoreGeometry().catch(()=>{});
+    }
+    return;
+  }
+  const spec=atlasBuiltinSpec();
+  if(!spec||!project.persisted)return;
+  if(atlasBuiltinAttempted.has(project.id)||atlasBuiltinPending.has(project.id))return;
+  let layout;
+  try {layout=atlasScenarioLayout();}catch{return;}
+  if(!atlasBuiltinMatches(layout,spec))return;
+  atlasBuiltinAttempted.add(project.id);
+  const task=(async()=>{
+    atlasSetDraftStatus('正在载入内置 '+spec.map+' 地图…');
+    try {
+      const file=atlasBuiltinFile();
+      if(!file)return;
+      await atlasBindProjectResource('map',[file],()=>{});
+      atlasBuiltinErrors.delete(project.id);
+      if(scope===projectScope&&(await atlasCurrentProject())?.id===project.id){
+        atlasSetDraftStatus('已使用内置 '+spec.map+' 地图');
+      }
+    } catch(error) {
+      atlasBuiltinErrors.set(project.id,error.message);
+      const draftNode=parent.document?.getElementById('draft');
+      if(draftNode&&draftNode.textContent==='正在载入内置 '+spec.map+' 地图…'){
+        draftNode.textContent='内置 '+spec.map+' 地图未能自动关联，请在版图面板查看原因';
+      }
+      parent.dispatchEvent(new Event('studio-atlas-bindings-changed'));
+    } finally {
+      atlasBuiltinPending.delete(project.id);
+    }
+  })();
+  atlasBuiltinPending.set(project.id,task);
+  return task;
+}
+
 parent.addEventListener('studio-projects-changed',()=>{
   atlasRestoreGameRegistry().catch(error=>status(error.message,true));
+  atlasAutoBindBuiltin().catch(()=>{});
 });

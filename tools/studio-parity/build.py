@@ -3,9 +3,10 @@
 import argparse
 import base64
 import hashlib
+import io
 from pathlib import Path
 import re
-from zipfile import ZipFile
+from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 import atlas_project
 import creator_checks
@@ -281,7 +282,59 @@ function renderHead(){""")
                 "const d=activeDialog();")
 
 
-def build(apk, output):
+def builtin_earth_script(path):
+    source_zip = path
+    if source_zip.is_dir():
+        for candidate in ("combined.zip", "Earth.zip"):
+            if (source_zip / candidate).is_file():
+                source_zip = source_zip / candidate
+                break
+        else:
+            raise ValueError(f"目录中找不到 Earth 合并包（combined.zip 或 Earth.zip）：{path}")
+    if not source_zip.is_file():
+        raise ValueError(f"找不到 Earth 版图包：{source_zip}")
+    with ZipFile(source_zip) as archive:
+        names = set(archive.namelist())
+        dat_matches = [
+            name for name in names
+            if name == "Earth/data/Earth_6596.dat" or name.endswith("/Earth/data/Earth_6596.dat")
+        ]
+        if len(dat_matches) != 1:
+            raise ValueError(f"Earth 版图包中找不到唯一的 Earth/data/Earth_6596.dat：{source_zip}")
+        dat_path = dat_matches[0]
+        prefix = dat_path[:-len("Earth/data/Earth_6596.dat")]
+        idx_path = prefix + "Earth/data/Earth_6596.idx"
+        if idx_path not in names:
+            raise ValueError(f"Earth 版图包缺少 {idx_path}：{source_zip}")
+        selected = [dat_path, idx_path]
+        config_path = prefix + "Earth/config.json"
+        if config_path in names:
+            selected.append(config_path)
+        elif not prefix:
+            raise ValueError(f"裸地图包缺少 {config_path}（globalIndex 识别所需）：{source_zip}")
+        layout_path = prefix + "Earth/data/studio-map-layout.json"
+        if layout_path in names:
+            selected.append(layout_path)
+        buffer = io.BytesIO()
+        with ZipFile(buffer, "w", compression=ZIP_STORED) as out:
+            for entry_name in sorted(selected):
+                info = ZipInfo(filename=entry_name, date_time=(1980, 1, 1, 0, 0, 0))
+                info.compress_type = ZIP_STORED
+                info.create_system = 0
+                info.external_attr = 0
+                info.extra = b""
+                info.comment = b""
+                out.writestr(info, archive.read(entry_name))
+    raw = buffer.getvalue()
+    digest = hashlib.sha256(raw).hexdigest()
+    encoded = base64.b64encode(raw).decode("ascii")
+    return (
+        f'<script type="application/octet-stream" id="studio-builtin-earth" '
+        f'data-map="Earth" data-provinces="6596" data-sha256="{digest}">{encoded}</script>'
+    )
+
+
+def build(apk, output, earth_geometry=None):
     if hashlib.sha256(apk.read_bytes()).hexdigest() != BASE_SHA:
         raise ValueError("请使用对应发布的 1.11 模组兼容版 APK")
     with ZipFile(apk) as archive:
@@ -349,6 +402,10 @@ $('focus').onclick=()=>go('focus');""")
             patched = feature.patch_frame(patched, key)
         b64 = base64.b64encode(patched.encode()).decode("ascii")
         source = source[:match.start(2)] + b64 + source[match.end(2):]
+    if earth_geometry is not None:
+        pattern = r'(<script id="page-events" type="application/octet-stream">[^<]+</script>)'
+        match, = re.finditer(pattern, source)
+        source = source[:match.end(1)] + builtin_earth_script(earth_geometry) + source[match.end(1):]
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(source.encode("utf-8"))
 
@@ -357,5 +414,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", type=Path, default=BASE)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--earth-geometry", type=Path, default=None)
     args = parser.parse_args()
-    build(args.base, args.output)
+    build(args.base, args.output, args.earth_geometry)
