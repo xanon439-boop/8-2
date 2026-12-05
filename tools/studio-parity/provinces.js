@@ -201,6 +201,37 @@ function studioProvinceCoreEnum(graph,type){
     return {t:126,d:graph.descs.get(name)||base.d,name:str(type)};
 }
 
+function studioProvinceBatchCores(mode,country,type,percent){
+    const world=studioProvinceWorld();
+    const rows=of(studioGraph('_C').root,'lProvinces');
+    if(mode==='add-all'){
+        const hasCore=new Set();
+        for(const row of rows){
+            if(of(row,'lCores').some(core=>val(core,'iCivID')===country))hasCore.add(val(row,'iProvinceID'));
+        }
+        const ids=[];
+        for(let id=0;id<world.owners.length;id++){
+            if(world.owners[id]===country&&geometry.get(id)?.sea!==true&&!hasCore.has(id))ids.push(id);
+        }
+        if(!ids.length)return {count:0,writes:new Map()};
+        return {count:ids.length,writes:studioProvinceCores(ids,'set',country,type,percent)};
+    }
+    if(mode==='clear-lost'){
+        const ids=[],seen=new Set();
+        for(const row of rows){
+            const id=val(row,'iProvinceID');
+            if(seen.has(id)||world.owners[id]===country)continue;
+            if(of(row,'lCores').some(core=>val(core,'iCivID')===country)){
+                seen.add(id);
+                ids.push(id);
+            }
+        }
+        if(!ids.length)return {count:0,writes:new Map()};
+        return {count:ids.length,writes:studioProvinceCores(ids,'remove',country,null,0)};
+    }
+    fail('未知的批量核心操作');
+}
+
 function studioProvinceOpening(neutral,capital,colonization){
     const graph=studioGraph(''),root=graph.root;
     let changed=false;
@@ -716,8 +747,36 @@ function studioProvinceMapEditor(panel,world){
             };
         }else if(mode==='core'){
             const action=select(detail,'核心处理',[['set','设置或更新'],['remove','移除该国记录']]);
-            const country=select(detail,'核心国家',studioProvinceCountryChoices(current));
+            const batchRow=el('div',detail);batchRow.className='row';
+            batchRow.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0';
+            const country=select(batchRow,'核心国家',studioProvinceCountryChoices(current));
             if(typeof studioCountryFilter==='function')studioCountryFilter(country);
+            const coreStatus=el('p',detail);
+            coreStatus.dataset.studioCoreBatchStatus='';
+            coreStatus.setAttribute('role','status');
+            coreStatus.setAttribute('aria-live','polite');
+            btn(batchRow,'全部领土设为核心',()=>{
+                try{
+                    if(!country.value)fail('请先选择核心国家');
+                    const civ=+country.value;
+                    const {count,writes}=studioProvinceBatchCores('add-all',civ,type.value,num(amount.value,0,100,false));
+                    if(!count||!writes.size){coreStatus.textContent='没有需要改动的省份';return;}
+                    const msg='已为 '+count+' 个省添加核心';
+                    if(studioProvinceCommit(writes,msg))coreStatus.textContent=msg;
+                    else coreStatus.textContent='没有需要改动的省份';
+                }catch(error){coreStatus.textContent=error.message;}
+            });
+            btn(batchRow,'清除失地核心',()=>{
+                try{
+                    if(!country.value)fail('请先选择核心国家');
+                    const civ=+country.value;
+                    const {count,writes}=studioProvinceBatchCores('clear-lost',civ,null,0);
+                    if(!count||!writes.size){coreStatus.textContent='没有需要改动的省份';return;}
+                    const msg='已移除 '+count+' 个失地核心';
+                    if(studioProvinceCommit(writes,msg))coreStatus.textContent=msg;
+                    else coreStatus.textContent='没有需要改动的省份';
+                }catch(error){coreStatus.textContent=error.message;}
+            });
             const type=select(detail,'核心类型',studioProvinceCoreTypes);
             const amount=input(detail,'核心人口比例（%）',100,null,'number');
             amount.step='any';

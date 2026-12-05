@@ -24,6 +24,58 @@ function creatorFrameModels(state, original) {
   }
   return {focus,events,errors};
 }
+function creatorScenarioStructureIssues(original) {
+  const mainDoc=studioDoc(''), pdDoc=studioDoc('_PD');
+  const mainBytes=original?mainDoc?.original:mainDoc?.bytes;
+  const pdBytes=original?pdDoc?.original:pdDoc?.bytes;
+  if(!mainBytes||!pdBytes)return [];
+  const rows=[];
+  const infoDoc=studioDoc('_INFO.json');
+  const infoBytes=original?infoDoc?.original:infoDoc?.bytes;
+  if(infoBytes){
+    try {
+      const parsed=typeof studioSettingsData==='object'&&studioSettingsData?.metadata
+        ?studioSettingsData.metadata(infoBytes).row
+        :globalPresetData?.gameJSON?.(infoBytes)?.Data_Scenario_Info?.[0];
+      const title=typeof parsed?.Name==='string'?parsed.Name.trim():'';
+      if(!title){
+        rows.push(creatorFrameRow('error','scenario-empty-name','events',
+          {section:'剧本设置',fixLabel:'去修改',message:'剧本名称为空'},[]));
+      }
+    } catch {}
+  }
+  const mainRoot=Wire.parse(mainBytes).root;
+  const pdRoot=Wire.parse(pdBytes).root;
+  const tags=of(mainRoot,'lCivsTags').map(node=>node.s);
+  const capitals=of(mainRoot,'lCivsCapitals').map(node=>val(node,'value'));
+  const owners=of(pdRoot,'lProvinceOwners').map(node=>val(node,'value'));
+  const counts=new Int32Array(tags.length+1);
+  for(let i=0;i<owners.length;i++){
+    const owner=owners[i];
+    if(owner>=1&&owner<=tags.length)counts[owner]++;
+  }
+  for(let i=0;i<tags.length;i++){
+    const civ=i+1, tag=tags[i], cap=i<capitals.length?capitals[i]:-1, pCount=counts[civ];
+    const zh=(typeof countryNames==='object'&&countryNames&&typeof countryAlias==='function')
+      ?(countryNames[countryAlias(tag)]||''):'';
+    const hasZh=!!(zh&&zh!==tag);
+    const label=hasZh?zh+'（'+tag+'）':tag;
+    if(pCount<=0){
+      rows.push(creatorFrameRow('warning','scenario-empty-country','events',
+        {section:'国家与首都',country:civ,fixLabel:'去修改',
+         message:'国家 '+label+(hasZh?'':' ')+'没有任何省份'},[tag,civ]));
+    } else if(cap<0){
+      rows.push(creatorFrameRow('error','scenario-missing-capital','events',
+        {section:'国家与首都',country:civ,fixLabel:'去修改',
+         message:label+'没有首都'},[tag,civ]));
+    } else if(cap>=owners.length||owners[cap]!==civ){
+      rows.push(creatorFrameRow('error','scenario-capital-mismatch','events',
+        {section:'国家与首都',country:civ,fixLabel:'去修改',
+         message:label+'的首都 #'+cap+' 不在本国领土内'},[tag,civ,cap]));
+    }
+  }
+  return rows;
+}
 projectAPI.creatorDiagnostics=(state,original=false)=>{
   const {focus,events,errors}=creatorFrameModels(state,original);
   const side=projectFocus?'focus':'events';
@@ -46,6 +98,7 @@ projectAPI.creatorDiagnostics=(state,original=false)=>{
   }
   if (!projectFocus && typeof studioProvinceResourceIssues === 'function') {
     rows.push(...studioProvinceResourceIssues(original));
+    rows.push(...creatorScenarioStructureIssues(original));
     const rules=studioDoc('_RULES.json');
     rows.push(...studioMissionEventIssues(original?rules?.original:rules?.bytes,events));
   }
@@ -134,7 +187,8 @@ const studioCreatorChecks=(()=>{
     } else {
       go('events',row.type==='kr'?{legacy:row.id}:row.id?{event:row.id}:{});
       if(row.option!=null)api('events').showOption(row.option);
-      if(row.section)api('events').scenarioEditor(row.section);
+      if(row.section)api('events').scenarioEditor(row.section,
+        row.country?{country:row.country,reuse:true}:{reuse:true});
     }
   }
   function startExport(target,copy,backupOnly=false) {
@@ -164,6 +218,7 @@ const studioCreatorChecks=(()=>{
       startExport(target,copy);return results;
     }
     const d=uiDialog(pre?'导出前检查':'检查国策与事件引用');
+    d.classList.add('creator-dialog');
     d.dataset.creatorChecks=target;
     const summary=document.createElement('p');
     summary.dataset.creatorCheckSummary='';
@@ -190,6 +245,21 @@ const studioCreatorChecks=(()=>{
       else details.addEventListener('toggle',()=>{if(details.open&&at===0)page()});
     }
     function rowButton(section,row) {
+      if(row.fixLabel){
+        const item=document.createElement('div');
+        item.dataset.creatorCheckRow=row.code||'';
+        item.style.cssText='display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #d6ddd8';
+        const text=document.createElement('span');
+        text.style.cssText='flex:1;min-width:0;overflow-wrap:anywhere';
+        text.textContent=[row.section,row.message].filter(Boolean).join(' · ');
+        item.append(text);
+        const goFix=button(item,row.fixLabel,()=>{
+          d.close();openTarget(row);
+        });
+        goFix.style.cssText='flex:none;min-height:44px;white-space:nowrap';
+        section.append(item);
+        return;
+      }
       const prefix=row.section||(row.where==='focus'?'国策':'事件');
       const object=[row.tree,row.id].filter(Boolean).join(' / ');
       button(section,[prefix,object,row.path,row.message].filter(Boolean).join(' · '),()=>{
