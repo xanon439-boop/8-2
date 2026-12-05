@@ -142,6 +142,7 @@ class StudioIntegrationTest(unittest.TestCase):
                     return original(...args);
                 };
             }""")
+            self.assertTrue(page.evaluate("draftSaveCurrent(false)"))
             page.reload()
             events = self.open_workbench(page)
             page.wait_for_function("typeof releaseProjectArchiveDigest === 'function'")
