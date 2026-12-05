@@ -72,17 +72,28 @@ final class Board400 {
 
     /** 部门菜单“政治”页签（DomesticDesk.open 方法头）。 */
     static boolean openPolitics() {
-        return show(BoardData400.POLITICS);
+        return enter(BoardData400.POLITICS);
     }
 
     /** 部门菜单“建设”页签（Top397w.buildTab 方法头）。 */
     static boolean openIndustry() {
-        return show(BoardData400.INDUSTRY);
+        return enter(BoardData400.INDUSTRY);
     }
 
     /** 部门菜单“海军”页签（Naval338.open 方法头）。 */
     static boolean openNavy() {
-        return show(BoardData400.NAVY);
+        if (!FleetDesk.ready()) return false;
+        return enter(BoardData400.NAVY);
+    }
+
+    private static boolean enter(int which) {
+        try {
+            return show(which);
+        } catch (RuntimeException | LinkageError | StackOverflowError ex) {
+            log(ex);
+            clearView();
+            return false;
+        }
     }
 
     private static int self() {
@@ -244,6 +255,7 @@ final class Board400 {
     }
 
     private static void ensureFresh() {
+        if (owned) return;
         long now = System.currentTimeMillis();
         if (data != null && turn == Game_Calendar.TURN_ID && now - builtAt < REFRESH_MS) return;
         try {
@@ -276,7 +288,7 @@ final class Board400 {
         if (!open) return false;
         capturedPointers.set(Math.max(0, pointer));
         if (!stillValid()) return true;
-        if (pointer > 0) return true;
+        if (pointer > 0 || button != 0) return true;
         BoardLayout400.Layout l = layout();
         pressed = l.hit(x, y);
         owned = true;
@@ -292,10 +304,18 @@ final class Board400 {
         if (!open) return capturedPointers.get(Math.max(0, pointer));
         if (!stillValid() || pointer > 0 || !owned) return true;
         BoardLayout400.Layout l = layout();
-        int slop = BoardLayout400.dp(params().density, DRAG_DP);
-        if (!dragged && Math.abs(y - downY) + Math.abs(x - downX) > slop && l.inBody(downX, downY)) {
+        long dx = x - downX;
+        long dy = y - downY;
+        long slop = BoardLayout400.dp(params().density, DRAG_DP);
+        if (!dragged && dx * dx + dy * dy > slop * slop && l.inBody(downX, downY)) {
             dragged = true;
             pressed = null;
+            downY = y;
+            baseScroll = scroll;
+        }
+        if (!dragged && pressed != null && !pressed.contains(x, y)) {
+            pressed = null;
+            redraw();
         }
         if (dragged) {
             scroll = Math.max(0, Math.min(l.maxScroll, baseScroll + (downY - y)));
@@ -308,7 +328,7 @@ final class Board400 {
         boolean mine = capturedPointers.get(Math.max(0, pointer));
         capturedPointers.clear(Math.max(0, pointer));
         if (!open) return mine;
-        if (!stillValid() || pointer > 0) return true;
+        if (!stillValid() || pointer > 0 || button != 0) return true;
         BoardLayout400.Hot was = pressed;
         boolean drag = dragged;
         resetTouch();
@@ -485,13 +505,13 @@ final class Board400 {
             clipFrame(b, pc.x, cy, pc.w, pc.h, top, bottom, EDGE, CARD);
             clipRect(b, pc.x + 1, cy + 1, pc.w - 2, pc.headH - 1, top, bottom, HEAD);
             if (inside(cy, CFG.TEXT_HEIGHT, (pc.headH - CFG.TEXT_HEIGHT) / 2, top, bottom)) {
-                int titleW = (pc.buttonW > 0 ? pc.buttonX - l.pad : pc.x + pc.w) - (pc.x + l.pad * 2);
+                int titleW = (pc.buttonW > 0 ? pc.buttonX - l.pad : pc.x + pc.w - l.pad * 2) - (pc.x + l.pad * 2);
                 text(b, pc.title, pc.x + l.pad * 2, cy + (pc.headH - CFG.TEXT_HEIGHT) / 2, titleW, GOLD, false);
             }
             if (pc.buttonW > 0 && cy >= top && cy + pc.headH <= bottom) {
                 BoardLayout400.Hot h = find(l, BoardLayout400.HOT_CARD, i, -1);
                 frame(b, pc.buttonX, cy, pc.buttonW, pc.headH, EDGE, isDown(h) ? BTN_DOWN : BTN);
-                text(b, card.button, pc.buttonX + 2, cy + (pc.headH - CFG.TEXT_HEIGHT) / 2, pc.buttonW - 4, TEXT, true);
+                text(b, pc.button, pc.buttonX + 2, cy + (pc.headH - CFG.TEXT_HEIGHT) / 2, pc.buttonW - 4, TEXT, true);
             }
             for (int k = 0; k < pc.lines.size() && k < card.lines.size(); k++) {
                 drawLine(b, l, i, k, pc, card.lines.get(k), pc.lines.get(k), cy, top, bottom);

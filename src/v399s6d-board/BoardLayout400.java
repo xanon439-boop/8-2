@@ -64,7 +64,7 @@ final class BoardLayout400 {
         }
 
         Line bar(float f, int t) {
-            bar = f < 0f ? 0f : f > 1f ? 1f : f;
+            bar = f < 0f ? -1f : f > 1f ? 1f : f;
             barTone = t;
             return this;
         }
@@ -186,6 +186,7 @@ final class BoardLayout400 {
         int buttonX;
         int buttonW;
         String title = "";
+        String button = "";
         final List<PlacedLine> lines = new ArrayList<PlacedLine>();
     }
 
@@ -322,12 +323,13 @@ final class BoardLayout400 {
         pc.y = y;
         pc.w = w;
         int inner = w - l.pad * 4;
-        pc.headH = card.button != null && card.action >= 0 ? l.touch : l.th + l.pad * 2;
+        pc.headH = card.button != null && card.action >= 0 ? Math.max(l.touch, l.th + l.pad * 2) : l.th + l.pad * 2;
         if (card.button != null && card.action >= 0) {
             pc.buttonW = Math.min(inner / 2, Math.max(l.touch * 3 / 2, m.width(card.button) + l.pad * 4));
             pc.buttonX = x + w - pc.buttonW;
+            pc.button = fit(card.button, pc.buttonW - l.pad * 2, m);
         }
-        int titleW = (pc.buttonW > 0 ? pc.buttonX - l.pad : x + w) - (x + l.pad * 2);
+        int titleW = (pc.buttonW > 0 ? pc.buttonX - l.pad : x + w - l.pad * 2) - (x + l.pad * 2);
         pc.title = fit(card.title, titleW, m);
         int cy = pc.headH + l.gap;
         for (Line line : card.lines) {
@@ -375,7 +377,10 @@ final class BoardLayout400 {
         if (m.width(s) <= width) return s;
         int n = s.length();
         while (n > 1 && m.width(s.substring(0, n) + "…") > width) n--;
-        return s.substring(0, Math.max(1, n)) + "…";
+        if (m.width(s.substring(0, n) + "…") > width) {
+            return m.width("…") <= width ? "…" : "";
+        }
+        return s.substring(0, n) + "…";
     }
 
     /** 按宽度逐字折行，不截断（说明有多长就折多少行）。 */

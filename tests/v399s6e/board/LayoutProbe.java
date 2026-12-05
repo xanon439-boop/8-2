@@ -188,12 +188,12 @@ public final class LayoutProbe {
         List<BoardLayout400.Card> list = new ArrayList<BoardLayout400.Card>();
 
         // 卡片 1：海军概况
-        BoardLayout400.Card c1 = new BoardLayout400.Card("海军概况").button("完整舰队界面 ›", 23);
+        BoardLayout400.Card c1 = new BoardLayout400.Card("海军概况").button("舰队界面 ›", 23);
         c1.add("在役舰队", "12 支 · 96 艘");
         c1.add("预备舰", "14 艘").tone(GOLD);
-        c1.add("船坞", "14 / 16").action(13).detail("点这一行打开造舰。");
+        c1.add("船坞", "14 / 16 座").action(13).detail("点这一行打开造舰。");
         c1.add("预备舰出航", "14 艘").action(21).detail("编成新舰队出港。");
-        c1.add("预备舰全部补入现有舰队", "14 艘").action(22);
+        c1.add("预备舰补入现有舰队", "14 艘").action(22);
         list.add(c1);
 
         // 卡片 2：舰队（12 行，每行 action>=0）
@@ -207,6 +207,11 @@ public final class LayoutProbe {
                     .detail(areas[i % areas.length] + " · 战列舰 2 · 巡洋舰 3 · 驱逐舰 " + (ships - 5));
         }
         list.add(c2);
+
+        // 卡片 3：按钮文字很长（约 12 个汉字），验证按钮文字被截断并补省略号
+        BoardLayout400.Card c3 = new BoardLayout400.Card("联合司令部").button("远洋主力舰队联合打击指挥总署 ›", 24);
+        c3.add("状态", "待命").tone(DIM);
+        list.add(c3);
 
         return list;
     }
@@ -310,7 +315,7 @@ public final class LayoutProbe {
             BoardLayout400.Card card = cards.get(i);
             BoardLayout400.PlacedCard pc = l.cards.get(i);
             int inner = pc.w - l.pad * 4;
-            int titleW = (pc.buttonW > 0 ? pc.buttonX - l.pad : pc.x + pc.w) - (pc.x + l.pad * 2);
+            int titleW = (pc.buttonW > 0 ? pc.buttonX - l.pad : pc.x + pc.w - l.pad * 2) - (pc.x + l.pad * 2);
             if (m.width(pc.title) > titleW) {
                 fail(sLabel, pName, reqScroll, "7.标题超宽",
                         "card[" + i + "] title=\"" + pc.title + "\" w=" + m.width(pc.title) + " titleW=" + titleW);
@@ -318,6 +323,17 @@ public final class LayoutProbe {
             if (!pc.title.equals(card.title) && !pc.title.endsWith("…")) {
                 fail(sLabel, pName, reqScroll, "7.标题截断缺省略号",
                         "card[" + i + "] title=\"" + pc.title + "\" orig=\"" + card.title + "\"");
+            }
+            if (pc.buttonW > 0) {
+                int btnInner = pc.buttonW - l.pad * 2;
+                if (m.width(pc.button) > btnInner) {
+                    fail(sLabel, pName, reqScroll, "7.按钮文字超宽",
+                            "card[" + i + "] button=\"" + pc.button + "\" w=" + m.width(pc.button) + " btnInner=" + btnInner);
+                }
+                if (card.button != null && !pc.button.equals(card.button) && !pc.button.endsWith("…")) {
+                    fail(sLabel, pName, reqScroll, "7.按钮截断缺省略号",
+                            "card[" + i + "] button=\"" + pc.button + "\" orig=\"" + card.button + "\"");
+                }
             }
             for (int k = 0; k < card.lines.size(); k++) {
                 BoardLayout400.Line line = card.lines.get(k);
@@ -335,6 +351,11 @@ public final class LayoutProbe {
                 if (!pl.value.equals(line.value) && !pl.value.endsWith("…")) {
                     fail(sLabel, pName, reqScroll, "7.value截断缺省略号",
                             "card[" + i + "].line[" + k + "] value=\"" + pl.value + "\"");
+                }
+                int detailH = pl.detail.size() * (l.th + l.pad / 2);
+                if (detailH > l.bodyH) {
+                    fail(sLabel, pName, reqScroll, "7.detail超正文高",
+                            "card[" + i + "].line[" + k + "] detailH=" + detailH + " bodyH=" + l.bodyH);
                 }
                 for (int d = 0; d < pl.detail.size(); d++) {
                     String ds = pl.detail.get(d);
@@ -396,8 +417,38 @@ public final class LayoutProbe {
         }
     }
 
+    private static void checkFit() {
+        BoardLayout400.Measure m = measureFor(20);
+        String sample = "测试文字";
+        int ell = m.width("…");
+        int oneEll = m.width(sample.substring(0, 1) + "…");
+        int full = m.width(sample);
+        String r0 = BoardLayout400.fit(sample, 0, m);
+        if (!"".equals(r0)) {
+            fail("-", "-", 0, "fit.宽度0", "期望 \"\" 实际 \"" + r0 + "\"");
+        }
+        String rTiny = BoardLayout400.fit(sample, ell - 1, m);
+        if (!"".equals(rTiny)) {
+            fail("-", "-", 0, "fit.小于省略号", "期望 \"\" 实际 \"" + rTiny + "\"");
+        }
+        String rEll = BoardLayout400.fit(sample, ell, m);
+        if (!"…".equals(rEll)) {
+            fail("-", "-", 0, "fit.只够省略号", "期望 \"…\" 实际 \"" + rEll + "\"");
+        }
+        String rNarrow = BoardLayout400.fit(sample, oneEll - 1, m);
+        if (!"…".equals(rNarrow)) {
+            fail("-", "-", 0, "fit.比1字+省略号窄", "期望 \"…\" 实际 \"" + rNarrow + "\"");
+        }
+        String rFull = BoardLayout400.fit(sample, full, m);
+        if (!sample.equals(rFull)) {
+            fail("-", "-", 0, "fit.正好够全文", "期望 \"" + sample + "\" 实际 \"" + rFull + "\"");
+        }
+    }
+
     public static void main(String[] args) {
+        checkFit();
         List<List<BoardLayout400.Card>> pages = samplePages();
+        boolean sawButtonTruncated = false;
 
         for (int si = 0; si < SCREENS.length; si++) {
             Screen sc = SCREENS[si];
@@ -412,6 +463,13 @@ public final class LayoutProbe {
                 }
                 BoardLayout400.Measure m = measureFor(p0.textHeight);
                 BoardLayout400.Layout l0 = BoardLayout400.compute(p0, cards, m);
+                for (int ci = 0; ci < cards.size(); ci++) {
+                    BoardLayout400.Card card = cards.get(ci);
+                    BoardLayout400.PlacedCard pc = l0.cards.get(ci);
+                    if (card.button != null && pc.buttonW > 0 && !pc.button.equals(card.button) && pc.button.endsWith("…")) {
+                        sawButtonTruncated = true;
+                    }
+                }
                 int maxScroll = l0.maxScroll;
 
                 int[] scrolls = new int[] {0, maxScroll / 2, maxScroll, -50, maxScroll + 500};
@@ -430,6 +488,10 @@ public final class LayoutProbe {
                         .append(" maxScroll=").append(l0.maxScroll);
             }
             System.out.println(summary.toString());
+        }
+
+        if (!sawButtonTruncated) {
+            fail("-", "-", 0, "长按钮截断", "未在任何屏幕触发长按钮文字截断");
         }
 
         // 另断言：640x360 density 2 时 usable 为假

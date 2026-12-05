@@ -21,6 +21,7 @@ final class BoardData400 {
     static final int ACT_ECONOMY = 4;
     static final int ACT_CONSCRIPTION = 5;
     static final int ACT_LAWS = 6;
+    static final int ACT_OCC = 7;
     static final int ACT_BUILD = 11;
     static final int ACT_PRODUCTION = 12;
     static final int ACT_SHIPS = 13;
@@ -179,7 +180,7 @@ final class BoardData400 {
         }
         int done = st.completed == null ? 0 : st.completed.size();
         int total = tree == null ? 0 : tree.size();
-        c.add("已完成", total > 0 ? done + " / " + total : String.valueOf(done)).tone(DIM)
+        c.add("已完成", (total > 0 ? done + " / " + total : String.valueOf(done)) + " 项").tone(DIM)
                 .bar(total > 0 ? done / (float) total : -1f, GOOD);
         return c;
     }
@@ -217,7 +218,7 @@ final class BoardData400 {
         } catch (RuntimeException ex) {
             trade = "";
         }
-        c.add("贸易法 · 占领法", "").action(ACT_LAWS).detail(join(trade, occ).isEmpty() ? "在法律面板里查看" : join(trade, occ));
+        c.add("贸易法 · 占领法", "").action(ACT_OCC).detail(join(trade, occ).isEmpty() ? "在法律面板里查看" : join(trade, occ));
         return c;
     }
 
@@ -258,8 +259,11 @@ final class BoardData400 {
             ready = 0;
         }
         c.add("可执行的决议", ready > 0 ? ready + " 项" : "暂无").tone(ready > 0 ? GOOD : DIM);
-        int party = Law400.ready(me);
-        c.add("本国政党决议", party > 0 ? "可办 " + party + " 项" : "暂无").tone(party > 0 ? GOOD : DIM).action(ACT_LAWS);
+        boolean hasParty = Law400.partyState(me) != null;
+        int party = hasParty ? Law400.ready(me) : 0;
+        BoardLayout400.Line partyLine = c.add("本国政党决议", hasParty && party > 0 ? party + " 项" : "暂无")
+                .tone(hasParty && party > 0 ? GOOD : DIM);
+        if (hasParty) partyLine.action(ACT_LAWS);
         return c;
     }
 
@@ -273,7 +277,7 @@ final class BoardData400 {
         try {
             p.cards.add(civilian(me, labor));
         } catch (RuntimeException ex) {
-            p.cards.add(broken("民用工厂"));
+            p.cards.add(broken("民用工厂（民工）"));
         }
         try {
             p.cards.add(military(me));
@@ -304,7 +308,7 @@ final class BoardData400 {
                 + " · 绿：空闲 " + num(l.idle));
         c.add("消费品占用", pct(IndustryRules.consumerRate(me))).tone(DIM)
                 .detail("维持民生要占用一部分民工，经济法案越偏战时占用越少。");
-        c.add("空闲民工", num(l.idle) + " / " + num(l.total)).tone(l.idle > 0.5 ? GOOD : DIM)
+        c.add("空闲民工", num(l.idle) + " / " + num(l.total) + " 座").tone(l.idle > 0.5 ? GOOD : DIM)
                 .bar((float) (l.idle / Math.max(0.0001, l.total)), GOOD);
         c.add("工厂施工速度", pct(IndustryRules.factorySpeed(me)));
         return c;
@@ -314,11 +318,11 @@ final class BoardData400 {
         BoardLayout400.Card c = new BoardLayout400.Card("军工与船坞").button("生产 ›", ACT_PRODUCTION);
         double ready = IndustryRules.factories(me, true);
         int built = IndustryRules.physical(me, true);
-        c.add("军用工厂", num(ready) + " / " + built).bar(built > 0 ? (float) (ready / built) : -1f, GOLD)
+        c.add("军用工厂", num(ready) + " / " + built + " 座").bar(built > 0 ? (float) (ready / built) : -1f, GOLD)
                 .detail("生产装备，在“生产”里安排生产线。");
         NavalRules$SavedState s = NavalRules.state(me);
         int used = NavalRules.usedDockyards(s);
-        c.add("船坞", used + " / " + s.dockyards).bar(s.dockyards > 0 ? used / (float) s.dockyards : -1f, GOLD)
+        c.add("船坞", used + " / " + s.dockyards + " 座").bar(s.dockyards > 0 ? used / (float) s.dockyards : -1f, GOLD)
                 .action(ACT_SHIPS).detail("造军舰和运输船，点这一行打开造舰。");
         return c;
     }
@@ -355,7 +359,7 @@ final class BoardData400 {
                     .tone(e.allocated > 1e-7 ? T : BAD);
             if (e.limit > 1e-7) l.bar((float) (e.allocated / e.limit), e.allocated > 1e-7 ? GOLD : BAD);
             l.detail(join(title.isEmpty() ? "" : where, join(e.status, e.detail)));
-            if (++shown >= 40) {
+            if (++shown >= 40 && n > shown) {
                 c.add("还有 " + (n - shown) + " 项", "").tone(DIM).action(ACT_BUILD);
                 break;
             }
@@ -374,25 +378,25 @@ final class BoardData400 {
         int ships = 0;
         for (Naval338$Item it : p.fleets) ships += it.fleet.total();
         p.stats = "海军 · " + Dept314.name(me) + " · 在役 " + p.fleets.size() + " 支 · " + ships + " 艘 · 预备 " + reserve + " 艘";
-        BoardLayout400.Card sum = new BoardLayout400.Card("海军概况").button("完整舰队界面 ›", ACT_FLEET_UI);
+        BoardLayout400.Card sum = new BoardLayout400.Card("海军概况").button("舰队界面 ›", ACT_FLEET_UI);
         sum.add("在役舰队", p.fleets.size() + " 支 · " + ships + " 艘");
         sum.add("预备舰", reserve + " 艘").tone(reserve > 0 ? GOLD : DIM);
         try {
             int used = NavalRules.usedDockyards(s);
-            sum.add("船坞", used + " / " + s.dockyards).action(ACT_SHIPS).detail("点这一行打开造舰。");
+            sum.add("船坞", used + " / " + s.dockyards + " 座").action(ACT_SHIPS).detail("点这一行打开造舰。");
         } catch (RuntimeException ex) {
             // 船坞读不到时不显示
         }
         if (reserve > 0) {
             sum.add("预备舰出航", reserve + " 艘").action(ACT_RESERVE_LAUNCH).detail("编成新舰队出港。");
             if (!p.fleets.isEmpty()) {
-                sum.add("预备舰全部补入现有舰队", reserve + " 艘").action(ACT_RESERVE_MERGE);
+                sum.add("预备舰补入现有舰队", reserve + " 艘").action(ACT_RESERVE_MERGE);
             }
         }
         p.cards.add(sum);
         BoardLayout400.Card list = new BoardLayout400.Card("舰队 · " + p.fleets.size() + " 支");
         if (p.fleets.isEmpty()) {
-            list.add("暂无在役舰队", "").tone(DIM).detail(reserve > 0 ? "可以让预备舰出航编成舰队。" : "在“造舰”里安排船坞生产。");
+            list.add("暂无在役舰队", "").tone(DIM).detail(reserve > 0 ? "可以让预备舰出航编成舰队。" : "点上方“船坞”一行安排造舰。");
         }
         for (int i = 0; i < p.fleets.size(); i++) {
             Naval338$Item it = p.fleets.get(i);
@@ -467,6 +471,8 @@ final class BoardData400 {
                 return null;
             case ACT_LAWS:
                 return LawDesk400.openParties() ? null : "法律面板在当前屏幕放不下";
+            case ACT_OCC:
+                return LawDesk400.openOcc(me, null) ? null : "法律面板在当前屏幕放不下";
             case ACT_BUILD:
                 Top397w.industry(0, false);
                 return null;

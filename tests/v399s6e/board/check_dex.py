@@ -111,18 +111,39 @@ def main():
             return body
 
         game = read("AoCGame")
-        # 1. 输入守卫：贸易 → 外交 → 法律 → 军队 → 看板，每个入口各一处，且都在 Dept397y 之前
-        for signature in ("touchDown(IIII)Z", "touchDragged(III)Z", "touchUp(IIII)Z", "touchCancelled(IIII)Z", "scrolled(FF)Z",
-                          "keyDown(I)Z", "keyUp(I)Z", "keyTyped(C)Z", "mouseMoved(II)Z"):
+        # 1. 输入守卫：贸易 → 外交 → 法律 → 军队 → 看板，每个入口各一处，且都在 Dept397y 之前，逐项核对调用指令、寄存器和收手块
+        input_hooks = (
+            ("touchDown(IIII)Z", f"invoke-static {{p1, p2, p3, p4}}, {BOARD}down(IIII)Z"),
+            ("touchDragged(III)Z", f"invoke-static {{p1, p2, p3}}, {BOARD}move(III)Z"),
+            ("touchUp(IIII)Z", f"invoke-static {{p1, p2, p3, p4}}, {BOARD}up(IIII)Z"),
+            ("touchCancelled(IIII)Z", f"invoke-static {{p3}}, {BOARD}cancel(I)Z"),
+            ("scrolled(FF)Z", f"invoke-static {{p2}}, {BOARD}scrolled(F)Z"),
+            ("keyDown(I)Z", f"invoke-static {{p1}}, {BOARD}keyDown(I)Z"),
+            ("keyUp(I)Z", f"invoke-static/range {{p1 .. p1}}, {BOARD}keyUp(I)Z"),
+            ("keyTyped(C)Z", f"invoke-static {{}}, {BOARD}modal()Z"),
+            ("mouseMoved(II)Z", f"invoke-static {{}}, {BOARD}modal()Z"),
+        )
+        clear_move = PKG + "AoCGame;->clearTradeMapMove400()V"
+        for signature, call in input_hooks:
             body = game[signature]
             assert body.count(BOARD) == 1, f"AoCGame.{signature} 看板守卫应恰好一处"
             assert body.index(TRADE) < body.index(DIP) < body.index(LAW) < body.index(ARMY) < body.index(BOARD), \
                 f"AoCGame.{signature} 守卫顺序必须是 贸易、外交、法律、军队、看板"
             if PKG + "Dept397y;->" in body:
                 assert body.index(BOARD) < body.index(PKG + "Dept397y;->"), f"AoCGame.{signature} 看板守卫必须在 Dept397y 之前"
+            assert re.search(
+                r"    " + re.escape(call)
+                + r"\n\s*move-result v0"
+                + r"\n\s*if-eqz v0, :\w+"
+                + r"\n\s*invoke-direct/range \{p0 \.\. p0\}, " + re.escape(clear_move)
+                + r"\n\s*return v0\b",
+                body,
+            ), f"AoCGame.{signature} 看板输入钩子指令或收手块形态不对"
         draws = [b for s, b in game.items() if BOARD + "draw(" in b]
         assert len(draws) == 1 and draws[0].count(BOARD + "draw(") == 1, "看板 draw 只能挂一处"
         assert draws[0].index(ARMY + "draw(") < draws[0].index(BOARD + "draw("), "看板在军队面板之后绘制"
+        draw_call = f"invoke-static {{v6}}, {BOARD}draw(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;)V"
+        assert draw_call in draws[0], f"看板 draw 钩子形态不对：{draw_call}"
         for call, where in (("cancelInteraction()V", "pause"), ("dispose()V", "dispose")):
             hit = [s for s, b in game.items() if BOARD + call in b]
             assert len(hit) == 1 and hit[0].startswith(where), f"AoCGame 里 {call} 应只挂在 {where}"
@@ -135,6 +156,15 @@ def main():
         # 2. HUD 放行与取消手势
         route = has("HudInput399s", "route(IIII)Z", BOARD + "modal()Z")
         assert route.index(ARMY + "modal()Z") < route.index(BOARD + "modal()Z"), "route 放行先军队后看板"
+        assert re.search(
+            r"    invoke-static \{\}, " + re.escape(BOARD + "modal()Z")
+            + r"\n\s*move-result v0"
+            + r"\n\s*if-eqz v0, :\w+"
+            + r"\n\s*invoke-static \{p3\}, " + re.escape(PKG + "HudInput399s;->cancelPointer399s6a(I)V")
+            + r"\n\s*const/4 v0, 0x0"
+            + r"\n\s*return v0\b",
+            route,
+        ), "HudInput399s.route 看板放行块形态不对"
         has("HudInput399s", "cancel()V", BOARD + "cancelInteraction()V")
         has("Gesture379a", "systemCancel()V", BOARD + "cancelInteraction()V")
         # 3. 互斥：其余四个整屏面板打开前先关看板，看板打开前关其余四个
@@ -173,9 +203,18 @@ def main():
             assert n == 1, f"{name}.{sig} 找不到入口钩子"
             assert norm(new) == norm(read(name, prev)[sig]), f"{name}.{sig} 除入口钩子外被改动"
         # 看板的按钮只调原窗口，不调三个入口（避免绕回看板）
-        data = (root / "BoardData400.smali").read_text(encoding="utf-8")
-        for entry in ("DomesticDesk;->open()V", "Top397w;->buildTab()V", "Naval338;->open()V"):
-            assert PKG + entry not in data, f"看板按钮不应调用入口 {entry}"
+        board_files = sorted(set(root.glob("Board*.smali")) | set(root.glob("Board*$*.smali")))
+        assert board_files, "找不到看板 smali 文件"
+        for path in board_files:
+            text = path.read_text(encoding="utf-8")
+            for entry in ("DomesticDesk;->open()V", "Top397w;->buildTab()V", "Naval338;->open()V"):
+                assert PKG + entry not in text, f"{path.stem} 不应调用入口 {entry}"
+        # Board400.openNavy 在调用 enter 之前先检查 FleetDesk.ready()
+        open_navy = read("Board400")["openNavy()Z"]
+        ready_call = PKG + "FleetDesk;->ready()Z"
+        enter_call = BOARD + "enter(I)Z"
+        assert ready_call in open_navy and enter_call in open_navy, "Board400.openNavy 必须调用 FleetDesk.ready 与 enter"
+        assert open_navy.index(ready_call) < open_navy.index(enter_call), "Board400.openNavy 必须在 enter 之前调用 FleetDesk.ready"
         # 5. 放宽可见性的方法只改修饰符，方法体不变
         for name, sigs in (("DomesticDesk", ("openChild(Lage/of/civilizations2/jakowski/lukasz/Game;IILjava/lang/Runnable;)V",)),
                            ("Naval338", ("fleet(ILage/of/civilizations2/jakowski/lukasz/NavalRules$SavedState;Lage/of/civilizations2/jakowski/lukasz/Naval338$Item;)V",
@@ -183,10 +222,14 @@ def main():
             old, new = read(name, prev), read(name)
             for sig in sigs:
                 assert sig in old and sig in new, f"{name}.{sig} 消失"
-                assert ".method private" in old[sig].splitlines()[0] and ".method private" not in new[sig].splitlines()[0]
+                old_hdr = old[sig].splitlines()[0]
+                new_hdr = new[sig].splitlines()[0]
+                assert ".method private" in old_hdr and ".method private" not in new_hdr
+                assert " static " in new_hdr, f"{name}.{sig} 应保持 static"
+                assert old_hdr.replace(" private ", " ", 1) == new_hdr, f"{name}.{sig} 方法头改动超出预期：{old_hdr} -> {new_hdr}"
                 assert body_without_header(new[sig]) == body_without_header(old[sig]), f"{name}.{sig} 方法体被改动"
         # 6. 存档：看板类只有静态字段（版式与数据的内部类除外，它们不进存档），全部不可序列化；基线类 .field 集合不变
-        for name in ("Board400",):
+        for name in CLASSES:
             text = (root / f"{name}.smali").read_text(encoding="utf-8")
             for m in re.finditer(r"^\.field ((?:\w+ )*)([\w$]+):", text, re.M):
                 assert "static " in m.group(1), f"{name}.{m.group(2)} 不应是实例字段"
