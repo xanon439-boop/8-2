@@ -368,10 +368,66 @@ function creatorPublish() {
   button(dialog,'查看检查结果',()=>{dialog.close();inspect();});
   creatorClose(dialog);
 }
+let creatorMapIgnorePop = false;
+function creatorOpenMapWorkspace() {
+  if (!creatorAvailable()) return;
+  if (!api('events').hasScenarioFiles()) {
+    say('请先打开剧本');
+    return;
+  }
+  const originTab = tab;
+  if (api('events').isMapWorkspaceOpen?.()) return;
+  creatorShowEditor();
+  if (tab !== 'events') go('events');
+  try {
+    if (!history.state?.studioMapWorkspace) {
+      history.pushState({ studioMapWorkspace: true }, '');
+    }
+  } catch {}
+  api('events').openMapWorkspace({
+    onClose(fromPopstate) {
+      if (!fromPopstate && history.state?.studioMapWorkspace) {
+        creatorMapIgnorePop = true;
+        try { history.back(); } catch { creatorMapIgnorePop = false; }
+      }
+      if (originTab && originTab !== 'events' && tab === 'events') {
+        go(originTab);
+      }
+    }
+  });
+}
+window.addEventListener('popstate', () => {
+  if (creatorMapIgnorePop) {
+    creatorMapIgnorePop = false;
+    return;
+  }
+  if (api('events')?.isMapWorkspaceOpen?.()) {
+    api('events').closeMapWorkspace(true);
+  }
+});
+const creatorBaseDismiss = window.dismissEditorLayer;
+window.dismissEditorLayer = () => {
+  if (activeDialog()) return creatorBaseDismiss();
+  if (api('events')?.isMapWorkspaceOpen?.()) {
+    api('events').closeMapWorkspace(false);
+    return true;
+  }
+  return creatorBaseDismiss();
+};
 $('creator-projects').onclick=creatorContinue;
 $('creator-more').onclick=creatorMore;
-$('creator-map').onclick=()=>creatorOpenSection('省份与地图');
-$('creator-country').onclick=()=>creatorOpenSection('国家与首都');
+$('creator-map').onclick=creatorOpenMapWorkspace;
+$('creator-country').onclick=()=>{
+  if (api('events')?.isMapWorkspaceOpen?.()) api('events').closeMapWorkspace(false);
+  creatorOpenSection('国家与首都');
+};
+for (const id of ['events', 'focus']) {
+  const item = $(id), prev = item.onclick;
+  item.onclick = event => {
+    if (api('events')?.isMapWorkspaceOpen?.()) api('events').closeMapWorkspace(false);
+    return prev.call(item, event);
+  };
+}
 $('start-continue').onclick=creatorContinue;
 $('start-copy').onclick=()=>creatorChooseSource('copy');
 $('start-blank').onclick=()=>creatorChooseSource('new');
