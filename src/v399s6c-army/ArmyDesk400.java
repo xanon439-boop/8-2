@@ -398,9 +398,12 @@ final class ArmyDesk400 {
         checked.retainAll(usable);
         info = ArmyData400.info(s, selected, generalsMode);
         String block = Army400.writeBlock(me);
-        acts = ArmyData400.actions(s, selected, generalsMode, block);
-        ops = ArmyData400.operations(s, selected, target, checked.size(), usable.size(), block, generalsMode, pickedGeneral(),
-                selected);
+        List<ArmyData400.Op> rawActs = ArmyData400.actions(s, selected, generalsMode, block);
+        List<ArmyData400.Op> rawOps = ArmyData400.operations(s, selected, target, checked.size(), usable.size(), block,
+                generalsMode, pickedGeneral(), selected);
+        acts = new ArrayList<ArmyData400.Op>();
+        ops = new ArrayList<ArmyData400.Op>();
+        ArmyData400.controls(rawActs, rawOps, acts, ops);
         cached = null;
         clampEntryScroll();
         clampScroll();
@@ -656,8 +659,10 @@ final class ArmyDesk400 {
         for (boolean[] v : views) {
             long slot = v[0] ? longest : Army400.POOL;
             if (v[0] && longest == Army400.POOL) continue;
-            List<ArmyData400.Op> a = ArmyData400.actions(s, slot, v[1], null);
-            List<ArmyData400.Op> o = ArmyData400.operations(s, slot, longest, 99, 99, null, v[1], pick, slot);
+            List<ArmyData400.Op> a = new ArrayList<ArmyData400.Op>();
+            List<ArmyData400.Op> o = new ArrayList<ArmyData400.Op>();
+            ArmyData400.controls(ArmyData400.actions(s, slot, v[1], null),
+                    ArmyData400.operations(s, slot, longest, 99, 99, null, v[1], pick, slot), a, o);
             DipLayout400.Params probe = p.copy();
             probe.countryCount = 99;
             probe.rowCount = 99;

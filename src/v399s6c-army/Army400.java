@@ -269,7 +269,11 @@ final class Army400 {
     static long doCreate(int civ, DivisionModel$State st) {
         if (st == null || civ <= 0 || civ != FrontRoster.country()) return 0L;
         long slot = Create379a.empty(st);
-        if (slot != 0L) done = "已新建 " + name(st, slot) + "，请在右侧调入师";
+        if (slot != 0L) {
+            done = "已新建 " + name(st, slot) + "，可在右栏调入师团";
+            // Create379a.empty 自带的提示是“框选师后点它的卡片编入”（给地图框选用的），面板里用自己的提示覆盖它。
+            FieldTouch.note(done);
+        }
         return slot;
     }
 

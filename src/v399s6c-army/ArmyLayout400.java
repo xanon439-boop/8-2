@@ -7,9 +7,9 @@ import java.util.List;
  * v400：军队调拨面板（ArmyDesk400，不是命令台 ArmyDesk）的布局。只做整数运算，不碰游戏对象，绘制和命中用同一份结果。
  * Params / Hot 沿用 DipLayout400 的数据类；全部可点区域不小于 48 dp，相邻目标净距不小于 8 dp，并避开左右系统手势边缘和安全区。
  *
- * 结构：顶栏（标题、统计、关闭）／左栏（集团军群与集团军条目，可滚动；底部固定“未编师”“新建集团军”两行）／
- * 右栏（概况与行动条同占一行、师行表、底部操作条）／底部提示条（最多两行）。
- * 行动条和操作条里的按钮按文字宽度自左向右排，放不下就折到下一行；师行高度不一：放不进列里的文字移到该行下方的详情区。
+ * 结构：顶栏（标题、统计、行动按钮、关闭）／左栏（集团军群与集团军条目，可滚动；底部固定“未编师”“新建集团军”两行）／
+ * 右栏（师行表、底部操作条）／底部提示条（最多两行，空闲时显示所选集团军的概况）。
+ * 顶栏的行动按钮右对齐、操作条的按钮自左向右排，操作条放不下就折行；师行高度不一：放不进列里的文字移到该行下方的详情区。
  */
 final class ArmyLayout400 {
     static final int HOT_CLOSE = DipLayout400.HOT_CLOSE;
@@ -62,13 +62,7 @@ final class ArmyLayout400 {
         // 右栏
         int rightX;
         int rightW;
-        int infoX;
-        int infoW;
-        int infoY;
-        int infoH;
-        int actY;
-        int actH;
-        int actRows;
+        boolean headFits;
         int btnH;
         int headY;
         int headH;
@@ -158,7 +152,7 @@ final class ArmyLayout400 {
 
     /** 按钮宽度（px）：文字宽度加内边距，不小于 88 dp，不超过整行。confirmWidth 是确认态文字的宽度（取较大者，确认前后不变宽）。 */
     static int buttonWidth(float density, int pad, int textWidth, int confirmWidth, int avail) {
-        int w = Math.max(DipLayout400.dp(density, DipLayout400.TEXT_BUTTON_DP), Math.max(textWidth, confirmWidth) + pad * 4);
+        int w = Math.max(DipLayout400.dp(density, 72), Math.max(textWidth, confirmWidth) + pad * 4);
         return Math.max(1, Math.min(w, avail));
     }
 
@@ -198,7 +192,7 @@ final class ArmyLayout400 {
     }
 
     /**
-     * 面板在当前尺寸下可用：右栏够宽、左栏至少 2 个条目、师行表至少 2 行、提示条够宽。actW / opW 是要核对的那个视图里行动条与操作条的按钮宽度
+     * 面板在当前尺寸下可用：右栏够宽、左栏至少 2 个集团军条目（外加固定的“未编师”“新建”两行，共 4 行）、师行表至少 3 行、顶栏放得下行动按钮、提示条够宽。actW / opW 是要核对的那个视图里行动条与操作条的按钮宽度
      * （调用方对池、集团军、将领三个视图的最坏按钮组合各查一次）；按钮排不进一行时折行，师行表随之变矮。
      */
     static boolean usable(DipLayout400.Params p, int[] actW, int[] opW) {
@@ -209,7 +203,7 @@ final class ArmyLayout400 {
         probe.rowScroll = 0;
         Layout l = compute(probe, actW, opW, 0, 1);
         int m = DipLayout400.dp(p.density, 8);
-        return l.rightW >= DipLayout400.dp(p.density, DipLayout400.RIGHT_MIN_DP) && l.visibleRows >= 2
+        return l.rightW >= DipLayout400.dp(p.density, DipLayout400.RIGHT_MIN_DP) && l.visibleRows >= 3 && l.headFits
                 && l.visibleEntries >= 2 && l.leftW >= DipLayout400.dp(p.density, 96)
                 && l.noticeW >= DipLayout400.dp(p.density, 200)
                 && l.noticeH >= DipLayout400.NOTICE_LINES * (l.th + l.pad) && m > 0;
@@ -219,7 +213,7 @@ final class ArmyLayout400 {
         return compute(p, actW, opW, 0, 0);
     }
 
-    /** minAct / minOp 为估算用的最少行数（usable 里按最坏情况预留，真正排版传 0）。 */
+    /** minOp 为估算用的操作条最少行数（minAct 保留旧签名，不再使用：行动按钮在顶栏，不占行）。 */
     static Layout compute(DipLayout400.Params p, int[] actW, int[] opW, int minAct, int minOp) {
         Layout r = new Layout();
         int m = DipLayout400.dp(p.density, 8);
@@ -236,15 +230,20 @@ final class ArmyLayout400 {
         r.y0 = Math.max(0, p.top) + m / 2;
         r.y1 = p.height - Math.max(0, p.bottom) - m / 2;
 
-        // 顶栏：标题、统计、关闭
+        // 顶栏：标题、统计、行动按钮（目标、全选、任命、解散，右对齐）、关闭；按钮放顶栏是为了把整个右栏的高度留给师行
         r.headerH = Math.max(touch, th + pad * 2);
         int closeX = r.x1 - touch;
         r.hots.add(new DipLayout400.Hot(HOT_CLOSE, 0, 0, closeX, r.y0, touch, r.headerH));
-        int headArea = closeX - m - r.x0;
         r.titleX = r.x0;
-        r.titleW = Math.max(0, headArea * 42 / 100);
+        r.titleW = DipLayout400.dp(p.density, 72);
+        int actTotal = 0;
+        for (int w : actW) actTotal += w + m;
+        actTotal = Math.max(0, actTotal - m);
+        int actX = closeX - m - actTotal;
         r.statsX = r.titleX + r.titleW + m;
-        r.statsW = Math.max(0, closeX - m - r.statsX);
+        r.headFits = actX >= r.statsX;
+        r.statsW = Math.max(0, (actW.length == 0 ? closeX - m : actX - m) - r.statsX);
+        flow(r, HOT_ACT, actW, actX, r.y0, actTotal + 1, r.headerH);
 
         // 底部提示条：最多两行
         int footH = th * 2 + pad * 3;
@@ -279,42 +278,11 @@ final class ArmyLayout400 {
             r.hots.add(new DipLayout400.Hot(HOT_ENTRY, ARG_NEW, 0, r.leftX, r.fixedY + r.listStep, r.leftW, r.listRowH));
         }
 
-        // 右栏：概况与行动条、师行表、操作条
+        // 右栏：师行表、操作条（概况文字在底部提示条空闲时显示）
         r.btnH = Math.max(touch, th * 2 + pad * 3);
-        r.infoX = r.rightX;
-        r.infoW = r.rightW;
-        r.infoY = r.bodyY;
-        r.infoH = th + pad * 2;
-        r.actY = r.bodyY;
-        int actTotal = 0;
-        for (int w : actW) actTotal += Math.min(w, r.rightW) + m;
-        actTotal = Math.max(0, actTotal - m);
-        // 行动按钮排得进一行、且给概况文字留出至少 35% 的宽度时，概况与行动条同占一行（省一整行高度）；否则概况在上、行动条在下。
-        boolean band = actW.length == 0 ? minAct > 0 : actTotal <= r.rightW * 65 / 100;
-        int y;
-        if (band) {
-            r.actRows = actW.length == 0 && minAct == 0 ? 0 : 1;
-            r.btnH = Math.max(touch, th * 2 + pad * 3);
-            r.actH = r.actRows * r.btnH;
-            int startX = actW.length == 0 ? r.rightX + r.rightW : r.rightX + r.rightW - actTotal;
-            r.infoW = Math.max(1, startX - m - r.rightX);
-            r.infoY = r.bodyY + (r.actH - r.infoH) / 2;
-            if (r.actRows == 0) r.infoW = r.rightW;
-            flow(r, HOT_ACT, actW, startX, r.actY, actTotal + 1, r.btnH);
-            y = r.bodyY + Math.max(r.actH, r.infoH) + m;
-        } else {
-            r.btnH = Math.max(touch, th * 2 + pad * 3);
-            y = r.infoY + r.infoH + m;
-            r.actY = y;
-            r.actRows = Math.max(minAct, Math.min(rowsFor(actW, r.rightW, m), 3));
-            r.actH = r.actRows == 0 ? 0 : r.actRows * r.btnH + (r.actRows - 1) * m;
-            flow(r, HOT_ACT, actW, r.rightX, r.actY, r.rightW, r.btnH);
-            if (r.actRows > 0) y += r.actH + m;
-        }
-        r.headY = y;
-        // 不再单列“列标题”：师行里每一栏都带自己的字（兵力 / 组织 / 装备 / 进攻 / 防御），省一行高度给师行。
+        r.headY = r.bodyY;
         r.headH = 0;
-        r.rowsY = r.headY;
+        r.rowsY = r.bodyY;
         r.opRows = Math.max(minOp, Math.min(rowsFor(opW, r.rightW, m), 3));
         r.opsH = r.opRows == 0 ? 0 : r.opRows * r.btnH + (r.opRows - 1) * m;
         r.opsY = r.bodyY + r.bodyH - r.opsH;

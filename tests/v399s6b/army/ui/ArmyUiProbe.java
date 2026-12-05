@@ -32,7 +32,7 @@ public final class ArmyUiProbe {
     private static final int ME = 1;
     private static final int TURN = 100;
     static final int[][] SCREENS = {{1280, 720, 200, 0, 0}, {1920, 1080, 263, 0, 0}, {2400, 1080, 275, 0, 0},
-            {2340, 1080, 300, 132, 66}};
+            {2340, 1080, 300, 132, 66}, {1920, 1080, 275, 0, 0}, {2400, 1080, 300, 0, 0}, {2656, 1220, 275, 150, 0}, {2656, 1220, 300, 150, 0}};
     private static int checks;
 
     private static final class DataFiles implements Files {
@@ -314,10 +314,16 @@ public final class ArmyUiProbe {
         ArmyLayout400.Layout l = ArmyDesk400.layout();
         List<DipLayout400.Hot> hots = l.hots;
         expect(!hots.isEmpty(), tag + " 有可点区域");
+        expect(l.statsW <= 0 || ArmyView400.statsFit(ArmyDesk400.stats(), l.statsW).length() > 0 || CFG.frontTextWidth("未编 9") > l.statsW, tag + " 统计文字整段显示或整段隐藏");
         for (DipLayout400.Hot h : hots) {
             String t = tag + " 区域 id=" + h.id + " arg=" + h.arg;
             expect(h.w >= l.dp48 && h.h >= l.dp48, t + " 不小于 48dp：" + h.w + "x" + h.h + " 阈值 " + l.dp48);
             expect(h.x >= l.x0 && h.y >= l.y0 && h.x + h.w <= l.x1 && h.y + h.h <= l.y1, t + " 不出安全区");
+            if (h.id == ArmyLayout400.HOT_ACT || h.id == ArmyLayout400.HOT_OP) {
+                List<ArmyData400.Op> list = h.id == ArmyLayout400.HOT_ACT ? ArmyDesk400.acts : ArmyDesk400.ops;
+                ArmyData400.Op o = list.get(h.arg);
+                expect(CFG.frontTextWidth(o.label) <= h.w - 4, t + " 按钮文字不被截断：" + o.label + " " + CFG.frontTextWidth(o.label) + ">" + (h.w - 4));
+            }
         }
         for (int i = 0; i < hots.size(); i++) {
             for (int j = i + 1; j < hots.size(); j++) {
@@ -346,30 +352,35 @@ public final class ArmyUiProbe {
             fill(b, 3);
             fill(0, 9);
             String tag = s[0] + "x" + s[1];
+            tag = tag + "@" + s[2] / 100f;
             boolean fits = ArmyDesk400.fits(ArmyData400.build(ME), ArmyDesk400.params());
             boolean opened = ArmyDesk400.openPool();
             eq(fits, opened, tag + " 能否打开与 fits 一致");
-            System.out.println("屏幕 " + tag + (opened ? " 可用" : " 放不下，回落旧菜单"));
-            if (!opened) {
-                expect(s[0] < 1500 || s[4] > 0, tag + " 这个尺寸应当能打开面板");
-                expect(!ArmyDesk400.open && !ArmyDesk400.openCreate(), tag + " 放不下时面板不打开");
-                continue;
-            }
+            expect(opened, tag + " 必须能打开面板");
             opened_count++;
             ArmyDesk400.draw(BATCH);
+            ArmyLayout400.Layout pl = ArmyDesk400.layout();
+            expect(pl.visibleRows >= 3 && pl.visibleEntries >= 2, tag + " 池视图行数不足 rows=" + pl.visibleRows + " entries=" + pl.visibleEntries);
+            System.out.println("屏幕 " + tag + " 池视图 师行 " + pl.visibleRows + " 左栏集团军条目 " + pl.visibleEntries + "（外加未编师、新建两个固定行）");
             geometry(tag + " 池视图");
             entryFor(a);
             ArmyDesk400.draw(BATCH);
             geometry(tag + " 集团军视图");
+            ArmyLayout400.Layout al = ArmyDesk400.layout();
+            expect(al.visibleRows >= 3 && al.visibleEntries >= 2, tag + " 集团军视图行数不足 rows=" + al.visibleRows);
+            System.out.println("          集团军视图 师行 " + al.visibleRows + " 左栏条目 " + al.visibleEntries);
             rowsFor(2);
             tapOp(ArmyData400.ACT_APPOINT);
             ArmyDesk400.draw(BATCH);
             geometry(tag + " 将领视图");
+            ArmyLayout400.Layout gl = ArmyDesk400.layout();
+            expect(gl.visibleRows >= 3 && gl.visibleEntries >= 2, tag + " 将领视图行数不足 rows=" + gl.visibleRows);
+            System.out.println("          将领视图 师行 " + gl.visibleRows + " 左栏条目 " + gl.visibleEntries);
             expect(rowsKind(ArmyData400.ROW_GENERAL) >= 2, tag + " 将领视图有候选将领行");
             tapOp(ArmyData400.ACT_BACK);
             ArmyDesk400.close();
         }
-        expect(opened_count >= 2, "至少 1920x1080 与 2400x1080 两种参考屏幕能打开面板：" + opened_count);
+        expect(opened_count == SCREENS.length, "全部参考屏幕都能打开面板：" + opened_count);
         // 屏幕放不下：回落旧行为
         world();
         screen(480, 270, 1.0f, 0, 0);
@@ -664,6 +675,9 @@ public final class ArmyUiProbe {
         ArmyDesk400.draw(BATCH);
         tap(hot(ArmyLayout400.HOT_ENTRY, ArmyLayout400.ARG_NEW));
         eq(armies + 1, Army400.armies(st).size(), "点新建多一个集团军");
+        expect(FieldTouch.last() != null && FieldTouch.last().contains("可在右栏调入师团") && !FieldTouch.last().contains("框选"),
+                "面板内新建用自己的提示覆盖旧提示：" + FieldTouch.last());
+        expect(ArmyDesk400.liveNotice() != null && ArmyDesk400.liveNotice().contains("可在右栏调入师团"), "面板提示条同样显示");
         expect(ArmyDesk400.target != 0 && st.armySlots.containsKey(Long.valueOf(ArmyDesk400.target)), "新建的集团军成为调入目标");
         eq(null, Army382Undo.token(), "无撤销令牌");
     }

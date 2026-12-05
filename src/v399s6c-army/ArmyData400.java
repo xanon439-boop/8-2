@@ -550,4 +550,17 @@ final class ArmyData400 {
                 usableRows > 0 ? null : "没有可选的师", null));
         return out;
     }
+
+    /**
+     * 把“目标”“全选”两个视图级按钮从操作条挪到顶栏（和任命、解散同在 acts 里），操作条只留真正写入的按钮。
+     * outActs 先放目标、全选，再放行动按钮；outOps 是剩下的。
+     */
+    static void controls(List<Op> acts, List<Op> ops, List<Op> outActs, List<Op> outOps) {
+        outActs.clear();
+        outOps.clear();
+        for (Op o : ops) if (o.code == OP_TARGET) outActs.add(o);
+        for (Op o : ops) if (o.code == OP_SELECT) outActs.add(o);
+        outActs.addAll(acts);
+        for (Op o : ops) if (o.code != OP_TARGET && o.code != OP_SELECT) outOps.add(o);
+    }
 }

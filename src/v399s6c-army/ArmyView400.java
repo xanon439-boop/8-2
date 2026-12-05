@@ -67,10 +67,23 @@ final class ArmyView400 {
         return null;
     }
 
+    /** 统计文字按宽度逐段缩短（先去掉政治点，再去掉总师数），整段放得下才画，从不把数字截断。 */
+    static String statsFit(String full, int width) {
+        if (full == null || width <= 0) return "";
+        String[] parts = full.split(" · ");
+        for (int from = 0; from < parts.length; from++) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = from; i < parts.length; i++) sb.append(i > from ? " · " : "").append(parts[i]);
+            if (CFG.frontTextWidth(sb.toString()) <= width) return sb.toString();
+        }
+        return "";
+    }
+
     private static void drawHeader(SpriteBatch b, ArmyLayout400.Layout l) {
         int ty = l.y0 + (l.headerH - CFG.TEXT_HEIGHT) / 2;
         text(b, DipView400.fit(ArmyDesk400.TITLE, l.titleW), l.titleX, ty, l.titleW, GOLD, false);
-        text(b, DipView400.fit(ArmyDesk400.stats(), l.statsW), l.statsX, ty, l.statsW, TEXT, false);
+        String stats = statsFit(ArmyDesk400.stats(), l.statsW);
+        if (!stats.isEmpty()) text(b, stats, l.statsX, ty, l.statsW, TEXT, false);
         DipLayout400.Hot close = find(l, ArmyLayout400.HOT_CLOSE);
         if (close != null) {
             frame(b, close.x, close.y, close.w, close.h, EDGE, down(close) ? BTN_DOWN : BTN);
@@ -232,8 +245,6 @@ final class ArmyView400 {
 
     private static void drawTable(SpriteBatch b, ArmyLayout400.Layout l) {
         int pad = l.pad;
-        text(b, DipView400.fit(ArmyDesk400.info, l.infoW), l.infoX, l.infoY + (l.infoH - CFG.TEXT_HEIGHT) / 2,
-                l.infoW, GOLD, false);
         List<ArmyData400.Row> rows = ArmyDesk400.rows;
         Cols c = ArmyDesk400.columns();
         int shown = Math.min(l.visibleRows, rows.size() - l.rowFirst);
@@ -314,7 +325,8 @@ final class ArmyView400 {
         if (confirm != null) return confirm;
         String note = ArmyDesk400.liveNotice();
         if (note != null) return note;
-        return ArmyDesk400.hint();
+        String info = ArmyDesk400.info;
+        return info != null && !info.isEmpty() ? info : ArmyDesk400.hint();
     }
 
     private static String confirmText() {

@@ -491,6 +491,8 @@ public final class ArmyRuleProbe {
         check(d > c, "doCreate 编号递增：" + d);
         eq(new LinkedHashSet<Long>(Arrays.asList(1L, 2L)), new LinkedHashSet<Long>((Set<Long>) field(ArmyDesk.class, "picks").get(null)), "新建不碰 ArmyDesk.picks");
         check(Army400.done.startsWith("已新建 "), "新建提示：" + Army400.done);
+        check(Army400.done.contains("可在右栏调入师团") && !Army400.done.contains("框选"), "新建提示不再提框选：" + Army400.done);
+        eq(Army400.done, FieldTouch.notes.get(FieldTouch.notes.size() - 1), "面板的新建提示覆盖旧提示（最后一条 note）");
         picks.clear();
         eq(0L, Army400.doCreate(ME, null), "状态为空时新建失败");
         FrontRoster.player = 2;
