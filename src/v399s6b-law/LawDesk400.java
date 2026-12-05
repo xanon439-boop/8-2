@@ -183,6 +183,7 @@ final class LawDesk400 {
         if (!LawLayout400.usable(params())) return false;
         DipDesk400.exclusive();
         ArmyDesk400.exclusive();
+        Board400.exclusive();
         if (TradeDesk400.open) TradeDesk400.close();
         // 关闭贸易面板可能经返回入口重入本面板：关完之后再读 open 状态、本国和屏幕。
         int self = Law400.me();

@@ -217,6 +217,7 @@ final class ArmyDesk400 {
         if (!Army400.live(early) || !fits(ArmyData400.build(early), params())) return false;
         DipDesk400.exclusive();
         LawDesk400.exclusive();
+        Board400.exclusive();
         if (TradeDesk400.open) TradeDesk400.close();
         // 关闭贸易面板可能经返回入口重入：关完之后再读状态、本国和屏幕。
         int self = Army400.me();

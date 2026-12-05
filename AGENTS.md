@@ -21,3 +21,18 @@ Claude Code 的主代理从 `.claude/agents/` 调度与上述相同的六个角�
 - `ui-map-review`：审查触控、布局、地图、图标和中文文案。
 - `release-check`：独立核验回归、安装路径和发布产物（SHA-256、ZIP 分卷、DEX）。
 - `code-executor`：按用户需求和 Claude 施工单修改指定文件并验证，唯一的写入角色。
+
+## Gemini 子代理
+
+用户要求子代理改用 Gemini。Claude Code 自带子代理（`.claude/agents/`）的 `model` 只能填 Claude 模型，所以 Gemini 子代理用启动器运行：主代理在 Bash 中执行 `python3 .gemini/run_agent.py 角色 '任务'`。
+
+- 六个角色及其说明与 `.codex/roles/*.toml` 相同。
+- 五个审查角色用 Gemini CLI 的 `plan`（只读）模式；`code_executor_sol` 用 `yolo` 模式，只改任务指定的文件，不提交。
+- 模型默认 `gemini-2.5-pro`，可用环境变量 `GEMINI_MODEL` 或 `--model` 改。
+- 鉴权读环境变量 `GEMINI_API_KEY`，在云环境设置里添加。云环境已放行 `generativelanguage.googleapis.com`，并由环境的预装脚本安装 Gemini CLI。
+- 主代理负责独立重建、跑回归、提交和推送。
+
+```bash
+python3 .gemini/run_agent.py read_only_analyst_sol '分析施工单与现有入口的冲突。'
+python3 .gemini/run_agent.py code_executor_sol '按施工单修改指定文件并验证。'
+```
