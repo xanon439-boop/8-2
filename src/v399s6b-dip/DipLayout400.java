@@ -150,6 +150,9 @@ final class DipLayout400 {
         int rowsY;
         int rowsH;
         int rowH;
+        /** 每个行动行的文字行数（3 或 2）与行距。 */
+        int lines;
+        int lineGap;
         int rowStep;
         int visibleRows;
         int rowFirst;
@@ -293,9 +296,20 @@ final class DipLayout400 {
         r.headH = th + pad;
         r.rowsY = r.headY + r.headH + m;
         r.rowsH = Math.max(0, r.bodyY + r.bodyH - r.rowsY);
-        r.rowH = Math.max(touch, th * 2 + pad * 3);
+        // 优先三行字（名称/代价/效果，冷却/效果，名称列放不下的状态原因占满第三行）；
+        // 三行会让可见行少于 3 时退回两行。
+        r.lineGap = Math.max(1, pad / 2);
+        r.lines = 3;
+        r.rowH = Math.max(touch, th * 3 + r.lineGap * 2 + pad * 2);
         r.rowStep = r.rowH + m;
         r.visibleRows = r.rowsH <= 0 ? 0 : Math.max(0, (r.rowsH + m) / r.rowStep);
+        if (r.visibleRows < 3) {
+            r.lines = 2;
+            r.lineGap = pad;
+            r.rowH = Math.max(touch, th * 2 + pad * 3);
+            r.rowStep = r.rowH + m;
+            r.visibleRows = r.rowsH <= 0 ? 0 : Math.max(0, (r.rowsH + m) / r.rowStep);
+        }
         int firstRow = Math.max(0, Math.min(p.rowScroll, Math.max(0, p.rowCount - r.visibleRows)));
         r.rowFirst = firstRow;
         return r;

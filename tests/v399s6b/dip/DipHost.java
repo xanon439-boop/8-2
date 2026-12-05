@@ -68,8 +68,9 @@ final class Images {
     static int diplo_message = 1;
 }
 final class Image {
-    int getHeight() { return 1; }
-    void draw(SpriteBatch b, int x, int y, int w, int h) {}
+    int getHeight() { return 7; }
+    /** 与游戏 Image.draw 相同：实际顶边是 y + getHeight()。 */
+    void draw(SpriteBatch b, int x, int y, int w, int h) { Draw.images.add(new int[] {x, y + getHeight(), w, h}); }
 }
 final class Pick368 {
     static void flagFrame372(Image f, SpriteBatch b, int x, int y, int w, int h) {}
@@ -145,9 +146,9 @@ final class Civilization {
     int getPuppetOfCivID() { return puppetOf; }
     int getDiplomacyPoints() { return diplomacy; }
     void setDiplomacyPoints(int v) { diplomacy = v; }
-    boolean getFlag_IsNull() { return true; }
+    boolean getFlag_IsNull() { return false; }
     boolean loadFlag() { return false; }
-    Image getFlag() { return null; }
+    Image getFlag() { return new Image(); }
 }
 final class Save_Civ_GameData {
     IndustryRules.Country industry = new IndustryRules.Country();
@@ -289,7 +290,8 @@ final class TradeDesk400 {
 final class Draw {
     static final List<int[]> rects = new ArrayList<>();
     static final List<Object[]> texts = new ArrayList<>();
-    static void clear() { rects.clear(); texts.clear(); }
+    static final List<int[]> images = new ArrayList<>();
+    static void clear() { rects.clear(); texts.clear(); images.clear(); }
 }
 final class IndustryUi$StockCard {
     static void rect(SpriteBatch b, int x, int y, int w, int h, Color c) { Draw.rects.add(new int[] {x, y, w, h}); }

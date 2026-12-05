@@ -233,6 +233,25 @@ public final class DipProbe {
         expect(DipDesk400.open, tag + " 绘制后面板被关闭");
         DipLayout400.Layout l = DipDesk400.layout();
         expect(Draw.rects.size() > 5, tag + " 没有绘制矩形");
+        int flags = 0;
+        for (DipLayout400.Hot h : l.hots) {
+            if (h.id != DipLayout400.HOT_COUNTRY) continue;
+            boolean inside = false;
+            for (int[] im : Draw.images) {
+                if (im[0] < h.x || im[0] + im[2] > h.x + h.w) continue;
+                if (im[1] >= h.y && im[1] + im[3] <= h.y + h.h) inside = true;
+            }
+            expect(inside, tag + " 国旗没有落在所属国家行内 行" + h.arg);
+            flags++;
+        }
+        expect(flags == 0 || Draw.images.size() >= flags, tag + " 国旗数量不对");
+        for (int[] im : Draw.images) {
+            boolean owned = false;
+            for (DipLayout400.Hot h : l.hots) {
+                if (h.id == DipLayout400.HOT_COUNTRY && im[1] >= h.y && im[1] + im[3] <= h.y + h.h) owned = true;
+            }
+            expect(owned, tag + " 国旗跨行或落在行外 " + Arrays.toString(im));
+        }
         for (int i = 1; i < Draw.rects.size(); i++) {
             int[] r = Draw.rects.get(i);
             expect(r[0] >= l.x0 - 1 && r[1] >= l.y0 - 1 && r[0] + r[2] <= l.x1 + 1 && r[1] + r[3] <= l.y1 + 1,
@@ -268,6 +287,16 @@ public final class DipProbe {
                 nameDrawn |= t[0].equals(it.name);
             }
             expect(costDrawn && nameDrawn, tag + " 名称或代价没有完整绘制 " + it.key);
+            if (l.lines >= 3 && !it.status.isEmpty() && CFG.frontTextWidth(it.status) <= limit - c.tx) {
+                boolean statusDrawn = false;
+                for (Object[] t : Draw.texts) {
+                    if (!t[0].equals(it.status)) continue;
+                    int ty = (Integer) t[2];
+                    int ry = l.rowY(k);
+                    statusDrawn |= ty >= ry && ty + CFG.TEXT_HEIGHT <= ry + l.rowH;
+                }
+                expect(statusDrawn, tag + " 状态原因没有完整画在本行内 " + it.key + " " + it.status);
+            }
         }
     }
 
@@ -296,6 +325,8 @@ public final class DipProbe {
                     checkFit(tag + " 滚动 " + rs);
                 }
                 expect(DipDesk400.layout().visibleRows >= 3, tag + " 行动表至少 3 行");
+                if (target == 2) System.out.println("ok " + tag + " 行动行字数行 " + DipDesk400.layout().lines
+                        + " 可见 " + DipDesk400.layout().visibleRows);
             }
         }
         // 放不下：横向 480x270 的小屏

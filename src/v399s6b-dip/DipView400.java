@@ -147,7 +147,7 @@ final class DipView400 {
             frame(b, h.x, h.y, h.w, h.h, sel ? GOLD : TRACK, down(h) ? BTN_DOWN : sel ? ROW_SEL : ROW);
             int fh = Math.max(8, h.h - pad * 4);
             int fw = Math.max(l.flagW, fh * 3 / 2);
-            flag(b, c.civ, h.x + pad * 2, h.y + pad * 2 + fh, fw, fh);
+            flag(b, c.civ, h.x + pad * 2, h.y + (h.h - fh) / 2, fw, fh);
             int tx = h.x + pad * 3 + fw;
             String rel = DipData400.signed(c.relation);
             int relW = Math.min(h.w / 3, CFG.frontTextWidth(rel));
@@ -233,15 +233,20 @@ final class DipView400 {
             int y = l.rowY(k);
             frame(b, l.rightX, y, l.rightW, l.rowH, it.head ? GOLD : TRACK, ROW);
             int y1 = y + pad;
-            int y2 = y + pad * 2 + CFG.TEXT_HEIGHT;
+            int y2 = y1 + CFG.TEXT_HEIGHT + l.lineGap;
+            int y3 = y2 + CFG.TEXT_HEIGHT + l.lineGap;
+            int fullW = limit(l, index) - c.tx;
             text(b, fit(it.name, c.aW), c.tx, y1, c.aW, it.head ? GOLD : TEXT, false);
-            text(b, fit(it.status, c.aW), c.tx, y2, c.aW, tone(it.tone), false);
+            // 状态原因在名称列放不下时，改到第三行占满整行文字区，不再截成半句。
+            boolean wide = l.lines >= 3 && it.status != null && CFG.frontTextWidth(it.status) > c.aW;
+            if (wide) text(b, fit(it.status, fullW), c.tx, y3, fullW, tone(it.tone), false);
+            else text(b, fit(it.status, c.aW), c.tx, y2, c.aW, tone(it.tone), false);
             text(b, fit(it.cost, c.bW), c.bx, y1, c.bW, TEXT, false);
             text(b, fit(it.cool, c.bW), c.bx, y2, c.bW, DIM, false);
             int ew = limit(l, index) - c.cx;
             if (ew < minEffect) continue;
-            List<String> lines = wrap(it.effect, ew, 2);
-            for (int i = 0; i < lines.size(); i++) text(b, lines.get(i), c.cx, i == 0 ? y1 : y2, ew, DIM, false);
+            List<String> lines = wrap(it.effect, ew, wide || l.lines < 3 ? 2 : 3);
+            for (int i = 0; i < lines.size(); i++) text(b, lines.get(i), c.cx, i == 0 ? y1 : i == 1 ? y2 : y3, ew, DIM, false);
         }
         scrollMark(b, l.rightX + l.rightW - 3, l.rowsY, l.rowsH, rows.size(), l.visibleRows, l.rowFirst);
         for (DipLayout400.Hot h : l.hots) {
