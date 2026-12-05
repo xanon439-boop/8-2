@@ -2,7 +2,9 @@
 
 简体中文。基于 Age of Civilizations II 安卓版，向钢铁雄心4看齐，剧本参照凯撒帝国（KR 1.7.1）。
 
-当前发布为 **v399s6c · 小地图修复、弹窗页签、外交页签直达**，适用于已装 v399s6 Game 或 Runtime 包的 APK，只替换根目录 `classes.dex`。[v399s6c 修改清单与手机验收](release/v399s6c/修改清单与手机验收.md)
+当前发布为 **v399s6d · 军队调拨面板**，适用于已装 v399s6 Game 或 Runtime 包的 APK，只替换根目录 `classes.dex`。[v399s6d 修改清单与手机验收](release/v399s6d/修改清单与手机验收.md)
+
+上一版 **v399s6c · 小地图修复、弹窗页签、外交页签直达** 已包含在本版中。[v399s6c 修改清单与手机验收](release/v399s6c/修改清单与手机验收.md)
 
 上一版 **v399s6b · 全局触控、外交整屏面板与法律与政党整屏面板** 已包含在本版中，v399s6a 的修复也一并包含。[v399s6b 修改清单与手机验收](release/v399s6b/修改清单与手机验收.md) · [v399s6a 修改清单与手机验收](release/v399s6a/修改清单与手机验收.md)
 
@@ -24,7 +26,7 @@
 
 ## 目录
 
-- `release/classes.dex` 是当前版本游戏 DEX（v399s6c）。
+- `release/classes.dex` 是当前版本游戏 DEX（v399s6d）。
 - `assets/map/Earth/scenarios/kaissreich/` 存放当前 KR 剧本，含开局、国家归属、国策、事件和铁路。改好该目录后即可重新打包。
 - `assets/frontline/` 提供通用国策、政治、科研、将领、资源等共享配置。`focus392/` 包含国策显示索引及 30 张图集。
 - `src/java/`：Claude 写或改的类源码（`Res322` 六种资源、`Kr322` KR 坐标资源、`Trade323` 新贸易界面、`EndTurn325` 按钮样式、`Navy320` 开局海军）。
