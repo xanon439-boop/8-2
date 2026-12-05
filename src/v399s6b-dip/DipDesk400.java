@@ -144,6 +144,7 @@ final class DipDesk400 {
         if (!DipLayout400.usable(p)) return false;
         if (TradeDesk400.open) TradeDesk400.close();
         LawDesk400.exclusive();
+        ArmyDesk400.exclusive();
         boolean fresh = !open;
         me = self;
         turn = Game_Calendar.TURN_ID;
