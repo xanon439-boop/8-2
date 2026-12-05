@@ -24,7 +24,7 @@ WRITER = "code_executor_sol"
 # 无界面模式不能弹窗请求权限，没有允许规则的命令会被直接拒绝。
 # 审查角色只放行只读命令；写入角色另外放行构建和回归测试用到的命令。
 READ_ONLY = ("ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "sort", "uniq", "diff", "file",
-             "sha256sum", "unzip -l", "git status", "git diff", "git log", "git show", "git ls-files",
+             "sha256sum", "md5sum", "cmp", "du", "unzip -l", "unzip -p", "unzip -t", "zipinfo", "git cat-file", "git status", "git diff", "git log", "git show", "git ls-files",
              "git grep", "git rev-parse", "git branch", "cd", "echo", "pwd", "xargs", "awk", "basename", "dirname",
              "realpath", "stat", "tree", "jq")
 WRITE_EXTRA = ("python3", "bash", "sh", "javac", "java", "mkdir", "cp", "mv", "rm", "sed", "tee")
