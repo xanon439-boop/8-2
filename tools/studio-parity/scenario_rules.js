@@ -368,7 +368,7 @@ function studioScenarioRules(panel) {
     const description = el('small', section);
     const text = el('textarea', section);
     text.setAttribute('aria-label', '规则文件内容');
-    text.rows = 16;
+    text.rows = window.innerHeight <= 480 ? 8 : 16;
     text.spellcheck = false;
     text.style.cssText = 'display:block;width:100%;margin:8px 0;font-family:monospace';
     const notice = el('p', section);

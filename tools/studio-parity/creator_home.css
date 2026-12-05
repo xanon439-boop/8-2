@@ -1,5 +1,6 @@
 header{flex:none;display:flex;flex-flow:row nowrap;gap:4px;padding:4px max(6px,env(safe-area-inset-right)) 4px max(6px,env(safe-area-inset-left));overflow-x:auto;scrollbar-width:thin}
 header button,header .pick{flex:none;min-height:44px;min-width:44px;padding:5px 9px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center}
+header .pick input{inset:-1px;min-height:44px}
 #creator-projects{font-weight:700}
 #creator-current{flex:1 1 auto;display:grid;min-width:60px;max-width:22em;line-height:1.2}
 #creator-current span,#creator-current strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -10,9 +11,14 @@ header button,header .pick{flex:none;min-height:44px;min-width:44px;padding:5px 
 #creator-start{position:absolute;inset:0;z-index:1;display:grid;align-content:center;padding:15px max(6vw,env(safe-area-inset-left));overflow:auto;color:#20372d;background:#eeeee8}
 #creator-start h1{font-size:clamp(24px,4.5vw,40px);margin:0 0 16px;font-weight:650}
 .creator-actions,.creator-project-row{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
-.creator-actions button,.creator-project-row button,.creator-dialog button,.creator-file{min-height:44px;font:inherit}
+.creator-actions button,.creator-project-row button,.creator-dialog button,.creator-dialog select,.creator-dialog input:not([type=checkbox]):not([type=radio]),.creator-file{min-height:44px;font:inherit}
 .creator-actions button:first-child,.creator-primary{background:#305748;color:#fff}
+dialog,.creator-dialog{max-height:calc(100dvh - 16px);overflow:auto;box-sizing:border-box}
 .creator-dialog{padding:16px;width:min(92vw,600px)}
+.creator-dialog-actions{position:sticky;bottom:0;background:#fff;padding:8px 0 2px;margin-top:8px;border-top:1px solid #d6ddd8;display:flex;flex-wrap:wrap;gap:6px;z-index:1}
+.creator-danger{background:#8c2d23;color:#fff;border-color:#74231b}
+.creator-project-delete{color:#8c2d23}
+.creator-inherited-hint{display:block;font-size:12px;color:#526657;margin:6px 0}
 .creator-dialog p{overflow-wrap:anywhere}.creator-dialog h3{margin:12px 0 4px}
 .creator-dialog .creator-file{position:relative;display:inline-flex;align-items:center;cursor:pointer;background:white;border:1px solid #aab9b0;border-radius:6px;padding:6px 10px;margin:4px}
 .creator-dialog .creator-file input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}

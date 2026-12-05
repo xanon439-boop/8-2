@@ -19,10 +19,13 @@ from pathlib import Path
 
 PKG = "Lage/of/civilizations2/jakowski/lukasz/"
 TOOLS = PKG + "AssignTools400;->"
+GUARD = PKG + "ScenarioGuard400;->"
 EXTRA_SIG = "extraAction(II)V"
 ACTION_SIG = "actionElement(I)V"
 ADD_UNDO = f"invoke-static {{p1, p2}}, {PKG}CFG;->addUndoAssignProvinces(II)V"
 UNDO_LIST = f"sget-object p1, {PKG}CFG;->lCreateScenario_UndoAssignProvincesCivID:Ljava/util/List;"
+SAVE_SCENARIO = f"sget-object p1, {PKG}Dialog;->SAVE_SCENARIO:{PKG}Dialog;"
+SET_DIALOG = f"invoke-static {{p1}}, {PKG}CFG;->setDialogType({PKG}Dialog;)V"
 
 
 def methods(text):
@@ -149,8 +152,32 @@ def main():
         stripped_ac = ac_new[:ui - 5] + ac_new[ui:]
         assert stripped_ac == ac_prev, "Menu_CreateScenario_Assign.actionElement 除撤销钩子外与基线不一致"
 
-        # 3. 两个新类没有实例字段且不可序列化；Board400 仍只有 static 字段
-        for name in ("AssignTools400", "AssignBar400", "Board400"):
+        # 3. Menu_CreateScenario_Settings_Top.actionElement(I)V
+        st_new = methods((root / "Menu_CreateScenario_Settings_Top.smali").read_text(encoding="utf-8"))
+        st_prev = methods((prev / "Menu_CreateScenario_Settings_Top.smali").read_text(encoding="utf-8"))
+        assert ACTION_SIG in st_new and ACTION_SIG in st_prev, "找不到 Menu_CreateScenario_Settings_Top.actionElement"
+        sa_new = norm_lines(st_new[ACTION_SIG])
+        sa_prev = norm_lines(st_prev[ACTION_SIG])
+
+        save_hits = [
+            i for i in range(len(sa_new) - 1)
+            if sa_new[i] == SAVE_SCENARIO and sa_new[i + 1] == SET_DIALOG
+        ]
+        assert len(save_hits) == 1, f"Settings_Top.actionElement 应有唯一一处 SAVE_SCENARIO 分支，实际 {len(save_hits)}"
+        si = save_hits[0]
+        assert si >= 5, "Settings_Top.actionElement SAVE_SCENARIO 前空间不足"
+        assert sa_new[si - 5] == f"invoke-static {{}}, {GUARD}beforeSave()Z", "保存分支前必须是 ScenarioGuard400.beforeSave()"
+        assert sa_new[si - 4] == "move-result v0", "beforeSave 后必须是 move-result v0"
+        assert sa_new[si - 3].startswith("if-eqz v0, :"), "beforeSave 后必须是 if-eqz v0"
+        slbl = sa_new[si - 3].split(", ")[-1]
+        assert sa_new[si - 2] == "return-void", "beforeSave 为真时必须 return-void"
+        assert sa_new[si - 1] == slbl, "beforeSave 缺少跳转目标标签"
+
+        stripped_sa = sa_new[:si - 5] + sa_new[si:]
+        assert stripped_sa == sa_prev, "Menu_CreateScenario_Settings_Top.actionElement 除体检钩子外与基线不一致"
+
+        # 4. 新类没有实例字段且不可序列化；Board400 仍只有 static 字段
+        for name in ("AssignTools400", "AssignBar400", "CoreBatch400", "ScenarioGuard400", "Board400"):
             path = root / f"{name}.smali"
             assert path.exists(), f"找不到 {name}.smali"
             text = path.read_text(encoding="utf-8")

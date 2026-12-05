@@ -5,7 +5,15 @@ dialog.studio-parity[open]{display:grid;grid-template-rows:auto minmax(0,1fr) au
 .studio-body{min-height:0;display:grid;grid-template-columns:clamp(126px,20vw,194px) minmax(0,1fr)}
 .studio-body nav,.studio-fields{min-height:0;overflow:auto;overscroll-behavior:contain}
 .studio-body nav{display:flex;flex-direction:column;gap:3px;padding:6px;background:#edf0e6;border-right:1px solid #bec9bc}
-.studio-parity button,.studio-parity select,.studio-parity input:not([type=checkbox]),.studio-parity textarea{min-height:42px;max-width:100%;font:inherit;box-sizing:border-box}
+.studio-parity button,.studio-parity select,.studio-parity input:not([type=checkbox]):not([type=radio]),.studio-parity textarea{min-height:44px;max-width:100%;font:inherit;box-sizing:border-box}
+.studio-parity label:has(input[type=checkbox],input[type=radio]){min-height:44px;display:inline-flex;align-items:center;gap:6px}
+.studio-parity input[type=checkbox],.studio-parity input[type=radio]{width:22px;height:22px;flex:none}
+button,select,input:not([type=checkbox]):not([type=radio]){min-height:44px}
+dialog:not(.studio-parity){max-height:calc(100dvh - 16px)!important;overflow:auto;box-sizing:border-box}
+dialog:not(.studio-parity)>button:last-of-type{position:sticky;bottom:0;background:#f6f6ef;z-index:1}
+.studio-table-wrap{overflow-x:auto;max-width:100%}
+.studio-preview-img{max-width:100%;max-height:240px;object-fit:contain}
+.studio-count{color:#526657;font-weight:400}
 .studio-body nav button{display:block;text-align:left;white-space:normal;line-height:1.25}
 .studio-body nav [aria-current=page]{color:white;background:#285745;border-color:#285745}
 .studio-fields{padding:10px clamp(10px,2vw,22px);overflow-wrap:anywhere}
@@ -13,7 +21,7 @@ dialog.studio-parity[open]{display:grid;grid-template-rows:auto minmax(0,1fr) au
 .studio-fields label{display:inline-flex;max-width:100%;flex-wrap:wrap;gap:5px;align-items:center;margin:3px 8px 3px 0}
 .studio-fields button,.studio-footer button{margin:2px}.studio-footer output{margin-right:auto}
 @media(max-width:650px){.studio-body{grid-template-columns:110px minmax(0,1fr)}.studio-fields{padding:8px}.studio-head strong{font-size:16px}.studio-parity .studio-footer{gap:2px;flex-wrap:wrap}.studio-footer button{font-size:13px}}
-@media(max-height:480px){dialog.studio-parity{width:99vw;height:98vh;height:98dvh;max-height:98vh}.studio-parity .studio-head,.studio-parity .studio-footer{min-height:37px;padding-top:0;padding-bottom:0}.studio-footer button,.studio-head button{min-height:36px}}
+@media(max-height:480px){dialog.studio-parity{width:99vw;height:98vh;height:98dvh;max-height:98vh}.studio-parity .studio-head,.studio-parity .studio-footer{min-height:44px;padding-top:0;padding-bottom:0}.studio-footer button,.studio-head button{min-height:44px}.studio-preview-img{max-height:150px}}
 
 .studio-body nav details{margin:0}
 .studio-body nav summary{min-height:44px;padding:11px 5px;cursor:pointer;line-height:1.3;border-bottom:1px solid #c9d1c5}

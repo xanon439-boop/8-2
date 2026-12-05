@@ -160,7 +160,7 @@ const studioCreatorChecks=(()=>{
       results.errors.push({severity:'error',code:'snapshot',where:tab,message:error.message});
     }
     const {errors,added,inherited}=results;
-    if(pre&&!errors.length&&!added.length&&!inherited.length&&!fixes.length){
+    if(pre&&!errors.length&&!added.length&&!fixes.length){
       startExport(target,copy);return results;
     }
     const d=uiDialog(pre?'导出前检查':'检查国策与事件引用');
@@ -202,13 +202,16 @@ const studioCreatorChecks=(()=>{
     group('可修复的引用',fixes,true,(section,row)=>{
       button(section,row.name+' · '+row.where+' · 修正 '+row.id,()=>{d.close();go('focus');api('focus').fix(row)});
     });
+    const actions=document.createElement('div');
+    actions.className='creator-dialog-actions';
+    d.append(actions);
     if(pre){
-      if(!errors.length)button(d,target==='full'?'继续导出完整剧本':'选择导出文件',()=>{
+      if(!errors.length)button(actions,target==='full'?'继续导出完整剧本':'选择导出文件',()=>{
         d.close();startExport(target,copy);
       });
-      else if(target==='game'&&!copy)button(d,'备份原稿',()=>{d.close();startExport(target,null,true)});
+      else if(target==='game'&&!copy)button(actions,'备份原稿',()=>{d.close();startExport(target,null,true)});
     }
-    button(d,'关闭',()=>d.close());
+    button(actions,'关闭',()=>d.close());
     return results;
   }
   return {collect,assertExport,open,openTarget};

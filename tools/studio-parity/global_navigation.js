@@ -176,7 +176,9 @@ function studioOpenGlobal(section = '资源与修改') {
       return;
     }
     const filter = input(review, '筛选已改文件', '', null, 'search');
-    const table = el('table', review);
+    const tableWrap = el('div', review);
+    tableWrap.className = 'studio-table-wrap';
+    const table = el('table', tableWrap);
     const head = el('tr', el('thead', table));
     for (const label of ['操作', '相对路径', '新文件大小']) el('th', head, label);
     const entries = el('tbody', table);

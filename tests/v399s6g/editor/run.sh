@@ -19,7 +19,17 @@ dex=$1
 python3 -B "$root/scripts/gpt378a/gen_stubs.py" "$work/smali" "$work/api.jar" --declared-exceptions
 mkdir -p "$work/classes"
 "$javac" --release 8 -encoding UTF-8 -cp "$work/api.jar" -d "$work/classes" \
-    "$root/src/v399s6g-editor/AssignTools400.java" "$here/FillProbe.java"
+    "$root/src/v399s6g-editor/AssignTools400.java" \
+    "$root/src/v399s6g-editor/AssignBar400.java" \
+    "$root/src/v399s6g-editor/CoreBatch400.java" \
+    "$root/src/v399s6g-editor/ScenarioGuard400.java" \
+    "$here/FillProbe.java" \
+    "$here/GuardProbe.java" \
+    "$here/BarLayoutProbe.java"
 "$java" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
     -cp "$work/classes" age.of.civilizations2.jakowski.lukasz.FillProbe
+"$java" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
+    -cp "$work/classes:$work/api.jar" age.of.civilizations2.jakowski.lukasz.GuardProbe
+"$java" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
+    -cp "$work/classes:$work/api.jar" age.of.civilizations2.jakowski.lukasz.BarLayoutProbe
 python3 -B "$here/check_dex.py" "$dex" "$tools"

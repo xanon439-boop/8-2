@@ -63,7 +63,7 @@ function studioPreviewPicture(panel) {
   section.open=true;
   const image=el('img',section);
   image.alt='剧本预览图';
-  image.style.cssText='max-width:100%;max-height:240px;object-fit:contain';
+  image.className='studio-preview-img';
   const change=input(section,'选择预览图 PNG','',null,'file');
   change.accept='image/png,.png';
   const note=el('output',section);
@@ -200,7 +200,8 @@ function studioOpen(section) {
   if (hasScenario) {
     for (const title of ['开局与军政','地图与外交规则','项目工具']) {
       const group=el('details',nav);
-      el('summary',group,title);
+      const summary=el('summary',group);
+      el('span',summary,title);
       sections.set(title,group);
     }
   }
@@ -233,6 +234,10 @@ function studioOpen(section) {
     }
     btn(sections.get('项目工具'),'国策画布',()=>{dialog.close();parent.document.getElementById('focus').click()});
     btn(sections.get('项目工具'),'事件编辑',()=>dialog.close());
+    for (const group of sections.values()) {
+      const badge=el('span',group.querySelector('summary'),'（'+group.querySelectorAll('button').length+'）');
+      badge.className='studio-count';
+    }
   }
   const footer=el('div',dialog);footer.className='studio-footer';
   const notice=el('output',footer);
@@ -245,7 +250,7 @@ function studioOpen(section) {
       } catch(error) { notice.textContent=error.message; }
     });
     btn(footer,'另存为新剧本',()=>studioCopyDialog(main));
-    btn(footer,'导出修改',()=>{dialog.close();window.openBundle()});
+    btn(footer,'检查与导出',()=>{dialog.close();parent.document.getElementById('export').click()});
   }
   dialog.showModal();
   if (hasScenario) openSection(section||'剧本设置');

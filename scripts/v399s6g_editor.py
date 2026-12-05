@@ -5,7 +5,9 @@
    - 唯一一处 CFG.addUndoAssignProvinces(II)V 之前插入 AssignTools400.beforePaint() 记录笔划；
 2. Menu_CreateScenario_Assign.actionElement(I)V：
    - 撤销分支标签处开头插入 AssignTools400.undoStroke()，使原版“撤销”按钮也按笔撤销，无笔划时落回原版单省撤销；
-3. 字库补入 AssignTools400 与 AssignBar400 新增的汉字。
+3. Menu_CreateScenario_Settings_Top.actionElement(I)V：
+   - 弹出 Dialog.SAVE_SCENARIO 之前插入 ScenarioGuard400.beforeSave()Z 体检转发；
+4. 字库补入 AssignTools400、AssignBar400、CoreBatch400、ScenarioGuard400 新增的汉字。
 
 每个锚点必须恰好匹配 1 次，否则抛出 ValueError。
 """
@@ -19,9 +21,12 @@ from v399s6c_army import edit
 SOURCES = (
     "src/v399s6g-editor/AssignTools400.java",
     "src/v399s6g-editor/AssignBar400.java",
+    "src/v399s6g-editor/CoreBatch400.java",
+    "src/v399s6g-editor/ScenarioGuard400.java",
 )
 
 TOOLS = P + "AssignTools400;->"
+GUARD = P + "ScenarioGuard400;->"
 EXTRA_SIG = "extraAction(II)V"
 ACTION_SIG = "actionElement(I)V"
 
@@ -84,6 +89,32 @@ def menu_assign(source):
     return method(source, ACTION_SIG, change)
 
 
+def menu_settings_top(source):
+    save_pat = re.compile(
+        r"(    sget-object p1, "
+        + re.escape(P + "Dialog;->SAVE_SCENARIO:" + P + "Dialog;")
+        + r"\n"
+        r"(?:    \.line \d+\n|\n)*"
+        r"    invoke-static \{p1\}, "
+        + re.escape(P + "CFG;->setDialogType(" + P + "Dialog;)V")
+        + r"\n)"
+    )
+
+    def change(body):
+        if len(save_pat.findall(body)) != 1:
+            raise ValueError("Menu_CreateScenario_Settings_Top.actionElement 中找不到唯一的 Dialog.SAVE_SCENARIO 分支")
+        guard_block = (
+            f"    invoke-static {{}}, {GUARD}beforeSave()Z\n\n"
+            f"    move-result v0\n\n"
+            f"    if-eqz v0, :guard400_go\n\n"
+            f"    return-void\n\n"
+            f"    :guard400_go\n"
+        )
+        return save_pat.sub(lambda m: guard_block + m.group(1), body, count=1)
+
+    return method(source, ACTION_SIG, change)
+
+
 def font(root, sources):
     saved = desk.EXTERNAL
     desk.EXTERNAL = ()
@@ -97,5 +128,6 @@ def apply(tree, sources=None):
     root = tree / "age/of/civilizations2/jakowski/lukasz"
     edit(root, "Map_TouchManager$27", map_touch_assign)
     edit(root, "Menu_CreateScenario_Assign", menu_assign)
+    edit(root, "Menu_CreateScenario_Settings_Top", menu_settings_top)
     if sources:
         font(root, sources)

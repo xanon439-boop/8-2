@@ -44,7 +44,33 @@ function creatorText(parent, text, tag='p') {
   return child;
 }
 function creatorClose(dialog) {
-  return button(dialog,'关闭',()=>dialog.close());
+  const actions=document.createElement('div');
+  actions.className='creator-dialog-actions';
+  dialog.append(actions);
+  return button(actions,'关闭',()=>dialog.close());
+}
+function creatorConfirm(heading, message, onConfirm) {
+  const dialog=creatorDialog(heading);
+  creatorText(dialog,message);
+  const status=creatorText(dialog,'');
+  status.className='creator-status';
+  status.setAttribute('role','status');
+  const actions=document.createElement('div');
+  actions.className='creator-dialog-actions';
+  dialog.append(actions);
+  const ok=button(actions,'确认删除',async()=>{
+    ok.disabled=cancel.disabled=true;
+    try {
+      await onConfirm();
+      if (dialog.open) dialog.close();
+    } catch(error) {
+      status.textContent=error.message;
+      ok.disabled=cancel.disabled=false;
+    }
+  });
+  ok.className='creator-danger';
+  const cancel=button(actions,'取消',()=>dialog.close());
+  return dialog;
 }
 function creatorOpenSection(section) {
   return creatorOpenTool(()=>{
@@ -98,8 +124,9 @@ function creatorContinue() {
     for (const project of projects) {
       const row=document.createElement('div');row.className='creator-project-row';rows.append(row);
       const current=project.id===currentId;
-      const label=(current?'当前 · ':'')+[project.map,project.tag].filter(Boolean).join(' / ');
-      const pick=button(row,label||(project.name||'项目草稿'),async()=>{
+      const title=[project.map,project.tag].filter(Boolean).join(' / ')||project.name||'项目草稿';
+      const label=(current?'当前 · ':'')+title;
+      const pick=button(row,label,async()=>{
         await workbench.projects.activate(project.id);
         if (dialog.open) {dialog.close();creatorOpenSection('剧本设置');}
       });
@@ -113,6 +140,20 @@ function creatorContinue() {
         await workbench.projects.relink(project.id,file);
         await show();
       });
+      const del=button(row,'删除',()=>{
+        creatorConfirm('删除草稿','删除草稿「'+title+'」？原始 ZIP 不受影响。',async()=>{
+          const wasCurrent=project.id===currentId;
+          await workbench.projects.remove(project.id);
+          if (wasCurrent) {
+            if (dialog.open) dialog.close();
+            delete $('creator-start').dataset.visited;
+            creatorRender();
+          } else {
+            await show();
+          }
+        });
+      });
+      del.className='creator-project-delete';
     }
   }
   show().catch(error=>{summary.textContent=error.message;});
@@ -124,6 +165,20 @@ function creatorContinue() {
   }
   creatorClose(dialog);
 }
+function creatorHelp() {
+  if (!creatorAvailable()) return;
+  const dialog=creatorDialog('操作帮助');
+  for (const [heading, text] of [
+    ['打开或新建剧本', '点顶栏「项目」或首页按钮，可打开已有剧本 ZIP、从现有剧本复制，或从空白开始新建。'],
+    ['在哪里编辑', '顶栏「地图」改省份归属与地形，「国家」改国家与首都，「剧本」进入全部剧本设置与军政外交，「国策」编辑国策画布，「事件」编辑剧本事件。'],
+    ['两种导出方式', '点「检查与导出」选择目标：「给游戏导入」生成修改包，在游戏剧本编辑器中导入；「给他人继续制作」导出完整剧本 ZIP，可在制作台直接打开。'],
+    ['草稿与备份', '草稿保存在本机，重开页面可继续制作；卸载应用或清理数据前请先导出。'],
+  ]) {
+    creatorText(dialog,heading,'h3');
+    creatorText(dialog,text);
+  }
+  creatorClose(dialog);
+}
 function creatorMore() {
   if (!creatorAvailable()) return;
   const dialog=creatorDialog('更多工具');
@@ -131,6 +186,7 @@ function creatorMore() {
     const item=$(id);
     button(dialog,item.title||item.textContent,()=>{dialog.close();item.click();});
   }
+  button(dialog,'操作帮助',()=>{dialog.close();creatorHelp();});
   creatorClose(dialog);
 }
 function creatorPublish() {
@@ -173,6 +229,12 @@ function creatorPublish() {
     creatorText(dialog,description);
   }
   if (!summary.complete) creatorText(dialog,'完整导出需要完整剧本原包，可在「项目」中打开或重新关联。');
+  let inheritedCount=0;
+  try { inheritedCount=workbench.creatorChecks.collect().inherited.length; } catch {}
+  if (inheritedCount>0) {
+    const hint=creatorText(dialog,'模板自带 '+inheritedCount+' 条旧提示，可在『检查引用』查看','small');
+    hint.className='creator-inherited-hint';
+  }
   button(dialog,'查看检查结果',()=>{dialog.close();inspect();});
   creatorClose(dialog);
 }
@@ -183,6 +245,7 @@ $('creator-country').onclick=()=>creatorOpenSection('国家与首都');
 $('start-continue').onclick=creatorContinue;
 $('start-copy').onclick=()=>creatorChooseSource('copy');
 $('start-blank').onclick=()=>creatorChooseSource('new');
+$('start-help').onclick=creatorHelp;
 for (const id of ['full-editor','global-editor','library']) {
   const item=$(id), open=item.onclick;
   item.onclick=event=>creatorOpenTool(()=>open.call(item,event));

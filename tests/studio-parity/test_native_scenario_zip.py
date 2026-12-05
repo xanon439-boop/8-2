@@ -259,7 +259,8 @@ class NativeScenarioZipTest(unittest.TestCase):
                 "name": "author-preview.png", "mimeType": "image/png", "buffer": preview,
             })
             expect(editor.get_by_text("已更新预览图 · 30 × 20", exact=True)).to_be_visible()
-            editor.get_by_role("button", name="导出修改", exact=True).click()
+            editor.get_by_role("button", name="检查与导出", exact=True).click()
+            page.locator("dialog[open]").get_by_role("button", name="给游戏导入", exact=True).click()
             self.assert_game_export(page, events, preview)
             target = self.export_full(page, events, "author-roundtrip.zip")
             with ZipFile(target) as exported:
@@ -454,7 +455,8 @@ class NativeScenarioZipTest(unittest.TestCase):
             editor.get_by_role("button", name="移除国家", exact=True).click()
             expect(editor.get_by_label("剧本国家", exact=True).locator("option")).to_have_count(1)
             self.assertTrue(events.evaluate("sameBytes(studioDoc('_PD').bytes,studioDoc('_PD').original)"))
-            editor.get_by_role("button", name="导出修改", exact=True).click()
+            editor.get_by_role("button", name="检查与导出", exact=True).click()
+            page.locator("dialog[open]").get_by_role("button", name="给游戏导入", exact=True).click()
             bundle = events.locator("dialog[data-studio-bundle][open]")
             bundle.get_by_role("button", name="生成修改包", exact=True).click()
             link = events.locator("a[download]:visible")

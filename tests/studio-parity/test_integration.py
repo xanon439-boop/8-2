@@ -193,7 +193,8 @@ class StudioIntegrationTest(unittest.TestCase):
             }""")
 
             def open_bundle():
-                editor.get_by_role("button", name="导出修改", exact=True).tap()
+                editor.get_by_role("button", name="检查与导出", exact=True).tap()
+                page.locator("dialog[open]").get_by_role("button", name="给游戏导入", exact=True).tap()
                 return self.choose_game_export_files(page, events)
 
             def tap_repeat(locator):
@@ -577,7 +578,8 @@ class StudioIntegrationTest(unittest.TestCase):
                 "name": "edited.png", "mimeType": "image/png", "buffer": png,
             })
             expect(pane.get_by_text("已更新预览图 · 30 × 20")).to_be_visible()
-            pane.get_by_role("button", name="导出修改", exact=True).click()
+            pane.get_by_role("button", name="检查与导出", exact=True).click()
+            page.locator("dialog[open]").get_by_role("button", name="给游戏导入", exact=True).click()
             bundle = self.choose_game_export_files(page, events)
             bundle.get_by_role("button", name="生成修改包", exact=True).click()
             with page.expect_download() as exported:

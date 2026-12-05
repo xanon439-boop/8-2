@@ -448,6 +448,58 @@ function projectSummary(row) {
       ((!!row.source?.archiveId&&row.source.archiveSaved!==false)||row.source?.mode==='synthetic'),
     sourceHash:row.source?.archiveId||'',persisted:!!row.token&&!volatileProjects.has(row.id),intent:row.intent};
 }
+async function draftRemove(id) {
+  return draftDo(async()=>{
+    if(!draftImportGuard())throw Error('请先完成当前文件操作。');
+    if(!id)return false;
+    activeBlur();clearTimeout(timer);busy=true;
+    try {
+      const target=projectIndex.get(id)||volatileProjects.get(id)?.record||null;
+      const isActive=activeProject?.id===id;
+      if(db) {
+        const {index,content,zip,state}=projectStores;
+        await draftTxn([index,content,zip,state],'readwrite',s=>{
+          const all=s[index].getAll(), active=s[state].get('active');
+          const finish=()=>{
+            if(all.readyState!=='done'||active.readyState!=='done')return;
+            const rows=all.result||[];
+            const removed=rows.find(row=>row.id===id)||target;
+            s[index].delete(id);
+            s[content].delete(id);
+            if(active.result===id)s[state].delete('active');
+            const archiveId=removed?.source?.archiveId;
+            if(archiveId&&!rows.some(row=>row.id!==id&&row.source?.archiveId===archiveId)) {
+              s[zip].delete(archiveId);
+            }
+          };
+          all.onsuccess=active.onsuccess=finish;
+        });
+      }
+      projectIndex.delete(id);
+      volatileProjects.delete(id);
+      invalidProjectSources.delete(id);
+      sessionProjectSources.delete(id);
+      try { await api('events').atlasForget?.(id); } catch {}
+      if(isActive) {
+        activeProject=null;
+        activeContent=null;
+        window.workbench.scenarioRuleExportSource=null;
+        gameCalendar.setOrigin('');
+        libraryEpoch++;resetLibrary(null);
+        for(const k of ['focus','events']){api(k).receive({},true);views[k]=null;}
+        api('events').restoreDocs([]);
+        api('focus').leaders([],true);
+        name='';from='';exported='';
+        delete $('creator-start').dataset.visited;
+        renderHead();
+        say('已删除草稿');
+      }
+      if(draftLeaveBlocked&&!hasVolatileEdits())draftLeaveBlocked=false;
+      draftNotice();
+      return true;
+    } finally {busy=false;}
+  });
+}
 const studioProjects={
   async list(){
     if(db)try {
@@ -459,7 +511,7 @@ const studioProjects={
     return {currentId:activeProject?.id||null,projects,storageError};
   },
   current:()=>activeProject?projectSummary(activeProject):null,
-  activate:draftActivate,relink:draftRelink,openDerived:draftOpenDerived,
+  activate:draftActivate,relink:draftRelink,openDerived:draftOpenDerived,remove:draftRemove,
   source:()=>window.workbench.scenarioRuleExportSource||null,
   async recordIntent(intent){
     return draftDo(async()=>{

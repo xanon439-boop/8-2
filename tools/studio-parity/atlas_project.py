@@ -61,12 +61,12 @@ def patch_frame(source, key):
         "</style>",
         """
 .studio-atlas-picker-tools{position:sticky;bottom:0;background:#f6f6ef;padding:4px 0;display:flex;flex-wrap:wrap;gap:4px}
-.studio-atlas-picker button,.studio-atlas-picker select{min-height:38px}
+.studio-atlas-picker button,.studio-atlas-picker select{min-height:44px}
 .studio-atlas-picker p{margin:4px 0}
 .studio-atlas-legend ul{display:flex;flex-wrap:wrap;gap:3px 10px;list-style:none;padding:4px;max-height:18vh;overflow:auto}
 .studio-atlas-legend li{display:inline-flex;align-items:center;gap:4px}
 .studio-atlas-legend li span:first-child{width:12px;height:12px;border:1px solid #4e4236}
-.studio-atlas-results{max-height:36vh;overflow:auto}
+.studio-atlas-results{max-height:36vh;max-width:100%;overflow:auto;overflow-x:auto}
 .studio-atlas-results table{width:100%;border-collapse:collapse}
 .studio-atlas-results th,.studio-atlas-results td{text-align:left;vertical-align:top;padding:4px;border-bottom:1px solid #cbd6cd}
 .studio-atlas-results th{position:sticky;top:0;background:#e4e9df}
