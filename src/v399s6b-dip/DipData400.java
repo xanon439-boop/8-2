@@ -226,7 +226,20 @@ final class DipData400 {
         } catch (RuntimeException ex) {
             dip = 0;
         }
-        return "政治点 " + pp + " · 外交点 " + tenths(dip);
+        StringBuilder sb = new StringBuilder("政治点 ").append(pp).append(" · 外交点 ").append(tenths(dip));
+        // 世界紧张度与志愿军名额是外交部门原菜单里的信息；优先级低，放在最后（头部放不下时 fit 先截掉它们）。
+        try {
+            sb.append(" · 世界紧张度 ").append(Math.round(WorldTension.get())).append('%');
+        } catch (RuntimeException ex) {
+            // 取不到时不写这一段
+        }
+        try {
+            int limit = Vol340.limit(me);
+            if (limit > 0) sb.append(" · 志愿军 ").append(Vol340.abroad(me)).append('/').append(limit);
+        } catch (RuntimeException ex) {
+            // 取不到时不写这一段
+        }
+        return sb.toString();
     }
 
     /** 所选国家的一行概况：关系、交战 / 同盟、禁运、武官、志愿军。 */

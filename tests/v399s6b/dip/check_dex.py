@@ -46,6 +46,8 @@ def check_font(root, repo):
                     need.setdefault(c, name + ".smali")
     missing = {c: s for c, s in need.items() if c not in have}
     assert not missing, "字库缺字：" + "，".join(f"{c}（{s}）" for c, s in sorted(missing.items()))
+    for c in "总览紧张度志愿军":
+        assert c in have, f"字库缺新文案用字：{c}"
     print(f"字库核对通过：{len(need)} 个汉字和符号全部在字库中")
 
 
@@ -105,6 +107,12 @@ def main():
             assert PKG + f"Dip400;->{target}(" in text, f"Dip345${index} 未改道到 Dip400.{target}"
         text = (root / "Dip345$12.smali").read_text(encoding="utf-8")
         assert PKG + "Dip400;->partyLegacy(" in text, "Dip345$12 未改道到 Dip400.partyLegacy"
+        # 5b. 顶部 HUD“外交”页签先试面板，打不开才走旧菜单；旧菜单本身不动
+        tab = has("Dept314", "diplomacy(I)V", DESK + "openTab(I)Z")
+        assert tab.index(DESK + "openTab(I)Z") < tab.index(PKG + "Vol340;->diplomacy(I)V"), "Dept314.diplomacy 必须先试面板"
+        assert tab.count(PKG + "Vol340;->diplomacy(I)V") == 1, "Dept314.diplomacy 保留一条回落到旧菜单的路径"
+        assert "diplomacy(I)V" in read("Vol340"), "Vol340.diplomacy 仍是回落路径"
+        assert PKG + "Vol340;->diplomacy(I)V" in (root / "DipDesk400.smali").read_text(encoding="utf-8"), "“总览 ›”必须打开旧菜单"
         # 6. 存档：面板各类不含实例字段，也不可序列化
         for name in ("Dip400", "DipDesk400", "DipData400", "DipView400", "DipLayout400"):
             text = (root / f"{name}.smali").read_text(encoding="utf-8")

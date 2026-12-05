@@ -8,7 +8,8 @@ import sun.misc.Unsafe;
 /**
  * v399s6b 离线回归（JVM，真实游戏类 + 同名宿主替身）：
  *  1. dp 换算与 48 dp 触控下限；2. 地图模式条不吞地图手势；3. 点击容差不小于 8 dp；
- *  4. 集团军详情：面板外轻点只关详情、返回键先关详情、面板内触控不穿透；5. 非下令阶段提醒块的提示与禁用态。
+ *  4. 集团军详情：面板外轻点只关详情、返回键先关详情、面板内触控不穿透；5. 非下令阶段提醒块的提示与禁用态；
+ *  6. 命令菜单打开时，部门页签条（真实 Dept397y）仍能接收触控；7. 小地图回读按视口屏幕偏移取点。
  */
 public final class TouchProbe {
     private static Unsafe unsafe;
@@ -57,6 +58,8 @@ public final class TouchProbe {
         deskBar();
         compactRows();
         alerts();
+        orderTabs();
+        minimapRead();
         Touch399s6b.densityOverride = 0f;
         System.out.println("PASS TouchProbe");
     }
@@ -341,6 +344,113 @@ public final class TouchProbe {
 
         Touch399s6b.army = new Touch399s6b.Army();
         Touch399s6b.reset();
+    }
+
+    // ------------------------------------------------------------------ 6. 命令菜单标题栏的页签条
+
+    private static void orderTabs() throws Exception {
+        screen(2f, 16, 4, 40);
+        Touch399s6b.reset();
+        HudInput399s.clearPointers399s6();
+        MenuManager manager = new MenuManager();
+        manager.setVisible_InGame_MapModes(false);
+        CFG.menuManager = manager;
+        CFG.SPECTATOR_MODE = false;
+        Class<?> orderType = OrderMenu.class;
+        Object order = unsafe.allocateInstance(orderType);
+        field(orderType, "open").setBoolean(order, true);
+        field(orderType, "owner").set(null, manager);
+        field(orderType, "group").setInt(null, manager.getViewID());
+        FakeTabs fake = new FakeTabs();
+        Touch399s6b.tabBar = fake;
+        field(orderType, "active").set(null, order);
+        require(HudInput399s.order(manager), "测试前提：命令菜单已打开");
+
+        // 按下落在页签上：页签条吞掉，菜单管理器收不到。
+        require(HudInput399s.route(0, 110, 70, 0) && manager.downs == 0 && fake.downs == 1 && fake.held,
+                "命令菜单打开：按下落在页签上，页签条接手，菜单管理器收不到");
+        require(HudInput399s.route(1, 112, 70, 0) && manager.downs == 0 && fake.moves == 1, "按住期间的移动同样由页签条吞掉");
+        require(HudInput399s.route(2, 112, 70, 0) && manager.ups == 0 && fake.ups == 1 && !fake.held,
+                "抬起由页签条吞掉并结束按住");
+
+        // 落在页签外：行为不变，仍交给菜单管理器，页签条不记按住。
+        require(HudInput399s.route(0, 50, 400, 0) && manager.downs == 1 && fake.downs == 2 && !fake.held,
+                "页签外按下：页签条收到但不接手，行为不变，交给菜单管理器");
+        require(HudInput399s.route(1, 52, 402, 0), "页签外移动：行为不变");
+        require(HudInput399s.route(2, 52, 402, 0) && manager.ups == 1, "页签外抬起：行为不变，页签条没有吞事件");
+
+        // 没按住时移动与抬起：页签条不吞。
+        HudInput399s.clearPointers399s6();
+        manager.downs = manager.ups = 0;
+        require(!Touch399s6b.tabs(1, 110, 70, 0) && !Touch399s6b.tabs(2, 110, 70, 0), "没有按住：move / up 不吞");
+        HudInput399s.route(0, 50, 400, 0);
+        require(HudInput399s.route(2, 110, 70, 0) && manager.ups == 1, "没有按住：落在页签上的抬起仍交给菜单管理器");
+
+        // 命令菜单没打开：route 不碰页签条。
+        field(orderType, "active").set(null, null);
+        HudInput399s.clearPointers399s6();
+        manager.downs = 0;
+        int before = fake.downs;
+        require(!HudInput399s.route(0, 110, 70, 0) && manager.downs == 0 && fake.downs == before,
+                "命令菜单关闭：route 不碰页签条（Dept397y 走原来的 AoCGame 入口）");
+        HudInput399s.clearPointers399s6();
+        Touch399s6b.tabBar = new Touch399s6b.TabBar();
+        Touch399s6b.reset();
+    }
+
+    /** 页签条替身：落在 x 100..900、y 50..110 内的按下被接手，之后按住期间的移动与抬起才吞。 */
+    private static final class FakeTabs extends Touch399s6b.TabBar {
+        boolean held;
+        int downs, moves, ups;
+
+        @Override
+        boolean down(int x, int y, int pointer) {
+            downs++;
+            held = pointer == 0 && x >= 100 && x < 900 && y >= 50 && y < 110;
+            return held;
+        }
+
+        @Override
+        boolean move(int x, int y, int pointer) {
+            if (!held) return false;
+            moves++;
+            return true;
+        }
+
+        @Override
+        boolean up(int x, int y, int pointer) {
+            if (!held) return false;
+            ups++;
+            held = false;
+            return true;
+        }
+    }
+
+    // ------------------------------------------------------------------ 7. 小地图回读
+
+    private static void minimapRead() {
+        final int[][] got = new int[1][];
+        Touch399s6b.FrameReader previous = Touch399s6b.frame;
+        Touch399s6b.frame = new Touch399s6b.FrameReader() {
+            @Override
+            com.badlogic.gdx.graphics.Pixmap read(int x, int y, int w, int h) {
+                got[0] = new int[] {x, y, w, h};
+                return null;
+            }
+        };
+        try {
+            Touch399s6b.minimap(150, 0, 1280, 1280, 570, 200, 150);
+            require(java.util.Arrays.equals(got[0], new int[] {150, 570, 200, 150}), "视口 screenX=150：回读起点 x=150，不再固定为 0");
+            Touch399s6b.minimap(0, 0, 1280, 1280, 570, 200, 150);
+            require(java.util.Arrays.equals(got[0], new int[] {0, 570, 200, 150}), "无偏移时与原先一致");
+            Touch399s6b.minimap(150, 12, 1280, 1280, 570, 200, 150);
+            require(java.util.Arrays.equals(got[0], new int[] {150, 582, 200, 150}), "screenY 加到回读的 y 上");
+            Touch399s6b.minimap(150, 12, 1920, 1280, 570, 200, 150);
+            require(java.util.Arrays.equals(got[0], new int[] {150, 12 + 855, 300, 225}), "缩放比 1.5：按比例读取（读回后再缩回）");
+            require(Touch399s6b.minimap(150, 12, 1920, 1280, 570, 200, 150) == null, "读不到时不缩放，原样返回");
+        } finally {
+            Touch399s6b.frame = previous;
+        }
     }
 
     // ------------------------------------------------------------------ 4c. 集团军台上方的框选条

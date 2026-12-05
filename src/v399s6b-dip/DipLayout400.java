@@ -17,6 +17,8 @@ final class DipLayout400 {
     static final int HOT_FILTER = 4;
     /** 行动表里的按钮：arg 为行序号，arg2 为该行按钮序号。 */
     static final int HOT_BUTTON = 5;
+    /** 顶栏关闭按钮左侧的“总览 ›”：关闭面板并打开旧的外交三行菜单（世界紧张度详情与宣战入口在那里）。 */
+    static final int HOT_OVERVIEW = 6;
 
     /** 右栏至少这么宽（dp），放不下时 usable() 拒绝面板。 */
     static final int RIGHT_MIN_DP = 340;
@@ -236,15 +238,18 @@ final class DipLayout400 {
         r.y0 = Math.max(0, p.top) + m / 2;
         r.y1 = p.height - Math.max(0, p.bottom) - m / 2;
 
-        // 顶栏：标题、点数、关闭
+        // 顶栏：标题、点数、总览、关闭
         r.headerH = Math.max(touch, th + pad * 2);
         int closeX = r.x1 - touch;
         r.hots.add(new Hot(HOT_CLOSE, 0, 0, closeX, r.y0, touch, r.headerH));
-        int headArea = closeX - m - r.x0;
+        int overviewW = Math.max(touch, dp(p.density, TEXT_BUTTON_DP));
+        int overviewX = closeX - m - overviewW;
+        r.hots.add(new Hot(HOT_OVERVIEW, 0, 0, overviewX, r.y0, overviewW, r.headerH));
+        int headArea = overviewX - m - r.x0;
         r.titleX = r.x0;
         r.titleW = Math.max(0, headArea * 38 / 100);
         r.statsX = r.titleX + r.titleW + m;
-        r.statsW = Math.max(0, closeX - m - r.statsX);
+        r.statsW = Math.max(0, overviewX - m - r.statsX);
 
         // 底部提示条：最多两行
         int footH = th * 2 + pad * 3;

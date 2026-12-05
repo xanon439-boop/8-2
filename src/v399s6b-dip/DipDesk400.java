@@ -28,6 +28,8 @@ final class DipDesk400 {
     static boolean open;
     static int me;
     static int target;
+    /** 最近一次选中的国家（只在内存里，不存档）：顶部 HUD 的“外交”页签据此回到上次看的国家；dispose 时清零。 */
+    static int last400;
     static int turn;
     private static Object gameRef;
     static int sortMode;
@@ -76,6 +78,21 @@ final class DipDesk400 {
     /** DiplomaticIntel 里原“外交关系总览 ›”按钮的入口：打开面板并选中当前国家，放不下时回到原总览菜单。 */
     static void openFor(SliderMenu menu) {
         if (!open(CFG.getActiveCivInfo())) Dip345.overview(menu);
+    }
+
+    /**
+     * 顶部 HUD“外交”页签（Dept314.diplomacy）的入口：打开面板，回到上次看的国家；上次的国家无效或就是本国时
+     * 落到列表第一项。屏幕放不下或面板没能打开时返回 false，调用方回落到旧的三行菜单。
+     */
+    static boolean openTab(int self) {
+        try {
+            int t = last400;
+            if (t <= 0 || t == self) t = 0;
+            return DipLayout400.usable(params()) && open(t);
+        } catch (RuntimeException | LinkageError ex) {
+            log(ex);
+            return false;
+        }
     }
 
     /** 外交部门国家列表选中国家之后：CFG 里已经是该国，直接打开面板。 */
@@ -211,6 +228,7 @@ final class DipDesk400 {
 
     static void dispose() {
         clearView();
+        last400 = 0;
         capturedPointers.clear();
         capturedButtons.clear();
         capturedKeys.clear();
@@ -265,6 +283,7 @@ final class DipDesk400 {
     }
 
     static void select(int civ) {
+        if (civ > 0) last400 = civ;
         if (civ != target) {
             target = civ;
             java.util.Arrays.fill(qty, 0);
@@ -641,6 +660,12 @@ final class DipDesk400 {
             case DipLayout400.HOT_CLOSE:
                 close();
                 break;
+            case DipLayout400.HOT_OVERVIEW: {
+                int self = me;
+                close();
+                Vol340.diplomacy(self);
+                break;
+            }
             case DipLayout400.HOT_SORT:
                 sortMode = (sortMode + 1) % DipData400.SORT_NAMES.length;
                 countryScroll = 0;

@@ -56,6 +56,28 @@ def main():
         # 2. 地图模式条
         route = has("HudInput399s", "route(IIII)Z", TOUCH + "gate(IIII)I")
         assert route.index(PKG + "TradeDesk400;->modal()Z") < route.index(TOUCH + "gate("), "模式条手势在面板放行之后才判断"
+        # v399s6c：命令菜单打开时页签条先接手，位置在 gate 之后、读取 CFG.menuManager 之前
+        route = has("HudInput399s", "route(IIII)Z", TOUCH + "tabs(IIII)Z")
+        manager_read = f"sget-object v0, {PKG}CFG;->menuManager:{PKG}MenuManager;"
+        assert route.index(TOUCH + "gate(") < route.index(PKG + "HudInput399s;->order(") < route.index(TOUCH + "tabs(") < \
+            route.index(manager_read, route.index(manager_read) + 1), "页签条应在 gate 之后、原有 menuManager 读取之前"
+        # v399s6c：小地图两处回读改用视口偏移；场景预览的回读不动
+        frame = "Lcom/badlogic/gdx/utils/ScreenUtils;->getFrameBufferPixmap(IIII)"
+        generate = has("Map_BG", "drawMinimapTexture_Generate(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;)V",
+                       TOUCH + "minimap(III)Lcom/badlogic/gdx/graphics/Pixmap;", 2)
+        assert frame not in generate, "drawMinimapTexture_Generate 不应再直接回读 x=0"
+        for signature in ("getScenarioMinimapPreviewTexture(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;)Lage/of/civilizations2/jakowski/lukasz/Image;",
+                          "saveScenarioMinimapPreviewTexture(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;)V"):
+            assert frame in read("Map_BG")[signature] and TOUCH not in read("Map_BG")[signature], signature
+        # v399s6c：页签条三个入口的签名以 smali 为准
+        has("Touch399s6b", "tabs(IIII)Z", PKG + "Touch399s6b$TabBar;->down(III)Z")
+        has("Touch399s6b$TabBar", "down(III)Z", PKG + "Dept397y;->down(IIII)Z")
+        has("Touch399s6b$TabBar", "move(III)Z", PKG + "Dept397y;->move(III)Z")
+        has("Touch399s6b$TabBar", "up(III)Z", PKG + "Dept397y;->up(III)Z")
+        has("Touch399s6b", "minimap(IIIIIII)Lcom/badlogic/gdx/graphics/Pixmap;", PKG + "Touch399s6b$FrameReader;->read(IIII)Lcom/badlogic/gdx/graphics/Pixmap;", 2)
+        viewport = has("Touch399s6b", "minimap(III)Lcom/badlogic/gdx/graphics/Pixmap;", PKG + "AoCGame;->viewport:", 3)
+        for getter in ("getScreenX", "getScreenY", "getScreenWidth"):
+            assert getter + "()I" in viewport, getter
         has("HudInput399s", f"captureResult(Z{PKG}MenuManager;)Z", TOUCH + "passing()Z")
         has("HudInput399s", "cancelPointer399s6a(I)V", TOUCH + "cancelPointer(I)V")
         has("HudInput399s", "clearPointers399s6()V", TOUCH + "reset()V")

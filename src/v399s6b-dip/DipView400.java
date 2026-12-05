@@ -125,6 +125,11 @@ final class DipView400 {
             frame(b, close.x, close.y, close.w, close.h, EDGE, down(close) ? BTN_DOWN : BTN);
             text(b, "关闭", close.x + 2, close.y + (close.h - CFG.TEXT_HEIGHT) / 2, close.w - 4, TEXT, true);
         }
+        DipLayout400.Hot overview = find(l, DipLayout400.HOT_OVERVIEW);
+        if (overview != null) {
+            frame(b, overview.x, overview.y, overview.w, overview.h, EDGE, down(overview) ? BTN_DOWN : BTN);
+            text(b, "总览 ›", overview.x + 2, overview.y + (overview.h - CFG.TEXT_HEIGHT) / 2, overview.w - 4, TEXT, true);
+        }
     }
 
     private static void drawCountries(SpriteBatch b, DipLayout400.Layout l) {

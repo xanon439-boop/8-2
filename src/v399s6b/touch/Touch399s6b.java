@@ -1,7 +1,9 @@
 package age.of.civilizations2.jakowski.lukasz;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.utils.ScreenUtils;
 
 /**
  * v399s6b：全局触控与 HUD 小修。
@@ -9,7 +11,9 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
  *  2. 地图模式条打开时，条外手势先记为待定：轻点才关条，拖动或第二指放行给地图；
  *  3. 点击容差不小于 8 dp；
  *  4. 集团军详情：面板外轻点先关详情、返回键先关详情、面板内触控不穿透；
- *  5. 非下令阶段的提醒块画成禁用态。
+ *  5. 非下令阶段的提醒块画成禁用态；
+ *  6. 命令菜单（OrderMenu）打开时，弹窗标题栏的部门页签条照常接收触控；
+ *  7. 左下小地图回读帧缓冲时按视口的屏幕偏移取点。
  * 只改交互，不读写任何存档字段。
  */
 final class Touch399s6b {
@@ -256,6 +260,64 @@ final class Touch399s6b {
     static int deskRow() {
         int pad = Math.max(3, CFG.PADDING);
         return Math.max(CFG.TEXT_HEIGHT + pad * 2, CFG.BUTTON_HEIGHT * 3 / 5);
+    }
+
+    // ------------------------------------------------------------------ 命令菜单标题栏的页签条
+
+    /**
+     * HudInput399s.route 在命令菜单打开时把触控全交给菜单管理器，Dept397y 的页签条收不到事件。
+     * 命令菜单打开时先让页签条看一眼：按下落在页签上、或页签条正按住时的移动与抬起，返回 true 表示已被页签条吞掉。
+     * 没按住时 Dept397y.move / up 自己返回 false，事件照旧交给菜单管理器。
+     */
+    static boolean tabs(int action, int x, int y, int pointer) {
+        if (action == 0) return tabBar.down(x, y, pointer);
+        if (action == 1) return tabBar.move(x, y, pointer);
+        return tabBar.up(x, y, pointer);
+    }
+
+    /** 与 Dept397y 页签条交互的全部入口；离线测试替换为桩（真实 Dept397y 需要完整的菜单管理器）。 */
+    static class TabBar {
+        boolean down(int x, int y, int pointer) { return Dept397y.down(x, y, pointer, 0); }
+        boolean move(int x, int y, int pointer) { return Dept397y.move(x, y, pointer); }
+        boolean up(int x, int y, int pointer) { return Dept397y.up(x, y, pointer); }
+    }
+
+    static TabBar tabBar = new TabBar();
+
+    // ------------------------------------------------------------------ 小地图回读
+
+    /** 帧缓冲回读入口；离线测试替换为桩。 */
+    static class FrameReader {
+        Pixmap read(int x, int y, int w, int h) {
+            return ScreenUtils.getFrameBufferPixmap(x, y, w, h);
+        }
+    }
+
+    static FrameReader frame = new FrameReader();
+
+    /**
+     * Map_BG.drawMinimapTexture_Generate 的两处回读：视口被 Margin358 右移了 clipLeft（并可能有 screenY），
+     * 回读起点必须是视口的屏幕原点；y 是游戏坐标里自下数的起点（GAME_HEIGHT - 小地图高）。
+     * 视口缩放比不为 1 时按比例读一块再缩回 w x h。
+     */
+    static Pixmap minimap(int y, int w, int h) {
+        return minimap(AoCGame.viewport.getScreenX(), AoCGame.viewport.getScreenY(),
+                AoCGame.viewport.getScreenWidth(), CFG.GAME_WIDTH, y, w, h);
+    }
+
+    static Pixmap minimap(int screenX, int screenY, int screenWidth, int gameWidth, int y, int w, int h) {
+        if (screenWidth <= 0 || gameWidth <= 0 || screenWidth == gameWidth) {
+            return frame.read(screenX, screenY + y, w, h);
+        }
+        float ratio = screenWidth / (float) gameWidth;
+        int rw = Math.max(1, Math.round(w * ratio));
+        int rh = Math.max(1, Math.round(h * ratio));
+        Pixmap source = frame.read(screenX, screenY + Math.round(y * ratio), rw, rh);
+        if (source == null) return null;
+        Pixmap scaled = new Pixmap(w, h, source.getFormat());
+        scaled.drawPixmap(source, 0, 0, source.getWidth(), source.getHeight(), 0, 0, w, h);
+        source.dispose();
+        return scaled;
     }
 
     // ------------------------------------------------------------------ 取消与复位

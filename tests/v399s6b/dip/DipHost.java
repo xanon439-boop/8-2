@@ -232,12 +232,20 @@ final class Vol340 {
     static int sent;
     static int recalled;
     static final List<String> calls = new ArrayList<>();
+    static int abroadValue = 1;
     static int limit(int civ) { return limit; }
+    static int abroad(int civ) { return abroadValue; }
+    /** 旧的三行外交菜单：只记录调用。 */
+    static void diplomacy(int civ) { calls.add("diplomacy " + civ); }
     static int room(int civ, int t) { return roomValue; }
     static boolean involved(int civ, int t) { return involved; }
     static int send(int civ, int t, int n) { calls.add("send " + n); sent += n; return n; }
     static int recall(int civ, int t) { calls.add("recall"); recalled++; return 1; }
     static void setSelf(int civ, int t, boolean self) { calls.add("self " + self); }
+}
+final class WorldTension {
+    static float value = 42.4f;
+    static float get() { return value; }
 }
 final class Vol343 {
     static int count = 1;

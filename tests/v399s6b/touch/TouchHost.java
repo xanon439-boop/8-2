@@ -51,6 +51,7 @@ class MenuManager {
     SliderMenu getDialogMenu() { return dialog; }
     SliderMenu getKeyboard() { return keyboard; }
     int getViewID() { return 0; }
+    boolean uiCanTopTouch() { return true; }
     void resetMobileHover() {}
     boolean actionDown(int x, int y) { downs++; return true; }
     boolean actionMove(int x, int y) { return true; }

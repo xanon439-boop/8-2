@@ -15,7 +15,8 @@ import java.util.Map;
  *  2. 武官、召回、禁运、解禁、支持政党：面板与 Dip345 旧回调（真实匿名类）的写入逐项一致；
  *  3. 保障独立、租借赠装备、志愿军、原材料贸易的判定与执行（含扣点、关系、集合写入、冷却）；
  *  4. 二次确认：第一次不执行、3 秒过期、点别处取消、拖动取消、重复点击只执行一次；
- *  5. 与贸易面板互斥，打开时触控、滚轮、返回键全部被拦截。
+ *  5. 与贸易面板互斥，打开时触控、滚轮、返回键全部被拦截；
+ *  6. 顶部 HUD“外交”页签直达面板（回到上次国家、放不下回落旧菜单）、头部紧张度与志愿军、“总览 ›”按钮。
  */
 public final class DipProbe {
     private static final SpriteBatch BATCH = new SpriteBatch();
@@ -75,6 +76,8 @@ public final class DipProbe {
         Vol340.involved = false;
         Vol340.sent = 0;
         Vol340.recalled = 0;
+        Vol340.abroadValue = 1;
+        WorldTension.value = 42.4f;
         Vol340.calls.clear();
         Vol343.count = 1;
         Vol343.entered = 0;
@@ -892,6 +895,122 @@ public final class DipProbe {
 
     // ------------------------------------------------------------------ 主流程
 
+    // ------------------------------------------------------------------ 7. 顶部 HUD“外交”页签直达面板与总览按钮
+
+    /**
+     * Dept314.diplomacy(I)V 的两步：先试面板，打不开再走旧菜单（Dept314 在宿主里是只带 name 的替身，
+     * 真实方法体由 check_dex.py 核对：openTab 在前、Vol340.diplomacy 在后且各一次）。
+     */
+    static void tab(int self) {
+        if (!DipDesk400.openTab(self)) Vol340.diplomacy(self);
+    }
+
+    static void hudTab() {
+        screen(2400, 1080, 2.75f, 0, 0);
+        // 第一次：没有上次的国家，落到列表第一项；不走旧菜单
+        world();
+        tab(1);
+        expect(DipDesk400.open && DipDesk400.target == DipDesk400.countries.get(0).civ && Vol340.calls.isEmpty(),
+                "外交页签：无上次国家时打开面板并选第一项，不调用旧菜单");
+        // 记住上次选的国家：选 5、关闭、再从页签进来仍是 5（关闭不清 last400）
+        DipDesk400.select(5);
+        eq(5, DipDesk400.last400, "select 写入 last400");
+        DipDesk400.close();
+        eq(5, DipDesk400.last400, "close 不清 last400");
+        tab(1);
+        expect(DipDesk400.open && DipDesk400.target == 5 && Vol340.calls.isEmpty(), "外交页签：回到上次的国家");
+        // 面板内换国家，last400 跟着走
+        DipDesk400.select(4);
+        eq(4, DipDesk400.last400, "换国家后 last400 更新");
+        DipDesk400.select(0);
+        eq(4, DipDesk400.last400, "select(0) 不写 last400");
+        // 上次的国家就是本国：当作没有，落第一项且没有“本国不能对自己外交”的提示
+        world();
+        DipDesk400.last400 = 1;
+        tab(1);
+        expect(DipDesk400.open && DipDesk400.target == DipDesk400.countries.get(0).civ && DipDesk400.target != 1,
+                "外交页签：上次国家是本国时回落第一项");
+        expect(DipDesk400.liveNotice() == null, "回落第一项不带“本国不能对自己外交”提示");
+        // 上次的国家已不存在：回落第一项
+        world();
+        DipDesk400.last400 = 99;
+        tab(1);
+        expect(DipDesk400.open && DipDesk400.target > 0 && DipDesk400.target != 99 && Vol340.calls.isEmpty(),
+                "外交页签：上次国家已失效时回落第一项");
+        // 屏幕放不下：回落旧的三行菜单，面板不打开
+        world();
+        screen(640, 360, 2f, 0, 0);
+        DipDesk400.last400 = 3;
+        tab(1);
+        expect(!DipDesk400.open && Vol340.calls.equals(java.util.Arrays.asList("diplomacy 1")), "外交页签：屏幕放不下时回落旧菜单 " + Vol340.calls);
+        // 非下令阶段：面板拒绝打开，同样回落旧菜单
+        world();
+        screen(2400, 1080, 2.75f, 0, 0);
+        FrontRoster.player = -1;
+        tab(1);
+        expect(!DipDesk400.open && Vol340.calls.equals(java.util.Arrays.asList("diplomacy 1")), "外交页签：无法打开时回落旧菜单");
+        // dispose 清零
+        world();
+        DipDesk400.open(5);
+        DipDesk400.dispose();
+        eq(0, DipDesk400.last400, "dispose 清零 last400");
+
+        // 头部文本
+        world();
+        String text = DipData400.points(1);
+        expect(text.startsWith("政治点 ") && text.contains(" · 外交点 "), "头部保留原有文案 " + text);
+        expect(text.contains(" · 世界紧张度 42%"), "头部含世界紧张度（四舍五入取整）" + text);
+        expect(text.endsWith(" · 志愿军 1/3"), "有名额时志愿军放在最后 " + text);
+        Vol340.limit = 0;
+        text = DipData400.points(1);
+        expect(text.endsWith("世界紧张度 42%") && !text.contains("志愿军"), "没有志愿军名额时不写这一段 " + text);
+        WorldTension.value = 7.5f;
+        expect(DipData400.points(1).contains("世界紧张度 8%"), "紧张度 7.5 四舍五入为 8");
+        Vol340.limit = 3;
+        WorldTension.value = 42.4f;
+        screen(2400, 1080, 2.75f, 0, 0);
+        DipDesk400.open(3);
+        Draw.clear();
+        DipDesk400.draw(BATCH);
+        String expected = DipView400.fit(DipData400.points(1), DipDesk400.layout().statsW);
+        boolean header = false;
+        for (Object[] t : Draw.texts) header |= expected.equals(t[0]);
+        expect(header && expected.startsWith("政治点 ") && expected.contains("世界紧张度"),
+                "头部绘制 fit 之后的点数文案，优先级高的在前（宿主的字宽按整字号估算，窄时只截尾）：" + expected);
+
+        // 总览按钮：位置、尺寸、不压坏布局；点击后关闭面板并打开旧菜单
+        for (int[] s : SCREENS) {
+            world();
+            screen(s[0], s[1], s[2] / 100f, s[3], s[4]);
+            String tag = s[0] + "x" + s[1] + "@" + s[2];
+            expect(DipDesk400.open(3), tag + " 面板应能打开");
+            DipLayout400.Layout l = DipDesk400.layout();
+            DipLayout400.Hot ov = hot(DipLayout400.HOT_OVERVIEW, 0, 0);
+            DipLayout400.Hot close = hot(DipLayout400.HOT_CLOSE, 0, 0);
+            expect(ov != null && close != null, tag + " 总览按钮存在");
+            eq(Math.max(l.dp48, DipLayout400.dp(s[2] / 100f, 88)), ov.w, tag + " 总览按钮宽 88 dp（不小于 48 dp）");
+            eq(close.x - l.dp8, ov.x + ov.w, tag + " 总览按钮在关闭左侧，间距 8 dp");
+            expect(ov.y == close.y && ov.h == close.h, tag + " 总览与关闭同高同行");
+            expect(l.statsW >= DipLayout400.dp(s[2] / 100f, 120) && l.statsX + l.statsW <= ov.x - l.dp8 + 1,
+                    tag + " 点数文字区不压到总览按钮 statsW=" + l.statsW);
+            expect(DipLayout400.usable(DipDesk400.params()), tag + " usable 仍成立");
+            checkGeometry(l, tag + " 含总览按钮");
+            checkDraw(tag + " 含总览按钮");
+            Draw.clear();
+            DipDesk400.draw(BATCH);
+            boolean label = false;
+            for (Object[] t : Draw.texts) label |= "总览 ›".equals(t[0]);
+            expect(label, tag + " 绘制出“总览 ›”");
+        }
+        world();
+        screen(2400, 1080, 2.75f, 0, 0);
+        DipDesk400.open(3);
+        tap(hot(DipLayout400.HOT_OVERVIEW, 0, 0));
+        expect(!DipDesk400.open && Vol340.calls.equals(java.util.Arrays.asList("diplomacy 1")), "点总览：关闭面板并打开旧菜单 " + Vol340.calls);
+        eq(3, DipDesk400.last400, "点总览不清 last400");
+        System.out.println("ok 外交页签直达面板、头部紧张度与志愿军、总览按钮");
+    }
+
     public static void main(String[] args) throws Exception {
         screen(2400, 1080, 2.75f, 0, 0);
         layoutSuite();
@@ -903,6 +1022,7 @@ public final class DipProbe {
         trade();
         modal();
         fixes();
+        hudTab();
         System.out.println("PASS DipProbe");
     }
 }
