@@ -287,6 +287,7 @@ function studioDiplomacy(panel, section) {
   function country(p, label, value, options = countries, placeholder = '请选择国家') {
     const control = select(p, label, [['', placeholder], ...options]);
     control.value = value > 0 ? String(value) : '';
+    if (typeof studioCountryFilter === 'function') studioCountryFilter(control);
     return control;
   }
 
@@ -365,6 +366,7 @@ function studioDiplomacy(panel, section) {
   function diplomacyPanel() {
     const graph = data.checkRoot(studioGraph(suffix), data.diplomacy);
     const choice = select(body, '外交类别', Object.entries(data.entries).map(([key, info]) => [key, info[0]]));
+    choice.dataset.studioNav = '1';
     choice.value = field;
     choice.onchange = () => { field = choice.value; editing = -1; page = 0; render(); };
     const search = input(body, '筛选外交记录', query, null, 'search');

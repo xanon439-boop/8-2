@@ -818,15 +818,10 @@ function studioForces(panel, section) {
       return false;
     }
     if (!rows.some(([id]) => id === country)) country = rows[0][0];
-    const filter = input(content, '查找国家', '', null, 'search');
     const choose = select(content, '国家', rows);
+    choose.dataset.studioNav = '1';
     choose.value = country;
-    filter.oninput = () => {
-      const query = filter.value.trim().toLowerCase();
-      const match = rows.filter(([, label]) => label.toLowerCase().includes(query));
-      choose.replaceChildren(new Option('请选择', ''), ...match.map(([id, label]) => new Option(label, id)));
-      choose.value = String(country);
-    };
+    if (typeof studioCountryFilter === 'function') studioCountryFilter(choose);
     choose.onchange = () => run(() => {
       if (!choose.value) return;
       country = Number(choose.value);

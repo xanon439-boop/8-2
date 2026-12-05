@@ -619,6 +619,8 @@ function studioSettings(panel, section) {
   const stock = studioGraph('');
   const tags = model.countries(stock);
   const namePicker = choice(panel, '国家', tags.map((tag, index) => [index, '#' + (index + 1) + ' ' + tag]));
+  namePicker.dataset.studioNav = '1';
+  if (typeof studioCountryFilter === 'function') studioCountryFilter(namePicker);
   const countryFields = el('div', panel);
   const drawn = new Map();
   const continentsList = new Set();

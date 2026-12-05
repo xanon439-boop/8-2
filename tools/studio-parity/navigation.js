@@ -41,6 +41,8 @@ function studioPreview(panel) {
   const counts=new Map();
   for (const id of owners) counts.set(id,(counts.get(id)||0)+1);
   const choose=select(panel,'预览国家',[['0','中立地块'],...tags.map((t,i)=>[String(i+1),(i+1)+' · '+t])]);
+  choose.dataset.studioNav='1';
+  if (typeof studioCountryFilter === 'function') studioCountryFilter(choose);
   const result=el('p',panel);
   const update=()=>{const id=Number(choose.value);
     result.textContent=(counts.get(id)||0)+' 个地块'+(id&&capitals[id-1]>=0?' · 首都 #'+capitals[id-1]:'');};
@@ -168,22 +170,95 @@ projectAPI.creatorChangeSummary=()=>{
   if (editedE) details.push('事件文件已修改');
   return {scope:projectScope,complete:!!studioRuleExportFor(projectScope),details:details.join(' · ')};
 };
-function studioOpen(section) {
+function studioOpen(section, options={}) {
+  const existing=document.querySelector('dialog.studio-parity[open]');
+  if (existing && options?.reuse && typeof existing.studioGoto === 'function') {
+    existing.studioGoto(section, options);
+    return;
+  }
   if (document.querySelector('dialog[open]')) return;
   const hasScenario=!!(projectScope && studioDoc('') && studioDoc('_PD'));
   const dialog=el('dialog',document.body);dialog.className='studio-parity';
-  dialog.onclose=()=>dialog.remove();
+  let dirty=false;
+  const clearDirty=()=>{dirty=false;};
+  if (typeof studioDirtyHooks !== 'undefined') studioDirtyHooks.add(clearDirty);
   const head=el('div',dialog);head.className='studio-head';
   el('strong',head,'剧本编辑器');
   el('span',head,hasScenario?projectScope.map+' / '+projectScope.tag:'尚未打开剧本');
+  const draftMirror=el('span',head,'');
+  draftMirror.className='studio-draft-status';
+  draftMirror.setAttribute('role','status');
+  const hostDraft=parent?.document?.getElementById?.('draft');
+  const syncDraft=()=>{if (hostDraft) draftMirror.textContent=hostDraft.textContent||'';};
+  syncDraft();
+  let draftObserver=null;
+  if (hostDraft && typeof MutationObserver === 'function') {
+    draftObserver=new MutationObserver(syncDraft);
+    draftObserver.observe(hostDraft,{childList:true,characterData:true,subtree:true});
+  }
+  const rawClose=dialog.close.bind(dialog);
+  function confirmDiscard(proceed) {
+    if (!dirty) { proceed(); return; }
+    if (document.querySelector('dialog.studio-confirm[open]')) return;
+    const confirm=el('dialog',document.body);
+    confirm.className='studio-confirm';
+    confirm.onclose=()=>confirm.remove();
+    el('p',confirm,'这一页还有未应用的修改。');
+    const actions=el('div',confirm);
+    actions.className='studio-confirm-actions';
+    btn(actions,'放弃修改',()=>{
+      dirty=false;
+      confirm.close();
+      proceed();
+    });
+    btn(actions,'继续编辑',()=>confirm.close());
+    confirm.showModal();
+  }
+  function closeThen(after) {
+    confirmDiscard(()=>{rawClose();if (after) after();});
+  }
+  dialog.studioCloseThen=closeThen;
+  dialog.close=value=>{
+    if (!dialog.open) return;
+    if (dirty) { confirmDiscard(()=>rawClose(value)); return; }
+    rawClose(value);
+  };
+  dialog.addEventListener('cancel',event=>{
+    event.preventDefault();
+    dialog.close();
+  });
+  dialog.onclose=()=>{
+    if (draftObserver) draftObserver.disconnect();
+    if (typeof studioDirtyHooks !== 'undefined') studioDirtyHooks.delete(clearDirty);
+    dialog.remove();
+  };
   btn(head,'关闭',()=>dialog.close()).className='studio-close';
   const body=el('div',dialog);body.className='studio-body';
   const nav=el('nav',body);nav.setAttribute('aria-label','剧本编辑项目');
   const main=el('section',body);main.className='studio-fields';
+  function onFieldEdit(event) {
+    const target=event.target;
+    if (!target || target.dataset?.studioNav==='1' || target.type==='search') return;
+    if (!main.contains(target)) return;
+    dirty=true;
+  }
+  main.addEventListener('input',onFieldEdit);
+  main.addEventListener('change',onFieldEdit);
   const active=new Map();
-  function openSection(name) {
+  function applyTarget(opts={}) {
+    if (!hasScenario) return;
+    if (Number.isInteger(opts.country) && opts.country>=1) {
+      const tags=of(studioGraph('').root,'lCivsTags').map(node=>node.s);
+      if (opts.country<=tags.length) studioSetEditorCountry(main,tags,opts.country);
+    }
+    if (Number.isInteger(opts.province) && opts.province>=0) {
+      dialog.studioProvince=opts.province;
+    }
+  }
+  function renderSection(name) {
     const record=studioSections.find(([title])=>title===name);
     if (!record) throw Error('未知编辑项目 '+name);
+    dirty=false;
     for (const [label,b] of active) b.setAttribute('aria-current',label===name?'page':'false');
     main.replaceChildren();el('h2',main,name);
     const group=active.get(name).closest('details');
@@ -196,6 +271,16 @@ function studioOpen(section) {
     catch(error) { const message=el('p',fields,error.message);message.setAttribute('role','alert'); }
     main.scrollTop=0;dialog.dataset.section=name;
   }
+  function openSection(name) {
+    if (dialog.dataset.section===name) return;
+    confirmDiscard(()=>renderSection(name));
+  }
+  dialog.studioGoto=(name, opts={})=>{
+    confirmDiscard(()=>{
+      applyTarget(opts);
+      renderSection(name||dialog.dataset.section||'剧本设置');
+    });
+  };
   const sections=new Map();
   if (hasScenario) {
     for (const title of ['开局与军政','地图与外交规则','项目工具']) {
@@ -205,7 +290,7 @@ function studioOpen(section) {
       sections.set(title,group);
     }
   }
-  if (hasScenario) btn(sections.get('项目工具'),'新建剧本',()=>{dialog.close();studioNewScenario()});
+  if (hasScenario) btn(sections.get('项目工具'),'新建剧本',()=>closeThen(()=>studioNewScenario()));
   if (hasScenario) {
     const useReferences=btn(sections.get('项目工具'),'使用已打开的游戏资料',async()=>{
       useReferences.disabled=true;
@@ -213,7 +298,7 @@ function studioOpen(section) {
       try {
         const {loaded,reused,removed}=await studioUseGlobalReferences();
         if (!dialog.open) return;
-        if (loaded||removed) openSection(dialog.dataset.section);
+        if (loaded||removed) renderSection(dialog.dataset.section);
         notice.textContent=loaded||reused ? '已载入 '+loaded+' 项资料，保留 '+reused+' 项已有资料'
           : '该资源包缺少可用于本剧本的政治或地图资料';
       } catch(error) { notice.textContent=error.message; }
@@ -232,8 +317,8 @@ function studioOpen(section) {
       const group=['国家开局','工业与法律','陆军与编制','海军与船坞','开局政治'].includes(title)?'开局与军政':'地图与外交规则';
       active.set(title,btn(sections.get(group),title,()=>openSection(title)));
     }
-    btn(sections.get('项目工具'),'国策画布',()=>{dialog.close();parent.document.getElementById('focus').click()});
-    btn(sections.get('项目工具'),'事件编辑',()=>dialog.close());
+    btn(sections.get('项目工具'),'国策画布',()=>closeThen(()=>parent.document.getElementById('focus').click()));
+    btn(sections.get('项目工具'),'事件编辑',()=>closeThen());
     for (const group of sections.values()) {
       const badge=el('span',group.querySelector('summary'),'（'+group.querySelectorAll('button').length+'）');
       badge.className='studio-count';
@@ -245,15 +330,73 @@ function studioOpen(section) {
     btn(footer,'撤销上次修改',()=>{
       try {
         const changed=studioUndo();
-        if(changed)openSection(dialog.dataset.section);
+        if(changed)renderSection(dialog.dataset.section);
         notice.textContent=changed?'已撤销':'没有可撤销的编辑';
       } catch(error) { notice.textContent=error.message; }
     });
+    btn(footer,'重做',()=>{
+      try {
+        const changed=studioRedo();
+        if(changed)renderSection(dialog.dataset.section);
+        notice.textContent=changed?'已重做':'没有可重做的编辑';
+      } catch(error) { notice.textContent=error.message; }
+    });
+    btn(footer,'查找',()=>{
+      if (typeof parent?.creatorSearch === 'function') parent.creatorSearch({allowModal:true});
+    });
     btn(footer,'另存为新剧本',()=>studioCopyDialog(main));
-    btn(footer,'检查与导出',()=>{dialog.close();parent.document.getElementById('export').click()});
+    btn(footer,'检查与导出',()=>closeThen(()=>parent.document.getElementById('export').click()));
+  } else {
+    btn(footer,'查找',()=>{notice.textContent='请先打开剧本';});
   }
   dialog.showModal();
-  if (hasScenario) openSection(section||'剧本设置');
+  if (hasScenario) {
+    applyTarget(options);
+    renderSection(section||'剧本设置');
+  }
   else el('p',main,'请在顶部打开同一地图的完整剧本 ZIP。可编辑该剧本，也可把地图作为新建剧本的模板。');
 }
 projectAPI.scenarioEditor=studioOpen;
+projectAPI.closeScenarioEditor=(after)=>{
+  const existing=document.querySelector('dialog.studio-parity[open]');
+  if (!existing) { if (after) after(); return; }
+  if (typeof existing.studioCloseThen === 'function') existing.studioCloseThen(after);
+  else { existing.close(); if (after) after(); }
+};
+projectAPI.searchIndex=()=>{
+  const hasScenario=!!(projectScope && (studioDoc('') || studioDoc('_PD')));
+  const countries=[], provinces=[], focuses=[], events=[];
+  if (studioDoc('')) {
+    const tags=of(studioGraph('').root,'lCivsTags').map(node=>node.s);
+    for (let i=0;i<tags.length;i++) {
+      const tag=tags[i];
+      const zh=(typeof countryNames==='object'&&countryNames&&typeof countryAlias==='function')
+        ?(countryNames[countryAlias(tag)]||''):'';
+      countries.push({kind:'country',slot:i+1,tag,name:zh});
+    }
+  }
+  if (studioDoc('_PD')) {
+    const count=of(studioGraph('_PD').root,'lProvinceOwners').length;
+    for (let i=0;i<count;i++) {
+      const pname=projectHost?.provinceName?.(i)||'';
+      provinces.push({kind:'province',id:i,name:pname});
+    }
+  }
+  if (F?.trees) {
+    for (const [tree,nodes] of Object.entries(F.trees)) {
+      if (!Array.isArray(nodes)) continue;
+      for (const node of nodes) {
+        if (node && typeof node==='object' && node.id) {
+          focuses.push({kind:'focus',tree,id:String(node.id),name:node.name?String(node.name):''});
+        }
+      }
+    }
+  }
+  if (M?.native) {
+    for (const row of M.native) {
+      const id=val(row,'sEventTag');
+      if (id) events.push({kind:'event',id:String(id),title:String(val(row,'sEventName')||'')});
+    }
+  }
+  return {hasScenario,countries,provinces,focuses,events};
+};

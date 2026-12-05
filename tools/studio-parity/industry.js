@@ -362,9 +362,11 @@ function studioIndustry(panel, section) {
   }
   const nationChoices = all.map((tag, index) => [index + 1, '#' + (index + 1) + ' ' + tag]);
   const countrySelect = choice(panel, '编辑国家', nationChoices);
+  countrySelect.dataset.studioNav = '1';
   const body = el('div', panel);
   let country = studioEditorCountry(panel, all);
   countrySelect.value = String(country);
+  if (typeof studioCountryFilter === 'function') studioCountryFilter(countrySelect);
   let copiedFields;
   let catalogue = new Map();
 
@@ -687,6 +689,7 @@ function studioIndustry(panel, section) {
     });
     const claims = group(p,'初始战争宣称');
     const target = choice(claims,'宣称目标',nationChoices.filter(([id]) => id!==country));
+    if (typeof studioCountryFilter === 'function') studioCountryFilter(target);
     const summary = el('p',claims);
     const required = control(claims,'宣称所需回合',60);
     const elapsed = control(claims,'宣称已推进回合',0);

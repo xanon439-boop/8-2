@@ -396,7 +396,9 @@ function studioCountries(panel, section) {
     studioSetEditorCountry(panel,tags.map(tag=>tag.s),current);
     const chosen=studioCountryBase(tags[current-1].s);
     const picker=select(panel,'剧本国家',tags.map((tag,index)=>[index+1,tag.s+' #'+(index+1)]));
+    picker.dataset.studioNav='1';
     picker.value=String(current);
+    if (typeof studioCountryFilter === 'function') studioCountryFilter(picker);
     picker.onchange=()=>{current=+picker.value;draw()};
     const government=select(panel,'政府／意识形态',[...governments]);
     government.value=tags[current-1].s.slice(chosen.length);

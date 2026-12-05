@@ -393,6 +393,21 @@ function studioGraph(suffix) {
 }
 
 const studioHistory = [];
+const studioRedoHistory = [];
+const studioDirtyHooks = new Set();
+function studioClearDirty() {
+  for (const fn of studioDirtyHooks) {
+    try { fn(); } catch {}
+  }
+}
+function studioSnapshotMatches(documents, expected, opening, expectedOpening) {
+  const editable=[...documents.values()].filter(doc=>!doc.readOnly);
+  return expected.size===editable.length && ![...expected].some(([key, saved])=>{
+    const current=documents.get(key);
+    return !current || !sameBytes(current.bytes,saved.bytes) || !sameBytes(current.saved||null,saved.saved);
+  }) && opening.focuses===expectedOpening.focuses && sameBytes(opening.events,expectedOpening.events)
+     && opening.focusDirty===expectedOpening.focusDirty && opening.eventDirty===expectedOpening.eventDirty;
+}
 function studioDocumentSnapshot(docs) {
   return new Map([...docs]
     .filter(([,doc])=>!doc.readOnly)
@@ -443,7 +458,7 @@ function studioSaveMany(entries, options={}) {
     next.set(studioKey(''),{...info,countrySlots:[...options.countrySlots],countryRequired:[...new Set(options.required||[])]});
     any=true;
   }
-  if (!any) return false;
+  if (!any) { studioClearDirty(); return false; }
   const changedMain = next.get(studioKey('')) !== studioDoc('');
   let tags;
   if (changedMain) tags=of(Wire.parse(next.get(studioKey('')).bytes).root,'lCivsTags').map(t=>t.s);
@@ -453,9 +468,11 @@ function studioSaveMany(entries, options={}) {
     after:studioDocumentSnapshot(next), state:previous, opening:studioOpeningSnapshot()
   });
   if (studioHistory.length>12) studioHistory.shift();
+  studioRedoHistory.length=0;
   provinceProject.docs=next;
   if (tags) scenarioInfo.tags=tags;
   provinceProject.undo=[]; provinceProject.epoch++;
+  studioClearDirty();
   projectHost.changed(window);
   return true;
 }
@@ -466,14 +483,11 @@ function studioUndo() {
   const last=studioHistory.at(-1);
   if (!last) return false;
   const documents=provinceProject.docs, opening=studioOpeningSnapshot();
-  const editable=[...documents.values()].filter(doc=>!doc.readOnly);
-  if (last.after.size!==editable.length || [...last.after].some(([key, saved])=>{
-    const current=documents.get(key);
-    return !current || !sameBytes(current.bytes,saved.bytes) || !sameBytes(current.saved||null,saved.saved);
-  }) || opening.focuses!==last.opening.focuses || !sameBytes(opening.events,last.opening.events)
-      || opening.focusDirty!==last.opening.focusDirty || opening.eventDirty!==last.opening.eventDirty) {
+  if (!studioSnapshotMatches(documents, last.after, opening, last.opening)) {
     throw Error('此后已有编辑或导出，请先保留当前版本');
   }
+  const redoTarget=new Map(Array.from(documents, ([key, doc]) => [key, {...doc}]));
+  const redoState=last.state ? projectState() : null;
   studioHistory.pop();
   if (last.state) receive(last.state);
   const restored=new Map([...last.before].filter(([,doc])=>!doc.readOnly));
@@ -481,7 +495,39 @@ function studioUndo() {
   provinceProject.docs=restored;
   const main=studioDoc('');
   if (main) scenarioInfo.tags=of(Wire.parse(main.bytes).root,'lCivsTags').map(t=>t.s);
+  studioRedoHistory.push({
+    target:redoTarget, state:redoState,
+    expected:studioDocumentSnapshot(restored), opening:studioOpeningSnapshot()
+  });
+  if (studioRedoHistory.length>12) studioRedoHistory.shift();
   provinceProject.undo=[]; provinceProject.epoch++;
+  studioClearDirty();
+  projectHost.changed(window);
+  return true;
+}
+function studioRedo() {
+  const entry=studioRedoHistory.at(-1);
+  if (!entry) return false;
+  const documents=provinceProject.docs, opening=studioOpeningSnapshot();
+  if (!studioSnapshotMatches(documents, entry.expected, opening, entry.opening)) {
+    throw Error('此后已有编辑或导出，请先保留当前版本');
+  }
+  const undoBefore=new Map(Array.from(documents, ([key, doc]) => [key, {...doc}]));
+  const undoState=entry.state ? projectState() : null;
+  studioRedoHistory.pop();
+  if (entry.state) receive(entry.state);
+  const restored=new Map([...entry.target].filter(([,doc])=>!doc.readOnly));
+  for (const [key,doc] of documents) if (doc.readOnly) restored.set(key,doc);
+  provinceProject.docs=restored;
+  const main=studioDoc('');
+  if (main) scenarioInfo.tags=of(Wire.parse(main.bytes).root,'lCivsTags').map(t=>t.s);
+  studioHistory.push({
+    before:undoBefore, after:studioDocumentSnapshot(restored),
+    state:undoState, opening:studioOpeningSnapshot()
+  });
+  if (studioHistory.length>12) studioHistory.shift();
+  provinceProject.undo=[]; provinceProject.epoch++;
+  studioClearDirty();
   projectHost.changed(window);
   return true;
 }

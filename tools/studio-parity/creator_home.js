@@ -179,9 +179,139 @@ function creatorHelp() {
   }
   creatorClose(dialog);
 }
+function creatorSearch(options={}) {
+  if (!ready || busy || openOwner || exportOwner) return;
+  if (!options.allowModal && activeDialog()) return;
+  if (document.querySelector('dialog.creator-dialog[open]')) return;
+  let index;
+  try { index = api('events').searchIndex(); }
+  catch { index = {hasScenario:false,countries:[],provinces:[],focuses:[],events:[]}; }
+  let focuses = index.focuses || [];
+  if (tab === 'focus') {
+    try {
+      const snap = api('focus').snapshot();
+      const parsed = typeof snap.f === 'string' ? JSON.parse(snap.f) : snap.f;
+      if (parsed?.trees) {
+        focuses = [];
+        for (const [tree, nodes] of Object.entries(parsed.trees)) {
+          if (!Array.isArray(nodes)) continue;
+          for (const node of nodes) {
+            if (node && typeof node === 'object' && node.id) {
+              focuses.push({kind:'focus',tree,id:String(node.id),name:node.name?String(node.name):''});
+            }
+          }
+        }
+      }
+    } catch {}
+  }
+  const hasScenario = index.hasScenario || !!api(tab).snapshot().scope || focuses.length > 0 || (index.events?.length > 0);
+  if (!hasScenario) {
+    say('请先打开剧本');
+    const dialog = creatorDialog('查找');
+    creatorText(dialog, '请先打开剧本');
+    creatorClose(dialog);
+    return;
+  }
+  const items = [];
+  for (const c of index.countries || []) {
+    const label = (c.name && c.name !== c.tag ? c.name + ' · ' : '') + c.tag + ' #' + c.slot;
+    items.push({...c, badge:'国家', label, text:(c.name + ' ' + c.tag + ' #' + c.slot + ' ' + c.slot).toLowerCase()});
+  }
+  for (const f of focuses) {
+    const label = (f.name ? f.name + ' · ' : '') + f.id + (f.tree ? ' · ' + f.tree : '');
+    items.push({...f, badge:'国策', label, text:(f.id + ' ' + f.name + ' ' + f.tree).toLowerCase()});
+  }
+  for (const e of index.events || []) {
+    const label = (e.title ? e.title + ' · ' : '') + e.id;
+    items.push({...e, badge:'事件', label, text:(e.id + ' ' + e.title).toLowerCase()});
+  }
+  for (const p of index.provinces || []) {
+    const label = (p.name ? p.name + ' ' : '') + '#' + p.id;
+    items.push({...p, badge:'省份', label, text:(p.name + ' #' + p.id + ' ' + p.id).toLowerCase()});
+  }
+  const dialog = creatorDialog('查找');
+  dialog.dataset.creatorSearch = '1';
+  const input = document.createElement('input');
+  input.type = 'search';
+  input.className = 'creator-search-input';
+  input.setAttribute('aria-label', '全局查找');
+  input.placeholder = '搜索国家、省份、国策、事件…';
+  dialog.append(input);
+  const status = creatorText(dialog, '输入名称、标签、ID 或 #编号开始查找。');
+  status.className = 'creator-inherited-hint';
+  const list = document.createElement('div');
+  list.className = 'creator-search-list';
+  dialog.append(list);
+  function navigate(item) {
+    dialog.close();
+    if (item.kind === 'country') {
+      creatorShowEditor();
+      go('events');
+      api('events').scenarioEditor('国家与首都', {country:item.slot, reuse:true});
+    } else if (item.kind === 'province') {
+      creatorShowEditor();
+      go('events');
+      api('events').scenarioEditor('省份与地图', {province:item.id, reuse:true});
+    } else if (item.kind === 'focus') {
+      api('events').closeScenarioEditor(() => {
+        creatorShowEditor();
+        go('focus');
+        api('focus').creatorTarget({tree:item.tree, id:item.id});
+      });
+    } else if (item.kind === 'event') {
+      api('events').closeScenarioEditor(() => {
+        creatorShowEditor();
+        go('events', {event:item.id});
+      });
+    }
+  }
+  function renderResults() {
+    const query = input.value.trim().toLowerCase();
+    list.replaceChildren();
+    if (!query) {
+      status.textContent = '输入名称、标签、ID 或 #编号开始查找。';
+      return;
+    }
+    const matched = [];
+    let overflow = false;
+    for (const item of items) {
+      if (!item.text.includes(query)) continue;
+      if (matched.length < 50) matched.push(item);
+      else { overflow = true; break; }
+    }
+    if (!matched.length) {
+      status.textContent = '没有找到匹配项。';
+      return;
+    }
+    status.textContent = overflow ? '仅显示前 50 条结果，请输入更精确的关键词。' : '找到 ' + matched.length + ' 条结果。';
+    for (const item of matched) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'creator-search-row';
+      const badge = document.createElement('span');
+      badge.className = 'creator-search-tag';
+      badge.textContent = item.badge;
+      const text = document.createElement('span');
+      text.textContent = item.label;
+      row.append(badge, text);
+      row.onclick = () => navigate(item);
+      list.append(row);
+    }
+  }
+  let timer = 0;
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(renderResults, 150);
+  });
+  dialog.addEventListener('close', () => clearTimeout(timer));
+  creatorClose(dialog);
+  input.focus();
+}
+window.creatorSearch = creatorSearch;
 function creatorMore() {
   if (!creatorAvailable()) return;
   const dialog=creatorDialog('更多工具');
+  button(dialog,'查找',()=>{dialog.close();creatorSearch();});
   for (const id of ['creator-projects','creator-map','creator-country','full-editor','global-editor','library','audit']) {
     const item=$(id);
     button(dialog,item.title||item.textContent,()=>{dialog.close();item.click();});

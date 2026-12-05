@@ -19,7 +19,7 @@ ROOT = HERE.parents[1]
 BASE = ROOT / "release/v399s3-editor-interop/剧本制作台_模组兼容版.apk"
 BASE_SHA = "5bf1d72866000f7eb062ede8fb037b62eab73667f63ad088dd8da6cceb8409ca"
 MODULES = (
-    "settings", "scenario_rules", "countries", "provinces", "diplomacy", "industry", "forces", "politics",
+    "country_picker", "settings", "scenario_rules", "countries", "provinces", "diplomacy", "industry", "forces", "politics",
     "blank_project", "new_scenario", "navigation", "global_zip", "global_workspace", "global_civilizations",
     "global_presets", "global_map", "global_map_migration", "global_map_tools", "global_map_sets", "global_navigation",
 )
@@ -221,11 +221,11 @@ def frame(source, name, modules):
     modules_text = (HERE / "project.js").read_text()
     if name == "events":
         source = add_exchange(map_tools(source))
-        source = edit(source, "clearGeometry();provinceProject.docs=new Map((docs||[])", "clearGeometry();studioHistory.length=0;provinceProject.docs=new Map((docs||[])")
+        source = edit(source, "clearGeometry();provinceProject.docs=new Map((docs||[])", "clearGeometry();studioHistory.length=0;studioRedoHistory.length=0;provinceProject.docs=new Map((docs||[])")
         source = edit(source, "original=new Uint8Array(d.original);", "original=d.original==null?null:new Uint8Array(d.original);")
         source = edit(source, "saved:sameBytes(d.bytes,d.saved)?bytes:new Uint8Array(d.saved)",
                       "saved:d.saved==null?null:sameBytes(d.bytes,d.saved)?bytes:new Uint8Array(d.saved)")
-        source = edit(source, "clearGeometry();\n provinceProject.docs=docs;", """clearGeometry();studioHistory.length=0;
+        source = edit(source, "clearGeometry();\n provinceProject.docs=docs;", """clearGeometry();studioHistory.length=0;studioRedoHistory.length=0;
  for(const [key,doc] of provinceProject.docs)if(!docs.has(key)&&(doc.readOnly||doc.map===projectScope.map&&doc.scenario===scenario))docs.set(key,doc);
  provinceProject.docs=docs;""")
         modules_text += "\n" + (HERE / "exchange.js").read_text()

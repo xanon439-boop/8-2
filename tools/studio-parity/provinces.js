@@ -657,8 +657,15 @@ function studioProvinceMapEditor(panel,world){
     let chosen,invalidate=()=>{};
     if(atlas)atlasProjectPanel(panel,()=>{chosen?.refresh();invalidate();});
     const operation=select(panel,'编辑类型',modes);
+    operation.dataset.studioNav='1';
     if(atlas)operation.value='owner';
     chosen=studioProvinceSelection(panel,world,true,atlas);
+    const hostDialog=panel.closest?.('dialog.studio-parity');
+    if(hostDialog&&Number.isInteger(hostDialog.studioProvince)&&hostDialog.studioProvince>=0&&hostDialog.studioProvince<world.owners.length){
+        const targetProvince=hostDialog.studioProvince;
+        delete hostDialog.studioProvince;
+        chosen.fill([targetProvince]);
+    }
     studioProvinceRegions(panel,chosen);
     const detail=el('div',panel),tip=el('p',panel);
     const result=el('div',panel);result.setAttribute('aria-live','polite');
@@ -687,6 +694,7 @@ function studioProvinceMapEditor(panel,world){
         }else if(mode==='owner'){
             const action=select(detail,'归属处理',[['set','设为该国'],['clear','改为中立'],['toggle','切换该国与中立']]);
             const country=select(detail,'归属国家',studioProvinceCountryChoices(current,[['0','中立 #0']]));
+            if(typeof studioCountryFilter==='function')studioCountryFilter(country);
             el('small',detail,'★ 为首都；请先在国家页面迁都，再改其归属。地图可用拖动刷选和擦选。');
             apply=ids=>studioProvinceOwnership(ids,action.value,+country.value);
             proposed=()=>({mode,action:action.value,country:+country.value});
@@ -695,6 +703,7 @@ function studioProvinceMapEditor(panel,world){
         }else if(mode==='army'){
             const action=select(detail,'驻军模式',[['set','设置数量'],['add','增加'],['subtract','减少'],['clear','清除']]);
             const country=select(detail,'驻军国家',studioProvinceCountryChoices(current,[['-1','按省份所属国家'],['0','中立 #0']]));
+            if(typeof studioCountryFilter==='function')studioCountryFilter(country);
             const amount=input(detail,'每省兵数',1000,null,'number');
             apply=ids=>studioProvinceArmies(ids,action.value,+country.value,
                 action.value==='clear'?0:num(amount.value,0,2147483647),studioProvinceWorld());
@@ -708,6 +717,7 @@ function studioProvinceMapEditor(panel,world){
         }else if(mode==='core'){
             const action=select(detail,'核心处理',[['set','设置或更新'],['remove','移除该国记录']]);
             const country=select(detail,'核心国家',studioProvinceCountryChoices(current));
+            if(typeof studioCountryFilter==='function')studioCountryFilter(country);
             const type=select(detail,'核心类型',studioProvinceCoreTypes);
             const amount=input(detail,'核心人口比例（%）',100,null,'number');
             amount.step='any';
@@ -843,6 +853,7 @@ function studioProvinceBuffEditor(panel,world){
         const row=index<0?null:rows[index];
         const records=select(main,'省份效果',[['-1','新建效果'],...rows.map((buff,id)=>
             [String(id),(optionalField(buff,'sName')||'未命名')+' · '+studioProvinceList(buff,'lProvinces').length+' 省'])]);
+        records.dataset.studioNav='1';
         records.value=String(index);
         records.addEventListener('change',()=>{index=+records.value;render();});
         const getValue=(key,fallback)=>row&&hasField(row,key)?val(row,key):fallback;
@@ -863,6 +874,7 @@ function studioProvinceBuffEditor(panel,world){
         const owners=studioProvinceList(row||graph.root,'lOwnerCivIDs').map(value=>val(value,'value'));
         const countries=input(main,'限定国家编号（最多 10 个）',owners.join(', '),null,'text');
         const addCountry=select(main,'查找国家',studioProvinceCountryChoices(world));
+        if(typeof studioCountryFilter==='function')studioCountryFilter(addCountry);
         btn(main,'加入该国',()=>{
             const ids=[...new Set([...decodeSeq(countries.value),+addCountry.value])];
             if(!addCountry.value||ids.length>10)fail('请选择有效国家，最多指定 10 国');

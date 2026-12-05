@@ -532,19 +532,11 @@ function studioPolitics(panel, section) {
   if (section !== '开局政治') throw Error('未知的开局政治页面');
 
   const countryField = select(body, '国家', countries);
-  const search = input(body, '筛选国家', '', null, 'search');
+  countryField.dataset.studioNav = '1';
+  if (typeof studioCountryFilter === 'function') studioCountryFilter(countryField);
   const content = el('div', body);
   const partyDrafts = new Map();
   let id = +countryField.value;
-  search.oninput = () => {
-    const query = search.value.trim().toLowerCase();
-    countryField.replaceChildren();
-    for (const [key, name] of countries.filter(([, name]) => name.toLowerCase().includes(query))) {
-      countryField.add(new Option(name, key));
-    }
-    if ([...countryField.options].some(o => +o.value === id)) countryField.value = String(id);
-    else countryField.onchange();
-  };
   countryField.onchange = () => {
     id = +countryField.value;
     render();
@@ -951,6 +943,7 @@ function studioPolitics(panel, section) {
       if (typeof showMap === 'function') btn(p, '在地图上选择目标省份', () => showMap(province, true));
       const tag = select(p, '占领国家', [['', '请选择'], ...tags.map((tag, i) => [tag, countryName(i + 1)])]);
       tag.value = previous?.tag || '';
+      if (typeof studioCountryFilter === 'function') studioCountryFilter(tag);
       const rings = select(p, '邻域圈数', [[0, '仅目标省份'], [1, '1 圈'], [2, '2 圈'], [3, '3 圈']]);
       rings.value = String(previous?.rings ?? 0);
       const path = input(p, '音乐文件相对路径', previous?.path ?? '', null);
