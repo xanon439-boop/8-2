@@ -285,6 +285,8 @@ final class Board400 {
     // ------------------------------------------------------------------ 触控
 
     static boolean down(int x, int y, int pointer, int button) {
+        AssignTools400.touchDown();
+        if (!open && AssignBar400.down(x, y, pointer, button)) return true;
         if (!open) return false;
         capturedPointers.set(Math.max(0, pointer));
         if (!stillValid()) return true;
@@ -301,6 +303,7 @@ final class Board400 {
     }
 
     static boolean move(int x, int y, int pointer) {
+        if (!open && AssignBar400.move(x, y, pointer)) return true;
         if (!open) return capturedPointers.get(Math.max(0, pointer));
         if (!stillValid() || pointer > 0 || !owned) return true;
         BoardLayout400.Layout l = layout();
@@ -325,6 +328,7 @@ final class Board400 {
     }
 
     static boolean up(int x, int y, int pointer, int button) {
+        if (!open && AssignBar400.up(x, y, pointer, button)) return true;
         boolean mine = capturedPointers.get(Math.max(0, pointer));
         capturedPointers.clear(Math.max(0, pointer));
         if (!open) return mine;
@@ -341,6 +345,7 @@ final class Board400 {
     }
 
     static boolean cancel(int pointer) {
+        if (!open && AssignBar400.cancel(pointer)) return true;
         boolean mine = capturedPointers.get(Math.max(0, pointer));
         capturedPointers.clear(Math.max(0, pointer));
         if (open) resetTouch();
@@ -417,7 +422,10 @@ final class Board400 {
     // ------------------------------------------------------------------ 绘制
 
     static void draw(SpriteBatch b) {
-        if (!open) return;
+        if (!open) {
+            AssignBar400.draw(b);
+            return;
+        }
         if (!stillValid()) return;
         ensureFresh();
         if (!BoardLayout400.usable(params())) {
