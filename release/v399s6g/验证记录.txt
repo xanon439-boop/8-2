@@ -1,0 +1,25 @@
+v399s6g 剧本编辑器增强 · 剧本制作台 1.18 验证记录（2026-12-05）
+
+游戏 DEX
+  基线：release/v399s6a/classes.dex，依次应用 v399s6b–v399s6f 与 v399s6g_editor（scripts/build_v399s6g.py）
+  产物：classes.dex  13,129,672 字节  sha256 35cee7dbba5d9771605aab327edf00770e8827a8ae6f23d62f66241d665d5cb5
+  可复现：独立构建两次，字节完全相同
+  回归（候选 DEX，全部退出码 0）：
+    tests/v399s6g/editor   FillProbe / GuardProbe / BarLayoutProbe（8 种屏幕）/ check_dex（3 处转发形态、.field 集合与 v399s6f 一致、新类无实例字段、字库 105 字）
+    tests/v399s6f/trade、tests/v399s6e/board
+    tests/v399s6b/{touch,dip,law,army}
+    tests/v399s3-trade、tests/v399s6a/{country,hud,tempo}
+    tests.v399s6.scenario.test_release_dependencies
+  补丁 ZIP：单条目 classes.dex，deflate 9；分卷 3,145,728 + 1,487,527 字节，拼接后与整包逐字节一致
+
+剧本制作台 1.18
+  页面：tools/studio-parity/build.py 独立构建两次，sha256 c3d9dbc8d1b35d3a…，两次相同
+  回归：tests/studio-parity 48 项通过，10 项因需要作者原始 Earth/game 资料而跳过（与 1.17 基线相同）
+    其中 test_studio118 两项覆盖：触控尺寸 ≥44px、导出入口统一、只有模板旧提示时直接导出、删除草稿、操作帮助、
+    矮屏弹窗滚动、无横向溢出、国家筛选、未保存提醒、重做、全局查找、文件选择框不透出文字
+  APK：versionCode 20 / versionName 1.18，aapt2 清单检查、zipalign、APK Signature Scheme v2 校验通过
+  签名证书：CN=KR Studio, O=AoC2 KR Mod，SHA-256 c5f46abb95de001f25b181ced1bf1975ce6ad1673731ed6181346b7c4e194942
+            （新证书，与 1.17 不同，安装前需卸载 1.17）
+
+未覆盖
+  游戏内工具条、填充、批量核心与保存体检只做了纯逻辑探针和字节码静态核对，未在真机或模拟器上运行，需按手机验收清单实测。

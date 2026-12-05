@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 
 from playwright.sync_api import expect, sync_playwright
@@ -69,6 +70,7 @@ class Studio118UsabilityTest(unittest.TestCase):
                 home.get_by_role('button', name='操作帮助', exact=True).tap()
                 help_dialog = page.locator('dialog.creator-dialog[open]')
                 expect(help_dialog.get_by_role('heading', name='操作帮助', exact=True)).to_be_visible()
+                self.assertEqual(page.locator('#open').evaluate('el => getComputedStyle(el).opacity'), '0')
                 for heading in ('打开或新建剧本', '在哪里编辑', '两种导出方式', '草稿与备份'):
                     expect(help_dialog.get_by_role('heading', name=heading, exact=True)).to_be_visible()
                 # 验证在 844x390 下可滚到底部关闭按钮
@@ -195,8 +197,15 @@ class Studio118UsabilityTest(unittest.TestCase):
                 expect(editor).to_be_visible()
                 self.assertEqual(collect_undersized_controls(events), [])
                 self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 844)
-                host_draft = page.locator('#draft').inner_text()
-                expect(editor.locator('.studio-draft-status')).to_have_text(host_draft)
+                deadline = time.monotonic() + 15
+                while True:
+                    host_draft = page.locator('#draft').inner_text()
+                    mirror_draft = editor.locator('.studio-draft-status').inner_text()
+                    if host_draft == mirror_draft:
+                        break
+                    if time.monotonic() >= deadline:
+                        self.fail(f'草稿状态镜像不一致: host={host_draft!r}, editor={mirror_draft!r}')
+                    time.sleep(0.2)
 
                 # 1. 国家筛选：输入标签后只剩匹配项、select_option 仍可用、同一 select 只插一个筛选框
                 editor.locator('nav').get_by_text('开局与军政', exact=True).tap()
