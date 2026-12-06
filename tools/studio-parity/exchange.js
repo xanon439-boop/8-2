@@ -75,7 +75,26 @@ function studioCountryBatch(selected) {
   if (missing.length) throw Error('国家编号已变动，请一并勾选 '+missing.map(s=>studioName(s,projectScope.tag)).join('、'));
   return main.countrySlots;
 }
+function studioIsBlockedGameFocusPath(path, root) {
+  const normalized=String(path||'').replace(/^\/+/,'');
+  if (/^(?:assets\/)?frontline\/focus(?:es)?\.json$/i.test(normalized)) return true;
+  if (root && normalized.startsWith(root)) {
+    const tail=normalized.slice(root.length);
+    if (/^focus(?:es)?\.json$/i.test(tail)) return true;
+  }
+  return false;
+}
+function studioStripGameFocusConflicts(zip, selected, map, tag) {
+  const root=studioHandoffRoot(map,tag);
+  for (const name of Object.keys(zip.files)) {
+    if (!zip.files[name].dir && studioIsBlockedGameFocusPath(name,root)) zip.remove(name);
+  }
+  for (let i=selected.length-1; i>=0; i--) {
+    if (studioIsBlockedGameFocusPath(selected[i]?.path,root)) selected.splice(i,1);
+  }
+}
 async function studioBaselines(zip,selected,map,tag,copy) {
+  studioStripGameFocusConflicts(zip,selected,map,tag);
   const localSlots=studioCountryBatch(selected);
   const ownersPath=studioHandoffRoot(map,tag)+studioName('_PD',tag);
   if (localSlots && !selected.some(row=>row.path===ownersPath)) {
