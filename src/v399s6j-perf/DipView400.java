@@ -1,0 +1,337 @@
+package age.of.civilizations2.jakowski.lukasz;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * v400：外交整屏面板的绘制。所有矩形都来自 DipLayout400，与触控命中用的是同一份结果。
+ */
+final class DipView400 {
+    private static final Color SHADE = new Color(0.03f, 0.04f, 0.035f, 0.985f);
+    private static final Color EDGE = new Color(0.72f, 0.60f, 0.36f, 1f);
+    private static final Color HEAD = new Color(0.20f, 0.18f, 0.11f, 0.98f);
+    private static final Color ROW = new Color(0.13f, 0.14f, 0.12f, 0.98f);
+    private static final Color ROW_SEL = new Color(0.20f, 0.27f, 0.15f, 0.98f);
+    private static final Color BTN = new Color(0.22f, 0.20f, 0.15f, 1f);
+    private static final Color BTN_SURE = new Color(0.46f, 0.34f, 0.10f, 1f);
+    private static final Color BTN_DOWN = new Color(0.36f, 0.30f, 0.14f, 1f);
+    private static final Color BTN_OFF = new Color(0.12f, 0.12f, 0.11f, 1f);
+    private static final Color TEXT = new Color(0.92f, 0.90f, 0.84f, 1f);
+    private static final Color DIM = new Color(0.62f, 0.60f, 0.54f, 1f);
+    private static final Color GOLD = new Color(0.95f, 0.80f, 0.42f, 1f);
+    private static final Color GOOD = new Color(0.50f, 0.76f, 0.36f, 1f);
+    private static final Color BAD = new Color(0.86f, 0.34f, 0.26f, 1f);
+    private static final Color TRACK = new Color(0.25f, 0.25f, 0.22f, 1f);
+
+    private DipView400() {}
+
+    private static void rect(SpriteBatch b, int x, int y, int w, int h, Color c) {
+        if (w > 0 && h > 0) IndustryUi$StockCard.rect(b, x, y, w, h, c);
+    }
+
+    private static void frame(SpriteBatch b, int x, int y, int w, int h, Color edge, Color fill) {
+        rect(b, x, y, w, h, edge);
+        rect(b, x + 1, y + 1, w - 2, h - 2, fill);
+    }
+
+    private static void text(SpriteBatch b, String s, int x, int y, int w, Color c, boolean center) {
+        if (w > 0 && s != null && s.length() > 0) UiLayout.text(b, s, x, y, w, CFG.TEXT_HEIGHT, c, center);
+    }
+
+    // v399s6j：fit/wrap 走 Perf400s6j 里的有界 LRU 缓存（键含文本、宽度[、行数]；字体或屏幕尺寸变化时整表清空）。
+    // 缓存状态都放在新类里，本类不新增任何字段；算法本身是下面的 fitRaw/wrapRaw，与 v399s6b 逐字相同。
+    /** v399s6j：手动清空 fit/wrap 缓存（测试和字体重建用）。 */
+    static void clearTextCache() {
+        Perf400s6j.clearText();
+    }
+
+    /** 放不下时截断并补省略号，不靠压扁字形。 */
+    static String fit(String s, int width) {
+        return Perf400s6j.fit(s, width);
+    }
+
+    /** v399s6j：v399s6b 原 fit 算法，未改动。 */
+    static String fitRaw(String s, int width) {
+        if (s == null) return "";
+        if (width <= 0 || CFG.frontTextWidth(s) <= width) return s;
+        int n = s.length();
+        while (n > 1 && CFG.frontTextWidth(s.substring(0, n) + "…") > width) n--;
+        return s.substring(0, Math.max(1, n)) + "…";
+    }
+
+    /** 按宽度折成最多 lines 行，超出的部分截断。 */
+    static List<String> wrap(String s, int width, int lines) {
+        return Perf400s6j.wrap(s, width, lines);
+    }
+
+    /** v399s6j：v399s6b 原 wrap 算法，未改动（内部的 fit 走缓存，结果与原 fit 逐字一致）。 */
+    static List<String> wrapRaw(String s, int width, int lines) {
+        List<String> out = new ArrayList<String>();
+        if (s == null || s.isEmpty() || width <= 0) return out;
+        String rest = s;
+        while (!rest.isEmpty() && out.size() < lines) {
+            if (CFG.frontTextWidth(rest) <= width) {
+                out.add(rest);
+                rest = "";
+                break;
+            }
+            int n = rest.length();
+            while (n > 1 && CFG.frontTextWidth(rest.substring(0, n)) > width) n--;
+            if (out.size() == lines - 1) {
+                out.add(fit(rest, width));
+                rest = "";
+                break;
+            }
+            out.add(rest.substring(0, n));
+            rest = rest.substring(n);
+        }
+        return out;
+    }
+
+    private static boolean down(DipLayout400.Hot h) {
+        DipLayout400.Hot p = DipDesk400.pressed;
+        return p != null && h != null && p.id == h.id && p.arg == h.arg && p.arg2 == h.arg2;
+    }
+
+    private static void flag(SpriteBatch b, int civ, int x, int y, int w, int h) {
+        Civilization c = CFG.game.getCiv(civ);
+        if (c.getFlag_IsNull()) c.loadFlag();
+        Image f = c.getFlag();
+        if (f == null) return;
+        rect(b, x - 1, y - 1, w + 2, h + 2, EDGE);
+        b.setColor(Color.WHITE);
+        f.draw(b, x, y - f.getHeight(), w, h);
+        Pick368.flagFrame372(f, b, x, y - f.getHeight(), w, h);
+    }
+
+    private static Color tone(int tone) {
+        return tone == DipData400.TONE_GOOD ? GOOD : tone == DipData400.TONE_BAD ? BAD
+                : tone == DipData400.TONE_DIM ? DIM : TEXT;
+    }
+
+    static void draw(SpriteBatch b) {
+        DipLayout400.Layout l = DipDesk400.layout();
+        rect(b, 0, 0, CFG.GAME_WIDTH, CFG.GAME_HEIGHT, SHADE);
+        drawHeader(b, l);
+        drawCountries(b, l);
+        drawTable(b, l);
+        drawFooter(b, l);
+        b.setColor(Color.WHITE);
+    }
+
+    private static DipLayout400.Hot find(DipLayout400.Layout l, int id) {
+        for (DipLayout400.Hot h : l.hots) if (h.id == id) return h;
+        return null;
+    }
+
+    private static void chip(SpriteBatch b, DipLayout400.Hot h, String label) {
+        if (h == null) return;
+        frame(b, h.x, h.y, h.w, h.h, EDGE, down(h) ? BTN_DOWN : BTN);
+        text(b, label, h.x + 2, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - 4, TEXT, true);
+    }
+
+    private static void drawHeader(SpriteBatch b, DipLayout400.Layout l) {
+        int ty = l.y0 + (l.headerH - CFG.TEXT_HEIGHT) / 2;
+        String title = "外交" + (DipDesk400.target > 0 ? " · " + Dip345.name(DipDesk400.target) : "");
+        text(b, fit(title, l.titleW), l.titleX, ty, l.titleW, GOLD, false);
+        // v399s6j：头部点数串走 DipDesk400 的缓存，不再每帧扫描全世界师团。
+        text(b, fit(Perf400s6j.stats(), l.statsW), l.statsX, ty, l.statsW, TEXT, false);
+        DipLayout400.Hot close = find(l, DipLayout400.HOT_CLOSE);
+        if (close != null) {
+            frame(b, close.x, close.y, close.w, close.h, EDGE, down(close) ? BTN_DOWN : BTN);
+            text(b, "关闭", close.x + 2, close.y + (close.h - CFG.TEXT_HEIGHT) / 2, close.w - 4, TEXT, true);
+        }
+        DipLayout400.Hot overview = find(l, DipLayout400.HOT_OVERVIEW);
+        if (overview != null) {
+            frame(b, overview.x, overview.y, overview.w, overview.h, EDGE, down(overview) ? BTN_DOWN : BTN);
+            text(b, "总览 ›", overview.x + 2, overview.y + (overview.h - CFG.TEXT_HEIGHT) / 2, overview.w - 4, TEXT, true);
+        }
+    }
+
+    private static void drawCountries(SpriteBatch b, DipLayout400.Layout l) {
+        chip(b, find(l, DipLayout400.HOT_SORT), "排序：" + DipData400.SORT_NAMES[DipDesk400.sortMode]);
+        chip(b, find(l, DipLayout400.HOT_FILTER), "显示：" + DipData400.FILTER_NAMES[DipDesk400.filterMode]);
+        List<DipData400.Country> list = DipDesk400.countries;
+        if (list.isEmpty()) {
+            text(b, "没有符合条件的国家", l.listX, l.listY + l.pad, l.listW, DIM, false);
+        }
+        int pad = l.pad;
+        for (DipLayout400.Hot h : l.hots) {
+            if (h.id != DipLayout400.HOT_COUNTRY || h.arg >= list.size()) continue;
+            DipData400.Country c = list.get(h.arg);
+            boolean sel = c.civ == DipDesk400.target;
+            frame(b, h.x, h.y, h.w, h.h, sel ? GOLD : TRACK, down(h) ? BTN_DOWN : sel ? ROW_SEL : ROW);
+            int fh = Math.max(8, h.h - pad * 4);
+            int fw = Math.max(l.flagW, fh * 3 / 2);
+            flag(b, c.civ, h.x + pad * 2, h.y + (h.h - fh) / 2, fw, fh);
+            int tx = h.x + pad * 3 + fw;
+            String rel = DipData400.signed(c.relation);
+            int relW = Math.min(h.w / 3, CFG.frontTextWidth(rel));
+            int nameW = h.x + h.w - pad - relW - pad - tx;
+            int ty = h.y + (h.h - CFG.TEXT_HEIGHT) / 2;
+            text(b, fit(c.name, nameW), tx, ty, nameW, sel ? GOLD : TEXT, false);
+            text(b, rel, h.x + h.w - pad - relW, ty, relW,
+                    c.war ? BAD : c.relation >= 50 ? GOOD : c.relation <= -30 ? BAD : DIM, false);
+        }
+        scrollMark(b, l.listX + l.listW - 3, l.listY, l.listH, DipDesk400.countries.size(), l.visibleCountries,
+                l.countryFirst);
+    }
+
+    private static void scrollMark(SpriteBatch b, int x, int y, int h, int total, int visible, int first) {
+        if (total <= visible || visible <= 0 || h <= 0) return;
+        rect(b, x, y, 3, h, TRACK);
+        int th = Math.max(6, h * visible / total);
+        int ty = y + (h - th) * first / Math.max(1, total - visible);
+        rect(b, x, ty, 3, th, GOLD);
+    }
+
+    /** 行动表三列的位置：按当前可见行的内容测宽后分配，名称列和代价列优先，效果列拿剩下的。 */
+    static final class Cols {
+        int tx;
+        int aW;
+        int bx;
+        int bW;
+        int cx;
+        int minTW;
+    }
+
+    /** 数据行 index 的文字区右界：自己的按钮左缘，没有按钮的行让出滚动条。 */
+    static int limit(DipLayout400.Layout l, int index) {
+        return Math.min(l.textRight(index), l.rightX + l.rightW - l.pad * 2);
+    }
+
+    static Cols columns(DipLayout400.Layout l, List<DipData400.Item> rows) {
+        Cols c = new Cols();
+        int pad = l.pad;
+        c.tx = l.rightX + pad * 2;
+        int shown = Math.max(0, Math.min(l.visibleRows, rows.size() - l.rowFirst));
+        int needA = 0;
+        int needCost = 0;
+        int needCool = 0;
+        int minTW = l.rightX + l.rightW - pad * 2 - c.tx;
+        for (int k = 0; k < shown; k++) {
+            DipData400.Item it = rows.get(l.rowFirst + k);
+            needA = Math.max(needA, Math.max(CFG.frontTextWidth(it.name), CFG.frontTextWidth(it.status)));
+            needCost = Math.max(needCost, CFG.frontTextWidth(it.cost));
+            needCool = Math.max(needCool, CFG.frontTextWidth(it.cool));
+            minTW = Math.min(minTW, limit(l, l.rowFirst + k) - c.tx);
+        }
+        minTW = Math.max(1, minTW);
+        c.minTW = minTW;
+        int gap = pad;
+        // 名称列至少保住三成；代价取整个代价串的宽度（冷却串放不下才截断），名称放不下时用省略号。
+        int aMin = Math.min(needA, Math.max(1, minTW * 30 / 100));
+        int bFull = Math.max(needCost, Math.min(needCool, Math.max(1, minTW * 28 / 100)));
+        c.bW = Math.max(1, Math.min(bFull, minTW - gap - aMin));
+        c.aW = Math.max(1, Math.min(needA, minTW - gap - c.bW));
+        c.bx = c.tx + c.aW + gap;
+        c.cx = c.bx + c.bW + gap;
+        return c;
+    }
+
+    private static void drawTable(SpriteBatch b, DipLayout400.Layout l) {
+        int pad = l.pad;
+        text(b, fit(DipDesk400.target > 0 ? Perf400s6j.info() : "", l.rightW),
+                l.rightX, l.infoY + (l.infoH - CFG.TEXT_HEIGHT) / 2, l.rightW, GOLD, false);
+        List<DipData400.Item> rows = DipDesk400.rows;
+        // v399s6j：三列宽度随布局缓存（布局、行表不变时复用），不再每帧对可见行逐个测宽。
+        Cols c = Perf400s6j.dipColumns(l, rows);
+        int rightEdge = l.rightX + l.rightW - pad * 2;
+        rect(b, l.rightX, l.headY, l.rightW, l.headH, HEAD);
+        int hy = l.headY + (l.headH - CFG.TEXT_HEIGHT) / 2;
+        text(b, fit("行动 · 状态", c.aW), c.tx, hy, c.aW, DIM, false);
+        text(b, fit("代价 · 冷却", c.bW), c.bx, hy, c.bW, DIM, false);
+        text(b, fit("效果", rightEdge - c.cx), c.cx, hy, Math.max(0, rightEdge - c.cx), DIM, false);
+        int shown = Math.min(l.visibleRows, rows.size() - l.rowFirst);
+        int minEffect = CFG.frontTextWidth("效果");
+        for (int k = 0; k < shown; k++) {
+            int index = l.rowFirst + k;
+            DipData400.Item it = rows.get(index);
+            int y = l.rowY(k);
+            frame(b, l.rightX, y, l.rightW, l.rowH, it.head ? GOLD : TRACK, ROW);
+            int y1 = y + pad;
+            int y2 = y1 + CFG.TEXT_HEIGHT + l.lineGap;
+            int y3 = y2 + CFG.TEXT_HEIGHT + l.lineGap;
+            int fullW = limit(l, index) - c.tx;
+            text(b, fit(it.name, c.aW), c.tx, y1, c.aW, it.head ? GOLD : TEXT, false);
+            // 状态原因在名称列放不下时，改到第三行占满整行文字区，不再截成半句。
+            boolean wide = l.lines >= 3 && it.status != null && CFG.frontTextWidth(it.status) > c.aW;
+            if (wide) text(b, fit(it.status, fullW), c.tx, y3, fullW, tone(it.tone), false);
+            else text(b, fit(it.status, c.aW), c.tx, y2, c.aW, tone(it.tone), false);
+            text(b, fit(it.cost, c.bW), c.bx, y1, c.bW, TEXT, false);
+            text(b, fit(it.cool, c.bW), c.bx, y2, c.bW, DIM, false);
+            int ew = limit(l, index) - c.cx;
+            if (ew < minEffect) continue;
+            List<String> lines = wrap(it.effect, ew, wide || l.lines < 3 ? 2 : 3);
+            for (int i = 0; i < lines.size(); i++) text(b, lines.get(i), c.cx, i == 0 ? y1 : i == 1 ? y2 : y3, ew, DIM, false);
+        }
+        scrollMark(b, l.rightX + l.rightW - 3, l.rowsY, l.rowsH, rows.size(), l.visibleRows, l.rowFirst);
+        for (DipLayout400.Hot h : l.hots) {
+            if (h.id != DipLayout400.HOT_BUTTON || h.arg >= rows.size()) continue;
+            DipData400.Item it = rows.get(h.arg);
+            if (h.arg2 >= it.buttons.size()) continue;
+            drawButton(b, l, h, it, it.buttons.get(h.arg2));
+        }
+    }
+
+    private static void drawButton(SpriteBatch b, DipLayout400.Layout l, DipLayout400.Hot h, DipData400.Item it,
+                                   DipData400.Btn btn) {
+        boolean sure = DipDesk400.confirming(it.key, btn);
+        Color fill = !btn.enabled ? BTN_OFF : down(h) ? BTN_DOWN : sure ? BTN_SURE : BTN;
+        frame(b, h.x, h.y, h.w, h.h, btn.enabled ? (sure ? GOLD : EDGE) : TRACK, fill);
+        Color c = btn.enabled ? TEXT : DIM;
+        if (sure) {
+            int line1 = h.y + l.pad;
+            int line2 = line1 + CFG.TEXT_HEIGHT + l.pad;
+            text(b, "再点一次确认", h.x + 2, line1, h.w - 4, TEXT, true);
+            text(b, fit("· " + sureText(btn), h.w - 4), h.x + 2, line2, h.w - 4, GOLD, true);
+        } else {
+            text(b, btn.label, h.x + 2, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - 4, c, true);
+        }
+    }
+
+    /** 确认态按钮第二行：有代价写代价，免费动作写动作短语。 */
+    static String sureText(DipData400.Btn btn) {
+        return btn.sure != null ? btn.sure : btn.cost != null ? btn.cost : btn.confirm;
+    }
+
+    /** 底部确认提示：动作说明和代价分开，免费动作不出现“花费”。 */
+    static String confirmSentence(DipData400.Btn btn) {
+        return "再点一次确认：" + btn.confirm + (btn.cost != null ? "，花费 " + btn.cost : "") + "；点别处取消";
+    }
+
+    /** 底部提示条：二次确认提示优先，其次是刚发生的结果，都没有时给操作说明；最多两行。 */
+    static String status() {
+        String confirm = confirmText();
+        if (confirm != null) return confirm;
+        String note = DipDesk400.liveNotice();
+        if (note != null) return note;
+        return "点左边国家，右边每行就是一个外交行动；花点数的行动要连点两次确认，点别处取消。";
+    }
+
+    private static String confirmText() {
+        if (!DipDesk400.confirmLive()) return null;
+        for (DipData400.Item it : DipDesk400.rows) {
+            for (DipData400.Btn btn : it.buttons) {
+                if (DipDesk400.confirming(it.key, btn)) {
+                    return confirmSentence(btn);
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void drawFooter(SpriteBatch b, DipLayout400.Layout l) {
+        frame(b, l.noticeX, l.noticeY, l.noticeW, l.noticeH, TRACK, ROW);
+        int pad = l.pad;
+        int w = l.noticeW - pad * 2;
+        List<String> lines = wrap(status(), w, DipLayout400.NOTICE_LINES);
+        int y = l.noticeY + pad;
+        for (String s : lines) {
+            text(b, s, l.noticeX + pad, y, w, TEXT, false);
+            y += CFG.TEXT_HEIGHT + pad;
+        }
+    }
+}

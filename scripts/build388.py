@@ -66,6 +66,10 @@ def assemble(args, work, source, patch_source, java_files, obsolete):
             old.unlink()
     for new in (overlay / PKG).glob("*.smali"):
         shutil.copyfile(new, smali / PKG / new.name)
+    # 可选钩子（v399s6j 起）：覆盖类都落到 smali 树之后、汇编之前，对整棵树做最后一步处理（如删除冗余类）。
+    pre_assemble = getattr(args, "pre_assemble", None)
+    if pre_assemble is not None:
+        pre_assemble(smali)
     output = work / "classes.dex"
     # 单线程固定 DEX 类型列表的写入顺序，使同一份源码能重建出相同字节。
     run(java, "-cp", jars, "com.android.tools.smali.smali.Main", "assemble", "--jobs", "1", smali, "-o", output)

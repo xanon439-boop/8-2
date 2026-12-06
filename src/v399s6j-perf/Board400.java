@@ -1,0 +1,614 @@
+package age.of.civilizations2.jakowski.lukasz;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import java.util.BitSet;
+import java.util.ConcurrentModificationException;
+import java.util.List;
+
+/**
+ * v400：政治、建设、海军三页的钢4式“看板”整屏面板（状态、触控、绘制）。
+ *
+ * 部门菜单的“政治”“建设”“海军”页签原来是一列按钮或几行文字，现在打开整屏看板：顶栏三页页签互相切换，
+ * 正文是卡片（数据、进度条、分段条），卡片标题右侧和可点的行打开原有的详细窗口，复杂操作仍由原窗口按原规则执行。
+ * 状态全部是静态变量，换局、换回合、换国或关闭时清空，不新增存档字段，类不可序列化。
+ * 与贸易、外交、法律、军队调拨面板互斥：打开一个先关另一个；打开时吞掉全部触控，地图和 HUD 都不响应。
+ * 屏幕放不下或取数失败时入口回落到旧菜单。
+ */
+final class Board400 {
+    static final int KEY_BACK = 4;
+    static final int KEY_ESCAPE = 111;
+    private static final long NOTICE_MS = 3500L;
+    // v399s6j：重取数据的最小间隔 1000→3000ms，实际取 Perf400s6j.BOARD_REFRESH_MS；这个旧常量声明原样保留（不改已有字段），不再被使用。
+    // 看板上的操作（点卡片/行）都会先关闭看板再打开原窗口，切页签走 accept 立即重建，
+    // 所以看板打开期间回合、本国、页签不变时，数据只会被时间推进改变，3 秒一次足够；回合变了仍在下一帧重建（见 ensureFresh）。
+    private static final long REFRESH_MS = 1000L;
+    /** 移动超过这个距离（dp）算拖动滚动，不再算点按。 */
+    private static final int DRAG_DP = 10;
+
+    private static final Color SHADE = new Color(0.03f, 0.04f, 0.035f, 0.985f);
+    private static final Color EDGE = new Color(0.72f, 0.60f, 0.36f, 1f);
+    private static final Color HEAD = new Color(0.20f, 0.18f, 0.11f, 0.98f);
+    private static final Color CARD = new Color(0.11f, 0.12f, 0.10f, 0.98f);
+    private static final Color LINE = new Color(0.14f, 0.15f, 0.12f, 0.98f);
+    private static final Color BTN = new Color(0.22f, 0.20f, 0.15f, 1f);
+    private static final Color BTN_DOWN = new Color(0.36f, 0.30f, 0.14f, 1f);
+    private static final Color TAB_ON = new Color(0.30f, 0.25f, 0.12f, 1f);
+    private static final Color TEXT = new Color(0.92f, 0.90f, 0.84f, 1f);
+    private static final Color DIM = new Color(0.62f, 0.60f, 0.54f, 1f);
+    private static final Color GOLD = new Color(0.95f, 0.80f, 0.42f, 1f);
+    private static final Color GOOD = new Color(0.50f, 0.76f, 0.36f, 1f);
+    private static final Color BAD = new Color(0.86f, 0.34f, 0.26f, 1f);
+    private static final Color TRACK = new Color(0.25f, 0.25f, 0.22f, 1f);
+    private static final Color GREY = new Color(0.45f, 0.45f, 0.42f, 1f);
+
+    static boolean open;
+    static int page;
+    static int me;
+    static int turn;
+    private static Object gameRef;
+    static int scroll;
+    static BoardData400.Page data;
+    static String notice;
+    static long noticeAt;
+    static BoardLayout400.Hot pressed;
+    static int builds;
+    private static long builtAt;
+    private static BoardLayout400.Layout cached;
+    private static BoardLayout400.Params key;
+    private static boolean owned;
+    private static boolean dragged;
+    private static int downX;
+    private static int downY;
+    private static int baseScroll;
+    private static final BitSet capturedPointers = new BitSet();
+    private static final BitSet capturedKeys = new BitSet();
+    private static final BoardLayout400.Measure MEASURE = new BoardLayout400.Measure() {
+        public int width(String s) {
+            return s == null || s.isEmpty() ? 0 : CFG.frontTextWidth(s);
+        }
+    };
+
+    private Board400() {}
+
+    // ------------------------------------------------------------------ 入口
+
+    /** 部门菜单“政治”页签（DomesticDesk.open 方法头）。 */
+    static boolean openPolitics() {
+        return enter(BoardData400.POLITICS);
+    }
+
+    /** 部门菜单“建设”页签（Top397w.buildTab 方法头）。 */
+    static boolean openIndustry() {
+        return enter(BoardData400.INDUSTRY);
+    }
+
+    /** 部门菜单“海军”页签（Naval338.open 方法头）。 */
+    static boolean openNavy() {
+        if (!FleetDesk.ready()) return false;
+        return enter(BoardData400.NAVY);
+    }
+
+    private static boolean enter(int which) {
+        try {
+            return show(which);
+        } catch (RuntimeException | LinkageError | StackOverflowError ex) {
+            log(ex);
+            clearView();
+            return false;
+        }
+    }
+
+    private static int self() {
+        try {
+            return FrontRoster.country();
+        } catch (RuntimeException ex) {
+            return 0;
+        }
+    }
+
+    static BoardLayout400.Params params() {
+        BoardLayout400.Params p = new BoardLayout400.Params();
+        p.width = CFG.GAME_WIDTH;
+        p.height = CFG.GAME_HEIGHT;
+        p.left = Math.max(0, AoCGame.LEFT);
+        p.right = Math.max(0, AoCGame.RIGHT);
+        p.top = Math.max(0, AoCGame.TOP);
+        p.bottom = Math.max(0, AoCGame.BOTTOM);
+        p.density = CFG.DENSITY * MenuSurface.tradeScale400();
+        p.textHeight = CFG.TEXT_HEIGHT;
+        p.padding = CFG.PADDING;
+        p.page = page;
+        p.scroll = scroll;
+        return p;
+    }
+
+    /**
+     * 打开某一页：先判断放不放得下、取不取得到数，都不行就什么都不动（不关别的面板），由入口回落旧菜单；
+     * 能打开再关其他四个整屏面板，关完重读一遍本国防重入。
+     */
+    static boolean show(int which) {
+        if (CFG.game == null || ArmyDesk.panel != null) return false;
+        int early = self();
+        if (early <= 0 || !BoardLayout400.usable(params())) return false;
+        BoardData400.Page first;
+        try {
+            first = BoardData400.build(which, early);
+        } catch (RuntimeException ex) {
+            log(ex);
+            return false;
+        }
+        DipDesk400.exclusive();
+        LawDesk400.exclusive();
+        ArmyDesk400.exclusive();
+        if (TradeDesk400.open) TradeDesk400.close();
+        int now = self();
+        if (now <= 0 || CFG.game == null) return false;
+        if (now != early) {
+            try {
+                first = BoardData400.build(which, now);
+            } catch (RuntimeException ex) {
+                log(ex);
+                return false;
+            }
+        }
+        open = true;
+        page = which;
+        me = now;
+        turn = Game_Calendar.TURN_ID;
+        gameRef = CFG.game;
+        scroll = 0;
+        notice = null;
+        resetTouch();
+        accept(first);
+        cancelMapGestures();
+        redraw();
+        return true;
+    }
+
+    private static void cancelMapGestures() {
+        try {
+            HudInput399s.cancel();
+        } catch (RuntimeException | LinkageError ex) {
+            log(ex);
+        }
+    }
+
+    /** 用户关闭（关闭键、返回键）。 */
+    static void close() {
+        if (clearView()) redraw();
+    }
+
+    /** 其他整屏面板打开前调用：互斥，无输出。 */
+    static void exclusive() {
+        if (open) clearView();
+    }
+
+    static boolean modal() {
+        return open;
+    }
+
+    private static boolean clearView() {
+        boolean was = open;
+        open = false;
+        data = null;
+        cached = null;
+        key = null;
+        gameRef = null;
+        notice = null;
+        scroll = 0;
+        resetTouch();
+        return was;
+    }
+
+    static void dispose() {
+        clearView();
+        capturedPointers.clear();
+        capturedKeys.clear();
+    }
+
+    static void cancelInteraction() {
+        if (!open) return;
+        resetTouch();
+        redraw();
+    }
+
+    private static void resetTouch() {
+        pressed = null;
+        owned = false;
+        dragged = false;
+    }
+
+    private static void log(Throwable ex) {
+        System.err.println("Board400：" + ex);
+    }
+
+    private static void redraw() {
+        try {
+            CFG.setRender_3(true);
+        } catch (RuntimeException ex) {
+            // 只是请求重画
+        }
+    }
+
+    static void notice(String s) {
+        notice = s;
+        noticeAt = System.currentTimeMillis();
+        redraw();
+    }
+
+    // ------------------------------------------------------------------ 数据
+
+    private static void accept(BoardData400.Page p) {
+        data = p;
+        builtAt = System.currentTimeMillis();
+        builds++;
+        cached = null;
+        key = null;
+    }
+
+    /** 面板还对应当前这局、这个国家；换局、换国直接关，换回合重取一次数。 */
+    private static boolean stillValid() {
+        if (!open) return false;
+        if (CFG.game == null || CFG.game != gameRef || self() != me || ArmyDesk.panel != null) {
+            clearView();
+            return false;
+        }
+        return true;
+    }
+
+    private static void ensureFresh() {
+        if (owned) return;
+        long now = System.currentTimeMillis();
+        if (data != null && turn == Game_Calendar.TURN_ID && now - builtAt < Perf400s6j.BOARD_REFRESH_MS) return;
+        try {
+            turn = Game_Calendar.TURN_ID;
+            accept(BoardData400.build(page, me));
+        } catch (ConcurrentModificationException ex) {
+            builtAt = now;
+        } catch (RuntimeException ex) {
+            builtAt = now;
+            log(ex);
+        }
+    }
+
+    static BoardLayout400.Layout layout() {
+        BoardLayout400.Params p = params();
+        if (cached != null && key != null && key.sameScreen(p) && key.page == p.page && key.scroll == p.scroll) {
+            return cached;
+        }
+        List<BoardLayout400.Card> cards = data == null ? new java.util.ArrayList<BoardLayout400.Card>() : data.cards;
+        cached = BoardLayout400.compute(p, cards, MEASURE);
+        scroll = cached.scroll;
+        p.scroll = scroll;
+        key = p;
+        return cached;
+    }
+
+    // ------------------------------------------------------------------ 触控
+
+    static boolean down(int x, int y, int pointer, int button) {
+        AssignTools400.touchDown();
+        if (!open && AssignBar400.down(x, y, pointer, button)) return true;
+        if (!open) return false;
+        capturedPointers.set(Math.max(0, pointer));
+        if (!stillValid()) return true;
+        if (pointer > 0 || button != 0) return true;
+        BoardLayout400.Layout l = layout();
+        pressed = l.hit(x, y);
+        owned = true;
+        dragged = false;
+        downX = x;
+        downY = y;
+        baseScroll = scroll;
+        redraw();
+        return true;
+    }
+
+    static boolean move(int x, int y, int pointer) {
+        if (!open && AssignBar400.move(x, y, pointer)) return true;
+        if (!open) return capturedPointers.get(Math.max(0, pointer));
+        if (!stillValid() || pointer > 0 || !owned) return true;
+        BoardLayout400.Layout l = layout();
+        long dx = x - downX;
+        long dy = y - downY;
+        long slop = BoardLayout400.dp(params().density, DRAG_DP);
+        if (!dragged && dx * dx + dy * dy > slop * slop && l.inBody(downX, downY)) {
+            dragged = true;
+            pressed = null;
+            downY = y;
+            baseScroll = scroll;
+        }
+        if (!dragged && pressed != null && !pressed.contains(x, y)) {
+            pressed = null;
+            redraw();
+        }
+        if (dragged) {
+            scroll = Math.max(0, Math.min(l.maxScroll, baseScroll + (downY - y)));
+            redraw();
+        }
+        return true;
+    }
+
+    static boolean up(int x, int y, int pointer, int button) {
+        if (!open && AssignBar400.up(x, y, pointer, button)) return true;
+        boolean mine = capturedPointers.get(Math.max(0, pointer));
+        capturedPointers.clear(Math.max(0, pointer));
+        if (!open) return mine;
+        if (!stillValid() || pointer > 0 || button != 0) return true;
+        BoardLayout400.Hot was = pressed;
+        boolean drag = dragged;
+        resetTouch();
+        redraw();
+        if (drag || was == null) return true;
+        BoardLayout400.Hot now = layout().hit(x, y);
+        if (now == null || now.id != was.id || now.arg != was.arg || now.arg2 != was.arg2) return true;
+        press(now);
+        return true;
+    }
+
+    static boolean cancel(int pointer) {
+        if (!open && AssignBar400.cancel(pointer)) return true;
+        boolean mine = capturedPointers.get(Math.max(0, pointer));
+        capturedPointers.clear(Math.max(0, pointer));
+        if (open) resetTouch();
+        return open || mine;
+    }
+
+    static boolean scrolled(float amount) {
+        if (!open) return false;
+        if (!stillValid()) return true;
+        BoardLayout400.Layout l = layout();
+        int step = Math.max(1, l.touch);
+        scroll = Math.max(0, Math.min(l.maxScroll, scroll + Math.round(amount * step)));
+        redraw();
+        return true;
+    }
+
+    static boolean keyDown(int keycode) {
+        if (!open) return false;
+        capturedKeys.set(Math.max(0, keycode));
+        if (keycode == KEY_BACK || keycode == KEY_ESCAPE) close();
+        return true;
+    }
+
+    static boolean keyUp(int keycode) {
+        boolean mine = capturedKeys.get(Math.max(0, keycode));
+        capturedKeys.clear(Math.max(0, keycode));
+        return open || mine;
+    }
+
+    private static void press(BoardLayout400.Hot h) {
+        if (h.id == BoardLayout400.HOT_CLOSE) {
+            close();
+            return;
+        }
+        if (h.id == BoardLayout400.HOT_TAB) {
+            if (h.arg == page) return;
+            try {
+                BoardData400.Page p = BoardData400.build(h.arg, me);
+                page = h.arg;
+                scroll = 0;
+                accept(p);
+            } catch (RuntimeException ex) {
+                log(ex);
+                notice("这一页暂时无法读取");
+            }
+            return;
+        }
+        BoardData400.Page p = data;
+        if (p == null || h.arg < 0 || h.arg >= p.cards.size()) return;
+        BoardLayout400.Card card = p.cards.get(h.arg);
+        int action;
+        if (h.id == BoardLayout400.HOT_CARD) action = card.action;
+        else if (h.arg2 >= 0 && h.arg2 < card.lines.size()) action = card.lines.get(h.arg2).action;
+        else return;
+        if (action < 0) return;
+        clearView();
+        String why;
+        try {
+            why = BoardData400.run(p, action);
+        } catch (RuntimeException ex) {
+            log(ex);
+            why = "暂时无法打开该页面";
+        }
+        if (why != null) {
+            try {
+                FieldTouch.note(why);
+            } catch (RuntimeException ex) {
+                log(ex);
+            }
+        }
+        redraw();
+    }
+
+    // ------------------------------------------------------------------ 绘制
+
+    static void draw(SpriteBatch b) {
+        if (!open) {
+            AssignBar400.draw(b);
+            return;
+        }
+        if (!stillValid()) return;
+        ensureFresh();
+        if (!BoardLayout400.usable(params())) {
+            clearView();
+            try {
+                FieldTouch.note("屏幕空间不足，看板已关闭");
+            } catch (RuntimeException ex) {
+                log(ex);
+            }
+            return;
+        }
+        BoardLayout400.Layout l = layout();
+        rect(b, 0, 0, CFG.GAME_WIDTH, CFG.GAME_HEIGHT, SHADE);
+        drawHeader(b, l);
+        drawCards(b, l);
+        drawFooter(b, l);
+        b.setColor(Color.WHITE);
+    }
+
+    private static void rect(SpriteBatch b, int x, int y, int w, int h, Color c) {
+        if (w > 0 && h > 0) IndustryUi$StockCard.rect(b, x, y, w, h, c);
+    }
+
+    private static void frame(SpriteBatch b, int x, int y, int w, int h, Color edge, Color fill) {
+        rect(b, x, y, w, h, edge);
+        rect(b, x + 1, y + 1, w - 2, h - 2, fill);
+    }
+
+    private static void text(SpriteBatch b, String s, int x, int y, int w, Color c, boolean center) {
+        if (w > 0 && s != null && s.length() > 0) UiLayout.text(b, s, x, y, w, CFG.TEXT_HEIGHT, c, center);
+    }
+
+    private static boolean isDown(BoardLayout400.Hot h) {
+        BoardLayout400.Hot p = pressed;
+        return p != null && h != null && p.id == h.id && p.arg == h.arg && p.arg2 == h.arg2;
+    }
+
+    private static Color tone(int t) {
+        switch (t) {
+            case BoardLayout400.TONE_DIM:
+                return DIM;
+            case BoardLayout400.TONE_GOOD:
+                return GOOD;
+            case BoardLayout400.TONE_BAD:
+                return BAD;
+            case BoardLayout400.TONE_GOLD:
+                return GOLD;
+            default:
+                return TEXT;
+        }
+    }
+
+    private static Color barTone(int t) {
+        return t == BoardLayout400.TONE_DIM ? GREY : tone(t);
+    }
+
+    private static void drawHeader(SpriteBatch b, BoardLayout400.Layout l) {
+        for (BoardLayout400.Hot h : l.hots) {
+            if (h.id == BoardLayout400.HOT_TAB) {
+                boolean on = h.arg == page;
+                frame(b, h.x, h.y, h.w, h.h, on ? GOLD : EDGE, isDown(h) ? BTN_DOWN : on ? TAB_ON : BTN);
+                text(b, BoardLayout400.TABS[h.arg], h.x + 2, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - 4,
+                        on ? GOLD : TEXT, true);
+            } else if (h.id == BoardLayout400.HOT_CLOSE) {
+                frame(b, h.x, h.y, h.w, h.h, EDGE, isDown(h) ? BTN_DOWN : BTN);
+                text(b, "关闭", h.x + 2, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - 4, TEXT, true);
+            }
+        }
+        String stats = data == null ? "" : data.stats;
+        text(b, BoardLayout400.fit(stats, l.statsW, MEASURE), l.statsX, l.y0 + (l.headerH - CFG.TEXT_HEIGHT) / 2,
+                l.statsW, GOLD, false);
+    }
+
+    /** 卡片按正文可见范围裁切：框和底色按交集画，文字只画完整露出的行。 */
+    private static void drawCards(SpriteBatch b, BoardLayout400.Layout l) {
+        BoardData400.Page p = data;
+        if (p == null) return;
+        int top = l.bodyY;
+        int bottom = l.bodyY + l.bodyH;
+        for (int i = 0; i < l.cards.size() && i < p.cards.size(); i++) {
+            BoardLayout400.PlacedCard pc = l.cards.get(i);
+            BoardLayout400.Card card = p.cards.get(i);
+            int cy = l.bodyY + pc.y - l.scroll;
+            if (cy >= bottom || cy + pc.h <= top) continue;
+            clipFrame(b, pc.x, cy, pc.w, pc.h, top, bottom, EDGE, CARD);
+            clipRect(b, pc.x + 1, cy + 1, pc.w - 2, pc.headH - 1, top, bottom, HEAD);
+            if (inside(cy, CFG.TEXT_HEIGHT, (pc.headH - CFG.TEXT_HEIGHT) / 2, top, bottom)) {
+                int titleW = (pc.buttonW > 0 ? pc.buttonX - l.pad : pc.x + pc.w - l.pad * 2) - (pc.x + l.pad * 2);
+                text(b, pc.title, pc.x + l.pad * 2, cy + (pc.headH - CFG.TEXT_HEIGHT) / 2, titleW, GOLD, false);
+            }
+            if (pc.buttonW > 0 && cy >= top && cy + pc.headH <= bottom) {
+                BoardLayout400.Hot h = find(l, BoardLayout400.HOT_CARD, i, -1);
+                frame(b, pc.buttonX, cy, pc.buttonW, pc.headH, EDGE, isDown(h) ? BTN_DOWN : BTN);
+                text(b, pc.button, pc.buttonX + 2, cy + (pc.headH - CFG.TEXT_HEIGHT) / 2, pc.buttonW - 4, TEXT, true);
+            }
+            for (int k = 0; k < pc.lines.size() && k < card.lines.size(); k++) {
+                drawLine(b, l, i, k, pc, card.lines.get(k), pc.lines.get(k), cy, top, bottom);
+            }
+        }
+        scrollMark(b, l);
+    }
+
+    private static void drawLine(SpriteBatch b, BoardLayout400.Layout l, int ci, int li, BoardLayout400.PlacedCard pc,
+                                 BoardLayout400.Line line, BoardLayout400.PlacedLine pl, int cy, int top, int bottom) {
+        int ly = cy + pl.y;
+        if (ly >= bottom || ly + pl.h <= top) return;
+        int x = pc.x + l.pad * 2;
+        int inner = pc.w - l.pad * 4;
+        if (line.action >= 0) {
+            BoardLayout400.Hot h = find(l, BoardLayout400.HOT_LINE, ci, li);
+            clipFrame(b, pc.x + l.pad, ly, pc.w - l.pad * 2, pl.h, top, bottom, TRACK, isDown(h) ? BTN_DOWN : LINE);
+        }
+        if (inside(ly, CFG.TEXT_HEIGHT, pl.textY, top, bottom)) {
+            int arrow = line.action >= 0 ? CFG.frontTextWidth(" ›") : 0;
+            text(b, pl.label, x, ly + pl.textY, inner - pl.valueW - arrow, line.action >= 0 ? TEXT : DIM, false);
+            if (pl.valueW > 0) {
+                int vx = x + inner - arrow - pl.valueW;
+                text(b, pl.value, vx, ly + pl.textY, pl.valueW, tone(line.tone), false);
+            }
+            if (arrow > 0) text(b, " ›", x + inner - arrow, ly + pl.textY, arrow, GOLD, false);
+        }
+        if (pl.barH > 0 && ly + pl.barY >= top && ly + pl.barY + pl.barH <= bottom) {
+            int by = ly + pl.barY;
+            rect(b, x, by, inner, pl.barH, TRACK);
+            if (line.segs != null && line.segTones != null) {
+                int bx = x;
+                for (int s = 0; s < line.segs.length && s < line.segTones.length; s++) {
+                    int w = Math.round(Math.max(0f, line.segs[s]) * inner);
+                    w = Math.min(w, x + inner - bx);
+                    rect(b, bx, by, w, pl.barH, barTone(line.segTones[s]));
+                    bx += w;
+                }
+            } else if (line.bar >= 0f) {
+                rect(b, x, by, Math.round(line.bar * inner), pl.barH, barTone(line.barTone));
+            }
+        }
+        for (int d = 0; d < pl.detail.size(); d++) {
+            int dy = ly + pl.detailY + d * (CFG.TEXT_HEIGHT + l.pad / 2);
+            if (dy >= top && dy + CFG.TEXT_HEIGHT <= bottom) text(b, pl.detail.get(d), x, dy, inner, DIM, false);
+        }
+    }
+
+    private static boolean inside(int y, int h, int off, int top, int bottom) {
+        return y + off >= top && y + off + h <= bottom;
+    }
+
+    private static void clipRect(SpriteBatch b, int x, int y, int w, int h, int top, int bottom, Color c) {
+        int y0 = Math.max(y, top);
+        int y1 = Math.min(y + h, bottom);
+        if (y1 > y0) rect(b, x, y0, w, y1 - y0, c);
+    }
+
+    private static void clipFrame(SpriteBatch b, int x, int y, int w, int h, int top, int bottom, Color edge, Color fill) {
+        clipRect(b, x, y, w, h, top, bottom, edge);
+        clipRect(b, x + 1, y + 1, w - 2, h - 2, top, bottom, fill);
+    }
+
+    private static BoardLayout400.Hot find(BoardLayout400.Layout l, int id, int arg, int arg2) {
+        for (BoardLayout400.Hot h : l.hots) if (h.id == id && h.arg == arg && h.arg2 == arg2) return h;
+        return null;
+    }
+
+    private static void scrollMark(SpriteBatch b, BoardLayout400.Layout l) {
+        if (l.maxScroll <= 0 || l.bodyH <= 0) return;
+        int x = l.bodyX + l.bodyW + Math.max(1, l.gap / 2) - 2;
+        rect(b, x, l.bodyY, 3, l.bodyH, TRACK);
+        int th = Math.max(6, l.bodyH * l.bodyH / Math.max(1, l.contentH));
+        int ty = l.bodyY + (l.bodyH - th) * l.scroll / Math.max(1, l.maxScroll);
+        rect(b, x, ty, 3, th, GOLD);
+    }
+
+    private static void drawFooter(SpriteBatch b, BoardLayout400.Layout l) {
+        rect(b, l.x0, l.footY, l.x1 - l.x0, l.footH, HEAD);
+        String s = notice;
+        if (s != null && System.currentTimeMillis() - noticeAt > NOTICE_MS) {
+            notice = null;
+            s = null;
+        }
+        if (s == null) s = "上下拖动查看全部卡片；点卡片右上角或带“›”的行打开详细界面。";
+        text(b, BoardLayout400.fit(s, l.x1 - l.x0 - l.pad * 4, MEASURE), l.x0 + l.pad * 2,
+                l.footY + (l.footH - CFG.TEXT_HEIGHT) / 2, l.x1 - l.x0 - l.pad * 4, notice != null ? GOLD : DIM, false);
+    }
+}
