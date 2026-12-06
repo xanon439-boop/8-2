@@ -15,7 +15,7 @@ v399s6h · 剧本制作台 1.19 验证记录（2026-12-06）
   截图：真实 KR 剧本 + Earth 6596，在 844×390 横屏下逐张检视地图工作台、图层画笔、选省模式和精神表达式编辑器
   APK：versionCode 21 / versionName 1.19，约 6.4MB，sha256 e88c448a35b373e57ae16b7afa7b9182b997f1d15a7bb98f26f1f374127895b8
        apksigner 校验通过；签名证书 CN=KR Studio, O=AoC2 KR Mod，SHA-256 c5f46abb95de001f25b181ced1bf1975ce6ad1673731ed6181346b7c4e194942（与 1.18 相同，可覆盖安装）
-  因内置作者 Earth 地图资料，APK 不入库，仅在对话中发送。
+  APK 分卷 3,145,728 字节一卷，拼接后与整包逐字节一致。
 
 未覆盖
   游戏端只运行了 editor / trade / board 三组回归，未重跑 v399s6b、v399s6a 等更早的回归组（本版只改了体检规则函数）。
