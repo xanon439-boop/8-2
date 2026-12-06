@@ -228,7 +228,7 @@ class MapPickTest(unittest.TestCase):
             new_dlg.evaluate("d => d.close()")
 
             # 5. 选区工具：选整国、扩一圈、缩一圈、复制后清空再粘贴恢复、粘贴区间“3-5”
-            events.evaluate("window._pickPromise = projectAPI.pickProvinces({initial: [], multi: true, title: '选区测试'})")
+            events.evaluate("() => { window._pickPromise = projectAPI.pickProvinces({initial: [], multi: true, title: '选区测试'}); }")
             expect(picker).to_be_visible()
 
             # 选当前国家全部领土
