@@ -99,13 +99,15 @@ function mwAttachLayers(host) {
     getSelectedProvince, selectProvince,
     isPanelCollapsed, setPanelCollapsed, getStrokeIds,
     refreshWorld, renderPanel, schedulePaint, setStatus,
+    updateToolbarFade, updateModeVisual, clearPendingFill,
     mwProvinceDisplayName, mwProvinceTitle, mwCountryShortName,
   } = host;
   const provinceLabel = id => (mwProvinceDisplayName || mwProvinceTitle)(id);
 
   const state = {
     layer: 'owner',
-    legendCollapsed: false,
+    legendCollapsed: typeof window !== 'undefined' && window.innerHeight <= 480,
+    brushPanelOpen: false,
     armyAmount: 1000,
     armyMode: 'set',
     armyCountryMode: 'owner', // 'owner' (-1) | 'current' (currentCountry)
@@ -152,29 +154,7 @@ function mwAttachLayers(host) {
   toolbar.insertBefore(layerSelect, countryBox);
   toolbar.insertBefore(subSelect, countryBox);
 
-  // 2. 额外画笔按钮（拆除 / 设可用）
-  const hubRemoveBtn = document.createElement('button');
-  hubRemoveBtn.type = 'button';
-  hubRemoveBtn.dataset.tool = 'hub-remove';
-  hubRemoveBtn.textContent = '拆除';
-  hubRemoveBtn.setAttribute('aria-pressed', 'false');
-  hubRemoveBtn.hidden = true;
-  hubRemoveBtn.addEventListener('click', () => setTool('hub-remove'));
-  toolButtons['hub-remove'] = hubRemoveBtn;
-
-  const wasteClearBtn = document.createElement('button');
-  wasteClearBtn.type = 'button';
-  wasteClearBtn.dataset.tool = 'waste-clear';
-  wasteClearBtn.textContent = '设可用';
-  wasteClearBtn.setAttribute('aria-pressed', 'false');
-  wasteClearBtn.hidden = true;
-  wasteClearBtn.addEventListener('click', () => setTool('waste-clear'));
-  toolButtons['waste-clear'] = wasteClearBtn;
-
-  toolsGroup.insertBefore(hubRemoveBtn, toolButtons.eyedropper);
-  toolsGroup.insertBefore(wasteClearBtn, toolButtons.eyedropper);
-
-  // 3. 收起面板时的单行画笔参数摘要条
+  // 2. 收起面板时的单行画笔参数摘要条
   const summaryBar = document.createElement('button');
   summaryBar.type = 'button';
   summaryBar.className = 'mw-brush-summary';
@@ -296,33 +276,51 @@ function mwAttachLayers(host) {
 
   function syncToolButtonsForLayer() {
     const paintBtn = toolButtons.paint;
+    const eraseBtn = toolButtons.erase;
     const fillBtn = toolButtons.fill;
     const layer = state.layer;
 
     fillBtn.hidden = layer !== 'owner';
-    hubRemoveBtn.hidden = layer !== 'hubs';
-    wasteClearBtn.hidden = layer !== 'waste';
+    countryBox.hidden = layer !== 'owner' && layer !== 'army';
 
-    if (layer === 'owner') paintBtn.textContent = '涂色';
-    else if (layer === 'army') paintBtn.textContent = '驻军笔';
-    else if (layer === 'hubs') paintBtn.textContent = '放置';
-    else if (layer === 'resources') paintBtn.textContent = '资源笔';
-    else if (layer === 'waste') paintBtn.textContent = '设荒地';
-    else if (layer === 'stats') paintBtn.textContent = '数值笔';
+    const paintHints = {
+      owner: '涂色（画）',
+      army: '驻军笔（画）',
+      hubs: '放置补给中心（画）',
+      resources: '资源笔（画）',
+      waste: '设为荒地（画）',
+      stats: '数值笔（画）',
+    };
+    const eraseHints = {
+      owner: '擦除归属（设为无主）',
+      army: '清除驻军（擦）',
+      hubs: '拆除补给中心（擦）',
+      resources: '恢复默认资源（擦）',
+      waste: '设为可用陆地（擦）',
+      stats: '恢复默认数值（擦）',
+    };
+    paintBtn.textContent = '画';
+    paintBtn.setAttribute('aria-label', paintHints[layer] || '画');
+    paintBtn.title = paintHints[layer] || '画';
+    if (eraseBtn) {
+      eraseBtn.textContent = '擦';
+      eraseBtn.setAttribute('aria-label', eraseHints[layer] || '擦');
+      eraseBtn.title = eraseHints[layer] || '擦';
+      eraseBtn.hidden = false;
+    }
 
     const curTool = getTool();
-    if (
-      (curTool === 'fill' && layer !== 'owner') ||
-      (curTool === 'hub-remove' && layer !== 'hubs') ||
-      (curTool === 'waste-clear' && layer !== 'waste')
-    ) {
+    if (curTool === 'fill' && layer !== 'owner') {
       setTool('view');
     }
+    requestAnimationFrame(() => updateToolbarFade?.());
   }
 
   function buildSummaryText() {
     const world = getWorld();
+    const isErase = getTool() === 'erase';
     if (state.layer === 'army') {
+      if (isErase) return '驻军笔：擦除（清除驻军）';
       const m = { set: '设为', add: '增加', subtract: '减少', clear: '清除' }[state.armyMode] || '设为';
       const who = state.armyCountryMode === 'owner'
         ? '按省归属'
@@ -330,20 +328,22 @@ function mwAttachLayers(host) {
       return '驻军笔：' + m + (state.armyMode === 'clear' ? '' : ' ' + state.armyAmount) + ' · ' + who;
     }
     if (state.layer === 'hubs') {
-      return getTool() === 'hub-remove'
-        ? '补给中心：拆除模式（等级 0）'
+      return isErase
+        ? '补给中心：擦除（拆除）'
         : '补给中心：等级 ' + state.hubLevel + ' · 范围 ' + state.hubRange;
     }
     if (state.layer === 'resources') {
       const name = studioProvinceResources[state.resourceSlot] || '资源';
+      if (isErase) return '资源笔：' + name + ' 擦除（恢复默认）';
       const m = { set: '设为', add: '增加', clear: '清除' }[state.resourceMode] || '设为';
       return '资源笔：' + name + ' ' + m + (state.resourceMode === 'clear' ? '' : ' ' + state.resourceAmount);
     }
     if (state.layer === 'waste') {
-      return getTool() === 'waste-clear' ? '荒地笔：设为可用' : '荒地笔：设为荒地';
+      return isErase ? '荒地笔：擦除（设为可用）' : '荒地笔：画（设为荒地）';
     }
     if (state.layer === 'stats') {
       const label = studioProvinceStatsFields.get(state.statsField)?.[0] || state.statsField;
+      if (isErase) return '数值笔：' + label + ' 擦除（恢复默认）';
       const m = state.statsMode === 'clear' ? '恢复默认' : '设为 ' + state.statsAmount;
       return '数值笔：' + label + ' ' + m;
     }
@@ -409,13 +409,17 @@ function mwAttachLayers(host) {
 
   function setLayer(next) {
     if (state.layer === next) return;
+    clearPendingFill?.(true);
     state.layer = next;
     layerSelect.value = next;
+    const curTool = getTool();
+    state.brushPanelOpen = curTool === 'paint' || curTool === 'erase';
     populateSubSelect();
     syncToolButtonsForLayer();
     rebuildDataCaches();
     renderLegend();
     updateSummaryBar();
+    updateModeVisual?.();
     renderPanel();
     schedulePaint();
     const label = MW_LAYER_DEFS.find(([k]) => k === next)?.[1] || next;
@@ -456,7 +460,7 @@ function mwAttachLayers(host) {
   }
 
   function applyArmy(ids, mode, countryMode, amountRaw) {
-    if (!studioDoc('_A')) { setStatus('剧本缺少 _A 分片'); return false; }
+    if (!studioDoc('_A')) { setStatus('剧本缺少驻军数据'); return false; }
     const landIds = ids.filter(id => geometry.get(id)?.sea !== true);
     if (!landIds.length) { setStatus('海区不能设置驻军'); return false; }
     try {
@@ -542,7 +546,7 @@ function mwAttachLayers(host) {
   }
 
   function applyWasteland(ids, mode) {
-    if (!studioDoc('_W')) { setStatus('剧本缺少 _W 分片'); return false; }
+    if (!studioDoc('_W')) { setStatus('剧本缺少荒地数据'); return false; }
     const caps = getCapitalSet();
     let skippedCap = 0;
     const valid = [];
@@ -706,9 +710,10 @@ function mwAttachLayers(host) {
 
     // 2) 非归属画笔划过预览
     if (state.layer !== 'owner' && strokeIds && strokeIds.size) {
+      const isErase = getTool() === 'erase';
       ctx.save();
-      ctx.fillStyle = 'rgba(40, 87, 69, 0.36)';
-      ctx.strokeStyle = '#143326';
+      ctx.fillStyle = isErase ? 'rgba(201, 74, 41, 0.36)' : 'rgba(40, 87, 69, 0.36)';
+      ctx.strokeStyle = isErase ? '#8c2312' : '#143326';
       ctx.lineWidth = 1.8 / s;
       for (const sid of strokeIds) {
         const row = geometry.get(sid);
@@ -788,11 +793,11 @@ function mwAttachLayers(host) {
   // 8. 画笔与吸管交互钩子
   function isStrokeTool(t) {
     if (state.layer === 'owner' || state.layer === 'hubs') return false;
-    return t === 'paint' || t === 'waste-clear';
+    return t === 'paint' || t === 'erase';
   }
 
   function isTapTool(t) {
-    if (state.layer === 'hubs') return t === 'paint' || t === 'hub-remove';
+    if (state.layer === 'hubs') return t === 'paint' || t === 'erase';
     return false;
   }
 
@@ -815,19 +820,22 @@ function mwAttachLayers(host) {
   function commitStroke(ids, t) {
     if (state.layer === 'owner') return false;
     if (state.layer === 'army') {
-      applyArmy(ids, state.armyMode, state.armyCountryMode, state.armyAmount);
+      const mode = t === 'erase' ? 'clear' : (state.armyMode === 'clear' ? 'set' : state.armyMode);
+      applyArmy(ids, mode, state.armyCountryMode, state.armyAmount);
       return true;
     }
     if (state.layer === 'resources') {
-      applyResource(ids, state.resourceSlot, state.resourceMode, state.resourceAmount);
+      const mode = t === 'erase' ? 'clear' : (state.resourceMode === 'clear' ? 'set' : state.resourceMode);
+      applyResource(ids, state.resourceSlot, mode, state.resourceAmount);
       return true;
     }
     if (state.layer === 'waste') {
-      applyWasteland(ids, t === 'waste-clear' ? 'clear' : 'set');
+      applyWasteland(ids, t === 'erase' ? 'clear' : 'set');
       return true;
     }
     if (state.layer === 'stats') {
-      applyStats(ids, state.statsField, state.statsMode, state.statsAmount);
+      const mode = t === 'erase' ? 'clear' : (state.statsMode === 'clear' ? 'set' : state.statsMode);
+      applyStats(ids, state.statsField, mode, state.statsAmount);
       return true;
     }
     return false;
@@ -839,7 +847,7 @@ function mwAttachLayers(host) {
       applyHub([hit.id], state.hubLevel, state.hubRange);
       return true;
     }
-    if (t === 'hub-remove') {
+    if (t === 'erase') {
       applyHub([hit.id], 0, 1);
       return true;
     }
@@ -872,8 +880,8 @@ function mwAttachLayers(host) {
         setTool('paint');
         setStatus('已吸取 ' + provinceLabel(id) + ' 补给中心：等级 ' + state.hubLevel + ' · 范围 ' + state.hubRange);
       } else {
-        setTool('hub-remove');
-        setStatus(provinceLabel(id) + ' 无补给中心，已切至拆除');
+        setTool('erase');
+        setStatus(provinceLabel(id) + ' 无补给中心，已切至擦除');
       }
       renderPanel();
       updateSummaryBar();
@@ -891,10 +899,10 @@ function mwAttachLayers(host) {
     }
     if (state.layer === 'waste') {
       const isW = getWasteland().has(id);
-      setTool(isW ? 'paint' : 'waste-clear');
+      setTool(isW ? 'paint' : 'erase');
       renderPanel();
       updateSummaryBar();
-      setStatus('已吸取状态：' + (isW ? '荒地（设荒地）' : '可用（设可用）'));
+      setStatus('已吸取状态：' + (isW ? '荒地（画）' : '可用（擦）'));
       return true;
     }
     if (state.layer === 'stats') {
@@ -902,13 +910,14 @@ function mwAttachLayers(host) {
       const prop = studioProvinceStatsFields.get(state.statsField);
       if (v === undefined) {
         state.statsMode = 'clear';
+        setTool('erase');
         setStatus('已吸取 ' + (prop?.[0] || state.statsField) + '：沿用默认');
       } else {
         state.statsAmount = v;
         state.statsMode = 'set';
+        setTool('paint');
         setStatus('已吸取 ' + (prop?.[0] || state.statsField) + '：' + v);
       }
-      setTool('paint');
       renderPanel();
       updateSummaryBar();
       return true;
@@ -959,49 +968,79 @@ function mwAttachLayers(host) {
     updateSummaryBar();
     if (state.layer === 'owner') return;
     const sec = document.createElement('div');
-    sec.className = 'mw-section mw-brush-panel';
-    const lbl = document.createElement('div');
-    lbl.className = 'mw-section-label';
-    const layerTitle = MW_LAYER_DEFS.find(([k]) => k === state.layer)?.[1] || '';
-    lbl.textContent = layerTitle + '画笔参数';
-    sec.append(lbl);
+    sec.className = 'mw-section mw-brush-panel' + (state.brushPanelOpen ? '' : ' collapsed');
+
+    const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'mw-brush-panel-toggle';
+    toggleBtn.setAttribute('aria-expanded', state.brushPanelOpen ? 'true' : 'false');
+    toggleBtn.setAttribute('aria-label', state.brushPanelOpen ? '收起画笔参数' : '展开画笔参数');
+    const toggleText = document.createElement('span');
+    toggleText.className = 'mw-brush-panel-toggle-text';
+    toggleText.textContent = buildSummaryText();
+    const toggleCaret = document.createElement('span');
+    toggleCaret.className = 'mw-brush-panel-toggle-caret';
+    toggleCaret.setAttribute('aria-hidden', 'true');
+    toggleCaret.textContent = state.brushPanelOpen ? '▴' : '▾';
+    toggleBtn.append(toggleText, toggleCaret);
+    toggleBtn.addEventListener('click', () => {
+      state.brushPanelOpen = !state.brushPanelOpen;
+      renderPanel();
+    });
+    sec.append(toggleBtn);
+
+    const fieldsWrap = document.createElement('div');
+    fieldsWrap.className = 'mw-brush-panel-fields';
+    fieldsWrap.hidden = !state.brushPanelOpen;
+    sec.append(fieldsWrap);
+
+    const syncSummary = () => {
+      toggleText.textContent = buildSummaryText();
+      updateSummaryBar();
+    };
 
     if (state.layer === 'army') {
       const modeSel = makeSelect(
         [['set', '设为'], ['add', '增加'], ['subtract', '减少'], ['clear', '清除']],
         state.armyMode, '驻军画笔模式',
-        v => { state.armyMode = v; amtInp.disabled = v === 'clear'; updateSummaryBar(); }
+        v => {
+          state.armyMode = v;
+          amtInp.disabled = v === 'clear';
+          if (v === 'clear' && getTool() === 'paint') setTool('erase');
+          else if (v !== 'clear' && getTool() === 'erase') setTool('paint');
+          syncSummary();
+        }
       );
-      makeField(sec, '模式', modeSel);
+      makeField(fieldsWrap, '模式', modeSel);
 
       const amtInp = makeNumber(state.armyAmount, 0, 2147483647, 1, '驻军画笔数量', v => {
         const n = Number(v);
         if (Number.isFinite(n) && n >= 0) state.armyAmount = Math.floor(n);
-        updateSummaryBar();
+        syncSummary();
       });
       amtInp.disabled = state.armyMode === 'clear';
-      makeField(sec, '兵力', amtInp);
+      makeField(fieldsWrap, '兵力', amtInp);
 
       const countrySel = makeSelect(
         [['owner', '按省份归属'], ['current', '当前国家']],
         state.armyCountryMode, '驻军归属国',
-        v => { state.armyCountryMode = v; updateSummaryBar(); }
+        v => { state.armyCountryMode = v; syncSummary(); }
       );
-      makeField(sec, '归属', countrySel);
+      makeField(fieldsWrap, '归属', countrySel);
     } else if (state.layer === 'hubs') {
       const lvSel = makeSelect(
         [['1', '1 级'], ['2', '2 级'], ['3', '3 级']],
         state.hubLevel, '补给中心等级',
-        v => { state.hubLevel = Number(v) || 1; updateSummaryBar(); }
+        v => { state.hubLevel = Number(v) || 1; syncSummary(); }
       );
-      makeField(sec, '等级', lvSel);
+      makeField(fieldsWrap, '等级', lvSel);
 
       const rgSel = makeSelect(
         [['1', '1 圈'], ['2', '2 圈'], ['3', '3 圈']],
         state.hubRange, '补给中心范围',
-        v => { state.hubRange = Number(v) || 1; updateSummaryBar(); }
+        v => { state.hubRange = Number(v) || 1; syncSummary(); }
       );
-      makeField(sec, '范围', rgSel);
+      makeField(fieldsWrap, '范围', rgSel);
     } else if (state.layer === 'resources') {
       const resSel = makeSelect(
         studioProvinceResources.map((name, idx) => [String(idx), name]),
@@ -1011,32 +1050,38 @@ function mwAttachLayers(host) {
           subSelect.value = String(state.resourceSlot);
           rebuildDataCaches();
           renderLegend();
-          updateSummaryBar();
+          syncSummary();
           renderPanel();
           schedulePaint();
         }
       );
-      makeField(sec, '资源', resSel);
+      makeField(fieldsWrap, '资源', resSel);
 
       const modeSel = makeSelect(
         [['set', '设为'], ['add', '增加'], ['clear', '清除']],
         state.resourceMode, '资源画笔模式',
-        v => { state.resourceMode = v; amtInp.disabled = v === 'clear'; updateSummaryBar(); }
+        v => {
+          state.resourceMode = v;
+          amtInp.disabled = v === 'clear';
+          if (v === 'clear' && getTool() === 'paint') setTool('erase');
+          else if (v !== 'clear' && getTool() === 'erase') setTool('paint');
+          syncSummary();
+        }
       );
-      makeField(sec, '模式', modeSel);
+      makeField(fieldsWrap, '模式', modeSel);
 
       const amtInp = makeNumber(state.resourceAmount, 0, studioProvinceResourceMax, 1, '资源画笔数量', v => {
         const n = Number(v);
         if (Number.isFinite(n) && n >= 0) state.resourceAmount = Math.floor(n);
-        updateSummaryBar();
+        syncSummary();
       });
       amtInp.disabled = state.resourceMode === 'clear';
-      makeField(sec, '数量', amtInp);
+      makeField(fieldsWrap, '数量', amtInp);
     } else if (state.layer === 'waste') {
       const hint = document.createElement('div');
       hint.className = 'mw-section-val';
-      hint.textContent = '选择顶栏“设荒地”或“设可用”划过陆省；首都与海区自动跳过。';
-      sec.append(hint);
+      hint.textContent = '选择顶栏“画”（设荒地）或“擦”（设可用）划过陆省；首都与海区自动跳过。';
+      fieldsWrap.append(hint);
     } else if (state.layer === 'stats') {
       const fieldSel = makeSelect(
         [...studioProvinceStatsFields].map(([k, p]) => [k, p[0]]),
@@ -1048,28 +1093,34 @@ function mwAttachLayers(host) {
           if (p && state.statsAmount > p[1]) state.statsAmount = p[1];
           rebuildDataCaches();
           renderLegend();
-          updateSummaryBar();
+          syncSummary();
           renderPanel();
           schedulePaint();
         }
       );
-      makeField(sec, '字段', fieldSel);
+      makeField(fieldsWrap, '字段', fieldSel);
 
       const prop = studioProvinceStatsFields.get(state.statsField) || ['数值', 100, true];
       const modeSel = makeSelect(
         [['set', '设为'], ['clear', '恢复默认']],
         state.statsMode, '数值画笔模式',
-        v => { state.statsMode = v; amtInp.disabled = v === 'clear'; updateSummaryBar(); }
+        v => {
+          state.statsMode = v;
+          amtInp.disabled = v === 'clear';
+          if (v === 'clear' && getTool() === 'paint') setTool('erase');
+          else if (v !== 'clear' && getTool() === 'erase') setTool('paint');
+          syncSummary();
+        }
       );
-      makeField(sec, '模式', modeSel);
+      makeField(fieldsWrap, '模式', modeSel);
 
       const amtInp = makeNumber(state.statsAmount, 0, prop[1], prop[2] ? 1 : 'any', '数值画笔设定值', v => {
         const n = Number(v);
         if (Number.isFinite(n) && n >= 0) state.statsAmount = prop[2] ? Math.floor(n) : n;
-        updateSummaryBar();
+        syncSummary();
       });
       amtInp.disabled = state.statsMode === 'clear';
-      makeField(sec, '数值', amtInp);
+      makeField(fieldsWrap, '数值', amtInp);
     }
 
     panelBody.append(sec);
@@ -1209,13 +1260,20 @@ function mwAttachLayers(host) {
     if (state.layer === 'owner') return '';
     if (t === 'view') return layerLabel + ' · 查看';
     if (t === 'eyedropper') return layerLabel + ' · 吸管';
-    if (t === 'hub-remove') return '补给中心 · 拆除';
-    if (t === 'waste-clear') return '荒地 · 设可用';
+    if (t === 'erase') {
+      const map = { army: '清除驻军', hubs: '拆除', resources: '恢复默认', waste: '设可用', stats: '恢复默认' };
+      return layerLabel + ' · 擦（' + (map[state.layer] || '擦除') + '）';
+    }
     if (t === 'paint') {
       const map = { army: '驻军笔', hubs: '放置', resources: '资源笔', waste: '设荒地', stats: '数值笔' };
-      return layerLabel + ' · ' + (map[state.layer] || '画笔');
+      return layerLabel + ' · 画（' + (map[state.layer] || '画笔') + '）';
     }
     return '';
+  }
+
+  function getModeBadge(t) {
+    if (state.layer === 'owner') return '';
+    return getStatusTool(t);
   }
 
   // 初始化状态
@@ -1239,6 +1297,7 @@ function mwAttachLayers(host) {
     renderBrushPanel,
     renderProvinceSection,
     getStatusTool,
+    getModeBadge,
     onRefreshWorld() {
       rebuildDataCaches();
       renderLegend();
@@ -1247,16 +1306,20 @@ function mwAttachLayers(host) {
     onPanelToggle() {
       updateSummaryBar();
     },
-    onToolChange() {
+    onToolChange(nextTool) {
+      if (nextTool === 'paint' || nextTool === 'erase') {
+        state.brushPanelOpen = true;
+      } else if (nextTool === 'view') {
+        state.brushPanelOpen = false;
+      }
       updateSummaryBar();
+      if (state.layer !== 'owner') renderPanel();
     },
     destroy() {
       legendBox.remove();
       summaryBar.remove();
       layerSelect.remove();
       subSelect.remove();
-      hubRemoveBtn.remove();
-      wasteClearBtn.remove();
     },
   };
 }

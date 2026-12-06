@@ -149,6 +149,46 @@
   background: #fafcf8;
   border-color: #b7c8bc;
 }
+#studio-map-workspace .mw-brush-panel.collapsed {
+  padding: 4px;
+  gap: 0;
+}
+#studio-map-workspace .mw-brush-panel-toggle {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: left;
+  background: #eef4ec;
+  border: 1px solid #b7c8bc;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f332b;
+  cursor: pointer;
+}
+#studio-map-workspace .mw-brush-panel-toggle-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#studio-map-workspace .mw-brush-panel-toggle-caret {
+  flex: none;
+}
+#studio-map-workspace .mw-brush-panel-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 4px;
+}
+#studio-map-workspace .mw-brush-panel-fields[hidden] {
+  display: none;
+}
 #studio-map-workspace .mw-field {
   display: flex;
   align-items: center;

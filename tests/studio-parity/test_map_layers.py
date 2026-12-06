@@ -181,7 +181,12 @@ class MapLayersTest(unittest.TestCase):
             layer_sel = ws.locator("select.mw-layer-select")
             legend = ws.locator(".mw-legend")
 
-            # 1. 每个图层切换后无 pageerror、有图例、844x390 无横向溢出、所有可见控件 >= 44px
+            # 1. 矮屏下默认收起图例，展开后每个图层切换无 pageerror、有图例、844x390 无横向溢出、所有可见控件 >= 44px
+            expect(legend).to_be_visible()
+            expect(legend.locator(".mw-legend-items")).to_be_hidden()
+            legend.locator(".mw-legend-toggle").tap()
+            expect(legend.locator(".mw-legend-items")).to_be_visible()
+
             for layer_key in ("owner", "army", "hubs", "resources", "waste", "stats"):
                 layer_sel.select_option(layer_key)
                 expect(legend).to_be_visible()
@@ -199,8 +204,8 @@ class MapLayersTest(unittest.TestCase):
 
             # 2. 驻军笔：划过 3 个省 (0,0)-(2,0)，_A 中这 3 省数值为 2500，撤销恢复
             layer_sel.select_option("army")
-            ws.get_by_label("驻军画笔数量", exact=True).fill("2500")
             ws.locator('button[data-tool="paint"]').tap()
+            ws.get_by_label("驻军画笔数量", exact=True).fill("2500")
             self._drag_cells(events, [(0, 0), (1, 0), (2, 0)])
 
             armies_after = events.evaluate(
@@ -318,9 +323,9 @@ class MapLayersTest(unittest.TestCase):
 
             # 3. 补给中心：放置等级 2 范围 2 后 studioProvinceHubLevels 读到等级 2，拆除后消失
             layer_sel.select_option("hubs")
+            ws.locator('button[data-tool="paint"]').tap()
             ws.get_by_label("补给中心等级", exact=True).select_option("2")
             ws.get_by_label("补给中心范围", exact=True).select_option("2")
-            ws.locator('button[data-tool="paint"]').tap()
             self._tap_cell(events, 0, 1)
 
             hub_after = events.evaluate(
@@ -337,8 +342,8 @@ class MapLayersTest(unittest.TestCase):
             self.assertEqual(hub_after["level"], 2)
             self.assertEqual(hub_after["range"], 2)
 
-            # 拆除补给中心
-            ws.locator('button[data-tool="hub-remove"]').tap()
+            # 拆除补给中心（统一“擦”按钮）
+            ws.locator('button[data-tool="erase"]').tap()
             self._tap_cell(events, 0, 1)
             hub_removed = events.evaluate(
                 """(id) => {
@@ -355,8 +360,8 @@ class MapLayersTest(unittest.TestCase):
 
             # 4. 资源笔：设为 42，划过 (1,1)-(2,1)，studioProvinceResourceAmounts 读到 42；吸管取到 42
             layer_sel.select_option("resources")
-            ws.get_by_label("资源画笔数量", exact=True).fill("42")
             ws.locator('button[data-tool="paint"]').tap()
+            ws.get_by_label("资源画笔数量", exact=True).fill("42")
             self._drag_cells(events, [(1, 1), (2, 1)])
 
             res_after = events.evaluate(
