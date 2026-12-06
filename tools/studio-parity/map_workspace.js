@@ -7,7 +7,8 @@ const mwLegacyShowMap = typeof showMap === 'function' ? showMap : null;
 
 const mwToolNames = {
   view: '查看',
-  paint: '涂色',
+  paint: '画（涂色）',
+  erase: '擦（设为无主）',
   fill: '填充',
   eyedropper: '吸管',
 };
@@ -439,10 +440,12 @@ function studioOpenMapWorkspace(options = {}) {
   let adjJobId = 0;
 
   const previewOverrides = new Map();
+  const fillPreviewIds = new Set();
   const strokeIds = new Set();
   const activePointers = new Map();
   let gesture = null;
   let layerPlugin = null;
+  let pendingFill = null;
 
   const pickMulti = options.multi !== false;
   const pickTitleText = options.title || (pickMulti ? '选择多个省份' : '选择一个省份');
@@ -467,10 +470,21 @@ function studioOpenMapWorkspace(options = {}) {
   root.className = isPickMode ? 'mw-root mw-pick-mode' : 'mw-root';
   root.setAttribute('aria-label', isPickMode ? pickTitleText : '地图工作台');
 
-  // 1. 顶部工具栏
+  // 1. 顶部工具栏（支持横向滑动与两端渐隐提示）
+  const toolbarWrap = document.createElement('div');
+  toolbarWrap.className = 'mw-toolbar-wrap';
   const toolbar = document.createElement('div');
   toolbar.className = 'mw-toolbar';
-  root.append(toolbar);
+  toolbarWrap.append(toolbar);
+  root.append(toolbarWrap);
+
+  function updateToolbarFade() {
+    const canLeft = toolbar.scrollLeft > 2;
+    const canRight = toolbar.scrollLeft + toolbar.clientWidth < toolbar.scrollWidth - 2;
+    toolbarWrap.classList.toggle('has-scroll-left', canLeft);
+    toolbarWrap.classList.toggle('has-scroll-right', canRight);
+  }
+  toolbar.addEventListener('scroll', updateToolbarFade, { passive: true });
 
   const backBtn = document.createElement('button');
   backBtn.type = 'button';
@@ -512,11 +526,13 @@ function studioOpenMapWorkspace(options = {}) {
   toolsGroup.setAttribute('role', 'group');
   toolsGroup.setAttribute('aria-label', '地图工具');
   const toolButtons = {};
-  for (const [key, label] of [['view', '查看'], ['paint', '涂色'], ['fill', '填充'], ['eyedropper', '吸管']]) {
+  for (const [key, label] of [['view', '查看'], ['paint', '画'], ['erase', '擦'], ['fill', '填充'], ['eyedropper', '吸管']]) {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.tool = key;
     b.textContent = label;
+    if (key === 'paint') b.setAttribute('aria-label', '涂色（画）');
+    else if (key === 'erase') b.setAttribute('aria-label', '擦除（设为无主）');
     b.setAttribute('aria-pressed', key === tool ? 'true' : 'false');
     b.addEventListener('click', () => setTool(key));
     toolsGroup.append(b);
@@ -528,7 +544,8 @@ function studioOpenMapWorkspace(options = {}) {
   const undoBtn = document.createElement('button');
   undoBtn.type = 'button';
   undoBtn.className = 'mw-undo';
-  undoBtn.textContent = '撤销一笔';
+  undoBtn.textContent = '撤销';
+  undoBtn.setAttribute('aria-label', '撤销');
   historyGroup.append(undoBtn);
   const redoBtn = document.createElement('button');
   redoBtn.type = 'button';
@@ -618,6 +635,34 @@ function studioOpenMapWorkspace(options = {}) {
   canvas.className = 'mw-canvas';
   canvas.setAttribute('aria-label', '剧本地图画布');
   canvasWrap.append(canvas);
+
+  // 当前工具角标与大范围填充确认条
+  const modeBadge = document.createElement('div');
+  modeBadge.className = 'mw-mode-badge';
+  modeBadge.setAttribute('aria-hidden', 'true');
+  modeBadge.hidden = isPickMode;
+  if (!isPickMode) canvasWrap.append(modeBadge);
+
+  const fillConfirmBar = document.createElement('div');
+  fillConfirmBar.className = 'mw-fill-confirm';
+  fillConfirmBar.setAttribute('role', 'region');
+  fillConfirmBar.setAttribute('aria-label', '填充确认');
+  fillConfirmBar.hidden = true;
+  const fillConfirmText = document.createElement('span');
+  fillConfirmText.className = 'mw-fill-confirm-text';
+  const fillConfirmActions = document.createElement('div');
+  fillConfirmActions.className = 'mw-fill-confirm-actions';
+  const fillConfirmOk = document.createElement('button');
+  fillConfirmOk.type = 'button';
+  fillConfirmOk.className = 'mw-fill-confirm-ok';
+  fillConfirmOk.textContent = '确认填充';
+  const fillConfirmCancel = document.createElement('button');
+  fillConfirmCancel.type = 'button';
+  fillConfirmCancel.className = 'mw-fill-confirm-cancel';
+  fillConfirmCancel.textContent = '取消';
+  fillConfirmActions.append(fillConfirmOk, fillConfirmCancel);
+  fillConfirmBar.append(fillConfirmText, fillConfirmActions);
+  if (!isPickMode) canvasWrap.append(fillConfirmBar);
 
   // 画布右下角悬浮控制按钮组
   const fabGroup = document.createElement('div');
@@ -774,7 +819,32 @@ function studioOpenMapWorkspace(options = {}) {
     swatch.style.background = mwCountryColor(currentCountry, colors);
   }
 
+  function updateModeVisual() {
+    if (isPickMode) return;
+    canvasWrap.dataset.mode = tool;
+    const label = layerPlugin?.getModeBadge?.(tool) || ({
+      view: '查看模式',
+      paint: '涂色模式 · 画',
+      erase: '擦除模式 · 擦',
+      fill: '填充模式',
+      eyedropper: '吸管模式',
+    }[tool] || '');
+    modeBadge.textContent = label;
+    modeBadge.hidden = !label;
+  }
+
+  function clearPendingFill(silent = false) {
+    if (!pendingFill && !fillPreviewIds.size) return;
+    pendingFill = null;
+    fillPreviewIds.clear();
+    previewOverrides.clear();
+    fillConfirmBar.hidden = true;
+    schedulePaint();
+    if (!silent) setStatus('已取消填充');
+  }
+
   function setCurrentCountry(civId, focus = true) {
+    clearPendingFill(true);
     const max = world ? world.tags.length : 0;
     const clamped = Number.isInteger(civId) && civId >= 0 && civId <= max ? civId : 0;
     currentCountry = clamped;
@@ -793,11 +863,13 @@ function studioOpenMapWorkspace(options = {}) {
 
   function setTool(next) {
     if (next === 'fill' && !adjacencyReady) return;
+    clearPendingFill(true);
     tool = next;
     for (const [key, b] of Object.entries(toolButtons)) {
       b.setAttribute('aria-pressed', key === tool ? 'true' : 'false');
     }
     layerPlugin?.onToolChange?.(tool);
+    updateModeVisual();
     setStatus();
   }
 
@@ -1098,6 +1170,25 @@ function studioOpenMapWorkspace(options = {}) {
     return true;
   }
 
+  function focusProvince(id) {
+    if (!paths.length) return false;
+    const row = geometry?.get(id);
+    if (!row) return false;
+    viewX = (row.minX + row.maxX) * 0.5;
+    viewY = (row.minY + row.maxY) * 0.5;
+    const bw = Math.max(1, row.maxX - row.minX);
+    const bh = Math.max(1, row.maxY - row.minY);
+    const width = canvas.clientWidth || 1;
+    const height = canvas.clientHeight || 1;
+    const curBase = Math.min(width / Math.max(1, bounds[2] - bounds[0]), height / Math.max(1, bounds[3] - bounds[1])) * 0.96;
+    if (curBase > 0) base = curBase;
+    const targetS = Math.min((width * 0.35) / bw, (height * 0.35) / bh);
+    const targetZoom = base > 0 ? targetS / base : 4;
+    zoom = Math.max(2.5, Math.min(24, targetZoom));
+    schedulePaint();
+    return true;
+  }
+
   let countryFilterSearch = null;
   function populateCountries() {
     const prevValue = String(currentCountry);
@@ -1121,9 +1212,11 @@ function studioOpenMapWorkspace(options = {}) {
       if (countryFilterSearch) countryFilterSearch.placeholder = '搜国家';
     }
     updateSwatch();
+    requestAnimationFrame(updateToolbarFade);
   }
 
   countrySelect.addEventListener('change', () => {
+    clearPendingFill(true);
     currentCountry = Number(countrySelect.value) || 0;
     updateSwatch();
     rebuildCurrentCountryBorderPath();
@@ -1364,6 +1457,20 @@ function studioOpenMapWorkspace(options = {}) {
         ctx.stroke(previewPaths[i]);
       }
     }
+    if (fillPreviewIds.size) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.38)';
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 2.2 / s;
+      for (const pid of fillPreviewIds) {
+        const row = geometry?.get(pid);
+        if (!row || row.maxX < minVX || row.minX > maxVX || row.maxY < minVY || row.minY > maxVY) continue;
+        const p = getPath(row);
+        ctx.fill(p);
+        ctx.stroke(p);
+      }
+      ctx.restore();
+    }
 
     // 5. 选中省高亮
     if (isPickMode) {
@@ -1544,20 +1651,22 @@ function studioOpenMapWorkspace(options = {}) {
     const id = hit.id;
     if (hit.sea === true) return;
     if (wasteland.has(id)) return;
+    const targetCountry = tool === 'erase' ? 0 : currentCountry;
     const origOwner = world.owners[id] || 0;
     if (capitalSet.has(id)) {
-      if (origOwner !== currentCountry) {
+      if (origOwner !== targetCountry) {
         setStatus('首都不可直接涂走，请先迁都');
       }
       return;
     }
-    if (origOwner === currentCountry || strokeIds.has(id)) return;
+    if (origOwner === targetCountry || strokeIds.has(id)) return;
     strokeIds.add(id);
-    previewOverrides.set(id, currentCountry);
+    previewOverrides.set(id, targetCountry);
     schedulePaint();
   }
 
   function runFloodFill(startId) {
+    clearPendingFill(true);
     if (!adjacencyReady || !adjacency) {
       setStatus('填充邻接关系正在准备中…');
       return;
@@ -1598,11 +1707,43 @@ function studioOpenMapWorkspace(options = {}) {
         queue.push(nb);
       }
     }
+    if (collected.length > 50) {
+      pendingFill = {
+        ids: collected,
+        country: currentCountry,
+        hitLimit: collected.length >= LIMIT,
+      };
+      fillPreviewIds.clear();
+      previewOverrides.clear();
+      for (let i = 0; i < collected.length; i++) {
+        fillPreviewIds.add(collected[i]);
+        previewOverrides.set(collected[i], currentCountry);
+      }
+      const targetName = mwCountryShortName(world, currentCountry);
+      fillConfirmText.textContent = '将填充 ' + collected.length + ' 个省'
+        + (pendingFill.hitLimit ? '（已达上限）' : '')
+        + '为「' + targetName + '」';
+      fillConfirmBar.hidden = false;
+      setStatus('已预览 ' + collected.length + ' 个省，请点“确认填充”或“取消”');
+      schedulePaint();
+      return;
+    }
     const ok = commitOwnership(collected, currentCountry, '已填充');
     if (ok && collected.length >= LIMIT) {
       setStatus('已填充 ' + collected.length + ' 个省（已达单次上限 3000）');
     }
   }
+
+  fillConfirmOk.addEventListener('click', () => {
+    if (!pendingFill) return;
+    const { ids, country, hitLimit } = pendingFill;
+    clearPendingFill(true);
+    const ok = commitOwnership(ids, country, '已填充');
+    if (ok && hitLimit) {
+      setStatus('已填充 ' + ids.length + ' 个省（已达单次上限 3000）');
+    }
+  });
+  fillConfirmCancel.addEventListener('click', () => clearPendingFill(false));
 
   function runEyedropper(id) {
     if (layerPlugin?.onEyedropper?.(id)) return;
@@ -1693,7 +1834,8 @@ function studioOpenMapWorkspace(options = {}) {
       }
       return;
     }
-    if ((tool === 'paint' && !layerPlugin?.isTapTool?.(tool)) || layerPlugin?.isStrokeTool?.(tool)) {
+    const isPaintLike = tool === 'paint' || tool === 'erase';
+    if ((isPaintLike && !layerPlugin?.isTapTool?.(tool)) || layerPlugin?.isStrokeTool?.(tool)) {
       gesture = { type: 'paint', pointerId: e.pointerId };
       strokeIds.clear();
       previewOverrides.clear();
@@ -1758,7 +1900,7 @@ function studioOpenMapWorkspace(options = {}) {
       previewOverrides.clear();
       if (!cancelled && ids.length) {
         if (!layerPlugin?.commitStroke?.(ids, tool)) {
-          commitOwnership(ids, currentCountry, '已涂');
+          commitOwnership(ids, tool === 'erase' ? 0 : currentCountry, tool === 'erase' ? '已擦除' : '已涂');
         }
       } else {
         schedulePaint();
@@ -1802,6 +1944,7 @@ function studioOpenMapWorkspace(options = {}) {
 
   // 撤销与重做
   undoBtn.addEventListener('click', () => {
+    clearPendingFill(true);
     try {
       const changed = studioUndo();
       if (changed) {
@@ -1818,6 +1961,7 @@ function studioOpenMapWorkspace(options = {}) {
   });
 
   redoBtn.addEventListener('click', () => {
+    clearPendingFill(true);
     try {
       const changed = studioRedo();
       if (changed) {
@@ -1833,6 +1977,143 @@ function studioOpenMapWorkspace(options = {}) {
     }
   });
 
+  // 查找省份或国家弹窗
+  function openSearchDialog() {
+    if (document.querySelector('dialog.mw-search-dialog[open]')) return;
+    const dlg = document.createElement('dialog');
+    dlg.className = 'mw-search-dialog';
+    dlg.addEventListener('close', () => dlg.remove());
+
+    const head = document.createElement('div');
+    head.className = 'mw-search-head';
+    const h = document.createElement('h3');
+    h.textContent = '查找省份或国家';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'mw-search-close';
+    closeBtn.textContent = '关闭';
+    closeBtn.addEventListener('click', () => dlg.close());
+    head.append(h, closeBtn);
+
+    const input = document.createElement('input');
+    input.type = 'search';
+    input.className = 'mw-search-input';
+    input.placeholder = '输入省号、省名、国家名或标签…';
+    input.setAttribute('aria-label', '查找省份或国家');
+
+    const results = document.createElement('div');
+    results.className = 'mw-search-results';
+
+    function renderResults() {
+      results.replaceChildren();
+      const raw = input.value.trim();
+      const q = raw.toLowerCase();
+      const items = [];
+      const maxProv = world?.owners?.length || 0;
+
+      if (!q) {
+        const hint = document.createElement('div');
+        hint.className = 'mw-search-hint';
+        hint.textContent = '输入省号（如 2142）、省名、国家名或标签即可定位并选中。';
+        results.append(hint);
+        const topCivs = world?.tags?.length ? Math.min(8, world.tags.length) : 0;
+        for (let cid = 1; cid <= topCivs; cid++) {
+          items.push({ kind: 'country', id: cid, label: mwCountryDisplay(world, cid) });
+        }
+      } else {
+        // 1) 精确省号优先
+        const numMatch = /^#?(\d+)$/.exec(raw);
+        if (numMatch) {
+          const pid = Number(numMatch[1]);
+          if (Number.isInteger(pid) && pid >= 0 && pid < maxProv) {
+            items.push({ kind: 'province', id: pid, label: mwProvinceTitle(pid) });
+          }
+        }
+        // 2) 国家匹配
+        if (world && Array.isArray(world.tags)) {
+          for (let i = 0; i < world.tags.length && items.length < 30; i++) {
+            const cid = i + 1;
+            const display = mwCountryDisplay(world, cid);
+            if (display.toLowerCase().includes(q) || String(cid) === raw) {
+              items.push({ kind: 'country', id: cid, label: display });
+            }
+          }
+        }
+        // 3) 省份名称或编号匹配
+        const exactPid = numMatch ? Number(numMatch[1]) : -1;
+        for (let pid = 0; pid < maxProv && items.length < 40; pid++) {
+          if (pid === exactPid) continue;
+          const title = mwProvinceTitle(pid);
+          if (title.toLowerCase().includes(q)) {
+            items.push({ kind: 'province', id: pid, label: title });
+          }
+        }
+      }
+
+      if (!items.length) {
+        const empty = document.createElement('div');
+        empty.className = 'mw-search-hint';
+        empty.textContent = '未找到匹配的省份或国家';
+        results.append(empty);
+        return;
+      }
+
+      for (const item of items) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mw-search-item';
+        const kind = document.createElement('span');
+        kind.className = 'mw-search-kind';
+        kind.textContent = item.kind === 'country' ? '国家' : '省份';
+        const lbl = document.createElement('span');
+        lbl.className = 'mw-search-label';
+        lbl.textContent = item.label;
+        btn.append(kind, lbl);
+        btn.addEventListener('click', () => {
+          dlg.close();
+          if (item.kind === 'country') {
+            setCurrentCountry(item.id, false);
+            focusCountry(item.id, true);
+            let targetPid = world?.capitals?.[item.id - 1];
+            if (!(Number.isInteger(targetPid) && targetPid >= 0)) {
+              targetPid = -1;
+              for (let p = 0; p < (world?.owners?.length || 0); p++) {
+                if (world.owners[p] === item.id && geometry?.get(p)?.sea !== true) {
+                  targetPid = p;
+                  break;
+                }
+              }
+            }
+            if (targetPid >= 0) selectProvince(targetPid, true);
+            setStatus('已定位到国家：' + item.label);
+          } else {
+            selectProvince(item.id, true);
+            focusProvince(item.id);
+            setStatus('已定位到 ' + item.label);
+          }
+        });
+        results.append(btn);
+      }
+    }
+
+    input.addEventListener('input', renderResults);
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        const first = results.querySelector('.mw-search-item');
+        if (first) {
+          e.preventDefault();
+          first.click();
+        }
+      }
+    });
+
+    dlg.append(head, input, results);
+    document.body.append(dlg);
+    renderResults();
+    dlg.showModal();
+    input.focus();
+  }
+
   // 更多菜单
   moreBtn.addEventListener('click', () => {
     if (document.querySelector('dialog.mw-more-dialog[open]')) return;
@@ -1843,6 +2124,15 @@ function studioOpenMapWorkspace(options = {}) {
     h.textContent = '地图选项';
     const list = document.createElement('div');
     list.className = 'mw-more-list';
+
+    const searchBtn = document.createElement('button');
+    searchBtn.type = 'button';
+    searchBtn.textContent = '查找省份或国家';
+    searchBtn.addEventListener('click', () => {
+      dlg.close();
+      openSearchDialog();
+    });
+    list.append(searchBtn);
 
     const fitBtn = document.createElement('button');
     fitBtn.type = 'button';
@@ -2140,7 +2430,7 @@ function studioOpenMapWorkspace(options = {}) {
     if (!studioDoc('_C')) {
       const missing = document.createElement('div');
       missing.className = 'mw-section-val';
-      missing.textContent = '剧本缺少 _C 分片';
+      missing.textContent = '剧本缺少核心数据';
       coreSec.append(missing);
     } else {
       const coreRows = of(studioGraph('_C').root, 'lProvinces');
@@ -2428,7 +2718,10 @@ function studioOpenMapWorkspace(options = {}) {
   };
   if (!isPickMode && typeof studioDirtyHooks !== 'undefined') studioDirtyHooks.add(onProjectChanged);
 
-  const onResize = () => schedulePaint();
+  const onResize = () => {
+    updateToolbarFade();
+    schedulePaint();
+  };
   window.addEventListener('resize', onResize);
 
   function finishPick(result) {
@@ -2440,6 +2733,7 @@ function studioOpenMapWorkspace(options = {}) {
 
   function close(fromPopstate = false) {
     if (closed) return;
+    clearPendingFill(true);
     closed = true;
     adjJobId++;
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
@@ -2525,6 +2819,7 @@ function studioOpenMapWorkspace(options = {}) {
         getTool: () => tool, setTool, getSelectedProvince: () => selectedProvince, selectProvince,
         isPanelCollapsed: () => panelCollapsed, setPanelCollapsed, getStrokeIds: () => strokeIds,
         refreshWorld, renderPanel, schedulePaint, setStatus,
+        updateToolbarFade, updateModeVisual, clearPendingFill,
         mwProvinceDisplayName: mwProvinceTitle, mwProvinceTitle, mwCountryShortName,
       });
     }
@@ -2535,6 +2830,8 @@ function studioOpenMapWorkspace(options = {}) {
   refreshWorld();
   populateCountries();
   loadColors();
+  updateModeVisual();
+  requestAnimationFrame(updateToolbarFade);
   if (isPickMode) {
     updatePickCount();
     setStatus(pickMulti ? '单击切换选中，双指平移缩放' : '单击选择一个省份，点“完成”确认');
