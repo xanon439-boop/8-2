@@ -300,13 +300,14 @@ public final class ScenarioStudioImportRegression {
         first.put(ZIP_SCENARIO + EVENT, nativeEvent(true));
         apply(method, true, zip(first));
         require(original.equals(snapshot(internal)), "internal source changed");
-        require(Arrays.equals(Files.readAllBytes(selected.resolve(FOCUS)), bytes("{\"trees\":{}}")), "focus alias");
+        require(Arrays.equals(Files.readAllBytes(selected.resolve(FOCUS)), Files.readAllBytes(source.resolve(FOCUS))),
+                "shared focus table must not overwrite scenario focuses");
         require(readEvents(selected).lEvents.get(0).getEventName().equals(NEW_EVENT), "native event import");
         catalog(selected, 1);
         Map<String, String> imported = snapshot(selected);
         for (var old : snapshot(source).entrySet()) {
             String name = old.getKey();
-            if (!List.of(EVENT, FOCUS, INFO).contains(name)) {
+            if (!List.of(EVENT, INFO).contains(name)) {
                 require(old.getValue().equals(imported.get(name)), "unchanged shard differs " + name);
             }
         }
@@ -342,8 +343,11 @@ public final class ScenarioStudioImportRegression {
         rejected(method, local, Map.of(ZIP_SCENARIO + TAG + "_D", editedOwners), "不是 Scenario_GameData_Diplomacy2");
         rejected(method, local, Map.of(ZIP_SCENARIO + TAG + "_UNKNOWN", editedOwners), "不支持的剧本改件");
         rejected(method, local, Map.of("../" + TAG, editedOwners), "无效、重复或过多");
-        rejected(method, local, Map.of("assets/frontline/focuses.json", bytes("{\"trees\":{}}"),
-                ZIP_SCENARIO + FOCUS, bytes("{\"trees\":{}}")), "多个改件");
+        byte[] cur = Files.readAllBytes(selected.resolve(FOCUS));
+        apply(method, false, zip(Map.of("assets/frontline/focuses.json", bytes("{\"trees\":{}}"),
+                ZIP_SCENARIO + FOCUS, cur)));
+        require(Arrays.equals(Files.readAllBytes(selected.resolve(FOCUS)), cur),
+                "scenario focus file must win over shared focus table");
         rejected(method, local, Map.of(ZIP_SCENARIO + FOCUS, bytes("{\"trees\":{\"ger\":[null]}}"),
                 ZIP_SCENARIO + EVENT, nativeEvent(true)), "无效或重复的国策");
 
