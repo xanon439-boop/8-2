@@ -22,7 +22,7 @@ BASE_SHA = "5bf1d72866000f7eb062ede8fb037b62eab73667f63ad088dd8da6cceb8409ca"
 MODULES = (
     "country_picker", "settings", "scenario_rules", "countries", "provinces", "diplomacy", "industry", "forces", "politics", "spirit_builder",
     "blank_project", "new_scenario", "navigation", "global_zip", "global_workspace", "global_civilizations",
-    "global_presets", "global_map", "global_map_migration", "global_map_tools", "global_map_sets", "global_navigation", "map_workspace", "map_layers",
+    "global_presets", "global_map", "global_map_migration", "global_map_tools", "global_map_sets", "global_navigation", "map_workspace", "map_layers", "page_layout",
 )
 
 
@@ -232,6 +232,9 @@ def frame(source, name, modules):
         modules_text += "\n" + (HERE / "exchange.js").read_text()
         modules_text += "\n" + "\n".join((HERE / (module + ".js")).read_text() for module in modules)
         source = edit(source, "</style>", (HERE / "editor.css").read_text() + "\n" + (HERE / "map_workspace.css").read_text() + "\n" + (HERE / "map_layers.css").read_text() + "\n</style>")
+    else:
+        modules_text += "\n" + (HERE / "page_layout.js").read_text()
+    source = edit(source, "</style>", (HERE / "page_layout.css").read_text() + "\n</style>")
     # 同一个源码作用域可复用原版 Java 对象流、事件模型和安卓文件桥。
     return edit(source, "</script></html>", modules_text + "\n</script></html>")
 

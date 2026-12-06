@@ -378,6 +378,7 @@ function studioHookPanel(p, node, dialog = null) {
   const rows = studioHookRows({trees:{[treeId]:[node]}});
   for (const row of rows) {
     const id = row.action[1], target = studioHookTarget(id), line = el('div', p);
+    line.className = 'row';
     const label = studioHookPhases[row.phase] + ' · ';
     if (target) btn(line, '打开 · ' + label + studioHookCaption(target), () => {
       close();
