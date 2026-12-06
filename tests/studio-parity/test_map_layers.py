@@ -216,6 +216,77 @@ class MapLayersTest(unittest.TestCase):
             )
             self.assertEqual(armies_after, [2500, 2500, 2500])
 
+            # 2b. 断言驻军数字标签与国家名标签共用碰撞表不重叠、不落入悬浮按钮组区域，且窄省不画数字
+            label_check = events.evaluate(
+                """() => new Promise(resolve => {
+                  const canvas = document.querySelector('#studio-map-workspace canvas.mw-canvas');
+                  const fab = document.querySelector('#studio-map-workspace .mw-fab-group');
+                  const cRect = canvas.getBoundingClientRect();
+                  const fRect = fab.getBoundingClientRect();
+                  const fabBox = [
+                    fRect.left - cRect.left,
+                    fRect.top - cRect.top,
+                    fRect.right - cRect.left,
+                    fRect.bottom - cRect.top,
+                  ];
+                  const drawn = [];
+                  const origFillText = CanvasRenderingContext2D.prototype.fillText;
+                  CanvasRenderingContext2D.prototype.fillText = function(text, x, y, ...rest) {
+                    if (this.canvas === canvas) {
+                      const w = this.measureText(String(text)).width;
+                      const m = /(\\d+)px/.exec(this.font);
+                      const h = m ? Number(m[1]) : 11;
+                      drawn.push({
+                        text: String(text),
+                        x1: x - w * 0.5,
+                        y1: y - h * 0.5,
+                        x2: x + w * 0.5,
+                        y2: y + h * 0.5,
+                      });
+                    }
+                    return origFillText.call(this, text, x, y, ...rest);
+                  };
+                  window.dispatchEvent(new Event('resize'));
+                  requestAnimationFrame(() => requestAnimationFrame(() => {
+                    CanvasRenderingContext2D.prototype.fillText = origFillText;
+                    const overlaps = (a, b) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+                    let pairOverlap = false;
+                    for (let i = 0; i < drawn.length; i++) {
+                      for (let j = i + 1; j < drawn.length; j++) {
+                        if (overlaps(drawn[i], drawn[j])) pairOverlap = true;
+                      }
+                    }
+                    const fabOverlap = drawn.some(d => d.x1 < fabBox[2] && d.x2 > fabBox[0] && d.y1 < fabBox[3] && d.y2 > fabBox[1]);
+                    resolve({ count: drawn.length, pairOverlap, fabOverlap, texts: drawn.map(d => d.text) });
+                  }));
+                })"""
+            )
+            self.assertGreater(label_check["count"], 0)
+            self.assertFalse(label_check["pairOverlap"], f"labels overlapped: {label_check['texts']}")
+            self.assertFalse(label_check["fabOverlap"], f"label overlapped fab: {label_check['texts']}")
+
+            # 缩小到省份屏幕宽度 < 数字宽度时，不绘制数字标签
+            ws.locator(".mw-fab-zoom-out").tap()
+            ws.locator(".mw-fab-zoom-out").tap()
+            narrow_check = events.evaluate(
+                """() => new Promise(resolve => {
+                  const canvas = document.querySelector('#studio-map-workspace canvas.mw-canvas');
+                  const drawn = [];
+                  const origFillText = CanvasRenderingContext2D.prototype.fillText;
+                  CanvasRenderingContext2D.prototype.fillText = function(text, x, y, ...rest) {
+                    if (this.canvas === canvas) drawn.push(String(text));
+                    return origFillText.call(this, text, x, y, ...rest);
+                  };
+                  window.dispatchEvent(new Event('resize'));
+                  requestAnimationFrame(() => requestAnimationFrame(() => {
+                    CanvasRenderingContext2D.prototype.fillText = origFillText;
+                    resolve(drawn);
+                  }));
+                })"""
+            )
+            self.assertNotIn("2500", narrow_check)
+            ws.locator(".mw-fab-fit").tap()
+
             # 吸管取值：把画笔改成 100，再吸取 (0,0) 应恢复为 2500
             ws.get_by_label("驻军画笔数量", exact=True).fill("100")
             ws.locator('button[data-tool="eyedropper"]').tap()

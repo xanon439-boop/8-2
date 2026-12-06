@@ -378,9 +378,57 @@ class MapWorkspaceTest(unittest.TestCase):
             )
             self.assertFalse(has_core_after_undo)
 
-            # 8. 返回按钮回到原界面
+            # 8. 返回按钮回到原界面；再验证从 <dialog> 打开普通工作台也能完整覆盖视口且关闭后恢复焦点
+            ws_cov = events.evaluate(
+                """() => {
+                  const ws = document.getElementById('studio-map-workspace');
+                  const w = window.innerWidth, h = window.innerHeight;
+                  return [[2, 2], [w - 2, 2], [2, h - 2], [w - 2, h - 2]].every(([x, y]) => {
+                    const el = document.elementFromPoint(x, y);
+                    return !!el && ws.contains(el);
+                  });
+                }"""
+            )
+            self.assertTrue(ws_cov)
             ws.locator(".mw-back").tap()
             expect(ws).to_have_count(0)
+
+            page.locator("#events").tap()
+            events.evaluate(
+                """() => {
+                  const d = document.createElement('dialog');
+                  d.id = 'test-event-dlg';
+                  const b = document.createElement('button');
+                  b.id = 'test-open-ws-btn';
+                  b.textContent = '打开地图';
+                  b.addEventListener('click', () => projectAPI.openMapWorkspace());
+                  d.append(b);
+                  document.body.append(d);
+                  d.showModal();
+                  b.focus();
+                }"""
+            )
+            events.locator("#test-open-ws-btn").tap()
+            expect(ws).to_be_visible()
+            modal_cov = events.evaluate(
+                """() => {
+                  const ws = document.getElementById('studio-map-workspace');
+                  const w = window.innerWidth, h = window.innerHeight;
+                  return {
+                    isDialog: ws.tagName === 'DIALOG' && ws.open,
+                    corners: [[2, 2], [w - 2, 2], [2, h - 2], [w - 2, h - 2]].every(([x, y]) => {
+                      const el = document.elementFromPoint(x, y);
+                      return !!el && ws.contains(el);
+                    }),
+                  };
+                }"""
+            )
+            self.assertTrue(modal_cov["isDialog"])
+            self.assertTrue(modal_cov["corners"])
+            ws.locator(".mw-back").tap()
+            expect(ws).to_have_count(0)
+            self.assertEqual(events.evaluate("document.activeElement?.id"), "test-open-ws-btn")
+            events.evaluate("() => { const d = document.getElementById('test-event-dlg'); d?.close(); d?.remove(); }")
 
             self.assertEqual(errors, [])
             browser.close()

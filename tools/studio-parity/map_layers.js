@@ -716,42 +716,69 @@ function mwAttachLayers(host) {
       ctx.restore();
     }
 
-    // 3) 放大后省中心数字（驻军 / 资源 / 开局数值）
-    if ((state.layer === 'army' || state.layer === 'resources' || state.layer === 'stats') && avgProvSize * s >= 16) {
-      ctx.save();
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.lineJoin = 'round';
-      ctx.font = '600 11px system-ui, sans-serif';
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
-      ctx.fillStyle = '#112018';
-      for (let i = 0; i < paths.length; i++) {
-        const a = paths[i];
-        if (a.sea === true) continue;
-        if (a.maxX < minVX || a.minX > maxVX || a.maxY < minVY || a.minY > maxVY) continue;
-        if ((a.maxX - a.minX) * s < 16 || (a.maxY - a.minY) * s < 12) continue;
-        let text = '';
-        if (state.layer === 'army') {
-          const amt = armyTotals.get(a.id) || 0;
-          if (amt > 0) text = mwFormatCompact(amt);
-        } else if (state.layer === 'resources') {
-          const amt = resourceReader ? resourceReader(a.id).value : 0;
-          if (amt > 0) text = mwFormatCompact(amt);
-        } else if (state.layer === 'stats') {
-          const v = statsDoc?.provinces?.[a.id]?.[state.statsField];
-          if (v !== undefined) text = mwFormatCompact(v);
-        }
-        if (!text) continue;
-        const sx = width * 0.5 + ((a.minX + a.maxX) * 0.5 - viewX) * s;
-        const sy = height * 0.5 + ((a.minY + a.maxY) * 0.5 - viewY) * s;
-        if (sx < 8 || sx > width - 8 || sy < 8 || sy > height - 8) continue;
-        ctx.strokeText(text, sx, sy);
-        ctx.fillText(text, sx, sy);
-      }
-      ctx.restore();
+  }
+
+  function paintLabels(ctx, view) {
+    const { s, ratio, width, height, viewX, viewY, minVX, maxVX, minVY, maxVY, avgProvSize, placed } = view;
+    if (!((state.layer === 'army' || state.layer === 'resources' || state.layer === 'stats') && avgProvSize * s >= 16)) {
+      return;
     }
+    const paths = getPaths();
+    const boxes = Array.isArray(placed) ? placed : [];
+    const fontSize = 11;
+    const padX = 3;
+    const padY = 2;
+    ctx.save();
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.font = '600 ' + fontSize + 'px system-ui, sans-serif';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+    ctx.fillStyle = '#112018';
+    for (let i = 0; i < paths.length; i++) {
+      const a = paths[i];
+      if (a.sea === true) continue;
+      if (a.maxX < minVX || a.minX > maxVX || a.maxY < minVY || a.minY > maxVY) continue;
+      const provScreenW = (a.maxX - a.minX) * s;
+      const provScreenH = (a.maxY - a.minY) * s;
+      if (provScreenW < 16 || provScreenH < 12) continue;
+      let text = '';
+      if (state.layer === 'army') {
+        const amt = armyTotals.get(a.id) || 0;
+        if (amt > 0) text = mwFormatCompact(amt);
+      } else if (state.layer === 'resources') {
+        const amt = resourceReader ? resourceReader(a.id).value : 0;
+        if (amt > 0) text = mwFormatCompact(amt);
+      } else if (state.layer === 'stats') {
+        const v = statsDoc?.provinces?.[a.id]?.[state.statsField];
+        if (v !== undefined) text = mwFormatCompact(v);
+      }
+      if (!text) continue;
+      const textW = ctx.measureText(text).width;
+      if (provScreenW < textW) continue;
+      const sx = width * 0.5 + ((a.minX + a.maxX) * 0.5 - viewX) * s;
+      const sy = height * 0.5 + ((a.minY + a.maxY) * 0.5 - viewY) * s;
+      if (sx < 8 || sx > width - 8 || sy < 8 || sy > height - 8) continue;
+      const x1 = sx - textW * 0.5 - padX;
+      const x2 = sx + textW * 0.5 + padX;
+      const y1 = sy - fontSize * 0.5 - padY;
+      const y2 = sy + fontSize * 0.5 + padY;
+      let overlaps = false;
+      for (let j = 0; j < boxes.length; j++) {
+        const r = boxes[j];
+        if (x1 < r[2] && x2 > r[0] && y1 < r[3] && y2 > r[1]) {
+          overlaps = true;
+          break;
+        }
+      }
+      if (overlaps) continue;
+      boxes.push([x1, y1, x2, y2]);
+      ctx.strokeText(text, sx, sy);
+      ctx.fillText(text, sx, sy);
+    }
+    ctx.restore();
   }
 
   // 8. 画笔与吸管交互钩子
@@ -1198,6 +1225,7 @@ function mwAttachLayers(host) {
     getLayer: () => state.layer,
     getProvinceFill,
     paintOverlay,
+    paintLabels,
     isStrokeTool,
     isTapTool,
     strokeAt,

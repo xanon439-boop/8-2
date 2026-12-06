@@ -298,7 +298,7 @@ class MapPickTest(unittest.TestCase):
             rules_btn = rules_dlg.get_by_role("button", name="在地图选省号", exact=True)
             expect(rules_btn).to_be_visible()
 
-            # 6a. 光标在 JSON 数组 [] 内 -> 直接插入数字列表
+            # 6a. 光标在 JSON 数组 [] 内 -> 直接插入数字列表；断言从对话框打开选择模式时完整覆盖视口（含底部 4 个点与 4 个角点）且关闭后焦点回到原入口
             events.evaluate(
                 """() => {
                   window._rulesInputCount = 0;
@@ -309,12 +309,49 @@ class MapPickTest(unittest.TestCase):
                   ta.setSelectionRange(pos, pos);
                 }"""
             )
+            rules_btn.focus()
             rules_btn.tap()
             expect(picker).to_be_visible()
+            coverage = events.evaluate(
+                """() => {
+                  const picker = document.getElementById('studio-map-picker');
+                  const w = window.innerWidth, h = window.innerHeight;
+                  const pts = [
+                    [2, 2],
+                    [w - 2, 2],
+                    [2, h - 2],
+                    [w - 2, h - 2],
+                    [Math.floor(w / 3), h - 2],
+                    [Math.floor(w * 2 / 3), h - 2],
+                    [2, h - 16],
+                    [w - 2, h - 16],
+                  ];
+                  const rect = picker.getBoundingClientRect();
+                  const hits = pts.map(([x, y]) => {
+                    const el = document.elementFromPoint(x, y);
+                    return { x, y, inside: !!el && picker.contains(el), tag: el ? el.tagName : null };
+                  });
+                  return {
+                    w, h,
+                    rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
+                    hits,
+                  };
+                }"""
+            )
+            self.assertLessEqual(coverage["rect"]["left"], 0.5)
+            self.assertLessEqual(coverage["rect"]["top"], 0.5)
+            self.assertGreaterEqual(coverage["rect"]["right"], coverage["w"] - 0.5)
+            self.assertGreaterEqual(coverage["rect"]["bottom"], coverage["h"] - 0.5)
+            for hit in coverage["hits"]:
+                self.assertTrue(hit["inside"], f"point ({hit['x']},{hit['y']}) hit {hit['tag']} outside picker")
             self._tap_cell(events, 0, 3)
             self._tap_cell(events, 1, 3)
             picker.locator(".mw-pick-done").tap()
             expect(picker).to_have_count(0)
+            self.assertTrue(
+                events.evaluate("document.activeElement?.textContent === '在地图选省号'"),
+                "关闭选择模式后焦点应回到原入口按钮",
+            )
             p_r1 = setup["grid"][3][0]
             p_r2 = setup["grid"][3][1]
             self.assertEqual(rules_ta.input_value(), f'{{"provinceGroups": {{"g1": [{p_r1}, {p_r2}]}}}}')

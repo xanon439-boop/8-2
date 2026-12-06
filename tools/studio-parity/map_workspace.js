@@ -335,7 +335,9 @@ function studioOpenMapWorkspace(options = {}) {
   let pickErase = false;
   let pickSettled = false;
 
-  const root = document.createElement(isPickMode ? 'dialog' : 'section');
+  const returnFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const useModalDialog = isPickMode || !!document.querySelector('dialog[open]');
+  const root = document.createElement(useModalDialog ? 'dialog' : 'section');
   root.id = isPickMode ? 'studio-map-picker' : 'studio-map-workspace';
   root.className = isPickMode ? 'mw-root mw-pick-mode' : 'mw-root';
   root.setAttribute('aria-label', isPickMode ? pickTitleText : '地图工作台');
@@ -1328,10 +1330,23 @@ function studioOpenMapWorkspace(options = {}) {
       }
     }
 
-    // 6.5 图层叠加绘制（补给范围、补给中心标记、驻军数字、画笔预览）
+    // 6.5 图层叠加绘制（补给范围、补给中心标记、画笔预览）
     layerPlugin?.paintOverlay?.(ctx, { s, ratio, width, height, viewX, viewY, minVX, maxVX, minVY, maxVY, avgProvSize, strokeIds });
 
-    // 7. 国家名称标签（按领土面积降序 + 宽度筛选 + 矩形碰撞避让）
+    // 7. 国家名称与图层数字共用同一碰撞表（悬浮按钮组区域不放任何标签，国家名优先于数字）
+    const placed = [];
+    if (!fabGroup.hidden) {
+      const cRect = canvas.getBoundingClientRect();
+      const fRect = fabGroup.getBoundingClientRect();
+      if (fRect.width > 0 && fRect.height > 0) {
+        placed.push([
+          fRect.left - cRect.left - 4,
+          fRect.top - cRect.top - 4,
+          fRect.right - cRect.left + 4,
+          fRect.bottom - cRect.top + 4,
+        ]);
+      }
+    }
     if (showLabels && sortedCountryLabels.length) {
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.textAlign = 'center';
@@ -1339,19 +1354,6 @@ function studioOpenMapWorkspace(options = {}) {
       ctx.lineJoin = 'round';
       ctx.strokeStyle = 'rgba(255,255,255,0.9)';
       ctx.fillStyle = '#182620';
-      const placed = [];
-      if (!fabGroup.hidden) {
-        const cRect = canvas.getBoundingClientRect();
-        const fRect = fabGroup.getBoundingClientRect();
-        if (fRect.width > 0 && fRect.height > 0) {
-          placed.push([
-            fRect.left - cRect.left - 4,
-            fRect.top - cRect.top - 4,
-            fRect.right - cRect.left + 4,
-            fRect.bottom - cRect.top + 4,
-          ]);
-        }
-      }
       for (let i = 0; i < sortedCountryLabels.length; i++) {
         const info = sortedCountryLabels[i];
         const sx = width * 0.5 + (info.cx - viewX) * s;
@@ -1385,6 +1387,9 @@ function studioOpenMapWorkspace(options = {}) {
         ctx.fillText(text, sx, sy);
       }
     }
+
+    // 7.5 图层数字标签（优先级低于国家名，共用同一碰撞表）
+    layerPlugin?.paintLabels?.(ctx, { s, ratio, width, height, viewX, viewY, minVX, maxVX, minVY, maxVY, avgProvSize, placed });
   }
 
   function commitOwnership(ids, country, verb) {
@@ -2318,10 +2323,15 @@ function studioOpenMapWorkspace(options = {}) {
     layerPlugin?.destroy?.();
     if (typeof studioDirtyHooks !== 'undefined') studioDirtyHooks.delete(onProjectChanged);
     window.removeEventListener('resize', onResize);
-    if (isPickMode && root.open) {
+    if (useModalDialog && root.open) {
       try { root.close(); } catch {}
     }
     root.remove();
+    if (returnFocusEl && returnFocusEl.isConnected && typeof returnFocusEl.focus === 'function') {
+      try { returnFocusEl.focus({ preventScroll: true }); } catch {
+        try { returnFocusEl.focus(); } catch {}
+      }
+    }
     if (isPickMode) {
       if (mwActivePicker === instance) mwActivePicker = null;
       if (!pickSettled) {
@@ -2350,6 +2360,13 @@ function studioOpenMapWorkspace(options = {}) {
     root.addEventListener('close', () => finishPick(null));
   } else {
     backBtn.addEventListener('click', () => close(false));
+    if (useModalDialog) {
+      root.addEventListener('cancel', e => {
+        e.preventDefault();
+        close(false);
+      });
+      root.addEventListener('close', () => close(false));
+    }
   }
 
   function refreshAll() {
@@ -2388,7 +2405,7 @@ function studioOpenMapWorkspace(options = {}) {
   }
 
   document.body.append(root);
-  if (isPickMode) root.showModal();
+  if (useModalDialog) root.showModal();
   refreshWorld();
   populateCountries();
   loadColors();
