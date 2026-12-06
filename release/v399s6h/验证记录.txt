@@ -1,0 +1,22 @@
+v399s6h · 剧本制作台 1.19 验证记录（2026-12-06）
+
+游戏 DEX
+  构建：scripts/build_v399s6g.py（v399s6g 基础上，ScenarioGuard400 去掉“国家没有任何省份”规则）
+  产物：classes.dex  13129608 字节  sha256 be8d26587dd9215be8bdf8cb29597e3fe6b5f96f452108c2ab28a4a65fffd35c
+  可复现：独立构建两次，字节完全相同
+  回归（候选 DEX，全部退出码 0）：tests/v399s6g/editor（FillProbe / GuardProbe 含零省国家不报 / BarLayoutProbe 8 种屏幕 / check_dex）、tests/v399s6f/trade、tests/v399s6e/board
+  补丁 ZIP：单条目 classes.dex，deflate 9，两次生成逐字节相同；分卷 3,145,728 + 1,487,326 字节，拼接后与整包逐字节一致
+
+剧本制作台 1.19
+  页面：tools/studio-parity/build.py --earth-geometry（作者 Earth 合并包），sha256 ea0250289520bbe3cb7fbb1994f05290163ffa9354ce8767b1be8c6e3947e6a3
+        带与不带内置地图各自两次构建逐字节相同（test_builtin_earth）
+  回归：用作者 Earth 6596 资料运行 tests/studio-parity 全部 66 项，61 通过，5 项因缺游戏 APK、game 分卷或 KR 发布包跳过
+        新增测试：test_map_workspace、test_map_layers、test_map_pick、test_builtin_earth、test_spirit_builder
+  截图：真实 KR 剧本 + Earth 6596，在 844×390 横屏下逐张检视地图工作台、图层画笔、选省模式和精神表达式编辑器
+  APK：versionCode 21 / versionName 1.19，约 6.4MB，sha256 e88c448a35b373e57ae16b7afa7b9182b997f1d15a7bb98f26f1f374127895b8
+       apksigner 校验通过；签名证书 CN=KR Studio, O=AoC2 KR Mod，SHA-256 c5f46abb95de001f25b181ced1bf1975ce6ad1673731ed6181346b7c4e194942（与 1.18 相同，可覆盖安装）
+  因内置作者 Earth 地图资料，APK 不入库，仅在对话中发送。
+
+未覆盖
+  游戏端只运行了 editor / trade / board 三组回归，未重跑 v399s6b、v399s6a 等更早的回归组（本版只改了体检规则函数）。
+  制作台在 Chromium 无头浏览器中测试，未在真机 WebView 上运行；地图手势、性能和内置地图载入时间需按手机验收清单实测。
