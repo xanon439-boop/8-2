@@ -774,12 +774,19 @@ function studioForces(panel, section) {
     return;
   }
   const content = el('div', panel);
+  if (typeof studioEnsureCountryLinks === 'function') studioEnsureCountryLinks(panel, section);
   const scope = studioDoc('').map;
   const countryTags = of(studioGraph('').root, 'lCivsTags').map(tag => tag.s);
   let country = studioEditorCountry(panel, countryTags), page = 'divisions', selectedTemplate = '', selectedDivision = '', selectedProvince = '';
   let selectedZone = '', selectedPort = '', batchProvinces = '', templateMode = '', draftSource = null;
   let detailOpen = false;
-  const countryName = id => typeof countryText === 'function' ? countryText(id) : '#' + id;
+  let autoReuseAttempted = false;
+  let reusedMapName = '';
+  const countryName = id => {
+    const tag = countryTags[id - 1];
+    if (tag && typeof studioCountryDisplay === 'function') return studioCountryDisplay(tag, id);
+    return typeof countryText === 'function' ? countryText(id) : '#' + id;
+  };
   const provinceName = id => {
     const name = typeof projectHost !== 'undefined' && projectHost.provinceName?.(id);
     return (name ? name + ' · ' : '') + '#' + id;
@@ -928,7 +935,7 @@ function studioForces(panel, section) {
   }
 
   function owned(info, raw, multi = true) {
-    if (!info.owners.length) fail('剧本缺少省份归属分片 _PD');
+    if (!info.owners.length) fail('剧本缺少省份归属数据（_PD）');
     const values = multi ? decodeSeq(raw) : [num(raw, 0, info.owners.length - 1)];
     const ids = [...new Set(values)];
     if (!ids.length) fail('请选择省份');
@@ -1046,11 +1053,27 @@ function studioForces(panel, section) {
     btn(detail, '改编此师', () => edit((row, target) =>
       force.refit(row, existingID(force.seq(get(target, 'templates')), refit.value))));
     btn(detail, '此师满编满装', () => edit(force.fillDivision));
-    btn(detail, '解散此师', () => edit((row, target) => {
-      force.putSequence(target, 'divisions', force.seq(get(target, 'divisions')).filter(item => item !== row));
-      detailOpen = false;
-      selectedDivision = '';
-    }));
+    btn(detail, '解散此师', () => {
+      const divName = force.value(division, 'name') || '该师';
+      const doDisband = () => edit((row, target) => {
+        force.putSequence(target, 'divisions', force.seq(get(target, 'divisions')).filter(item => item !== row));
+        detailOpen = false;
+        selectedDivision = '';
+        return '已解散部队 · ' + divName;
+      });
+      if (typeof studioConfirmDialog === 'function') {
+        studioConfirmDialog({
+          title: '解散部队',
+          message: '确定要解散「' + divName + '」吗？',
+          confirmLabel: '确认解散',
+          cancelLabel: '取消',
+          danger: true,
+          onConfirm: () => run(doDisband)
+        });
+      } else {
+        doDisband();
+      }
+    });
   }
 
   function navalCounts(parent, legend, key, state) {
@@ -1155,22 +1178,53 @@ function studioForces(panel, section) {
 
   function renderNavy(graph, info) {
     const area = el('details', content);
-    el('summary', area, info.map ? '地图港口与海区已载入' : '载入地图港口与海区');
-    const loader = el('input', area);
-    loader.type = 'file';
-    loader.multiple = true;
-    loader.setAttribute('aria-label', '载入完整地图省份文件或 ZIP');
+    el('summary', area, info.map ? '版图包已载入（港口与海区）' : '版图包（港口与海区）');
+    if (reusedMapName && info.map) {
+      el('small', area, '已自动复用项目版图包：' + reusedMapName + '。如需更换可重新选择。');
+    } else if (!info.map) {
+      el('small', area, '如已在地图工作台或省份页关联版图包将自动复用；也可直接选择游戏 APK 或含 map/ 的 ZIP。');
+    }
+    const picker = typeof studioFileButton === 'function'
+      ? studioFileButton(area, '选择版图包', '', {multiple: true, ariaLabel: '载入完整地图省份文件或 ZIP'})
+      : {input: (() => {
+          const inp = el('input', area);
+          inp.type = 'file';
+          inp.multiple = true;
+          inp.setAttribute('aria-label', '载入完整地图省份文件或 ZIP');
+          return inp;
+        })()};
+    const loader = picker.input;
     loader.onchange = async () => {
       try {
         const origin = studioDoc('');
         const owners = info.owners;
-        if (!owners.length) fail('剧本缺少省份归属分片 _PD');
+        if (!owners.length) fail('剧本缺少省份归属数据（_PD）');
         const provinces = await studioForcesReadMap(loader.files, owners.length, scope);
         if (studioDoc('') !== origin) fail('剧本已变更，请重新载入地图');
         studioForcesMap = {scope, provinces};
+        reusedMapName = '';
+        status('已载入版图包（港口与海区）');
         render();
       } catch (error) { status(error.message, true); }
     };
+    if (!info.map && info.owners.length && !autoReuseAttempted && typeof atlasBoundMapProvinces === 'function') {
+      autoReuseAttempted = true;
+      const origin = studioDoc('');
+      const reuseNotice = el('p', content, '正在检查已关联的版图包…');
+      atlasBoundMapProvinces(info.owners.length, scope).then(found => {
+        if (!content.isConnected || studioDoc('') !== origin) return;
+        if (!found) {
+          reuseNotice.remove();
+          return;
+        }
+        studioForcesMap = {scope, provinces: found.provinces};
+        reusedMapName = found.name || '已关联版图包';
+        status('已复用项目版图包 · ' + reusedMapName);
+        render();
+      }).catch(() => {
+        if (reuseNotice.isConnected) reuseNotice.remove();
+      });
+    }
     const ports = info.map?.ports.get(country) || [];
     const setup = force.data(graph, country);
     const hasNavy = force.field(force.field(setup, 'industry'), 'persistedNaval');

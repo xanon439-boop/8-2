@@ -519,11 +519,25 @@ function studioPolitics(panel, section) {
   const data = studioPoliticsData;
   const read = () => studioGraph('');
   const tags = data.countries(read());
-  const countries = tags.map((tag, i) => [String(i + 1), tag + ' · ' + (i + 1)]);
+  const formatCountry = (tag, i) => typeof studioCountryDisplay === 'function'
+    ? studioCountryDisplay(tag, i + 1) : tag + ' · ' + (i + 1);
+  const countries = tags.map((tag, i) => [String(i + 1), formatCountry(tag, i)]);
   const names = new Map(countries);
   const countryName = id => names.get(String(id)) || '国家 #' + id;
   const save = g => studioSave('', Wire.pack(g.root));
   const body = el('div', panel);
+
+  if (!document.getElementById('studio-politics-sticky-style')) {
+    const style = document.createElement('style');
+    style.id = 'studio-politics-sticky-style';
+    style.textContent = [
+      '.studio-spirit-sticky-bar{position:sticky;bottom:0;z-index:6;background:#f6f6ef;border-top:1px solid #c9d1c5;padding:8px 0;margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}',
+      '.studio-spirit-sticky-bar button{min-height:44px;min-width:44px;padding:0 14px}',
+      '.studio-spirit-sticky-save{background:#285745;color:#fff;border-color:#285745;font-weight:600}',
+      '@media(max-height:300px){.studio-spirit-sticky-bar{position:static}}',
+    ].join('\n');
+    document.head.appendChild(style);
+  }
 
   if (section === '特殊音乐') {
     music();
@@ -531,15 +545,42 @@ function studioPolitics(panel, section) {
   }
   if (section !== '开局政治') throw Error('未知的开局政治页面');
 
+  if (typeof studioEnsureCountryLinks === 'function') studioEnsureCountryLinks(panel, '开局政治');
+  const initialId = typeof studioEditorCountry === 'function' && tags.length
+    ? Math.min(Math.max(1, studioEditorCountry(panel, tags)), tags.length)
+    : (tags.length ? 1 : 0);
   const countryField = select(body, '国家', countries);
   countryField.dataset.studioNav = '1';
+  if (initialId) countryField.value = String(initialId);
   if (typeof studioCountryFilter === 'function') studioCountryFilter(countryField);
   const content = el('div', body);
   const partyDrafts = new Map();
   let id = +countryField.value;
+  let spiritDirty = false;
+  let partyDirty = false;
+  if (id && typeof studioSetEditorCountry === 'function') studioSetEditorCountry(panel, tags, id);
   countryField.onchange = () => {
-    id = +countryField.value;
-    render();
+    const next = +countryField.value;
+    if (next === id) return;
+    const proceed = () => {
+      spiritDirty = false;
+      partyDirty = false;
+      id = next;
+      if (id && typeof studioSetEditorCountry === 'function') studioSetEditorCountry(panel, tags, id);
+      render();
+    };
+    if (spiritDirty && typeof studioConfirmDialog === 'function') {
+      studioConfirmDialog({
+        title: '切换国家',
+        message: '当前民族精神表单有未保存的修改，切换国家将放弃这些修改。',
+        confirmLabel: '放弃并切换',
+        cancelLabel: '继续编辑',
+        onConfirm: proceed,
+        onCancel: () => { countryField.value = String(id); }
+      });
+      return;
+    }
+    proceed();
   };
   events();
   render();
@@ -559,8 +600,15 @@ function studioPolitics(panel, section) {
   }
 
   function showSpirits(panel) {
+    const spiritStatus = el('p', panel);
+    spiritStatus.setAttribute('role', 'status');
+    spiritStatus.dataset.studioSpiritStatus = '';
     const editor = el('div', panel);
     const listing = el('div', panel);
+    function reportSpirit(msg) {
+      spiritStatus.textContent = msg;
+      if (typeof status === 'function' && msg) status(msg);
+    }
     function refresh() {
       listing.replaceChildren();
       const rows = data.spiritRows(read(), id);
@@ -571,20 +619,41 @@ function studioPolitics(panel, section) {
         el('span', line, (spirit.sName || '未命名') + ' · ' + spirit.sTag + ' ');
         btn(line, '编辑', () => edit(i, spirit));
         btn(line, '移除', () => {
-          const g = read();
-          if (val(data.spiritRows(g, id)[i], 'sTag') !== spirit.sTag) throw Error('民族精神已经变化，请重新打开');
-          data.removeSpirit(g, id, i);
-          save(g);
-          editor.replaceChildren();
-          refresh();
+          const doRemove = () => {
+            const g = read();
+            if (val(data.spiritRows(g, id)[i], 'sTag') !== spirit.sTag) throw Error('民族精神已经变化，请重新打开');
+            data.removeSpirit(g, id, i);
+            save(g);
+            spiritDirty = false;
+            editor.replaceChildren();
+            refresh();
+            reportSpirit('已移除民族精神 · ' + (spirit.sName || spirit.sTag));
+          };
+          if (typeof studioConfirmDialog === 'function') {
+            studioConfirmDialog({
+              title: '移除民族精神',
+              message: '确定要移除民族精神「' + (spirit.sName || spirit.sTag) + '」吗？',
+              confirmLabel: '确认移除',
+              cancelLabel: '取消',
+              danger: true,
+              onConfirm: () => {
+                try { doRemove(); } catch (error) { reportSpirit(error.message); }
+              }
+            });
+          } else {
+            doRemove();
+          }
         });
       }
     }
 
     function edit(index, original = {}) {
       editor.replaceChildren();
+      spiritDirty = false;
       const p = el('fieldset', editor);
       el('legend', p, index < 0 ? '添加' : '编辑');
+      p.addEventListener('input', () => { spiritDirty = true; });
+      p.addEventListener('change', () => { spiritDirty = true; });
       const text = {};
       const integers = {};
       const effects = {};
@@ -620,7 +689,9 @@ function studioPolitics(panel, section) {
         field.step = 'any';
         effects[key] = {field, displayed: field.value};
       }
-      btn(p, '保存民族精神', () => {
+      const stickyBar = el('div', p);
+      stickyBar.className = 'studio-spirit-sticky-bar';
+      const saveBtn = btn(stickyBar, '保存民族精神', () => {
         const g = read();
         if (index >= 0 && val(data.spiritRows(g, id)[index], 'sTag') !== original.sTag) {
           throw Error('民族精神已经变化，请重新打开');
@@ -632,10 +703,16 @@ function studioPolitics(panel, section) {
         }
         data.editSpirit(g, id, index, values);
         save(g);
+        spiritDirty = false;
         editor.replaceChildren();
         refresh();
+        reportSpirit('已保存民族精神 · ' + (values.sName?.trim() || values.sTag?.trim() || ''));
       });
-      btn(p, '取消', () => editor.replaceChildren());
+      saveBtn.className = 'studio-spirit-sticky-save';
+      btn(stickyBar, '取消', () => {
+        spiritDirty = false;
+        editor.replaceChildren();
+      });
     }
     btn(panel, '添加民族精神', () => edit(-1));
     refresh();
@@ -653,18 +730,25 @@ function studioPolitics(panel, section) {
       const bytes = studioDoc('_RULES.json')?.bytes;
       ruleDoc = bytes ? globalPresetData.gameJSON(bytes) : undefined;
     } catch (error) {
-      el('p', panel, '无法读取剧本 _RULES.json · ' + error.message);
+      el('p', panel, '无法读取剧本规则配置（_RULES.json） · ' + error.message);
     }
     function readSource(key, path, label, decode) {
       try {
         const source = data.catalogSource(ruleDoc, key, () => studioReference(path));
-        el('p', panel, label + ' · ' + source.label + (source.label.startsWith('缺少') ? '（' + path + '）' : ''));
+        el('p', panel, label + ' · ' + source.label);
+        if (source.label.startsWith('缺少')) {
+          const detail = el('details', panel);
+          el('summary', detail, '详细信息');
+          el('small', detail, '可在项目资源或全局编辑器中关联游戏资料包（需包含 ' + path + '）。');
+        }
         return decode(source.data, tag);
       } catch (error) {
         el('p', panel, label + ' · ' + error.message);
         return decode(null, tag);
       }
     }
+    panel.addEventListener('input', () => { partyDirty = true; });
+    panel.addEventListener('change', () => { partyDirty = true; });
     const directory = readSource('parties', 'frontline/parties.json', '政党目录', data.catalog);
     const defaults = readSource('politicalRules', 'frontline/political_rules.json', '政治规则', data.politicalDefaults);
     if (!partyDrafts.has(id)) partyDrafts.set(id, {draft: data.opening(read(), id), overrides: new Map()});
@@ -760,22 +844,39 @@ function studioPolitics(panel, section) {
       const g = read();
       data.writeOpening(g, id, {...draft, local}, directory);
       save(g);
+      partyDirty = false;
       partyDrafts.delete(id);
       render();
       content.querySelector('[data-studio-party-status]').textContent = '已保存开局政党';
+      if (typeof status === 'function') status('已保存开局政党');
     }, () => invalidControl || supportField || rows.querySelector('input[type="number"]')));
     panel.insertBefore(problem, saveParty);
     btn(panel, '清除开局政党设置', () => {
-      const confirm = popupStudio('清除 ' + countryName(id) + ' 的开局政党设置');
-      el('p', confirm, '游戏将根据政治资料生成默认的开局党派。');
-      btn(confirm, '清除', () => {
+      const doClear = () => {
         const g = read();
         data.clearOpening(g, id);
         save(g);
+        partyDirty = false;
         partyDrafts.delete(id);
-        confirm.close();
         render();
-      });
+        const node = content.querySelector('[data-studio-party-status]');
+        if (node) node.textContent = '已清除开局政党设置';
+        if (typeof status === 'function') status('已清除开局政党设置');
+      };
+      if (typeof studioConfirmDialog === 'function') {
+        studioConfirmDialog({
+          title: '清除 ' + countryName(id) + ' 的开局政党设置',
+          message: '游戏将根据政治资料生成默认的开局党派。',
+          confirmLabel: '清除',
+          cancelLabel: '取消',
+          danger: true,
+          onConfirm: doClear
+        });
+      } else {
+        const confirm = popupStudio('清除 ' + countryName(id) + ' 的开局政党设置');
+        el('p', confirm, '游戏将根据政治资料生成默认的开局党派。');
+        btn(confirm, '清除', () => { confirm.close(); doClear(); });
+      }
     }).disabled = !draft.rows.length;
     fill();
 
@@ -917,6 +1018,13 @@ function studioPolitics(panel, section) {
       return;
     }
     const total = of(studioGraph('_PD').root, 'lProvinceOwners').length;
+    const musicStatus = el('p', body);
+    musicStatus.setAttribute('role', 'status');
+    musicStatus.dataset.studioMusicStatus = '';
+    const reportMusic = msg => {
+      musicStatus.textContent = msg;
+      if (typeof status === 'function' && msg) status(msg);
+    };
     const editor = el('div', body);
     const results = el('div', body);
     const filter = input(body, '筛选省份、国家或音乐', '', null, 'search');
@@ -936,11 +1044,28 @@ function studioPolitics(panel, section) {
         el('span', line, '省份 #' + row.province + ' · ' + row.tag + ' · 邻域 ' + row.rings + ' 圈 · ' + row.path + ' ');
         btn(line, '编辑', () => edit(row));
         btn(line, '删除', () => {
-          const g = read();
-          data.editMusic(g, row, null, total);
-          save(g);
-          editor.replaceChildren();
-          refresh();
+          const doDelete = () => {
+            const g = read();
+            data.editMusic(g, row, null, total);
+            save(g);
+            editor.replaceChildren();
+            refresh();
+            reportMusic('已删除音乐规则 · 省份 #' + row.province);
+          };
+          if (typeof studioConfirmDialog === 'function') {
+            studioConfirmDialog({
+              title: '删除特殊音乐规则',
+              message: '确定要删除省份 #' + row.province + '（' + row.tag + ' · ' + row.path + '）的音乐规则吗？',
+              confirmLabel: '确认删除',
+              cancelLabel: '取消',
+              danger: true,
+              onConfirm: () => {
+                try { doDelete(); } catch (error) { reportMusic(error.message); }
+              }
+            });
+          } else {
+            doDelete();
+          }
         });
       }
     }
@@ -949,10 +1074,10 @@ function studioPolitics(panel, section) {
       editor.replaceChildren();
       const p = el('fieldset', editor);
       el('legend', p, previous ? '编辑占领音乐' : '新增占领音乐');
-      const province = input(p, '目标省份 ID', previous?.province ?? '', null, 'number');
+      const province = input(p, '目标省份编号', previous?.province ?? '', null, 'number');
       province.min = '0';
       province.max = String(total - 1);
-      if (typeof showMap === 'function') btn(p, '在地图上选择目标省份', () => showMap(province, true));
+      if (typeof showMap === 'function') btn(p, '在地图上选择目标省份', () => showMap(province, false));
       const tag = select(p, '占领国家', [['', '请选择'], ...tags.map((tag, i) => [tag, countryName(i + 1)])]);
       tag.value = previous?.tag || '';
       if (typeof studioCountryFilter === 'function') studioCountryFilter(tag);
@@ -962,11 +1087,13 @@ function studioPolitics(panel, section) {
       path.placeholder = 'music/theme.ogg';
       btn(p, '保存音乐规则', () => {
         const g = read();
-        data.editMusic(g, previous, {province: num(province.value, 0, total - 1), tag: tag.value,
+        const nextProvince = num(province.value, 0, total - 1);
+        data.editMusic(g, previous, {province: nextProvince, tag: tag.value,
           rings: +rings.value, path: path.value}, total);
         save(g);
         editor.replaceChildren();
         refresh();
+        reportMusic('已保存音乐规则 · 省份 #' + nextProvince);
       });
       btn(p, '取消', () => editor.replaceChildren());
     }

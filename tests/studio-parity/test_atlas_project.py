@@ -92,7 +92,7 @@ class AtlasProjectTest(unittest.TestCase):
             expect(panel.locator(".studio-atlas-results")).to_contain_text("7")
             expect(apply).to_be_enabled()
             panel.get_by_label("每省数量").fill("9")
-            expect(apply).to_be_disabled()
+            expect(panel.locator(".studio-atlas-results")).to_have_count(0)
             preview.click()
             apply.click()
             self.assertEqual(frame.evaluate("studioProvinceResourceAmounts(studioGraph('').root,0)(20).value"), 9)
