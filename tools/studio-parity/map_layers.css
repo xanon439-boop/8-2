@@ -1,0 +1,174 @@
+/* 地图工作台图层与画笔样式 */
+#studio-map-workspace .mw-empty {
+  z-index: 10;
+}
+#studio-map-workspace .mw-layer-select,
+#studio-map-workspace .mw-layer-subselect {
+  flex: none;
+  height: 44px;
+  min-height: 44px;
+  max-width: 96px;
+  padding: 0 4px;
+  margin: 0;
+  border: 1px solid #9db0a4;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+#studio-map-workspace .mw-layer-subselect[hidden] {
+  display: none;
+}
+#studio-map-workspace .mw-tools button[hidden] {
+  display: none;
+}
+
+/* 844px 横屏下为图层下拉留出足够空间，防止顶栏溢出 */
+#studio-map-workspace .mw-country-box {
+  flex: 1 1 130px;
+  min-width: 100px;
+}
+#studio-map-workspace .mw-country-box .studio-country-filter {
+  width: 5em;
+  min-width: 4.5em;
+}
+
+/* 画布左上角：面板收起时的画笔参数单行摘要 */
+#studio-map-workspace .mw-brush-summary {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 5;
+  max-width: calc(100% - 70px);
+  height: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  margin: 0;
+  border: 1px solid #7f9488;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #1b2f27;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  cursor: pointer;
+}
+#studio-map-workspace .mw-brush-summary[hidden] {
+  display: none;
+}
+
+/* 画布左下角：图层图例（可收起） */
+#studio-map-workspace .mw-legend {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 5;
+  max-width: calc(100% - 68px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 3px;
+  border: 1px solid #8ea296;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.93);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  font-size: 12px;
+  color: #1e3129;
+}
+#studio-map-workspace .mw-legend.collapsed {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#studio-map-workspace .mw-legend-toggle {
+  flex: none;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  margin: 0;
+  border: 1px solid #9db0a4;
+  border-radius: 6px;
+  background: #f4f7f1;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#studio-map-workspace .mw-legend-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+#studio-map-workspace .mw-legend.collapsed .mw-legend-items {
+  display: none;
+}
+#studio-map-workspace .mw-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+#studio-map-workspace .mw-legend-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  border: 1px solid rgba(30, 49, 41, 0.45);
+  flex: none;
+}
+#studio-map-workspace .mw-legend-swatch.mw-legend-sq-sm {
+  width: 9px;
+  height: 9px;
+}
+#studio-map-workspace .mw-legend-swatch.mw-legend-sq-md {
+  width: 12px;
+  height: 12px;
+}
+#studio-map-workspace .mw-legend-swatch.mw-legend-sq-lg {
+  width: 15px;
+  height: 15px;
+}
+#studio-map-workspace .mw-legend-swatch.mw-legend-hatch {
+  background: repeating-linear-gradient(
+    -45deg,
+    #626662,
+    #626662 3px,
+    #3c403c 3px,
+    #3c403c 5px
+  );
+}
+
+/* 右侧面板内的表单项 */
+#studio-map-workspace .mw-brush-panel,
+#studio-map-workspace .mw-layer-province-sec {
+  background: #fafcf8;
+  border-color: #b7c8bc;
+}
+#studio-map-workspace .mw-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#studio-map-workspace .mw-field-label {
+  flex: 0 0 3.2em;
+  font-size: 12px;
+  color: #3f5549;
+  white-space: nowrap;
+}
+#studio-map-workspace .mw-field select,
+#studio-map-workspace .mw-field input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  margin: 0;
+  border: 1px solid #9db0a4;
+  border-radius: 6px;
+  background: #fff;
+}
