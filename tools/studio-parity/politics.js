@@ -591,6 +591,16 @@ function studioPolitics(panel, section) {
       for (const [key, label] of Object.entries(data.spiritTexts)) {
         text[key] = input(p, label, original[key] || '', null, key === 'sDescription' ? 'area' : 'text');
       }
+      if (typeof studioSpiritBuilder === 'object' && studioSpiritBuilder) {
+        const openBuilder = focus => studioSpiritBuilder.open({
+          effectsField: text.statEffects,
+          whenField: text.statWhen,
+          focus,
+          title: text.sName.value.trim() || original.sName || original.sTag || '民族精神'
+        });
+        text.statEffects.parentElement.after(btn(p, '可视化编辑效果', () => openBuilder('effects')));
+        text.statWhen.parentElement.after(btn(p, '可视化编辑条件', () => openBuilder('conditions')));
+      }
       const conditions = [[0, '始终生效'], [1, '战争期间'], [2, '和平期间']];
       const condition = original.iConditionType ?? 0;
       if (!conditions.some(([value]) => value === condition)) conditions.push([condition, '现有值 · ' + condition]);

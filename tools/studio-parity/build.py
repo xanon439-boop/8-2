@@ -20,7 +20,7 @@ ROOT = HERE.parents[1]
 BASE = ROOT / "release/v399s3-editor-interop/剧本制作台_模组兼容版.apk"
 BASE_SHA = "5bf1d72866000f7eb062ede8fb037b62eab73667f63ad088dd8da6cceb8409ca"
 MODULES = (
-    "country_picker", "settings", "scenario_rules", "countries", "provinces", "diplomacy", "industry", "forces", "politics",
+    "country_picker", "settings", "scenario_rules", "countries", "provinces", "diplomacy", "industry", "forces", "politics", "spirit_builder",
     "blank_project", "new_scenario", "navigation", "global_zip", "global_workspace", "global_civilizations",
     "global_presets", "global_map", "global_map_migration", "global_map_tools", "global_map_sets", "global_navigation", "map_workspace", "map_layers",
 )
