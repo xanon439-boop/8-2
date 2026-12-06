@@ -1,0 +1,15 @@
+剧本制作台 1.20 验证记录（2026-12-06）
+
+页面：tools/studio-parity/build.py --earth-geometry（作者 Earth 合并包），独立构建两次逐字节相同，sha256 e4031163198b0faa544e9434c227b5b4b4ce622efd2b1cba3023004fc04a7df4
+回归：用作者 Earth 6596 资料运行 tests/studio-parity 全部 69 项，64 通过，5 项因缺游戏 APK、game 分卷或 KR 发布包跳过
+  新增测试：test_editor_page（整页布局、页头固定、分区后退、未保存确认、左栏收起、全局编辑器整页）、test_map_names（五级省名、国家名回退）
+APK：versionCode 22 / versionName 1.20，sha256 cee8b1e3024840f0ffd39fc4164e1b8d32e6c3b93b8262b1d29bc7f778afad59
+  apksigner 校验通过；签名证书 SHA-256 c5f46abb95de001f25b181ced1bf1975ce6ad1673731ed6181346b7c4e194942（与 1.18、1.19 相同）
+  分卷 3,145,728 字节一卷，拼接后与整包逐字节一致
+游戏 DEX（v399s6h，未改）：本轮对 release/v399s6h/classes.dex 重跑全部旧版回归，全部退出码 0：
+  tests/v399s6b/{touch,dip,law,army}、tests/v399s6a/{country,hud,tempo}、tests/v399s3-trade（含跨版存档与 130 买家压力）、
+  tests/v399s6e/board、tests/v399s6f/trade、tests/v399s6g/editor、tests.v399s6.scenario.test_release_dependencies
+
+未覆盖
+  游戏资源包不在测试环境中：关联游戏资源包后的国家中文名与城市名只用合成数据测试，未用真实资源包验证。
+  未在真机 WebView 上运行。
