@@ -41,7 +41,7 @@ class StudioUxU4Test(unittest.TestCase):
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.goto(url)
 
-                expect(page.locator('#creator-start').get_by_role('button', name='继续制作', exact=True)).to_be_visible()
+                expect(page.locator('#creator-start').get_by_role('button', name='打开剧本 ZIP', exact=True)).to_be_visible()
                 page.get_by_label('打开剧本 ZIP', exact=True).set_input_files(str(KR_SCENARIO))
                 expect(page.locator('#project')).to_have_text('kaissreich', timeout=60000)
                 page.wait_for_function('ready && !busy && !openOwner')

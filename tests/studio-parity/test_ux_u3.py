@@ -72,7 +72,7 @@ class MapWorkspaceUxU3Test(unittest.TestCase):
             page.on("pageerror", lambda err: errors.append(str(err)))
             page.goto(self.url)
 
-            expect(page.locator("#creator-start").get_by_role("button", name="继续制作", exact=True)).to_be_visible(timeout=30000)
+            expect(page.locator("#creator-start").get_by_role("button", name="打开剧本 ZIP", exact=True)).to_be_visible(timeout=30000)
             page.get_by_label("打开剧本 ZIP", exact=True).set_input_files(str(SCENARIO))
             expect(page.locator("#project")).to_have_text("kaissreich", timeout=45000)
             events = page.frames[2]
