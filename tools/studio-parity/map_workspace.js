@@ -2741,6 +2741,7 @@ function studioOpenMapWorkspace(options = {}) {
     layerPlugin?.destroy?.();
     if (typeof studioDirtyHooks !== 'undefined') studioDirtyHooks.delete(onProjectChanged);
     window.removeEventListener('resize', onResize);
+    if (atlasBindTarget) atlasBindTarget.removeEventListener('studio-atlas-geometry-ready', onAtlasBindingsChanged);
     if (useModalDialog && root.open) {
       try { root.close(); } catch {}
     }
@@ -2786,6 +2787,21 @@ function studioOpenMapWorkspace(options = {}) {
       root.addEventListener('close', () => close(false));
     }
   }
+
+  const atlasBindTarget = (typeof parent !== 'undefined' && parent && parent.addEventListener) ? parent : window;
+  function onAtlasBindingsChanged() {
+    if (closed) return;
+    if (typeof studioCheckGlobalGeometry === 'function') studioCheckGlobalGeometry();
+    const hadGeo = emptyOverlay.hidden;
+    const hasGeo = geometry && geometry.size > 0;
+    if (!hadGeo && hasGeo) {
+      emptyStatus.textContent = '';
+      syncGeometry(true);
+      loadColors();
+      setStatus('已载入 ' + geometry.size + ' 个省份轮廓');
+    }
+  }
+  atlasBindTarget.addEventListener('studio-atlas-geometry-ready', onAtlasBindingsChanged);
 
   function refreshAll() {
     refreshWorld();

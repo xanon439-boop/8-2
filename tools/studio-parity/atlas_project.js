@@ -303,6 +303,7 @@ async function atlasRestoreGeometry(progress=()=>{},notice=()=>{}) {
   atlasApplyProvinceMeta(record);
   studioGlobalGeometryToken=null;
   await projectAPI.adoptDerivedAtlasLayout?.(record);
+  parent.dispatchEvent(new Event('studio-atlas-geometry-ready'));
   return true;
 }
 
@@ -387,6 +388,7 @@ async function atlasBindProjectResource(role,files,progress=()=>{}) {
       atlasApplyProvinceMeta(record);
       studioGlobalGeometryToken=null;
       await projectAPI.adoptDerivedAtlasLayout?.(record);
+      parent.dispatchEvent(new Event('studio-atlas-geometry-ready'));
     }
     return {binding,cached};
   }
