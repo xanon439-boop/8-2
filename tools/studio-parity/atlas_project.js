@@ -13,6 +13,8 @@ const atlasGeometryMemory=new Map();
 const atlasGameLoads=new Map();
 const atlasGameErrors=new Map();
 const atlasColorMemory=new Map();
+let atlasProvinceNames=[];
+let atlasProvinceCities=new Map();
 const atlasUncachedNotice='省份轮廓在本次会话可用。设备未能保存轮廓缓存，下次将从版图包重新读取。';
 const atlasBuiltinArchiveName='KR-Studio 内置 Earth 6596.zip';
 const atlasBuiltinErrors=new Map();
@@ -150,17 +152,83 @@ async function atlasGeometryKey(workspace,layout) {
   return globalDigest(studioEncoder.encode(JSON.stringify([1,layout.map,layout.count,digest])));
 }
 
+function atlasPointInPolygon(x,y,points) {
+  let inside=false;
+  for(let i=0,j=points.length-1;i<points.length;j=i++){
+    const xi=points[i][0],yi=points[i][1],xj=points[j][0],yj=points[j][1];
+    if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside;
+  }
+  return inside;
+}
+
+async function atlasReadProvinceMeta(workspace,mapName,shapes) {
+  const root='map/'+mapName+'/';
+  let provinceNames=[];
+  try {
+    const data=await globalRead(root+'province_names/names',workspace);
+    const text=typeof globalMapSetData==='object'&&globalMapSetData
+      ?globalMapSetData.readText(data)
+      :(data?studioDecoder.decode(data):'');
+    if(text){
+      provinceNames=text.split(/\r?\n/);
+      if(provinceNames.at(-1)==='')provinceNames.pop();
+    }
+  }catch{}
+  const provinceCities=new Map();
+  if(shapes&&shapes.size&&typeof globalMapSetData==='object'&&globalMapSetData){
+    const landRows=[];
+    for(const row of shapes.values()){
+      if(row&&row.sea!==true&&Array.isArray(row.points)&&row.points.length>=3)landRows.push(row);
+    }
+    for(let level=0;level<=4;level++){
+      let catalogue;
+      try {
+        const raw=await globalRead(globalMapSetData.cityPath(root,level),workspace);
+        if(!raw)continue;
+        catalogue=globalMapSetData.cityCatalogue(raw);
+      }catch{continue;}
+      for(const city of catalogue.cities){
+        const name=city?.Name?.trim();
+        if(!name)continue;
+        const cx=city.x,cy=city.y;
+        for(let i=0;i<landRows.length;i++){
+          const row=landRows[i];
+          if(cx<row.minX||cx>row.maxX||cy<row.minY||cy>row.maxY)continue;
+          if(atlasPointInPolygon(cx,cy,row.points)){
+            if(!provinceCities.has(row.id))provinceCities.set(row.id,name);
+            break;
+          }
+        }
+      }
+    }
+  }
+  return {provinceNames,provinceCities};
+}
+
+function atlasApplyProvinceMeta(record) {
+  atlasProvinceNames=Array.isArray(record?.provinceNames)?record.provinceNames:[];
+  atlasProvinceCities=record?.provinceCities instanceof Map?record.provinceCities:new Map();
+}
+
 async function atlasGeometryRecord(workspace,layout,progress) {
   const key=await atlasGeometryKey(workspace,layout);
   let record=atlasGeometryMemory.get(key)||await atlasGet('geometry',key).catch(()=>null);
-  if(record)atlasCheckGeometryRecord(record,key,layout);
+  if(record){
+    atlasCheckGeometryRecord(record,key,layout);
+    if(!Array.isArray(record.provinceNames)||!(record.provinceCities instanceof Map)){
+      const meta=await atlasReadProvinceMeta(workspace,layout.map,record.shapes);
+      record={...record,provinceNames:meta.provinceNames,provinceCities:meta.provinceCities};
+    }
+  }
   else {
     const shapes=new Map();
     let shape;
     await studioGlobalGeometry(layout.map,layout.count,row=>shapes.set(row.id,row),progress,workspace,
       model=>{shape=studioMapStableGeometry(model)});
     if(!shapes.size)fail('版图没有可绘制的省份轮廓');
-    record={key,shape,shapes,map:layout.map,count:layout.count};
+    const meta=await atlasReadProvinceMeta(workspace,layout.map,shapes);
+    record={key,shape,shapes,map:layout.map,count:layout.count,
+      provinceNames:meta.provinceNames,provinceCities:meta.provinceCities};
   }
   atlasGeometryMemory.delete(key);
   atlasGeometryMemory.set(key,record);
@@ -212,7 +280,16 @@ async function atlasRestoreGeometry(progress=()=>{},notice=()=>{}) {
   layout.map=binding.map;
   if(!await atlasArchivePresent(binding.archiveId))fail('已关联的版图包缓存缺失，请重新关联原文件');
   let record=atlasGeometryMemory.get(binding.geometryKey)||await atlasGet('geometry',binding.geometryKey).catch(()=>null);
-  if(record)atlasCheckGeometryRecord(record,binding.geometryKey,layout);
+  if(record){
+    atlasCheckGeometryRecord(record,binding.geometryKey,layout);
+    if(!Array.isArray(record.provinceNames)||!(record.provinceCities instanceof Map)){
+      const workspace=await atlasArchiveWorkspace(binding);
+      const meta=await atlasReadProvinceMeta(workspace,layout.map,record.shapes);
+      record={...record,provinceNames:meta.provinceNames,provinceCities:meta.provinceCities};
+      atlasGeometryMemory.set(binding.geometryKey,record);
+      await atlasRememberGeometry(record);
+    }
+  }
   else{
     const workspace=await atlasArchiveWorkspace(binding);
     record=await atlasGeometryRecord(workspace,layout,progress);
@@ -222,12 +299,13 @@ async function atlasRestoreGeometry(progress=()=>{},notice=()=>{}) {
   if(scope!==projectScope||(await atlasCurrentProject())?.id!==project.id||
      (await atlasGet('bindings',project.id))?.map?.geometryKey!==binding.geometryKey)return false;
   geometry=record.shapes;
+  atlasApplyProvinceMeta(record);
   studioGlobalGeometryToken=null;
   await projectAPI.adoptDerivedAtlasLayout?.(record);
   return true;
 }
 
-const atlasGamePaths=path=>/^(?:frontline\/(?:parties|political_rules)\.json|game\/(?:Ages\.json|Governments\.json|civilizations(?:_editor)?\/Age_of_Civilizations|pallets_of_civs_colors\/(?:[^/]+\/)?Age_of_Civilizations))$/.test(path);
+const atlasGamePaths=path=>/^(?:frontline\/(?:parties|political_rules)\.json|game\/(?:Ages\.json|Governments\.json|civilizations(?:_editor)?\/Age_of_Civilizations|pallets_of_civs_colors\/(?:[^/]+\/)?Age_of_Civilizations|languages\/civilizations\/Bundle[^/]*\.properties))$/.test(path);
 
 async function atlasReadGameRegistry(workspace) {
   const paths=globalFiles('',workspace).filter(atlasGamePaths);
@@ -305,6 +383,7 @@ async function atlasBindProjectResource(role,files,progress=()=>{}) {
     const cached=await atlasRememberGeometry(record);
     if(scope===projectScope&&(await atlasCurrentProject())?.id===project.id){
       geometry=record.shapes;
+      atlasApplyProvinceMeta(record);
       studioGlobalGeometryToken=null;
       await projectAPI.adoptDerivedAtlasLayout?.(record);
     }
@@ -323,6 +402,7 @@ async function atlasDetachProjectResource(role) {
   if(role==='map'){
     atlasBuiltinAttempted.add(project.id);
     atlasBuiltinErrors.delete(project.id);
+    atlasApplyProvinceMeta(null);
     clearGeometry();studioGlobalGeometryToken=null;
   }else{
     atlasGameErrors.delete(project.id);

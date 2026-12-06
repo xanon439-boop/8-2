@@ -315,6 +315,9 @@ def builtin_earth_script(path):
         layout_path = prefix + "Earth/data/studio-map-layout.json"
         if layout_path in names:
             selected.append(layout_path)
+        names_path = prefix + "Earth/province_names/names"
+        if names_path in names:
+            selected.append(names_path)
         buffer = io.BytesIO()
         with ZipFile(buffer, "w", compression=ZIP_STORED) as out:
             for entry_name in sorted(selected):

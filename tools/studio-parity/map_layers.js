@@ -99,8 +99,9 @@ function mwAttachLayers(host) {
     getSelectedProvince, selectProvince,
     isPanelCollapsed, setPanelCollapsed, getStrokeIds,
     refreshWorld, renderPanel, schedulePaint, setStatus,
-    mwProvinceTitle, mwCountryShortName,
+    mwProvinceDisplayName, mwProvinceTitle, mwCountryShortName,
   } = host;
+  const provinceLabel = id => (mwProvinceDisplayName || mwProvinceTitle)(id);
 
   const state = {
     layer: 'owner',
@@ -479,7 +480,10 @@ function mwAttachLayers(host) {
         setStatus(lv === 0 && cap ? '首都补给中心等级至少为 1，无法拆除' : '所选省份已经是目标补给配置');
         return false;
       }
-      const ok = commitWrites(writes, lv === 0 ? '已拆除补给中心' : '已设置补给中心（等级 ' + lv + ' · 范围 ' + rg + '）');
+      const hubTarget = ids.length === 1 ? provinceLabel(ids[0]) + ' ' : '';
+      const ok = commitWrites(writes, lv === 0
+        ? '已拆除 ' + hubTarget + '补给中心'
+        : '已设置 ' + hubTarget + '补给中心（等级 ' + lv + ' · 范围 ' + rg + '）');
       if (ok && ids.length === 1 && lv > 0) selectProvince(ids[0]);
       return ok;
     } catch (error) {
@@ -856,7 +860,7 @@ function mwAttachLayers(host) {
       setTool('paint');
       renderPanel();
       updateSummaryBar();
-      setStatus('已吸取 ' + mwProvinceTitle(id) + ' 驻军 ' + amt);
+      setStatus('已吸取 ' + provinceLabel(id) + ' 驻军 ' + amt);
       return true;
     }
     if (state.layer === 'hubs') {
@@ -866,10 +870,10 @@ function mwAttachLayers(host) {
         state.hubLevel = Math.min(3, lv);
         state.hubRange = Math.max(1, Math.min(3, rg || 1));
         setTool('paint');
-        setStatus('已吸取补给中心：等级 ' + state.hubLevel + ' · 范围 ' + state.hubRange);
+        setStatus('已吸取 ' + provinceLabel(id) + ' 补给中心：等级 ' + state.hubLevel + ' · 范围 ' + state.hubRange);
       } else {
         setTool('hub-remove');
-        setStatus(mwProvinceTitle(id) + ' 无补给中心，已切至拆除');
+        setStatus(provinceLabel(id) + ' 无补给中心，已切至拆除');
       }
       renderPanel();
       updateSummaryBar();

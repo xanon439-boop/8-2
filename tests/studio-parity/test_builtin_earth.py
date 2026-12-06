@@ -98,6 +98,7 @@ class BuiltinEarthTest(unittest.TestCase):
             expect(page.locator("#draft")).to_have_text("已使用内置 Earth 地图", timeout=180_000)
             frame = page.frames[2]
             self.assertEqual(frame.evaluate("geometry.size"), 6596)
+            self.assertEqual(frame.evaluate("mwProvinceDisplayName(935)"), "Bering Strait #935")
 
             page.evaluate("go('events');api('events').atlasOpen()")
             panel = frame.locator("dialog[data-section='省份与地图'][open]")
@@ -113,6 +114,7 @@ class BuiltinEarthTest(unittest.TestCase):
             frame = page.frames[2]
             frame.wait_for_function("() => geometry.size === 6596", timeout=60_000)
             self.assertEqual(frame.evaluate("geometry.size"), 6596)
+            self.assertEqual(frame.evaluate("mwProvinceDisplayName(935)"), "Bering Strait #935")
 
             page.evaluate("go('events');api('events').atlasOpen()")
             panel = frame.locator("dialog[data-section='省份与地图'][open]")

@@ -27,24 +27,149 @@ function mwWriteStorage(key, value) {
   } catch {}
 }
 
-function mwCountryShortName(world, civId) {
-  if (!civId || civId <= 0) return '无主';
-  const tag = world.tags[civId - 1];
-  if (!tag) return '#' + civId;
-  if (typeof countryNames === 'object' && countryNames && typeof countryAlias === 'function') {
-    const zh = countryNames[countryAlias(tag)];
-    if (zh) return zh;
+let mwBundleNamesCache = { docs: null, map: null };
+
+function mwParsePropertiesNames(text, target) {
+  if (!text) return;
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line || line.startsWith('#') || line.startsWith('!')) continue;
+    const m = /^([^=:＝\s]+)\s*[=:＝]\s*(.+)$/.exec(line);
+    if (!m) continue;
+    const key = m[1].trim();
+    const value = m[2].trim();
+    if (key && value && !target.has(key)) target.set(key, value);
   }
-  return tag;
+}
+
+function mwGetBundleNames() {
+  const docs = typeof provinceProject !== 'undefined' ? provinceProject?.docs : null;
+  if (mwBundleNamesCache.docs === docs && mwBundleNamesCache.map) {
+    return mwBundleNamesCache.map;
+  }
+  const map = new Map();
+  if (docs && typeof docs.entries === 'function') {
+    const bundles = [];
+    for (const [key, doc] of docs.entries()) {
+      if (/^reference:game\/languages\/civilizations\/Bundle[^/]*\.properties$/.test(key) && doc?.bytes) {
+        bundles.push([key, doc.bytes]);
+      }
+    }
+    bundles.sort((a, b) => {
+      const score = k => (/Bundle_zh(?:_CN)?\.properties$/.test(k) ? 0 : /Bundle\.properties$/.test(k) ? 1 : 2);
+      return score(a[0]) - score(b[0]) || a[0].localeCompare(b[0]);
+    });
+    for (const [, bytes] of bundles) {
+      try {
+        const text = typeof studioDecoder !== 'undefined' ? studioDecoder.decode(bytes) : new TextDecoder('utf-8').decode(bytes);
+        mwParsePropertiesNames(text, map);
+      } catch {}
+    }
+  }
+  mwBundleNamesCache = { docs, map };
+  return map;
+}
+
+function mwBaseTag(tag) {
+  const raw = String(tag || '').trim();
+  const idx = raw.indexOf('_');
+  return idx > 0 ? raw.slice(0, idx) : raw;
+}
+
+function mwCustomCivName(tag) {
+  if (!tag || typeof provinceProject === 'undefined' || !provinceProject?.docs) return '';
+  const doc = provinceProject.docs.get('reference:game/civilizations_editor/' + tag + '/' + tag + '_NM');
+  if (!doc?.bytes) return '';
+  try {
+    const text = typeof globalCivData === 'object' && globalCivData?.customName
+      ? globalCivData.customName(doc.bytes)
+      : (typeof studioDecoder !== 'undefined' ? studioDecoder.decode(doc.bytes) : new TextDecoder('utf-8').decode(doc.bytes));
+    return String(text || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+function mwCountryNameInfo(world, civId) {
+  if (!civId || civId <= 0) return { name: '无主', tag: '', base: '', hasName: false };
+  const tag = world?.tags?.[civId - 1] || '';
+  if (!tag) return { name: '#' + civId, tag: '', base: '', hasName: false };
+  const base = mwBaseTag(tag);
+  const alias = typeof countryAlias === 'function' ? countryAlias(tag) : base.toUpperCase();
+  const dict = typeof countryNames === 'object' && countryNames ? countryNames : null;
+  const bundle = mwGetBundleNames();
+
+  // 1) 该标签的中文名
+  const exactName = bundle.get(tag) || (dict && dict[tag]) || '';
+  if (exactName) return { name: exactName, tag, base, hasName: true };
+
+  // 2) 基础标签的中文名
+  const baseName = bundle.get(base) || bundle.get(alias) || (dict && (dict[base] || dict[alias])) || '';
+  if (baseName) return { name: baseName, tag, base, hasName: true };
+
+  // 3) 剧本/游戏中该国名称字段
+  const fieldName = String(world?.names?.[civId - 1] || '').trim() || mwCustomCivName(tag) || mwCustomCivName(base);
+  if (fieldName) return { name: fieldName, tag, base, hasName: true };
+
+  // 4) 标签原样
+  return { name: tag, tag, base, hasName: false };
+}
+
+function mwCountryMapLabel(world, civId) {
+  if (!civId || civId <= 0) return '无主';
+  const info = mwCountryNameInfo(world, civId);
+  if (!info.tag) return info.name;
+  return info.hasName ? info.name : info.base;
+}
+
+function mwCountryShortName(world, civId) {
+  return mwCountryMapLabel(world, civId);
 }
 
 function mwCountryDisplay(world, civId) {
   if (!civId || civId <= 0) return '无主 #0';
-  const tag = world.tags[civId - 1];
-  if (!tag) return '#' + civId;
-  const zh = (typeof countryNames === 'object' && countryNames && typeof countryAlias === 'function')
-    ? countryNames[countryAlias(tag)] : '';
-  return (zh && zh !== tag ? zh + ' · ' : '') + tag + ' #' + civId;
+  const info = mwCountryNameInfo(world, civId);
+  if (!info.tag) return info.name;
+  return (info.hasName && info.name !== info.tag ? info.name + ' · ' : '') + info.tag + ' #' + civId;
+}
+
+function mwProvinceDisplayName(id, ctx = null) {
+  // 1) projectHost.provinceName(id)
+  const hostName = String(
+    (ctx && typeof ctx.hostProvinceName === 'function' ? ctx.hostProvinceName(id) : projectHost?.provinceName?.(id)) || ''
+  ).trim();
+  if (hostName) return hostName + ' #' + id;
+
+  // 2) 位于该省的城市名（复用 globalMapSetData.cityCatalogue 解析的版图城市）
+  const cities = ctx?.provinceCities !== undefined
+    ? ctx.provinceCities
+    : (typeof atlasProvinceCities !== 'undefined' ? atlasProvinceCities : null);
+  const cityName = String((cities && typeof cities.get === 'function' ? cities.get(id) : '') || '').trim();
+  if (cityName) return cityName + ' #' + id;
+
+  // 3) 若该省是某国首都：“××首都”
+  const world = ctx?.world || null;
+  let capOwner = 0;
+  if (ctx?.capitalByProvince && typeof ctx.capitalByProvince.get === 'function') {
+    capOwner = ctx.capitalByProvince.get(id) || 0;
+  } else if (Array.isArray(world?.capitals)) {
+    const idx = world.capitals.indexOf(id);
+    if (idx >= 0) capOwner = idx + 1;
+  }
+  if (capOwner > 0) {
+    return mwCountryShortName(world, capOwner) + '首都 #' + id;
+  }
+
+  // 4) province_names/names 中的名字
+  const names = ctx?.provinceNames !== undefined
+    ? ctx.provinceNames
+    : (typeof atlasProvinceNames !== 'undefined' ? atlasProvinceNames : null);
+  const tableName = String((Array.isArray(names) ? names[id] : '') || '').trim();
+  if (tableName) return tableName + ' #' + id;
+
+  // 5) 兜底
+  return '省份 #' + id;
 }
 
 function mwFill(row, owner, colorMap, isWaste) {
@@ -981,9 +1106,7 @@ function studioOpenMapWorkspace(options = {}) {
     delete countrySelect.dataset.studioCountryFilter;
 
     countrySelect.replaceChildren();
-    const choices = typeof studioProvinceCountryChoices === 'function'
-      ? studioProvinceCountryChoices(world, [['0', '无主 #0']])
-      : [['0', '无主 #0'], ...world.tags.map((tag, i) => [String(i + 1), mwCountryDisplay(world, i + 1)])];
+    const choices = [['0', '无主 #0'], ...world.tags.map((tag, i) => [String(i + 1), mwCountryDisplay(world, i + 1)])];
     for (const [value, label] of choices) {
       const opt = document.createElement('option');
       opt.value = value;
@@ -1650,6 +1773,7 @@ function studioOpenMapWorkspace(options = {}) {
         if (hit) handlePickTap(hit);
       } else if (hit) {
         selectProvince(hit.id);
+        setStatus('已选 ' + mwProvinceTitle(hit.id));
       }
     } else if (g.type === 'tap' && dist < 12) {
       const hit = hitProvince(e.clientX, e.clientY);
@@ -1797,6 +1921,7 @@ function studioOpenMapWorkspace(options = {}) {
     }
     emptyStatus.textContent = '';
     selectProvince(id, true);
+    setStatus('已选 ' + mwProvinceTitle(id));
   }
   fallbackBtn.addEventListener('click', openFallbackProvince);
   fallbackInput.addEventListener('keydown', e => {
@@ -1833,8 +1958,7 @@ function studioOpenMapWorkspace(options = {}) {
   }
 
   function mwProvinceTitle(id) {
-    const name = projectHost?.provinceName?.(id) || '';
-    return name ? name + ' #' + id : '省份 #' + id;
+    return mwProvinceDisplayName(id, { world, capitalByProvince });
   }
 
   function mwSection(labelText) {
@@ -1867,7 +1991,7 @@ function studioOpenMapWorkspace(options = {}) {
         refreshWorld();
         renderPanel();
         schedulePaint();
-        setStatus('已设 #' + id + ' 为 ' + mwCountryShortName(world, owner) + ' 的首都');
+        setStatus('已设 ' + mwProvinceTitle(id) + ' 为 ' + mwCountryShortName(world, owner) + ' 的首都');
       }
     } catch (error) {
       setStatus(error.message);
@@ -2386,6 +2510,7 @@ function studioOpenMapWorkspace(options = {}) {
     focusCountry,
     getView: () => ({ viewX, viewY, zoom, base }),
     getSelected: () => [...pickSelected],
+    getCountryLabels: () => sortedCountryLabels.map(s => ({ civId: s.civId, tag: world?.tags?.[s.civId - 1] || '', label: s.label })),
   };
   if (isPickMode) mwActivePicker = instance;
   else {
@@ -2399,7 +2524,8 @@ function studioOpenMapWorkspace(options = {}) {
         getCurrentCountry: () => currentCountry, setCurrentCountry,
         getTool: () => tool, setTool, getSelectedProvince: () => selectedProvince, selectProvince,
         isPanelCollapsed: () => panelCollapsed, setPanelCollapsed, getStrokeIds: () => strokeIds,
-        refreshWorld, renderPanel, schedulePaint, setStatus, mwProvinceTitle, mwCountryShortName,
+        refreshWorld, renderPanel, schedulePaint, setStatus,
+        mwProvinceDisplayName: mwProvinceTitle, mwProvinceTitle, mwCountryShortName,
       });
     }
   }
