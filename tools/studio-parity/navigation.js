@@ -170,7 +170,71 @@ projectAPI.creatorChangeSummary=()=>{
   if (editedE) details.push('事件文件已修改');
   return {scope:projectScope,complete:!!studioRuleExportFor(projectScope),details:details.join(' · ')};
 };
+function studioInstallBackHook() {
+  try {
+    const host=parent;
+    if (!host || typeof host.dismissEditorLayer !== 'function' || host.dismissEditorLayer._studioParityWrapped) return;
+    const original=host.dismissEditorLayer;
+    const wrapped=()=>{
+      if (host.document?.querySelector?.('dialog[open]')) return original();
+      const dialogs=document.querySelectorAll('dialog[open]');
+      const top=dialogs[dialogs.length-1];
+      if (top && top.classList?.contains('studio-parity') && typeof top.studioBack === 'function') {
+        top.studioBack();
+        return true;
+      }
+      return original();
+    };
+    wrapped._studioParityWrapped=true;
+    host.dismissEditorLayer=wrapped;
+  } catch {}
+}
+function studioAttachNavToggle(dialog, head, nav, main, insertAfter) {
+  const isNarrow=()=>(dialog.clientWidth || window.innerWidth) < 700;
+  const toggle=document.createElement('button');
+  toggle.type='button';
+  toggle.className='studio-nav-toggle';
+  toggle.textContent='☰ 分区';
+  toggle.setAttribute('aria-label','分区');
+  const sync=()=>{
+    const expanded=dialog.dataset.navOpen==='1' || dialog.dataset.navCollapsed!=='1';
+    toggle.setAttribute('aria-expanded',expanded?'true':'false');
+  };
+  toggle.onclick=()=>{
+    if (isNarrow()) {
+      if (dialog.dataset.navOpen==='1') {
+        delete dialog.dataset.navOpen;
+        dialog.dataset.navCollapsed='1';
+      } else if (dialog.dataset.navCollapsed==='1') {
+        delete dialog.dataset.navCollapsed;
+        dialog.dataset.navOpen='1';
+      } else {
+        dialog.dataset.navCollapsed='1';
+      }
+    } else {
+      delete dialog.dataset.navOpen;
+      if (dialog.dataset.navCollapsed==='1') delete dialog.dataset.navCollapsed;
+      else dialog.dataset.navCollapsed='1';
+    }
+    sync();
+  };
+  if (insertAfter && insertAfter.parentNode===head) insertAfter.insertAdjacentElement('afterend',toggle);
+  else head.prepend(toggle);
+  const closeDrawer=()=>{
+    if (dialog.dataset.navOpen==='1') {
+      delete dialog.dataset.navOpen;
+      dialog.dataset.navCollapsed='1';
+      sync();
+    }
+  };
+  main.addEventListener('pointerdown',()=>{ if (isNarrow()) closeDrawer(); });
+  window.addEventListener('resize',sync);
+  dialog.addEventListener('close',()=>window.removeEventListener('resize',sync),{once:true});
+  sync();
+  return {toggle,sync,closeDrawer};
+}
 function studioOpen(section, options={}) {
+  studioInstallBackHook();
   const existing=document.querySelector('dialog.studio-parity[open]');
   if (existing && options?.reuse && typeof existing.studioGoto === 'function') {
     existing.studioGoto(section, options);
@@ -180,12 +244,25 @@ function studioOpen(section, options={}) {
   const hasScenario=!!(projectScope && studioDoc('') && studioDoc('_PD'));
   const dialog=el('dialog',document.body);dialog.className='studio-parity';
   let dirty=false;
+  const sectionHistory=[];
+  const MAX_HISTORY=20;
+  const pushHistory=prev=>{
+    if (!prev) return;
+    sectionHistory.push(prev);
+    if (sectionHistory.length>MAX_HISTORY) sectionHistory.shift();
+  };
   const clearDirty=()=>{dirty=false;};
   if (typeof studioDirtyHooks !== 'undefined') studioDirtyHooks.add(clearDirty);
   const head=el('div',dialog);head.className='studio-head';
-  el('strong',head,'剧本编辑器');
-  el('span',head,hasScenario?projectScope.map+' / '+projectScope.tag:'尚未打开剧本');
-  const draftMirror=el('span',head,'');
+  const backBtn=btn(head,'‹ 返回',()=>stepBack());
+  backBtn.className='studio-back';
+  backBtn.setAttribute('aria-label','返回');
+  const titleBox=el('div',head);titleBox.className='studio-head-title';
+  const titleMain=el('div',titleBox);titleMain.className='studio-head-main';
+  el('strong',titleMain,'剧本编辑器');
+  const scopeSpan=el('span',titleMain,hasScenario?projectScope.map+' / '+projectScope.tag:'尚未打开剧本');
+  scopeSpan.className='studio-head-scope';
+  const draftMirror=el('span',titleBox,'');
   draftMirror.className='studio-draft-status';
   const hostDraft=parent?.document?.getElementById?.('draft');
   const syncDraft=()=>{if (hostDraft) draftMirror.textContent=hostDraft.textContent||'';};
@@ -195,6 +272,7 @@ function studioOpen(section, options={}) {
     draftObserver=new MutationObserver(syncDraft);
     draftObserver.observe(hostDraft,{childList:true,characterData:true,subtree:true});
   }
+  const headActions=el('div',head);headActions.className='studio-head-actions';
   const rawClose=dialog.close.bind(dialog);
   function confirmDiscard(proceed) {
     if (!dirty) { proceed(); return; }
@@ -222,19 +300,31 @@ function studioOpen(section, options={}) {
     if (dirty) { confirmDiscard(()=>rawClose(value)); return; }
     rawClose(value);
   };
+  function stepBack() {
+    if (!dialog.open) return;
+    if (sectionHistory.length) {
+      confirmDiscard(()=>{
+        const prev=sectionHistory.pop();
+        if (prev) renderSection(prev);
+      });
+      return;
+    }
+    dialog.close();
+  }
+  dialog.studioBack=stepBack;
   dialog.addEventListener('cancel',event=>{
     event.preventDefault();
-    dialog.close();
+    stepBack();
   });
   dialog.onclose=()=>{
     if (draftObserver) draftObserver.disconnect();
     if (typeof studioDirtyHooks !== 'undefined') studioDirtyHooks.delete(clearDirty);
     dialog.remove();
   };
-  btn(head,'关闭',()=>dialog.close()).className='studio-close';
   const body=el('div',dialog);body.className='studio-body';
   const nav=el('nav',body);nav.setAttribute('aria-label','剧本编辑项目');
   const main=el('section',body);main.className='studio-fields';
+  const navCtl=hasScenario ? studioAttachNavToggle(dialog,head,nav,main,backBtn) : null;
   function onFieldEdit(event) {
     const target=event.target;
     if (!target || target.dataset?.studioNav==='1' || target.type==='search') return;
@@ -269,15 +359,21 @@ function studioOpen(section, options={}) {
     try { record[1](fields,name); }
     catch(error) { const message=el('p',fields,error.message);message.setAttribute('role','alert'); }
     main.scrollTop=0;dialog.dataset.section=name;
+    if (navCtl) navCtl.closeDrawer();
   }
   function openSection(name) {
-    if (dialog.dataset.section===name) return;
-    confirmDiscard(()=>renderSection(name));
+    if (dialog.dataset.section===name) { if (navCtl) navCtl.closeDrawer(); return; }
+    confirmDiscard(()=>{
+      pushHistory(dialog.dataset.section);
+      renderSection(name);
+    });
   }
   dialog.studioGoto=(name, opts={})=>{
     confirmDiscard(()=>{
+      const target=name||dialog.dataset.section||'剧本设置';
+      if (dialog.dataset.section && dialog.dataset.section!==target) pushHistory(dialog.dataset.section);
       applyTarget(opts);
-      renderSection(name||dialog.dataset.section||'剧本设置');
+      renderSection(target);
     });
   };
   const sections=new Map();
@@ -323,38 +419,108 @@ function studioOpen(section, options={}) {
       badge.className='studio-count';
     }
   }
-  const footer=el('div',dialog);footer.className='studio-footer';
+  const footer=el('div',dialog);footer.className='studio-footer studio-footer-slim';
   const notice=el('output',footer);
   if (hasScenario) {
-    btn(footer,'撤销上次修改',()=>{
+    const undoBtn=btn(headActions,'撤销',()=>{
       try {
         const changed=studioUndo();
         if(changed)renderSection(dialog.dataset.section);
         notice.textContent=changed?'已撤销':'没有可撤销的编辑';
       } catch(error) { notice.textContent=error.message; }
     });
-    btn(footer,'重做',()=>{
+    undoBtn.setAttribute('aria-label','撤销上次修改');
+    undoBtn.title='撤销上次修改';
+    btn(headActions,'重做',()=>{
       try {
         const changed=studioRedo();
         if(changed)renderSection(dialog.dataset.section);
         notice.textContent=changed?'已重做':'没有可重做的编辑';
       } catch(error) { notice.textContent=error.message; }
     });
-    btn(footer,'查找',()=>{
+    btn(headActions,'查找',()=>{
       if (typeof parent?.creatorSearch === 'function') parent.creatorSearch({allowModal:true});
     });
-    btn(footer,'另存为新剧本',()=>studioCopyDialog(main));
-    btn(footer,'检查与导出',()=>closeThen(()=>parent.document.getElementById('export').click()));
+    const saveAsBtn=btn(headActions,'另存',()=>studioCopyDialog(main));
+    saveAsBtn.setAttribute('aria-label','另存为新剧本');
+    saveAsBtn.title='另存为新剧本';
+    const exportBtn=btn(headActions,'导出',()=>closeThen(()=>parent.document.getElementById('export').click()));
+    exportBtn.className='studio-primary-action';
+    exportBtn.setAttribute('aria-label','检查与导出');
+    exportBtn.title='检查与导出';
   } else {
-    btn(footer,'查找',()=>{notice.textContent='请先打开剧本';});
+    btn(headActions,'查找',()=>{notice.textContent='请先打开剧本';});
   }
+  const closeBtn=btn(headActions,'×',()=>dialog.close());
+  closeBtn.className='studio-close';
+  closeBtn.setAttribute('aria-label','关闭');
+  closeBtn.title='关闭';
   dialog.showModal();
+  if (navCtl) navCtl.sync();
   if (hasScenario) {
     applyTarget(options);
     renderSection(section||'剧本设置');
   }
   else el('p',main,'请在顶部打开同一地图的完整剧本 ZIP。可编辑该剧本，也可把地图作为新建剧本的模板。');
 }
+queueMicrotask(()=>{
+  if (typeof projectAPI.globalEditor !== 'function' || projectAPI.globalEditor._studioPageWrapped) return;
+  const origGlobal=projectAPI.globalEditor;
+  const wrappedGlobal=(...args)=>{
+    studioInstallBackHook();
+    const result=origGlobal(...args);
+    const dialog=document.querySelector('dialog.studio-parity[open]');
+    if (!dialog || dialog.dataset.studioGlobalEnhanced) return result;
+    dialog.dataset.studioGlobalEnhanced='1';
+    const head=dialog.querySelector('.studio-head');
+    const nav=dialog.querySelector('.studio-body > nav');
+    const main=dialog.querySelector('.studio-body > .studio-fields');
+    if (head && nav && main) {
+      const history=[];
+      let steppingBack=false;
+      const backBtn=document.createElement('button');
+      backBtn.type='button';
+      backBtn.className='studio-back';
+      backBtn.textContent='‹ 返回';
+      backBtn.setAttribute('aria-label','返回');
+      head.prepend(backBtn);
+      const navCtl=studioAttachNavToggle(dialog,head,nav,main,backBtn);
+      nav.addEventListener('click',event=>{
+        const target=event.target?.closest?.('button');
+        if (!target || target.disabled) return;
+        const next=target.textContent;
+        const prev=dialog.dataset.section;
+        if (!steppingBack && prev && next && prev!==next) {
+          history.push(prev);
+          if (history.length>20) history.shift();
+        }
+        navCtl.closeDrawer();
+      },true);
+      const stepBack=()=>{
+        if (!dialog.open) return;
+        while (history.length) {
+          const prev=history.pop();
+          const btnMatch=[...nav.querySelectorAll('button')].find(b=>b.textContent===prev && !b.disabled);
+          if (btnMatch) {
+            steppingBack=true;
+            try { btnMatch.click(); } finally { steppingBack=false; }
+            return;
+          }
+        }
+        dialog.close();
+      };
+      backBtn.onclick=stepBack;
+      dialog.studioBack=stepBack;
+      dialog.addEventListener('cancel',event=>{
+        event.preventDefault();
+        stepBack();
+      });
+    }
+    return result;
+  };
+  wrappedGlobal._studioPageWrapped=true;
+  projectAPI.globalEditor=wrappedGlobal;
+});
 projectAPI.scenarioEditor=studioOpen;
 projectAPI.closeScenarioEditor=(after)=>{
   const existing=document.querySelector('dialog.studio-parity[open]');
