@@ -166,7 +166,9 @@ class EditorFullPageTest(unittest.TestCase):
                 editor.locator('nav').get_by_role('button', name='国家与首都', exact=True).tap()
                 expect(editor.locator('h2')).to_have_text('国家与首都')
                 expect(editor.locator('.studio-body > nav')).to_be_hidden()
-                editor.get_by_role('button', name='关闭', exact=True).tap()
+                editor.locator('.studio-back').tap()
+                expect(editor.locator('h2')).to_have_text('剧本设置')
+                editor.locator('.studio-back').tap()
                 expect(editor).to_have_count(0)
 
                 # 8. 全局编辑器同样铺满视口并支持返回关闭

@@ -143,7 +143,7 @@ class Studio118UsabilityTest(unittest.TestCase):
 
                 # 重载页面后草稿仍不存在
                 page.reload()
-                expect(home.get_by_role('button', name='继续制作', exact=True)).to_be_visible(timeout=30000)
+                expect(home.get_by_role('button', name='打开剧本 ZIP', exact=True)).to_be_visible(timeout=30000)
                 page.locator('#creator-projects').tap()
                 proj_dialog = page.locator('dialog.creator-dialog[open]')
                 expect(proj_dialog.get_by_text('打开一份完整剧本 ZIP 即可继续制作。', exact=True)).to_be_visible()
@@ -175,10 +175,8 @@ class Studio118UsabilityTest(unittest.TestCase):
                 home = page.locator('#creator-start')
                 expect(home.get_by_role('button', name='操作帮助', exact=True)).to_be_visible(timeout=30000)
 
-                # 未打开剧本时，更多菜单中的“查找”提示“请先打开剧本”
-                page.get_by_role('button', name='更多工具').tap()
-                more = page.locator('dialog.creator-dialog[open]')
-                more.get_by_role('button', name='查找', exact=True).tap()
+                # 未打开剧本时，顶栏常驻“查找”提示“请先打开剧本”
+                page.locator('#creator-search').tap()
                 empty_search = page.locator('dialog.creator-dialog[open]')
                 expect(empty_search.get_by_text('请先打开剧本', exact=True)).to_be_visible()
                 empty_search.get_by_role('button', name='关闭', exact=True).tap()
@@ -305,12 +303,11 @@ class Studio118UsabilityTest(unittest.TestCase):
                 expect(editor.locator('h2')).to_have_text('国家与首都')
                 expect(editor.get_by_label('剧本国家', exact=True)).to_have_value(str(sample['country']['slot']))
 
-                # 关闭剧本编辑器后从顶栏“更多工具”打开查找并跳转到国策
-                editor.get_by_role('button', name='关闭', exact=True).tap()
+                # 关闭剧本编辑器后从顶栏常驻“查找”打开查找并跳转到国策
+                while editor.count() > 0:
+                    editor.locator('.studio-back').tap()
                 expect(editor).to_have_count(0)
-                page.get_by_role('button', name='更多工具').tap()
-                more = page.locator('dialog.creator-dialog[open]')
-                more.get_by_role('button', name='查找', exact=True).tap()
+                page.locator('#creator-search').tap()
                 search_dialog = page.locator('dialog.creator-dialog[data-creator-search][open]')
                 expect(search_dialog).to_be_visible()
                 search_dialog.get_by_label('全局查找', exact=True).fill(sample['focus']['id'])
@@ -393,7 +390,7 @@ class Studio118UsabilityTest(unittest.TestCase):
 
                 # 撤销首都归属修改并关闭编辑器
                 editor.get_by_role('button', name='撤销上次修改', exact=True).tap()
-                editor.get_by_role('button', name='关闭', exact=True).tap()
+                editor.locator('.studio-back').tap()
                 expect(editor).to_have_count(0)
 
                 # 2. 空剧本名 -> 出现“剧本名称为空”，点“去修改”打开剧本设置

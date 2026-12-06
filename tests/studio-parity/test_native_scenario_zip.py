@@ -144,7 +144,7 @@ class NativeScenarioZipTest(unittest.TestCase):
         recent.get_by_role("button", name=re.compile(r"^(?:当前 · )?Earth \/ " + re.escape(tag) + r"(?=\s|$)")).click()
         expect(page.locator("#project")).to_have_text(tag, timeout=60000)
         page.wait_for_function("!busy && !openOwner && !exportOwner")
-        events.locator("dialog.studio-parity[open]").get_by_role("button", name="关闭", exact=True).click()
+        events.locator("dialog.studio-parity[open]").locator(".studio-back").click()
 
     def assert_native(self, events, tag):
         sample = self.source[tag]
@@ -319,7 +319,9 @@ class NativeScenarioZipTest(unittest.TestCase):
             for tag in ("border", "border_workshop", "border"):
                 self.choose_recent(page, events, tag)
                 target = self.export_full(page, events, "selected-" + tag + ".zip")
-                expect(events.get_by_text(re.compile("未带入归属不明的附件.*unattributed.txt"))).to_be_visible()
+                expect(events.locator("dialog[data-studio-full-export][open]").get_by_text(
+                    re.compile("未带入归属不明的附件.*unattributed.txt")
+                )).to_be_visible()
                 other = next(name for name in names if name != tag)
                 with ZipFile(target) as archive:
                     self.assertEqual(archive.read(parent + tag), self.source[names[tag]][names[tag]])
@@ -407,7 +409,8 @@ class NativeScenarioZipTest(unittest.TestCase):
             expect(editor.get_by_label("剧本国家", exact=True).locator("option")).to_have_count(1)
             expect(editor.get_by_label("首都省份编号", exact=True)).to_have_value("62")
             self.assertEqual(events.evaluate("studioDoc('').countrySlots"), [0, 1])
-            editor.get_by_role("button", name="关闭", exact=True).click()
+            while editor.count() > 0:
+                editor.locator(".studio-back").click()
             page.evaluate("flushDraft()")
             page.reload()
             page.wait_for_function("ready && !busy && !openOwner && !exportOwner")
@@ -528,7 +531,8 @@ class NativeScenarioZipTest(unittest.TestCase):
             editor.get_by_label("选择预览图 PNG").set_input_files(
                 {"name": "preview.png", "mimeType": "image/png", "buffer": preview})
             expect(editor.get_by_text("已更新预览图 · 30 × 20", exact=True)).to_be_visible()
-            editor.get_by_role("button", name="关闭", exact=True).click()
+            while editor.count() > 0:
+                editor.locator(".studio-back").click()
             page.get_by_role("button", name="国策", exact=True).click()
             focus = page.frames[1]
             field = focus.get_by_label("国策名称", exact=True)
@@ -609,6 +613,7 @@ class NativeScenarioZipTest(unittest.TestCase):
             browser = self.browser(tools)
             page, events, errors = self.page(browser)
             self.open_archive(page, fixture, "1440")
+            page.locator("#focus").click()
             expect(page.frames[1].get_by_role("heading", name="Legacy port", exact=True)).to_be_visible()
             target = self.export_full(page, events, "legacy-shared-focus-handoff.zip")
             with ZipFile(target) as archive:
@@ -617,6 +622,7 @@ class NativeScenarioZipTest(unittest.TestCase):
                 self.assertEqual(archive.read("assets/frontline/focuses.json"), focus)
             reopened, _, reopened_errors = self.page(browser)
             self.open_archive(reopened, target, "1440")
+            reopened.locator("#focus").click()
             expect(reopened.frames[1].get_by_role("heading", name="Legacy port", exact=True)).to_be_visible()
             self.assertEqual(errors + reopened_errors, [])
 
@@ -641,6 +647,7 @@ class NativeScenarioZipTest(unittest.TestCase):
             browser = self.browser(tools)
             page, events, errors = self.page(browser)
             self.open_archive(page, fixture, tag)
+            page.locator("#focus").click()
             focus = page.frames[1]
             expect(focus.get_by_role("heading", name="Native port", exact=True)).to_be_visible()
             initial = self.export_full(page, events, "independent-focus-untouched.zip")
@@ -664,6 +671,7 @@ class NativeScenarioZipTest(unittest.TestCase):
                     self.assertEqual(archive.read(name), files[name])
             reopened, _, reopened_errors = self.page(browser)
             self.open_archive(reopened, edited, tag)
+            reopened.locator("#focus").click()
             expect(reopened.frames[1].get_by_role("heading", name="Edited port", exact=True)).to_be_visible()
             self.assertEqual(errors + edited_errors + reopened_errors, [])
 

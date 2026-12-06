@@ -123,6 +123,19 @@ if(projectFocus) {
   projectAPI.creatorBundle=(copy=null,backupOnly=false)=>openCheckedBundle(copy,backupOnly);
   window.openBundle=(copy=null)=>projectHost.creatorChecks.open(window,{export:true,copy});
 }
+queueMicrotask(()=>{
+  if (typeof projectHost?.creatorChecks?.open !== 'function') return;
+  if (projectFocus) {
+    const auditBtn=document.getElementById('audit');
+    if (auditBtn) auditBtn.onclick=()=>projectHost.creatorChecks.open(window);
+  } else {
+    for (const candidate of document.querySelectorAll('aside button')) {
+      if (candidate.textContent.trim()==='检查剧本') {
+        candidate.onclick=()=>projectHost.creatorChecks.open(window);
+      }
+    }
+  }
+});
 
 // Workbench host
 const studioCreatorChecks=(()=>{
@@ -156,8 +169,19 @@ const studioCreatorChecks=(()=>{
     cache={inputs,rows};
     return rows;
   }
+  function latestState() {
+    let state=api(tab).snapshot();
+    if(tab==='events'){
+      const focusSnap=api('focus').snapshot();
+      if(focusSnap?.df&&focusSnap.f!==state.f){
+        state={...state,f:focusSnap.f,df:true};
+        api('events').receive(state);
+      }
+    }
+    return state;
+  }
   function collect(state) {
-    try { state=state||api(tab).snapshot(); }
+    try { state=state||latestState(); }
     catch(error) {
       return {errors:[{severity:'error',code:'snapshot',where:tab,message:error.message}],added:[],inherited:[]};
     }
@@ -179,6 +203,7 @@ const studioCreatorChecks=(()=>{
     if(errors.length)throw Error('存在阻止导出的错误 · '+errors[0].message+'。请先打开检查报告定位。');
   }
   function openTarget(row) {
+    if(api('events')?.isMapWorkspaceOpen?.())api('events').closeMapWorkspace(false);
     if(row.where==='focus'){
       go('focus');
       api('focus').creatorTarget(row);
@@ -196,12 +221,13 @@ const studioCreatorChecks=(()=>{
   }
   function open(w,options={}) {
     if(!ready||busy||openOwner||exportOwner||!checkOwner(w)||
-        document.querySelector('dialog[open]')||frames[tab].contentDocument.querySelector('dialog[open]'))return;
+        frames[tab].contentDocument.querySelector('dialog[open]'))return;
+    for(const existing of document.querySelectorAll('dialog[open]'))existing.close();
     const pre=!!options.export,target=options.target||'game',copy=options.copy||null;
     activeBlur();
     let fixes=[],results;
     try{
-      const state=api(tab).snapshot();
+      const state=latestState();
       results=collect(state);
       if(!results.errors.some(row=>row.code==='focus-load'||row.code==='event-load')){
         api(opposite(tab)).receive(state);
@@ -215,7 +241,7 @@ const studioCreatorChecks=(()=>{
     if(pre&&!errors.length&&!added.length&&!fixes.length){
       startExport(target,copy);return results;
     }
-    const d=uiDialog(pre?'导出前检查':'检查国策与事件引用');
+    const d=uiDialog(pre?'导出前检查':'剧本检查');
     d.classList.add('creator-dialog');
     d.dataset.creatorChecks=target;
     const summary=document.createElement('p');
@@ -223,10 +249,15 @@ const studioCreatorChecks=(()=>{
     summary.textContent='本次新增 '+added.length+' / 模板已有 '+inherited.length;
     d.append(summary);
     if(!errors.length&&!added.length&&!inherited.length&&!fixes.length){
-      const clear=document.createElement('p');clear.textContent='国策结构和事件引用检查通过。';d.append(clear);
+      const clear=document.createElement('p');clear.textContent='剧本结构、国策与事件引用检查通过。';d.append(clear);
     }
     button(d,gameCalendar.origin?'校准回合日 · '+gameCalendar.origin:'设置剧本开局日期',()=>{
-      calendarSettings(()=>{d.close();open(w,options)});
+      d.close();
+      let reopened=false;
+      const reopen=()=>{if(reopened)return;reopened=true;queueMicrotask(()=>open(w,options));};
+      calendarSettings(reopen);
+      const cal=document.querySelector('dialog[open]');
+      if(cal)cal.addEventListener('close',reopen,{once:true});
     });
     function group(label,rows,show,add) {
       if(!rows.length)return;
