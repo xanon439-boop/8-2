@@ -27,6 +27,7 @@ public final class KrRulesFixProbe {
     private static final String RULES = TAG + "_RULES.json";
     private static final String EVENT = "events/" + TAG + "_E";
     private static final String FOCUS = TAG + "_FOCUSES.json";
+    private static final String FOCUS_V399S3 = "release/v399s3-file-authority/kaissreich_6596_文件化完整剧本.zip";
     private static final List<String> NAMES = List.of(TAG, TAG + "_INFO.json",
             TAG + "_OWNER_RECOVERY.json", RULES, EVENT);
 
@@ -128,6 +129,7 @@ public final class KrRulesFixProbe {
             for (String name : NAMES) {
                 Files.write(env.internal.resolve(TAG).resolve(name), bad.get(name));
             }
+            Files.write(env.internal.resolve(TAG).resolve(FOCUS), bad.get(FOCUS));
         }
         CFG.game.initGameScenarios();
         env.method = entryPoint();
@@ -211,6 +213,29 @@ public final class KrRulesFixProbe {
         System.out.println("PASS A3 package with correct _E rejected on old internal main (" + events + ")");
     }
 
+    private static void caseGHI() throws Exception {
+        Env env = setup(true);
+        Path shipped = fixDir.resolve("KR修复_国策导入包.zip");
+        require(Arrays.equals(entry(shipped, ZIP_SCENARIO + FOCUS), good.get(FOCUS)), "shipped focus package content");
+        // 同构测试包：基线为 v399s3 原版国策（671559 字节）的 sha256
+        Path test = buildPackage("g.zip", List.of(FOCUS));
+        Map<String, String> internal = snapshot(env.internal);
+        apply(env.method, true, test);
+        Path local = env.local.resolve(TAG);
+        require(Arrays.equals(Files.readAllBytes(local.resolve(FOCUS)), good.get(FOCUS)), "G focus not correct");
+        require(Arrays.equals(Files.readAllBytes(local.resolve(TAG)), bad.get(TAG)), "G main must stay old");
+        require(internal.equals(snapshot(env.internal)), "G internal changed");
+        System.out.println("PASS G internal bad (v399s3 focuses), focus package: local FOCUSES correct, main still old");
+        Map<String, String> before = snapshot(env.local);
+        apply(env.method, false, test);
+        require(before.equals(snapshot(env.local)), "H local changed");
+        System.out.println("PASS H second focus import is idempotent");
+        apply(env.method, false, fixDir.resolve(RULES_PACKAGE));
+        checkRules(local);
+        require(Arrays.equals(Files.readAllBytes(local.resolve(FOCUS)), good.get(FOCUS)), "I focus lost");
+        System.out.println("PASS I rules-only package imports after the focus package, both correct");
+    }
+
     private static void caseD() throws Exception {
         Env env = setup(false);
         apply(env.method, true, fixDir.resolve(RULES_PACKAGE));
@@ -253,10 +278,14 @@ public final class KrRulesFixProbe {
             good.put(name, entry(game, ZIP_SCENARIO + name));
             bad.put(name, name.equals(RULES) ? entry(oldParty, ZIP_SCENARIO + name) : entry(s3, ZIP_SCENARIO + name));
         }
+        bad.put(FOCUS, entry(root.resolve(FOCUS_V399S3), TAG + "/" + FOCUS));
+        good.put(FOCUS, entry(game, ZIP_SCENARIO + FOCUS));
+        require(bad.get(FOCUS).length == 671559, "v399s3 focuses must be 671559 bytes");
         require(bad.get(RULES).length == 72, "legacy RULES must be 72 bytes");
         caseE();
         caseA();
         caseA2A3();
+        caseGHI();
         caseD();
         caseF();
         System.out.println("ALL PASS");

@@ -10,8 +10,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PREFIX = "assets/map/Earth/scenarios/kaissreich/"
 NAMES = ["kaissreich", "kaissreich_INFO.json", "kaissreich_OWNER_RECOVERY.json",
-         "kaissreich_RULES.json", "events/kaissreich_E"]
+         "kaissreich_RULES.json", "events/kaissreich_E",
+         "kaissreich_FOCUSES.json"]
 RULES = PREFIX + "kaissreich_RULES.json"
+FOCUS = PREFIX + "kaissreich_FOCUSES.json"
+# 手机上的国策文件：v399s3 国策经重新排版后的版本（941797 字节）
+PHONE_FOCUS_SHA = "8fe0e3e3e967a2c19330d6c5117352d9b5a83ceced7f5e741ee35dfd256b1351"
 GAME_ZIP = ROOT / "release/v399s6/AoC2-v399s6-Game.zip"
 OLD_PARTY = ROOT / "release/v399s5-party-legacy/KR-Old-Earth-Party-Import.zip"
 S3_ZIP = ROOT / "release/v399s3-local-owner-recovery/AoC2_v399s3_本地4397归属恢复.zip"
@@ -40,7 +44,10 @@ def manifest(bad):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default=str(ROOT / "release/v399s6i-kr-rules"))
-    out = Path(parser.parse_args().output)
+    parser.add_argument("--focus-baseline", default=PHONE_FOCUS_SHA,
+                        help="国策导入包 studio-base.json 的基线 sha256，默认为手机上的重新排版版")
+    args = parser.parse_args()
+    out = Path(args.output)
     out.mkdir(parents=True, exist_ok=True)
 
     good = {}
@@ -63,6 +70,9 @@ def main():
     outputs = {
         "KR修复_仅规则导入包.zip": {RULES: good[RULES],
                                     "studio-base.json": manifest({RULES: bad[RULES]})},
+        "KR修复_国策导入包.zip": {FOCUS: good[FOCUS], "studio-base.json": json.dumps(
+            {"version": 1, "map": "Earth", "tag": "kaissreich", "files": {FOCUS: args.focus_baseline}},
+            indent=2, ensure_ascii=False).encode("utf-8")},
         "KR修复_APK覆盖包.zip": dict(good),
     }
     lines = []

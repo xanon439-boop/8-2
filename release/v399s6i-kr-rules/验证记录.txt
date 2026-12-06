@@ -5,7 +5,7 @@ v399s6i 附加 · KR 规则与事件文件修复 验证记录
 - 地图 Earth，6596 省。
 - kaissreich_RULES.json 为 72 字节，sha256 b3ae050d4a49767b4e08e6201096c741ed77876cd0a120b87fa47b95fe7f17b0，与旧补件相同（只有 catalogs）。
 - kaissreich、kaissreich_INFO.json、kaissreich_OWNER_RECOVERY.json、events/kaissreich_E 4 个文件与 v399s3 本地 4397 归属恢复包同名文件相同。
-- 国策文件含 rus 450 项，无问题。
+- 国策文件含 rus 450 项；内容与 v399s3 版解析后相同，只是被重新排版成 941797 字节（sha256 8fe0e3e3e967a2c19330d6c5117352d9b5a83ceced7f5e741ee35dfd256b1351），缺 v399s4 以后的 44 处国策修正。
 
 二、构建
 python3 -B scripts/make_kr_rules_fix.py
@@ -20,10 +20,20 @@ PASS B second rules-only import on local scenario is idempotent
 PASS C rules-only package rejected after local RULES edited (工作台导入 · 剧本文件自导出后已改变 kaissreich_RULES.json，请重新导出后合并修改)
 PASS A2 package with correct main rejected on old internal main (工作台导入 · 工作台主档的国家槽数量与原剧本不同)
 PASS A3 package with correct _E rejected on old internal main (工作台导入 · 事件效果引用无效的国家槽)
+PASS G internal bad (v399s3 focuses), focus package: local FOCUSES correct, main still old
+PASS H second focus import is idempotent
+PASS I rules-only package imports after the focus package, both correct
 PASS D internal correct, rules-only package import
 PASS F legacy 72-byte rules package rejected (工作台导入 · 剧本文件自导出后已改变 kaissreich_RULES.json，请重新导出后合并修改)
 ALL PASS
 
-四、产物 sha256
+四、真实手机国策文件验证（临时探针，不进仓库）
+内部国策用手机上真实的 941797 字节文件，其余坏文件同用例 A，导入正式的 KR修复_国策导入包.zip：
+internal FOCUSES bytes=941797 sha=8fe0e3e3e967a2c19330d6c5117352d9b5a83ceced7f5e741ee35dfd256b1351
+PASS REAL phone focuses import ok, local FOCUSES == v399s6 (673113 bytes)
+ALL PASS
+
+五、产物 sha256
 6b5fdf24c527cd27eb0d24750f8c04132fa5c592ff581cb114621106119e781c  KR修复_仅规则导入包.zip
-2595a8877c24d7e70fb811510e455176d8f5fb99444730e98d4a2372c2fb0053  KR修复_APK覆盖包.zip
+03352a9c39a8d807bb76e196a137181442410ba3ef1475135473dc14dc181749  KR修复_国策导入包.zip
+bad9370fea710c7fde84ba36528dea7a08d120dd830c2b25abc6dc6aa09819f4  KR修复_APK覆盖包.zip
