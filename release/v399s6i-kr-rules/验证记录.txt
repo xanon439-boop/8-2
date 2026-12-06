@@ -1,0 +1,29 @@
+v399s6i 附加 · KR 规则与事件文件修复 验证记录
+
+一、手机 APK 分析结论
+- classes.dex sha256 efc11573b8c176cf5020b30c5ee7108b24c32f5fe9f424b1f576a47839e68abc，等于 v399s6i。
+- 地图 Earth，6596 省。
+- kaissreich_RULES.json 为 72 字节，sha256 b3ae050d4a49767b4e08e6201096c741ed77876cd0a120b87fa47b95fe7f17b0，与旧补件相同（只有 catalogs）。
+- kaissreich、kaissreich_INFO.json、kaissreich_OWNER_RECOVERY.json、events/kaissreich_E 4 个文件与 v399s3 本地 4397 归属恢复包同名文件相同。
+- 国策文件含 rus 450 项，无问题。
+
+二、构建
+python3 -B scripts/make_kr_rules_fix.py
+（运行两次，输出完全一致）
+
+三、探针
+bash tests/v399s6i/kr-rules/run.sh <v399s6i game.jar> release/v399s6/kaissreich.zip release/v399s6i-kr-rules
+
+PASS E correct RULES has canonicalTags/focusTrees, legacy RULES has neither
+PASS A internal bad, rules-only package: local RULES correct, main/_E/INFO equal old internal
+PASS B second rules-only import on local scenario is idempotent
+PASS C rules-only package rejected after local RULES edited (工作台导入 · 剧本文件自导出后已改变 kaissreich_RULES.json，请重新导出后合并修改)
+PASS A2 package with correct main rejected on old internal main (工作台导入 · 工作台主档的国家槽数量与原剧本不同)
+PASS A3 package with correct _E rejected on old internal main (工作台导入 · 事件效果引用无效的国家槽)
+PASS D internal correct, rules-only package import
+PASS F legacy 72-byte rules package rejected (工作台导入 · 剧本文件自导出后已改变 kaissreich_RULES.json，请重新导出后合并修改)
+ALL PASS
+
+四、产物 sha256
+6b5fdf24c527cd27eb0d24750f8c04132fa5c592ff581cb114621106119e781c  KR修复_仅规则导入包.zip
+2595a8877c24d7e70fb811510e455176d8f5fb99444730e98d4a2372c2fb0053  KR修复_APK覆盖包.zip
