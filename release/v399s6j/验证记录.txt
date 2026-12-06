@@ -1,0 +1,32 @@
+v399s6j 游戏补丁验证记录（2026-12-06）
+
+游戏 DEX
+  构建：scripts/build_v399s6j.py（基于 v399s6a 发行 DEX，沿用 v399s6i 整条补丁链，
+    src/v399s6j-perf 同名类覆盖旧实现，最终汇编前由 scripts/prune_dead.py 删除 data/v399s6j_dead_classes.txt 的 161 个类）
+  子代理两次构建与主代理独立重建，三次 sha256 均为 8713748591c3a5063a6e698ee405b3556f4ecc479d407968c440a30c0f345545
+  大小 12,994,628 字节（v399s6i 为 13,132,560）
+
+新测试
+  tests/v399s6j/perf/run.sh 通过：
+    外交 fit/wrap 缓存与原算法逐字一致（2400x1080@2.75、1280x720@2、1920x1080@2.63 共 24,992 组）
+    法律面板 details/effectInline 缓存与逐帧计算一致（2,773 行，其中带详情 1,667）
+    9,498 个已有类 .field 与 v399s6i 逐项一致；删除清单之外没有类消失
+    覆盖的 9 个类均不可序列化，新增类只有 Perf400s6j 及其内部类；缓存与节流挂钩静态核对通过
+  tests/v399s6j/legacy_checks.sh 5/5 通过：
+    原样运行 v399s6b/law、v399s6b/army、v399s6e/board、v399s6g/editor、v399s6f/trade 五个旧回归，JVM 探针全部通过；
+    其静态核对只因删除清单内的类 AiFrontCoverage279$1 消失而失败，包装脚本只对清单内类名放行后整体重跑通过。旧测试文件未改
+
+旧版回归（主代理独立运行，均退出码 0）
+  tests/v399s6i/focus（俄国 rus1 树 450 项）、tests/v399s6b/{touch,dip}、tests/v399s6a/{country,hud,tempo}、
+  tests/v399s3-trade、tests/v399s3-editor-interop/exchange candidate（KR 6596 剧本）、
+  tests.v399s6.scenario.test_release_dependencies
+  注：tests/v399s3-trade 用 javap 输出比对中文文案，需在 LC_ALL=C.UTF-8 下运行；非 UTF-8 环境会误报
+    “Embargo menu row missing 政治点数不足（需要 25）”，在 v399s6i 上同样如此，与本次改动无关
+
+发布产物
+  补丁 ZIP 只含 classes.dex（1980-01-01 固定时间戳），分卷 3,145,728 字节一卷，拼接后与整包逐字节一致；
+  ZIP 内 classes.dex 与上述 sha256 相同
+
+未覆盖
+  未在真机上运行，流畅度提升未在手机上实测。
+  libGDX 渲染层与类内未调用方法（约 420 个）本次没有删除，留待能上机验证时再做。
