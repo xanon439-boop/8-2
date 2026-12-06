@@ -24,9 +24,12 @@ WRITER = "code_executor_sol"
 # 无界面模式不能弹窗请求权限，没有允许规则的命令会被直接拒绝。
 # 审查角色只放行只读命令；写入角色另外放行构建和回归测试用到的命令。
 READ_ONLY = ("ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "sort", "uniq", "diff", "file",
-             "sha256sum", "md5sum", "cmp", "du", "unzip -l", "unzip -p", "unzip -t", "zipinfo", "git cat-file", "git status", "git diff", "git log", "git show", "git ls-files",
-             "git grep", "git rev-parse", "git branch", "cd", "echo", "pwd", "xargs", "awk", "basename", "dirname",
-             "realpath", "stat", "tree", "jq")
+             "sha256sum", "sha1sum", "sha512sum", "md5sum", "cksum", "cmp", "du",
+             "unzip -l", "unzip -p", "unzip -t", "zipinfo", "javap",
+             "git cat-file", "git status", "git diff", "git log", "git show", "git ls-files",
+             "git ls-tree", "git grep", "git rev-parse", "git branch", "git merge-base", "git describe",
+             "cd", "echo", "pwd", "xargs", "awk", "basename", "dirname", "realpath", "readlink",
+             "stat", "tree", "jq", "cut", "tr", "nl", "comm", "strings", "od", "hexdump")
 WRITE_EXTRA = ("python3", "bash", "sh", "javac", "java", "mkdir", "cp", "mv", "rm", "sed", "tee")
 
 
@@ -65,8 +68,8 @@ def main():
         + role["developer_instructions"] + "\n"
         + ("你只能阅读和运行只读命令，不要修改任何文件。\n" if readonly else
            "只修改任务指定的文件；不要提交、不要推送、不要改 release/。\n")
-        + "无界面运行，不能请求权限：每次只运行一条简单命令（" + "、".join(allowed[:12])
-        + " 等），不要用管道、&&、分号、循环、重定向或 sed -i；需要多个结果就分多次运行。\n"
+        + "无界面运行，不能请求权限：每次只运行一条简单命令（允许：" + "、".join(allowed)
+        + "），不要用管道、&&、分号、循环、重定向或 sed -i；需要多个结果就分多次运行。\n"
         + "用中文回报结果。\n\n任务：\n" + args.task
     )
     settings = json.dumps({"permissions": {"allow": [f"command({name})" for name in allowed]}})
