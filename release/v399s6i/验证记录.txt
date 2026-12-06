@@ -1,0 +1,33 @@
+v399s6i 游戏补丁与剧本制作台 1.22 验证记录（2026-12-06）
+
+游戏 DEX
+  构建：scripts/build_v399s6i.py（基于 v399s6a 发行 DEX，沿用 v399s6g/h 整条补丁链，链尾挂 v399s6i_focus），
+  子代理两次构建与主代理在主目录独立重建，三次 sha256 均为 efc11573b8c176cf5020b30c5ee7108b24c32f5fe9f424b1f576a47839e68abc
+  新测试 tests/v399s6i/focus（真实 KR 剧本文件与 assets/frontline/focuses.json）全部通过：
+    只含共享表的修改包导入后 kaissreich_FOCUSES.json 字节不变、仍含 rus 树；
+    包内剧本国策与共享表并存时以剧本国策为准；镜像与正本相同才丢弃，不同仍报“多个改件”；
+    剧本自身无国策文件时沿用旧映射；
+    本地国策已被共享表覆盖时只读改读内置，选出 rus 树（450 项），RUS1_国 → rus，本地文件不变；
+    trees 与共享表相同但根对象多自定义字段时不触发恢复；静态 DEX 核对
+  同一探针在 v399s6h DEX 上失败（Case 1a：共享表覆盖 kaissreich_FOCUSES.json），证明能抓到缺陷
+  tests/v399s3-editor-interop/exchange candidate（KR 6596 剧本）通过；其中两处断言由“共享表覆盖剧本国策”“并存报错”改为检查新行为，
+    改后的断言在 v399s6h 上失败、在 v399s6i 上通过
+  旧版回归全部退出码 0：tests/v399s6b/{touch,dip,law,army}、tests/v399s6a/{country,hud,tempo}、tests/v399s3-trade、
+    tests/v399s6e/board、tests/v399s6f/trade、tests/v399s6g/editor、tests.v399s6.scenario.test_release_dependencies
+  DEX 审查（只读）：仅 ScenarioStudioImport、ScenarioFocusAuthority 两个既有类有指令改动，方法签名与 .registers 不变，
+    所有既有类 .field 与 v399s6h 一致；新增 FocusImportGuard400s6i、FocusRecovery400s6i 只含常量、不进存档。
+    审查建议的两项（镜像不同时不得静默丢弃、恢复条件比较整个根对象）已采纳并补测试
+  补丁 ZIP 只含 classes.dex，分卷 3,145,728 字节一卷，拼接后与整包逐字节一致；ZIP 内 classes.dex 与上述 sha256 相同
+
+剧本制作台 1.22
+  页面独立构建两次逐字节相同，sha256 cfb872a887b41752419f3c4f27a51d712cc495c6a28d522c97fd0f337550f6ef
+  新测试 test_focus_export（release/v399s6/kaissreich-Studio.zip 与 Kaiserreich-6596-Scenario.zip 两个真实包）通过：
+    给游戏导入不含 assets/frontline/focuses.json；改国策时只含 kaissreich_FOCUSES.json 且含 rus 树 450 项；给他人继续制作仍含共享表
+  用作者 Earth 6596 资料运行 tests/studio-parity 全部 78 项，73 通过，5 项因缺游戏 APK、game 分卷或 KR 发布包跳过；已有测试未改
+  APK：versionCode 24 / versionName 1.22，sha256 90f8cddda9ae76fb6cdf58eed3a9c2ba593d57d0f349a927cccb8722ad38b62d
+    apksigner 校验通过；签名证书 SHA-256 c5f46abb95de001f25b181ced1bf1975ce6ad1673731ed6181346b7c4e194942（与 1.18–1.21 相同）
+    分卷拼接后与整包逐字节一致
+
+未覆盖
+  未在真机上运行；Android 上 internal/local 读取路径由代码核对，未上机验证。
+  用户手机上被覆盖的本地 KR 具体是经哪条导出路径产生的未能确认（正常的“给游戏导入”不带共享表），游戏端修复对所有路径有效。
