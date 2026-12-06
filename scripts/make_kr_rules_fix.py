@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""生成 KR 规则修复补件（游戏导入包、仅规则导入包、APK 覆盖包），结果确定。"""
+import argparse
+import hashlib
+import json
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PREFIX = "assets/map/Earth/scenarios/kaissreich/"
+NAMES = ["kaissreich", "kaissreich_INFO.json", "kaissreich_OWNER_RECOVERY.json",
+         "kaissreich_RULES.json", "events/kaissreich_E"]
+RULES = PREFIX + "kaissreich_RULES.json"
+GAME_ZIP = ROOT / "release/v399s6/AoC2-v399s6-Game.zip"
+OLD_PARTY = ROOT / "release/v399s5-party-legacy/KR-Old-Earth-Party-Import.zip"
+S3_ZIP = ROOT / "release/v399s3-local-owner-recovery/AoC2_v399s3_本地4397归属恢复.zip"
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def write_zip(path, files):
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name in sorted(files):
+            info = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            info.create_system = 3
+            archive.writestr(info, files[name])
+
+
+def manifest(bad):
+    return json.dumps({"version": 1, "map": "Earth", "tag": "kaissreich",
+                       "files": {path: sha(data) for path, data in sorted(bad.items())}},
+                      indent=2, ensure_ascii=False).encode("utf-8")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", default=str(ROOT / "release/v399s6i-kr-rules"))
+    out = Path(parser.parse_args().output)
+    out.mkdir(parents=True, exist_ok=True)
+
+    good = {}
+    with zipfile.ZipFile(GAME_ZIP) as game:
+        for name in NAMES:
+            path = PREFIX + name
+            good[path] = (ROOT / "assets/map/Earth/scenarios/kaissreich" / name).read_bytes()
+            if game.read(path) != good[path]:
+                sys.exit("仓库文件与 v399s6 Game.zip 不一致: " + path)
+
+    bad = {}
+    with zipfile.ZipFile(OLD_PARTY) as old:
+        bad[RULES] = old.read(RULES)
+    with zipfile.ZipFile(S3_ZIP) as s3:
+        for name in NAMES:
+            path = PREFIX + name
+            if path != RULES:
+                bad[path] = s3.read(path)
+
+    outputs = {
+        "KR修复_仅规则导入包.zip": {RULES: good[RULES],
+                                    "studio-base.json": manifest({RULES: bad[RULES]})},
+        "KR修复_APK覆盖包.zip": dict(good),
+    }
+    lines = []
+    for name, files in outputs.items():
+        write_zip(out / name, files)
+        data = (out / name).read_bytes()
+        lines.append(f"{sha(data)}  {name}")
+        print(f"{len(data):>10}  {sha(data)}  {name}")
+    (out / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
