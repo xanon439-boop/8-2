@@ -206,8 +206,8 @@ public final class FocusProbe {
         check(!ScenarioFocusAuthority.authoritative() && FocusSource399s.warning == null,
                 "unselected scenario lifecycle is not a missing file error");
         select(0);
-        Map<String, Integer> countries = Map.of("aus", 127, "can", 104, "eng", 86, "fra", 120, "ger", 440,
-                "jap", 157, "jap_subject", 83, "rus", 450, "usa", 189);
+        Map<String, Integer> countries = Map.of("aus", 127, "cangv", 104, "eng", 86, "fra", 120, "ger", 440,
+                "jap", 157, "jap_subject", 83, "rus1", 450, "usa", 189);
         countries.forEach((tag, count) -> check(nodes(tag).size() == count, tag + " full stock tree"));
         check(nodes("any").size() == 39 && node("any", "external") == null, "stock generic without globals");
         check(ScenarioFocusAuthority.editableFile() == null, "packaged scenario opened read-only");

@@ -11,10 +11,16 @@ v399s6i 附加 · KR 规则与事件文件修复 验证记录
 python3 -B scripts/make_kr_rules_fix.py
 （运行两次，输出完全一致）
 
-三、探针
+三、国策树改名（rus→rus1，can→cangv）
+- kaissreich_FOCUSES.json：trees 下 rus1 为 450 项，cangv 为 104 项，不含 rus、can，其余树与节点内容与改前完全相同。
+- kaissreich_RULES.json：focusTrees.RUS 为 rus1，focusTrees.CAN 为 cangv。
+- scripts/check_kr_scenario.py 校验替换后的 Game 包、剧本 ZIP：无 Error，只有“未验证”项（APK 原生语言包等）。
+
+四、探针
 bash tests/v399s6i/kr-rules/run.sh <v399s6i game.jar> release/v399s6/kaissreich.zip release/v399s6i-kr-rules
 
 PASS E correct RULES has canonicalTags/focusTrees, legacy RULES has neither
+PASS J focus package and APK package have rus1/cangv trees, labels RUS1_国 RUS1_社 CANGV_贸 GER_保 JAP_保 resolve to dedicated trees
 PASS A internal bad, rules-only package: local RULES correct, main/_E/INFO equal old internal
 PASS B second rules-only import on local scenario is idempotent
 PASS C rules-only package rejected after local RULES edited (工作台导入 · 剧本文件自导出后已改变 kaissreich_RULES.json，请重新导出后合并修改)
@@ -27,13 +33,13 @@ PASS D internal correct, rules-only package import
 PASS F legacy 72-byte rules package rejected (工作台导入 · 剧本文件自导出后已改变 kaissreich_RULES.json，请重新导出后合并修改)
 ALL PASS
 
-四、真实手机国策文件验证（临时探针，不进仓库）
+五、真实手机国策文件验证（临时探针，不进仓库）
 内部国策用手机上真实的 941797 字节文件，其余坏文件同用例 A，导入正式的 KR修复_国策导入包.zip：
 internal FOCUSES bytes=941797 sha=8fe0e3e3e967a2c19330d6c5117352d9b5a83ceced7f5e741ee35dfd256b1351
-PASS REAL phone focuses import ok, local FOCUSES == v399s6 (673113 bytes)
+PASS REAL phone focuses import ok, local FOCUSES == repo rus1/cangv version (673116 bytes)
 ALL PASS
 
-五、产物 sha256
-6b5fdf24c527cd27eb0d24750f8c04132fa5c592ff581cb114621106119e781c  KR修复_仅规则导入包.zip
-03352a9c39a8d807bb76e196a137181442410ba3ef1475135473dc14dc181749  KR修复_国策导入包.zip
-bad9370fea710c7fde84ba36528dea7a08d120dd830c2b25abc6dc6aa09819f4  KR修复_APK覆盖包.zip
+六、产物 sha256
+461bd5ac31b457e0a39a575f6e9f538e5e1f6389bf8336ff57ede43621541395  KR修复_仅规则导入包.zip
+a017459dad11e58a2f45550cebcbc4d3259f9c50023f6727528d378686f32edc  KR修复_国策导入包.zip
+b3147bdee2de324d59218a4ab0c13064dc260f374a5ce753340c97766e2555b2  KR修复_APK覆盖包.zip

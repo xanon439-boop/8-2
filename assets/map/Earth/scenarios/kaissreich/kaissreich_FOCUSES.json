@@ -2857,7 +2857,7 @@
       {"id":"AUS_potb_invite_bulgaria","name":"保加利亚的老朋友","krDays":14,"turns":3,"col":2,"row":5,"image":"focus392/atlas13.png#43","prereq":["AUS_protector_of_the_balkans"],"effects":{"pp":15},"krGate":["stat","world.tension",">",60.0],"krGateText":"世界紧张度 > 60","resultText":"政治协商按本国对应的政策效果结算。"},
       {"id":"AUS_potb_montenegro","name":"接触黑山","krDays":14,"turns":3,"col":6,"row":5,"image":"focus392/atlas13.png#44","prereq":["AUS_protector_of_the_balkans"],"effects":{"pp":15},"krGate":["stat","world.tension",">",60.0],"krGateText":"世界紧张度 > 60","resultText":"政治协商按本国对应的政策效果结算。"}
     ],
-    "can": [
+    "cangv": [
       {"id":"CAN_kings_speech","name":"国王的演说","krDays":28,"turns":5,"col":2,"row":0,"image":"focus392/atlas10.png#6","effects":{"happiness":3},"resultText":"王室演说凝聚国内支持。","aiWeight":325},
       {"id":"CAN_exiled_parliament","name":"流亡议会的地位","krDays":42,"turns":7,"col":0,"row":1,"image":"focus392/atlas10.png#7","prereq":["CAN_kings_speech"],"effects":{"pp":15},"krGate":["ideology","社自贸保"],"krGateText":"国策执政路线属于社会民主主义／社会自由主义／市场自由主义／社会保守主义","resultText":"政治协商按本国对应的政策效果结算。"},
       {"id":"CAN_imperial_conference","name":"帝国会议","krDays":42,"turns":7,"col":2,"row":1,"image":"focus392/atlas10.png#8","prereq":["CAN_kings_speech"],"effects":{"pp":15},"krGate":["subject",false],"krGateText":"本国独立","resultText":"政治协商按本国对应的政策效果结算。"},
@@ -3859,7 +3859,7 @@
       {"id":"JAP_doctrine_of_coastal_protection","name":"海岸防卫学说","krDays":35,"turns":6,"col":26,"row":3,"image":"focus392/atlas27.png#26","prereq":["JAP_transport_ship_programme"],"statEffects":["research.boost_plan1 add 3","research.boost_dock1 add 4"]},
       {"id":"JAP_organise_the_maritime_self_defense_force","name":"组建海上自卫队","krDays":35,"turns":6,"col":25,"row":4,"image":"focus392/atlas27.png#27","prereq":["JAP_doctrine_of_coastal_protection","JAP_create_the_mine_warfare_force"],"statEffects":["research.boost_dock1 add 6"],"resultText":"海军建设按本国对应的政策效果结算。"}
     ],
-    "rus": [
+    "rus1": [
       {"id":"RUS_control_supreme_court","name":"控制最高法院","krDays":35,"turns":6,"col":11,"row":0,"image":"focus392/atlas13.png#45","effects":{"pp":20},"krGate":["ideology","国"],"krGateText":"国策执政路线属于国家民粹主义","resultText":"调整最高法院后提升政府的施政能力。","aiWeight":330},
       {"id":"RUS_savinkov_constitution","name":"萨文科夫宪法","krDays":35,"turns":6,"col":11,"row":1,"image":"focus392/atlas13.png#46","prereq":["RUS_control_supreme_court"],"effects":{"pp":100},"krGate":["ideology","国"],"krGateText":"国策执政路线属于国家民粹主义","resultText":"政治协商按本国对应的政策效果结算。"},
       {"id":"RUS_undercut_monarchists","name":"摘下双头鹰的王冠","krDays":28,"turns":5,"col":12,"row":2,"image":"focus392/atlas13.png#47","prereq":["RUS_savinkov_constitution"],"effects":{"pp":15},"krGate":["ideology","国"],"krGateText":"国策执政路线属于国家民粹主义","resultText":"政治协商按本国对应的政策效果结算。"},

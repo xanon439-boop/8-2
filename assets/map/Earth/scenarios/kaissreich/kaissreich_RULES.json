@@ -36,8 +36,8 @@
       {"tree": "jap_subject", "subject": true},
       {"tree": "jap"}
     ],
-    "RUS": [{"tree": "rus"}],
-    "CAN": [{"tree": "can"}]
+    "RUS": [{"tree": "rus1"}],
+    "CAN": [{"tree": "cangv"}]
   },
   "previousFocusTrees": {
     "jap": ["jap_subject"],

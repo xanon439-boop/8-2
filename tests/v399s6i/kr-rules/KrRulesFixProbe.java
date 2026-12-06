@@ -238,9 +238,42 @@ public final class KrRulesFixProbe {
 
     private static void caseD() throws Exception {
         Env env = setup(false);
+        // 完整剧本 ZIP 里的规则与国策还是旧树名，这里换成仓库当前的正确版本
+        Files.write(env.internal.resolve(TAG).resolve(RULES), good.get(RULES));
+        Files.write(env.internal.resolve(TAG).resolve(FOCUS), good.get(FOCUS));
         apply(env.method, true, fixDir.resolve(RULES_PACKAGE));
         checkRules(env.local.resolve(TAG));
         System.out.println("PASS D internal correct, rules-only package import");
+    }
+
+    /** 模拟当前 DEX 的回退：小写标签精确匹配，再取下划线前部分，最后 any。 */
+    private static String treeFor(JsonValue trees, String tag) {
+        String lower = tag.toLowerCase(java.util.Locale.ROOT);
+        if (trees.get(lower) != null) return lower;
+        int cut = lower.indexOf('_');
+        if (cut > 0 && trees.get(lower.substring(0, cut)) != null) return lower.substring(0, cut);
+        return "any";
+    }
+
+    private static void caseJ() throws Exception {
+        for (Path archive : List.of(fixDir.resolve("KR修复_国策导入包.zip"), fixDir.resolve("KR修复_APK覆盖包.zip"))) {
+            String text = new String(entry(archive, ZIP_SCENARIO + FOCUS), StandardCharsets.UTF_8);
+            JsonValue trees = new JsonReader().parse(text).get("trees");
+            require(trees.get("rus1") != null && trees.get("rus1").size == 450, "J rus1 size in " + archive.getFileName());
+            require(trees.get("cangv") != null && trees.get("cangv").size == 104, "J cangv size in " + archive.getFileName());
+            require(trees.get("rus") == null && trees.get("can") == null, "J old tree names in " + archive.getFileName());
+            Map<String, String> expected = new java.util.LinkedHashMap<>();
+            expected.put("RUS1_国", "rus1");
+            expected.put("RUS1_社", "rus1");
+            expected.put("CANGV_贸", "cangv");
+            expected.put("GER_保", "ger");
+            expected.put("JAP_保", "jap");
+            for (var item : expected.entrySet()) {
+                require(treeFor(trees, item.getKey()).equals(item.getValue()),
+                        "J " + item.getKey() + " resolves to " + treeFor(trees, item.getKey()));
+            }
+        }
+        System.out.println("PASS J focus package and APK package have rus1/cangv trees, labels RUS1_国 RUS1_社 CANGV_贸 GER_保 JAP_保 resolve to dedicated trees");
     }
 
     private static void caseE() throws Exception {
@@ -248,7 +281,8 @@ public final class KrRulesFixProbe {
         require(rules.get("canonicalTags") != null && "RUS".equals(rules.get("canonicalTags").getString("RUS1")),
                 "E canonicalTags.RUS1");
         require(rules.get("focusTrees") != null
-                && "rus".equals(rules.get("focusTrees").get("RUS").get(0).getString("tree")), "E focusTrees.RUS[0].tree");
+                && "rus1".equals(rules.get("focusTrees").get("RUS").get(0).getString("tree")), "E focusTrees.RUS[0].tree");
+        require("cangv".equals(rules.get("focusTrees").get("CAN").get(0).getString("tree")), "E focusTrees.CAN[0].tree");
         JsonValue old = new JsonReader().parse(new String(bad.get(RULES), StandardCharsets.UTF_8));
         require(old.get("canonicalTags") == null && old.get("focusTrees") == null, "E old rules have new keys");
         System.out.println("PASS E correct RULES has canonicalTags/focusTrees, legacy RULES has neither");
@@ -279,10 +313,13 @@ public final class KrRulesFixProbe {
             bad.put(name, name.equals(RULES) ? entry(oldParty, ZIP_SCENARIO + name) : entry(s3, ZIP_SCENARIO + name));
         }
         bad.put(FOCUS, entry(root.resolve(FOCUS_V399S3), TAG + "/" + FOCUS));
-        good.put(FOCUS, entry(game, ZIP_SCENARIO + FOCUS));
+        // 国策与规则已把树名改为 rus1/cangv，正确版本取仓库当前文件，不再等于 v399s6 Game 包
+        good.put(FOCUS, Files.readAllBytes(root.resolve("assets/" + DIRECTORY + TAG + "/" + FOCUS)));
+        good.put(RULES, Files.readAllBytes(root.resolve("assets/" + DIRECTORY + TAG + "/" + RULES)));
         require(bad.get(FOCUS).length == 671559, "v399s3 focuses must be 671559 bytes");
         require(bad.get(RULES).length == 72, "legacy RULES must be 72 bytes");
         caseE();
+        caseJ();
         caseA();
         caseA2A3();
         caseGHI();

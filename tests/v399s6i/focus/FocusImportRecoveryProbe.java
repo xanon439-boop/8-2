@@ -123,8 +123,8 @@ public final class FocusImportRecoveryProbe {
         require(Arrays.equals(Files.readAllBytes(local1.resolve(FOCUS)), realKrFocus),
                 "Case 1a failed: shared focuses.json overwrote kaissreich_FOCUSES.json on first local import");
         JsonValue parsed1 = new JsonReader().parse(Files.readString(local1.resolve(FOCUS), StandardCharsets.UTF_8));
-        require(parsed1.get("trees").get("rus") != null && parsed1.get("trees").get("rus").size > 100,
-                "Case 1a failed: rus tree missing after import");
+        require(parsed1.get("trees").get("rus1") != null && parsed1.get("trees").get("rus1").size > 100,
+                "Case 1a failed: rus1 tree missing after import");
 
         // 再次带 studio-base.json 导入到已存在的本地副本
         String manifest1 = "{\"version\":1,\"map\":\"Earth\",\"tag\":\"" + TAG + "\",\"files\":{\""
@@ -135,7 +135,7 @@ public final class FocusImportRecoveryProbe {
         applyImport(importMethod, TAG, false, sharedWithBaseline);
         require(Arrays.equals(Files.readAllBytes(local1.resolve(FOCUS)), realKrFocus),
                 "Case 1b failed: shared focuses.json with baseline overwrote existing local kaissreich_FOCUSES.json");
-        System.out.println("PASS case1: shared-only bundle preserves kaissreich_FOCUSES.json bytes and rus tree");
+        System.out.println("PASS case1: shared-only bundle preserves kaissreich_FOCUSES.json bytes and rus1 tree");
 
         // Case 2: 同时含 kaissreich_FOCUSES.json 与共享表（以及同时含 focuses.json 镜像）：以 kaissreich_FOCUSES.json 为准，不报重复改件
         Path work2 = work.resolve("case2-canonical-plus-shared");
@@ -191,7 +191,7 @@ public final class FocusImportRecoveryProbe {
                 "Case 3 failed: legacy shared-only mapping did not populate scenario without own focus file");
         System.out.println("PASS case3: scenario without own focus file retains legacy shared-table mapping");
 
-        // Case 4: 本地 kaissreich_FOCUSES.json 已被共享表覆盖：加载时只读改读内置，FocusTrees 中出现 rus 树，RUS1_国 选树得到 "rus"
+        // Case 4: 本地 kaissreich_FOCUSES.json 已被共享表覆盖：加载时只读改读内置，FocusTrees 中出现 rus1 树，RUS1_国 选树得到 "rus1"
         Path work4 = work.resolve("case4-damaged-local-recovery");
         initFixture(work4, assetsDir);
         Path localScenarios4 = Files.createDirectories(work4.resolve("local").resolve(DIRECTORY));
@@ -224,9 +224,9 @@ public final class FocusImportRecoveryProbe {
         treesField.setAccessible(true);
         @SuppressWarnings("unchecked")
         Map<String, List<?>> trees = (Map<String, List<?>>) treesField.get(null);
-        List<?> rusTree = trees.get("rus");
+        List<?> rusTree = trees.get("rus1");
         require(rusTree != null && rusTree.size() > 100,
-                "Case 4a failed: FocusTrees.TREES missing rus tree after loading damaged local copy (keys=" + trees.keySet() + ")");
+                "Case 4a failed: FocusTrees.TREES missing rus1 tree after loading damaged local copy (keys=" + trees.keySet() + ")");
         require(Arrays.equals(Files.readAllBytes(localKr4.resolve(FOCUS)), realSharedFocus),
                 "Case 4b failed: recovery modified or deleted local kaissreich_FOCUSES.json");
         require(!CFG.diagnostics.isEmpty()
@@ -235,12 +235,12 @@ public final class FocusImportRecoveryProbe {
 
         String authorityText = ScenarioFocusAuthority.read();
         JsonValue authorityJson = new JsonReader().parse(authorityText);
-        require(authorityJson.get("trees").get("rus") != null && authorityJson.get("trees").get("rus").size > 100,
-                "Case 4d failed: ScenarioFocusAuthority.read() did not return built-in rus tree");
+        require(authorityJson.get("trees").get("rus1") != null && authorityJson.get("trees").get("rus1").size > 100,
+                "Case 4d failed: ScenarioFocusAuthority.read() did not return built-in rus1 tree");
 
         String pickedTree = FocusClock391.nationalKey(1, "rus1_国");
-        require("rus".equals(pickedTree),
-                "Case 4e failed: expected tree 'rus' for RUS1_国, got '" + pickedTree + "'");
+        require("rus1".equals(pickedTree),
+                "Case 4e failed: expected tree 'rus1' for RUS1_国, got '" + pickedTree + "'");
 
         // 4f: 格式化后字节不同但 trees 内容与共享表一致时也应恢复
         String reformattedShared = "\n  " + new String(realSharedFocus, StandardCharsets.UTF_8).trim() + "  \n";
@@ -250,7 +250,7 @@ public final class FocusImportRecoveryProbe {
         FocusTrees.ensureLoaded();
         @SuppressWarnings("unchecked")
         Map<String, List<?>> treesReformatted = (Map<String, List<?>>) treesField.get(null);
-        require(treesReformatted.get("rus") != null && treesReformatted.get("rus").size() > 100,
+        require(treesReformatted.get("rus1") != null && treesReformatted.get("rus1").size() > 100,
                 "Case 4f failed: reformatted shared table did not trigger recovery");
         require(Files.readString(localKr4.resolve(FOCUS), StandardCharsets.UTF_8).equals(reformattedShared),
                 "Case 4f failed: recovery modified reformatted local file");
@@ -262,7 +262,7 @@ public final class FocusImportRecoveryProbe {
         FocusTrees.ensureLoaded();
         @SuppressWarnings("unchecked")
         Map<String, List<?>> treesCustom = (Map<String, List<?>>) treesField.get(null);
-        require(treesCustom.containsKey("custom_test") && !treesCustom.containsKey("rus"),
+        require(treesCustom.containsKey("custom_test") && !treesCustom.containsKey("rus1"),
                 "Case 4g failed: keys=" + treesCustom.keySet() + " warning=" + FocusSource399s.warning);
 
         // 4h: trees 与共享表相同但根对象多一个自定义字段时不得触发恢复
@@ -278,18 +278,18 @@ public final class FocusImportRecoveryProbe {
         require(Files.readString(localKr4.resolve(FOCUS), StandardCharsets.UTF_8).equals(extraField),
                 "Case 4h failed: local file modified");
 
-        // 4i: 与共享表字节完全相同时仍触发恢复并选出 rus 树
+        // 4i: 与共享表字节完全相同时仍触发恢复并选出 rus1 树
         Files.write(localKr4.resolve(FOCUS), realSharedFocus);
         CFG.diagnostics.clear();
         FocusTrees.reload();
         FocusTrees.ensureLoaded();
         @SuppressWarnings("unchecked")
         Map<String, List<?>> treesIdentical = (Map<String, List<?>>) treesField.get(null);
-        require(treesIdentical.get("rus") != null && treesIdentical.get("rus").size() > 100
+        require(treesIdentical.get("rus1") != null && treesIdentical.get("rus1").size() > 100
                         && CFG.diagnostics.stream().anyMatch(msg -> msg.contains("改读内置剧本国策")),
-                "Case 4i failed: byte-identical shared table did not recover rus tree");
+                "Case 4i failed: byte-identical shared table did not recover rus1 tree");
 
-        System.out.println("PASS case4: damaged local copy recovers built-in rus tree (" + rusTree.size()
+        System.out.println("PASS case4: damaged local copy recovers built-in rus1 tree (" + rusTree.size()
                 + " nodes), RUS1_国 -> \"" + pickedTree + "\", local file untouched, log emitted");
     }
 }

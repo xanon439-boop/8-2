@@ -41,6 +41,17 @@ def manifest(bad):
                       indent=2, ensure_ascii=False).encode("utf-8")
 
 
+def check_renamed(focus_bytes, rules_bytes):
+    """国策树改名后：FOCUSES 含 rus1(450)/cangv(104) 且不含 rus/can，RULES 绑定 rus1/cangv。"""
+    lines = [line for line in focus_bytes.decode("utf-8").split("\n") if not line.lstrip().startswith("//")]
+    trees = json.loads("\n".join(lines))["trees"]
+    if len(trees.get("rus1", [])) != 450 or len(trees.get("cangv", [])) != 104 or "rus" in trees or "can" in trees:
+        sys.exit("kaissreich_FOCUSES.json 的树名不是 rus1/cangv")
+    bindings = json.loads(rules_bytes.decode("utf-8"))["focusTrees"]
+    if bindings["RUS"][0]["tree"] != "rus1" or bindings["CAN"][0]["tree"] != "cangv":
+        sys.exit("kaissreich_RULES.json 的国策树绑定不是 rus1/cangv")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default=str(ROOT / "release/v399s6i-kr-rules"))
@@ -55,8 +66,12 @@ def main():
         for name in NAMES:
             path = PREFIX + name
             good[path] = (ROOT / "assets/map/Earth/scenarios/kaissreich" / name).read_bytes()
+            if path in (FOCUS, RULES):
+                continue  # 这两个文件已改树名，不再要求等于 v399s6 Game 包，下面单独断言
             if game.read(path) != good[path]:
                 sys.exit("仓库文件与 v399s6 Game.zip 不一致: " + path)
+
+    check_renamed(good[FOCUS], good[RULES])
 
     bad = {}
     with zipfile.ZipFile(OLD_PARTY) as old:
