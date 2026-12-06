@@ -140,13 +140,41 @@ class SpiritBuilderTest(unittest.TestCase):
                     spirit_row = editor.locator("span", has_text=mex_tag).locator("xpath=parent::div")
                     spirit_row.get_by_role("button", name="编辑", exact=True).tap()
 
+                    aura_input = editor.get_by_label("统计影响范围", exact=True)
                     effects_input = editor.get_by_label("统计效果表达式", exact=True)
                     when_input = editor.get_by_label("统计条件表达式", exact=True)
+
+                    # Aura (statAura) round-trip + edit check on real KR spirit kr_MEX_revolution_military
+                    expect(aura_input).to_have_value(mex_expr)
+                    editor.get_by_role("button", name="可视化编辑持续修正", exact=True).tap()
+                    overlay = events.locator(".studio-spirit-overlay")
+                    expect(overlay).to_be_visible()
+                    self.assert_layout_and_touch(events, overlay)
+                    expect(overlay.get_by_role("tab", name="持续修正 (2)", exact=True)).to_have_attribute(
+                        "aria-selected", "true"
+                    )
+                    expect(overlay.locator(".studio-spirit-row")).to_have_count(2)
+                    expect(overlay.locator(".studio-spirit-code").nth(2)).to_have_text(mex_expr)
+                    overlay.get_by_role("button", name="应用", exact=True).tap()
+                    expect(overlay).to_have_count(0)
+                    expect(aura_input).to_have_value(mex_expr)
+
+                    # Edit one value in Aura tab and verify statAura updates while other fields stay intact
+                    editor.get_by_role("button", name="可视化编辑持续修正", exact=True).tap()
+                    expect(overlay).to_be_visible()
+                    aura_parts = mex_expr.split(";")
+                    first_tokens = aura_parts[0].split()
+                    new_val = "17" if first_tokens[2] != "17" else "19"
+                    expected_aura = ";".join([" ".join([first_tokens[0], first_tokens[1], new_val]), *aura_parts[1:]])
+                    overlay.get_by_label("持续修正 1 数值", exact=True).fill(new_val)
+                    overlay.get_by_role("button", name="应用", exact=True).tap()
+                    expect(overlay).to_have_count(0)
+                    expect(aura_input).to_have_value(expected_aura)
+                    aura_input.fill(mex_expr)
 
                     # UI round-trip check with Mexico's real expression + screenshot 1
                     effects_input.fill(mex_expr)
                     editor.get_by_role("button", name="可视化编辑效果", exact=True).tap()
-                    overlay = events.locator(".studio-spirit-overlay")
                     expect(overlay).to_be_visible()
                     self.assert_layout_and_touch(events, overlay)
                     expect(overlay.locator(".studio-spirit-row")).to_have_count(2)

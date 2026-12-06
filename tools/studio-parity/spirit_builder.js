@@ -168,18 +168,22 @@ const studioSpiritBuilder = (() => {
     return cleanLabel + ' 设为 ' + valText + (isPercentLabel ? '%' : '');
   }
 
-  function describeCombined(effectRows, conditionRows, effectUnknown, conditionUnknown) {
+  function describeCombined(effectRows, conditionRows, effectUnknown, conditionUnknown, auraRows = [], auraUnknown = '') {
     const parts = [];
     if (effectRows.length) {
       parts.push(effectRows.map(row => describeRow(row, false)).join('；'));
+    }
+    if (auraRows.length) {
+      parts.push('持续修正：' + auraRows.map(row => describeRow(row, false)).join('；'));
     }
     if (conditionRows.length) {
       parts.push('当 ' + conditionRows.map(row => describeRow(row, true)).join(' 且 ') + ' 时生效');
     }
     const extras = [];
     if (String(effectUnknown || '').trim()) extras.push('含原样保留效果');
+    if (String(auraUnknown || '').trim()) extras.push('含原样保留持续修正');
     if (String(conditionUnknown || '').trim()) extras.push('含原样保留条件');
-    if (!parts.length && !extras.length) return '未设置统计效果或条件';
+    if (!parts.length && !extras.length) return '未设置统计效果、条件或持续修正';
     if (!parts.length) return extras.join('、');
     return parts.join('；') + (extras.length ? '（' + extras.join('、') + '）' : '');
   }
@@ -230,24 +234,32 @@ const studioSpiritBuilder = (() => {
   }
 
   function open(options = {}) {
+    const auraField = options.auraField || null;
     const effectsField = options.effectsField || null;
     const whenField = options.whenField || null;
-    const initialTab = options.focus === 'conditions' ? 'conditions' : 'effects';
+    const initialTab = options.focus === 'conditions'
+      ? 'conditions'
+      : options.focus === 'aura'
+        ? 'aura'
+        : 'effects';
     const spiritTitle = String(options.title || '民族精神').trim() || '民族精神';
-    const hostDialog = (effectsField || whenField)?.closest?.('dialog') || document.querySelector('dialog.studio-parity[open]');
+    const hostDialog = (auraField || effectsField || whenField)?.closest?.('dialog') || document.querySelector('dialog.studio-parity[open]');
     const mountRoot = hostDialog || document.body;
 
     const existing = mountRoot.querySelector('.studio-spirit-overlay');
     if (existing) existing.remove();
     ensureStyle();
 
+    const parsedAura = parseExpression(auraField ? auraField.value : '', false);
     const parsedEffects = parseExpression(effectsField ? effectsField.value : '', false);
     const parsedConditions = parseExpression(whenField ? whenField.value : '', true);
 
     const state = {
       tab: initialTab,
+      aura: parsedAura.rows,
       effects: parsedEffects.rows,
       conditions: parsedConditions.rows,
+      auraUnknown: parsedAura.unknownText,
       effectUnknown: parsedEffects.unknownText,
       conditionUnknown: parsedConditions.unknownText
     };
@@ -269,6 +281,9 @@ const studioSpiritBuilder = (() => {
     const condTabBtn = makeNode('button', tabs, '条件表达式');
     condTabBtn.type = 'button';
     condTabBtn.setAttribute('role', 'tab');
+    const auraTabBtn = makeNode('button', tabs, '持续修正');
+    auraTabBtn.type = 'button';
+    auraTabBtn.setAttribute('role', 'tab');
     const applyBtn = makeNode('button', head, '应用', 'studio-spirit-apply');
     applyBtn.type = 'button';
 
@@ -279,6 +294,8 @@ const studioSpiritBuilder = (() => {
     const effectCode = makeNode('code', effectCodeWrap, '（空）', 'studio-spirit-code');
     const condCodeWrap = makeNode('span', exprLine, '条件：');
     const condCode = makeNode('code', condCodeWrap, '（空）', 'studio-spirit-code');
+    const auraCodeWrap = makeNode('span', exprLine, '持续修正：');
+    const auraCode = makeNode('code', auraCodeWrap, '（空）', 'studio-spirit-code');
     const errorLine = makeNode('p', preview, '', 'studio-spirit-error');
     errorLine.setAttribute('role', 'alert');
     errorLine.hidden = true;
@@ -311,6 +328,7 @@ const studioSpiritBuilder = (() => {
     cancelBtn.onclick = close;
     effectTabBtn.onclick = () => { state.tab = 'effects'; renderBody(); updatePreview(); };
     condTabBtn.onclick = () => { state.tab = 'conditions'; renderBody(); updatePreview(); };
+    auraTabBtn.onclick = () => { state.tab = 'aura'; renderBody(); updatePreview(); };
 
     function collectErrors() {
       const errors = [];
@@ -322,20 +340,31 @@ const studioSpiritBuilder = (() => {
         const msg = validateRow(row, true);
         if (msg) errors.push('条件 #' + (index + 1) + '：' + msg);
       });
+      state.aura.forEach((row, index) => {
+        const msg = validateRow(row, false);
+        if (msg) errors.push('持续修正 #' + (index + 1) + '：' + msg);
+      });
       return errors;
     }
 
     function updatePreview() {
       effectTabBtn.textContent = '效果表达式 (' + state.effects.length + ')';
       condTabBtn.textContent = '条件表达式 (' + state.conditions.length + ')';
+      auraTabBtn.textContent = '持续修正 (' + state.aura.length + ')';
       effectTabBtn.setAttribute('aria-selected', String(state.tab === 'effects'));
       condTabBtn.setAttribute('aria-selected', String(state.tab === 'conditions'));
+      auraTabBtn.setAttribute('aria-selected', String(state.tab === 'aura'));
 
       const effText = serializeExpression(state.effects, state.effectUnknown);
       const condText = serializeExpression(state.conditions, state.conditionUnknown);
+      const auraText = serializeExpression(state.aura, state.auraUnknown);
       effectCode.textContent = effText || '（空）';
       condCode.textContent = condText || '（空）';
-      zhLine.textContent = describeCombined(state.effects, state.conditions, state.effectUnknown, state.conditionUnknown);
+      auraCode.textContent = auraText || '（空）';
+      zhLine.textContent = describeCombined(
+        state.effects, state.conditions, state.effectUnknown, state.conditionUnknown,
+        state.aura, state.auraUnknown
+      );
 
       const errors = collectErrors();
       if (errors.length) {
@@ -353,7 +382,8 @@ const studioSpiritBuilder = (() => {
       if (collectErrors().length) return;
       const effText = serializeExpression(state.effects, state.effectUnknown);
       const condText = serializeExpression(state.conditions, state.conditionUnknown);
-      for (const [field, value] of [[effectsField, effText], [whenField, condText]]) {
+      const auraText = serializeExpression(state.aura, state.auraUnknown);
+      for (const [field, value] of [[effectsField, effText], [whenField, condText], [auraField, auraText]]) {
         if (!field) continue;
         field.value = value;
         field.dispatchEvent(new Event('input', {bubbles: true}));
@@ -364,10 +394,11 @@ const studioSpiritBuilder = (() => {
 
     applyBtn.onclick = apply;
 
-    function buildRowEl(rows, index, isCondition) {
+    function buildRowEl(rows, index, isCondition, rowPrefix) {
       const row = rows[index];
       const entries = statEntries(isCondition);
       const ops = isCondition ? CONDITION_OPS : EFFECT_OPS;
+      const prefix = rowPrefix || (isCondition ? '条件' : '效果');
 
       const wrap = makeNode('div', null, null, 'studio-spirit-row');
       wrap.dataset.spiritRow = String(index);
@@ -375,10 +406,10 @@ const studioSpiritBuilder = (() => {
       const search = makeNode('input', wrap);
       search.type = 'search';
       search.placeholder = '搜索统计项';
-      search.setAttribute('aria-label', (isCondition ? '条件' : '效果') + ' ' + (index + 1) + ' 搜索统计项');
+      search.setAttribute('aria-label', prefix + ' ' + (index + 1) + ' 搜索统计项');
 
       const statSel = makeNode('select', wrap);
-      statSel.setAttribute('aria-label', (isCondition ? '条件' : '效果') + ' ' + (index + 1) + ' 统计项');
+      statSel.setAttribute('aria-label', prefix + ' ' + (index + 1) + ' 统计项');
       for (const [key, spec] of entries) {
         const opt = makeNode('option', statSel, spec[0] + ' · ' + key);
         opt.value = key;
@@ -411,7 +442,7 @@ const studioSpiritBuilder = (() => {
       };
 
       const opSel = makeNode('select', wrap);
-      opSel.setAttribute('aria-label', (isCondition ? '条件' : '效果') + ' ' + (index + 1) + (isCondition ? ' 比较' : ' 运算'));
+      opSel.setAttribute('aria-label', prefix + ' ' + (index + 1) + (isCondition ? ' 比较' : ' 运算'));
       for (const [opVal, opLabel] of ops) {
         const opt = makeNode('option', opSel, opLabel);
         opt.value = opVal;
@@ -423,7 +454,7 @@ const studioSpiritBuilder = (() => {
       valInput.inputMode = 'decimal';
       valInput.placeholder = '数值';
       valInput.value = String(row.value ?? '');
-      valInput.setAttribute('aria-label', (isCondition ? '条件' : '效果') + ' ' + (index + 1) + ' 数值');
+      valInput.setAttribute('aria-label', prefix + ' ' + (index + 1) + ' 数值');
 
       const actions = makeNode('div', wrap, null, 'studio-spirit-row-actions');
       const upBtn = makeNode('button', actions, '↑');
@@ -488,20 +519,24 @@ const studioSpiritBuilder = (() => {
     function renderBody() {
       body.replaceChildren();
       const isCondition = state.tab === 'conditions';
-      const rows = isCondition ? state.conditions : state.effects;
+      const isAura = state.tab === 'aura';
+      const rows = isCondition ? state.conditions : isAura ? state.aura : state.effects;
+      const rowPrefix = isCondition ? '条件' : isAura ? '持续修正' : '效果';
       const bar = makeNode('div', body, null, 'studio-spirit-bar');
       makeNode(
         'span',
         bar,
         isCondition
           ? '行间关系：全部满足（每条条件均需成立）'
-          : '每回合按顺序执行各条统计效果',
+          : isAura
+            ? '精神存续期间持续生效的统计倍率修正'
+            : '每回合按顺序执行各条统计效果',
         'studio-spirit-note'
       );
-      const addBtn = makeNode('button', bar, isCondition ? '+ 添加条件' : '+ 添加效果');
+      const addBtn = makeNode('button', bar, isCondition ? '+ 添加条件' : isAura ? '+ 添加持续修正' : '+ 添加效果');
       addBtn.type = 'button';
       addBtn.onclick = () => {
-        const defaultKey = isCondition ? 'support.base' : 'happiness';
+        const defaultKey = isCondition ? 'support.base' : isAura ? 'rate.breakthrough' : 'happiness';
         const fallbackKey = statEntries(isCondition)[0]?.[0] || defaultKey;
         const key = catalog()[defaultKey] ? defaultKey : fallbackKey;
         rows.push({key, op: isCondition ? '>=' : 'add', value: isCondition ? '50' : '5'});
@@ -511,12 +546,21 @@ const studioSpiritBuilder = (() => {
 
       const listEl = makeNode('div', body, null, 'studio-spirit-rows');
       if (!rows.length) {
-        makeNode('p', listEl, isCondition ? '暂无统计条件，点击「+ 添加条件」新增。' : '暂无统计效果，点击「+ 添加效果」新增。', 'studio-spirit-note');
+        makeNode(
+          'p',
+          listEl,
+          isCondition
+            ? '暂无统计条件，点击「+ 添加条件」新增。'
+            : isAura
+              ? '暂无持续修正，点击「+ 添加持续修正」新增。'
+              : '暂无统计效果，点击「+ 添加效果」新增。',
+          'studio-spirit-note'
+        );
       } else {
-        rows.forEach((_, idx) => listEl.appendChild(buildRowEl(rows, idx, isCondition)));
+        rows.forEach((_, idx) => listEl.appendChild(buildRowEl(rows, idx, isCondition, rowPrefix)));
       }
 
-      const unknownVal = isCondition ? state.conditionUnknown : state.effectUnknown;
+      const unknownVal = isCondition ? state.conditionUnknown : isAura ? state.auraUnknown : state.effectUnknown;
       const unknownBox = makeNode('div', body, null, 'studio-spirit-unknown');
       const unknownLabel = makeNode('label', unknownBox, '无法识别的部分（原样保留）');
       const unknownArea = makeNode('textarea', unknownLabel);
@@ -525,6 +569,7 @@ const studioSpiritBuilder = (() => {
       unknownArea.setAttribute('aria-label', '无法识别的部分（原样保留）');
       unknownArea.oninput = () => {
         if (isCondition) state.conditionUnknown = unknownArea.value;
+        else if (isAura) state.auraUnknown = unknownArea.value;
         else state.effectUnknown = unknownArea.value;
         updatePreview();
       };

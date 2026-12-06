@@ -593,11 +593,13 @@ function studioPolitics(panel, section) {
       }
       if (typeof studioSpiritBuilder === 'object' && studioSpiritBuilder) {
         const openBuilder = focus => studioSpiritBuilder.open({
+          auraField: text.statAura,
           effectsField: text.statEffects,
           whenField: text.statWhen,
           focus,
           title: text.sName.value.trim() || original.sName || original.sTag || '民族精神'
         });
+        text.statAura.parentElement.after(btn(p, '可视化编辑持续修正', () => openBuilder('aura')));
         text.statEffects.parentElement.after(btn(p, '可视化编辑效果', () => openBuilder('effects')));
         text.statWhen.parentElement.after(btn(p, '可视化编辑条件', () => openBuilder('conditions')));
       }
