@@ -10,6 +10,7 @@ const atlasResourcesDatabase=(()=>{
   })).catch(error=>{opening=null;throw error;});
 })();
 const atlasGeometryMemory=new Map();
+const atlasNavyProvincesMemory=new Map();
 const atlasGameLoads=new Map();
 const atlasGameErrors=new Map();
 const atlasColorMemory=new Map();
@@ -452,18 +453,26 @@ function atlasProjectPanel(panel,onGeometryReady=()=>{}) {
   if(builtinSpec){
     try {builtinEligible=atlasBuiltinMatches(atlasScenarioLayout(),builtinSpec);}catch{}
   }
-  for(const [role,title] of [['map','版图'],['game','游戏注册资料（可选）']]){
+  for(const [role,title,btnLabel,emptyHint] of [
+    ['map','版图包','选择版图包','可直接选游戏 APK、含 map/ 的 ZIP 或全部分卷'],
+    ['game','游戏注册资料（可选）','选择游戏资料包','可直接选游戏 APK 或含 game/、frontline/ 的 ZIP'],
+  ]){
     const row=el('div',box),caption=el('strong',row,title);
     const description=el('small',row);
-    const loader=input(row,'关联'+title+' ZIP 或全部分卷','',null,'file');
-    loader.multiple=true;loader.dataset.atlasBind=role;
+    const picker=typeof studioFileButton==='function'
+      ? studioFileButton(row,btnLabel,'',{multiple:true,ariaLabel:'关联'+title+' ZIP 或全部分卷',dataset:{atlasBind:role}})
+      : {input:input(row,'关联'+title+' ZIP 或全部分卷','',null,'file'),button:null};
+    const loader=picker.input;
+    const loaderBtn=picker.button;
+    loader.multiple=true;loader.dataset.atlasBind=role;loader.dataset.studioNav='1';
     const remove=btn(row,'解除'+(role==='map'?'版图':'游戏资料')+'关联',()=>run(async()=>{
       await atlasDetachProjectResource(role);
       if(role==='map')onGeometryReady();
       return '已解除'+caption.textContent+'关联';
     }));
     loader.disabled=remove.disabled=true;
-    rows.set(role,{description,loader,remove});
+    if(loaderBtn)loaderBtn.disabled=true;
+    rows.set(role,{description,loader,loaderBtn,remove,emptyHint});
     loader.onchange=()=>{
       const files=Array.from(loader.files||[]);loader.value='';
       if(!files.length)return;
@@ -495,7 +504,7 @@ function atlasProjectPanel(panel,onGeometryReady=()=>{}) {
   const refresh=async()=>{
     const project=await atlasCurrentProject();
     const latest=await atlasStatus(project?.id,projectScope?.map);
-    for(const [role,{description,loader,remove}] of rows){
+    for(const [role,{description,loader,loaderBtn,remove,emptyHint}] of rows){
       const binding=latest[role];
       description.textContent=binding
         ?' · '+binding.name+(binding.volumes>1?' · '+binding.volumes+' 卷':'')+
@@ -503,8 +512,9 @@ function atlasProjectPanel(panel,onGeometryReady=()=>{}) {
             !binding.scenarioShape?' · 旧剧本按地图名和省数核对':''):
             ' · '+binding.registries+' 项注册资料')+(binding.missing?' · 原包缓存缺失，请重新关联':'')+
             (binding.error?' · '+binding.error:'')
-        :' · 待关联';
+        :' · 待关联（'+emptyHint+'）';
       loader.disabled=busy||!project?.persisted;
+      if(loaderBtn)loaderBtn.disabled=loader.disabled;
       remove.disabled=busy||!binding;
     }
     if(builtinStatus&&builtinUse){
@@ -520,7 +530,10 @@ function atlasProjectPanel(panel,onGeometryReady=()=>{}) {
   async function run(action){
     if(busy)return;
     busy=true;
-    for(const {loader,remove} of rows.values())loader.disabled=remove.disabled=true;
+    for(const {loader,loaderBtn,remove} of rows.values()){
+      loader.disabled=remove.disabled=true;
+      if(loaderBtn)loaderBtn.disabled=true;
+    }
     if(builtinUse)builtinUse.disabled=true;
     state.textContent='正在核对项目资源…';
     try {state.textContent=await action();}
@@ -637,6 +650,64 @@ async function atlasAutoBindBuiltin() {
   })();
   atlasBuiltinPending.set(project.id,task);
   return task;
+}
+
+async function atlasBoundMapProvinces(count,mapName) {
+  const project=await atlasCurrentProject();
+  if(!project?.id)return null;
+  if(atlasBuiltinPending.has(project.id)){
+    try {await atlasBuiltinPending.get(project.id);}catch{}
+  }
+  const binding=(await atlasGet('bindings',project.id))?.map;
+  if(!binding||binding.provinces!==count||(mapName&&binding.map!==mapName))return null;
+  if(!await atlasArchivePresent(binding.archiveId))return null;
+  const cacheKey=binding.geometryKey||binding.archiveId;
+  const cached=atlasNavyProvincesMemory.get(cacheKey);
+  if(cached&&cached.size===count)return {provinces:cached,name:binding.name};
+  const workspace=await atlasArchiveWorkspace(binding);
+  const source=studioGlobalGeometrySource(binding.map,count,workspace);
+  const provinces=new Map();
+  const parseProvince=(item,id)=>{
+    if(!Number.isInteger(id)||id<0||id>=count||provinces.has(id))return;
+    if(item?.d?.name!==P+'Province_GameData2')return;
+    const edges=['lNeighboringProvinces','lNeighboringSeaProvinces'].flatMap(key=>
+      studioForcesData.seq(studioForcesData.field(item,key)).map(node=>{
+        const raw=get(node,'value');
+        return raw.byteLength===2?new DataView(raw.buffer,raw.byteOffset,2).getInt16(0):val(node,'value');
+      }));
+    if(edges.some(neighbor=>neighbor<0||neighbor>=count))return;
+    provinces.set(id,{port:val(item,'iLevelOfPort'),edges});
+  };
+  if(source.path){
+    const bytes=await globalRead(source.path,workspace);
+    if(bytes[0]===0xac&&bytes[1]===0xed){
+      const root=Wire.parse(bytes).root;
+      if(root.d.name===P+'Provinces_PackageData'){
+        studioForcesData.seq(get(root,'lProvincesData')).forEach(parseProvince);
+      }
+    }else if(typeof globalMapReadPack==='function'){
+      const {parts,gzip}=globalMapReadPack(bytes);
+      const entries=[...parts];
+      for(let start=0;start<entries.length;start+=16){
+        const batch=await Promise.all(entries.slice(start,start+16).map(async([id,payload])=>
+          [id,Wire.parse(gzip?await globalMapTransform(payload,'gzip'):payload).root]));
+        for(const [id,root] of batch)parseProvince(root,id);
+      }
+    }
+  }else{
+    const loose=source.root+'/data/provinces/';
+    const paths=globalFiles(loose,workspace).filter(path=>/^\d+$/.test(path.slice(loose.length)));
+    for(let start=0;start<paths.length;start+=16){
+      const batch=await Promise.all(paths.slice(start,start+16).map(async path=>
+        [Number(path.slice(loose.length)),Wire.parse(await globalRead(path,workspace)).root]));
+      for(const [id,root] of batch)parseProvince(root,id);
+    }
+  }
+  if(provinces.size!==count)return null;
+  atlasNavyProvincesMemory.delete(cacheKey);
+  atlasNavyProvincesMemory.set(cacheKey,provinces);
+  if(atlasNavyProvincesMemory.size>2)atlasNavyProvincesMemory.delete(atlasNavyProvincesMemory.keys().next().value);
+  return {provinces,name:binding.name};
 }
 
 parent.addEventListener('studio-projects-changed',()=>{

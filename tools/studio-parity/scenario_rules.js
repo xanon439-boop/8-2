@@ -3,11 +3,11 @@ const studioRuleFiles = (() => {
   const intMax = 2147483647;
   const decoder = new TextDecoder('utf-8', {fatal: true, ignoreBOM: true});
   const files = new Map([
-    ['_RULES.json', ['剧本脚本规则', '国家别名、国策树绑定、任务和剧本配置目录。']],
-    ['_COMPAT.json', ['旧档兼容', '旧国策和科研编号、迁移规则、默认图标与开局师模板。']],
-    ['_RESEARCH.json', ['科研目录', 'projects 列出科研项目，legacyReactorProjects 列出兼容的反应堆项目编号。']],
-    ['_NAVY.json', ['海军开局', 'countries 按国家标签设置船坞和舰艇，coastal 按港口数设置默认值。']],
-    ['_ECONOMY.json', ['工业与装备开局', 'industry 设置初始工厂与燃油，equipmentTargets 和 aiTemplates 设置装备目标和 AI 师模板。']],
+    ['_RULES.json', ['剧本脚本规则', '配置国家别名、国策树绑定、任务与剧本基础规则。', '主要字段：calendarOrigin、canonicalTags、focusTrees、missions 等。']],
+    ['_COMPAT.json', ['旧档兼容', '配置旧国策与科研编号迁移、默认图标及开局师模板。', '主要字段：focusMigrations、startingTemplates、retiredResearch 等。']],
+    ['_RESEARCH.json', ['科研目录', '列出全部科研项目及兼容的旧反应堆项目编号。', '主要字段：projects（科研项目）、legacyReactorProjects（兼容反应堆编号）。']],
+    ['_NAVY.json', ['海军开局', '按国家设置初始船坞与舰艇数量，以及按港口数推算的默认值。', '主要字段：countries（按国家配置）、coastal（按港口默认值）。']],
+    ['_ECONOMY.json', ['工业与装备开局', '设置初始工厂与燃油、装备目标及 AI 师模板。', '主要字段：industry（工厂与燃油）、equipmentTargets（装备目标）、aiTemplates（AI 师模板）。']],
   ]);
 
   function requireValue(condition, path, expected) {
@@ -361,14 +361,18 @@ function studioScenarioRules(panel) {
     const scope = projectScope;
     const select = el('select', el('label', section, '剧本规则文件'));
     select.setAttribute('aria-label', '剧本规则文件');
+    select.dataset.studioNav = '1';
     for (const [suffix, [title]] of studioRuleFiles.files) {
-      el('option', select, `${title} · ${suffix}`).value = suffix;
+      el('option', select, title).value = suffix;
     }
     const summary = el('p', section);
     const description = el('small', section);
+    const techDetails = el('details', section);
+    el('summary', techDetails, '详细信息');
+    const techInfo = el('small', techDetails);
     const text = el('textarea', section);
     text.setAttribute('aria-label', '规则文件内容');
-    text.rows = window.innerHeight <= 480 ? 8 : 16;
+    text.rows = window.innerHeight <= 480 ? 6 : 14;
     text.spellcheck = false;
     text.style.cssText = 'display:block;width:100%;margin:8px 0;font-family:monospace';
     const notice = el('p', section);
@@ -461,8 +465,10 @@ function studioScenarioRules(panel) {
     });
     function show() {
       const doc = studioDoc(suffix);
-      summary.textContent = studioName(suffix, scope.tag) + (doc ? '' : ' · 尚未创建');
-      description.textContent = studioRuleFiles.files.get(suffix)[1];
+      const spec = studioRuleFiles.files.get(suffix);
+      summary.textContent = spec[0] + (doc ? '' : ' · 尚未创建');
+      description.textContent = spec[1];
+      techInfo.textContent = '文件名：' + studioName(suffix, scope.tag) + (spec[2] ? ' · ' + spec[2] : '');
       save.textContent = doc ? '保存规则文件' : '创建规则文件';
       try {
         original = doc ? studioRuleFiles.decode(doc.bytes) : '{}\n';

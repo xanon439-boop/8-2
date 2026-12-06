@@ -195,7 +195,7 @@ const studioSpiritBuilder = (() => {
     style.textContent = [
       '.studio-spirit-overlay{position:fixed;inset:0;z-index:50;display:grid;grid-template-rows:auto auto minmax(0,1fr);background:#f6f6ef;color:#22352e;font:14px/1.35 system-ui,sans-serif;overflow:hidden;box-sizing:border-box}',
       '.studio-spirit-overlay *{box-sizing:border-box}',
-      '.studio-spirit-head{display:flex;align-items:center;gap:6px;padding:4px max(8px,env(safe-area-inset-right)) 4px max(8px,env(safe-area-inset-left));background:#e4e9df;border-bottom:1px solid #bec9bc;min-height:48px;flex-wrap:nowrap;overflow:hidden}',
+      '.studio-spirit-head{display:flex;align-items:center;gap:6px;padding:4px max(8px,env(safe-area-inset-right)) 4px max(8px,env(safe-area-inset-left));background:#e4e9df;border-bottom:1px solid #bec9bc;min-height:48px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden}',
       '.studio-spirit-head button{min-height:44px;min-width:44px;padding:0 10px;white-space:nowrap;flex:none}',
       '.studio-spirit-title{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto}',
       '.studio-spirit-tabs{display:flex;gap:4px;flex:none}',
@@ -204,11 +204,14 @@ const studioSpiritBuilder = (() => {
       '.studio-spirit-apply:disabled{opacity:.45;cursor:not-allowed}',
       '.studio-spirit-preview{padding:6px 10px;background:#edf0e6;border-bottom:1px solid #c9d1c5;display:flex;flex-direction:column;gap:3px;min-width:0;overflow:hidden}',
       '.studio-spirit-zh{font-size:13px;font-weight:600;color:#22352e;overflow-wrap:anywhere}',
-      '.studio-spirit-exprs{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:#3d5347}',
+      '.studio-spirit-code-details{margin:2px 0 0;padding:0;border:0;background:transparent}',
+      '.studio-spirit-code-details>summary{font-size:12px;color:#3d5347;cursor:pointer;padding:2px 0;min-height:0;user-select:none}',
+      '.studio-spirit-exprs{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:#3d5347;margin-top:4px}',
       '.studio-spirit-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#fff;border:1px solid #cfd7cc;border-radius:4px;padding:1px 6px;word-break:break-all}',
       '.studio-spirit-error{color:#a12424;font-size:13px;font-weight:600;margin:0}',
       '.studio-spirit-body{min-height:0;overflow-y:auto;overflow-x:hidden;padding:8px 10px 14px;overscroll-behavior:contain}',
       '.studio-spirit-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}',
+      '.studio-spirit-bar button{min-height:44px;min-width:44px;padding:0 12px}',
       '.studio-spirit-note{font-size:12px;color:#526657}',
       '.studio-spirit-rows{display:flex;flex-direction:column;gap:6px}',
       '.studio-spirit-row{display:grid;grid-template-columns:minmax(100px,130px) minmax(160px,1.6fr) minmax(110px,130px) minmax(80px,96px) auto;gap:6px;align-items:center;padding:6px;background:#fff;border:1px solid #c9d1c5;border-radius:7px;max-width:100%}',
@@ -289,7 +292,10 @@ const studioSpiritBuilder = (() => {
 
     const preview = makeNode('div', overlay, null, 'studio-spirit-preview');
     const zhLine = makeNode('div', preview, '', 'studio-spirit-zh');
-    const exprLine = makeNode('div', preview, null, 'studio-spirit-exprs');
+    const codeDetails = makeNode('details', preview, null, 'studio-spirit-code-details');
+    codeDetails.open = (window.innerHeight || 0) > 480;
+    makeNode('summary', codeDetails, '详细信息（表达式原文）');
+    const exprLine = makeNode('div', codeDetails, null, 'studio-spirit-exprs');
     const effectCodeWrap = makeNode('span', exprLine, '效果：');
     const effectCode = makeNode('code', effectCodeWrap, '（空）', 'studio-spirit-code');
     const condCodeWrap = makeNode('span', exprLine, '条件：');

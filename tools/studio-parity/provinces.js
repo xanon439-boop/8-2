@@ -465,7 +465,8 @@ function studioProvinceMainTag(tag){
 }
 
 function studioProvinceCountryChoices(world,first=[]){
-    return [...first,...world.tags.map((tag,i)=>[String(i+1),(countryNames[countryAlias(tag)]||tag)+' · '+tag+' #'+(i+1)])];
+    return [...first,...world.tags.map((tag,i)=>[String(i+1),typeof studioCountryDisplay==='function'
+        ?studioCountryDisplay(tag,i+1):(countryNames[countryAlias(tag)]||tag)+' · '+tag+' #'+(i+1)])];
 }
 
 function studioProvinceSelection(panel,world,capitalMarkers=false,atlas=false){
@@ -712,8 +713,8 @@ function studioProvinceMapEditor(panel,world){
         const current=studioProvinceWorld();
         if(mode==='waste')studioProvinceOpeningFields(detail,'waste',current);
         if(mode==='army')studioProvinceOpeningFields(detail,'army',current);
-        const file={waste:'_W',army:'_A',core:'_C'}[mode];
-        if(file&&!studioDoc(file)){el('p',detail,'剧本缺少 '+file+' 分片，请打开带此文件的剧本 ZIP。');return;}
+        const fileInfo={waste:['_W','荒地数据'],army:['_A','驻军数据'],core:['_C','核心数据']}[mode];
+        if(fileInfo&&!studioDoc(fileInfo[0])){el('p',detail,'剧本缺少'+fileInfo[1]+'（'+fileInfo[0]+'），请打开包含该数据的完整剧本 ZIP。');return;}
         let apply,inspect,proposed;
         if(mode==='waste'){
             const action=select(detail,'荒地处理',[['set','设为荒地'],['clear','设为可用'],['toggle','切换当前状态']]);
@@ -851,38 +852,61 @@ function studioProvinceMapEditor(panel,world){
             tip.textContent=rows.length?rows.slice(0,36).join('；')+(rows.length>36?'；其余 '+(rows.length-36)+' 条':''):'所选省份没有配置记录。';
         });
         if(atlas&&proposed){
-            let draft=null,revision=0;
-            const commit=btn(detail,'应用到所选省份',()=>{
-                if(!draft||draft.scope!==projectScope||draft.epoch!==provinceProject.epoch){
-                    invalidate();el('p',result,'剧本已变化，请重新预览。');return;
-                }
-                if(studioProvinceCommit(draft.writes,'已应用修改 · '+draft.count+' 省'))render();
-            });
-            commit.disabled=true;
-            invalidate=()=>{revision++;draft=null;commit.disabled=true;result.replaceChildren();};
-            const preview=btn(detail,'预览本批修改',async()=>{
+            let draft=null,revision=0,busy=false;
+            async function evaluateBatch(autoApply){
+                if(busy)return;
                 invalidate();
                 const key=revision,scope=projectScope,epoch=provinceProject.epoch;
-                const waiting=el('p',result,'正在核对版图和剧本…');
-                preview.disabled=true;
+                const waiting=el('p',result,autoApply?'正在核对并应用…':'正在核对版图和剧本…');
+                busy=true;preview.disabled=commit.disabled=true;
                 try{
                     const ids=chosen.read(),change=proposed();
                     let cacheNotice='';
                     await atlasRestoreGeometry((done,total)=>{waiting.textContent='正在读取版图 · '+done+' / '+total;},
                         message=>{cacheNotice=message;});
                     if(key!==revision||!preview.isConnected||scope!==projectScope)return;
-                    if(epoch!==provinceProject.epoch){waiting.textContent='剧本布局已更新，请重新预览。';return;}
+                    if(epoch!==provinceProject.epoch){waiting.textContent='剧本布局已更新，请重试。';return;}
                     const rows=studioProvinceBatchRows(studioProvinceWorld(),ids,change);
-                    result.replaceChildren();studioProvinceShowBatch(result,rows);
-                    if(cacheNotice)el('small',result,cacheNotice);
-                    if(rows.some(row=>row.problems.length))return;
+                    const hasConflicts=rows.some(row=>row.problems.length);
+                    if(hasConflicts||!autoApply){
+                        result.replaceChildren();studioProvinceShowBatch(result,rows);
+                        if(cacheNotice)el('small',result,cacheNotice);
+                    }
+                    if(hasConflicts){
+                        commit.disabled=true;
+                        if(autoApply)status('检测到冲突，未应用修改，请查看下方冲突表',true);
+                        return;
+                    }
                     const writes=apply(ids);
-                    if(!writes.size){el('p',result,'所选省份已经是目标值。');return;}
-                    draft={scope,epoch,writes,count:rows.filter(row=>row.changed).length};commit.disabled=false;
+                    const count=rows.filter(row=>row.changed).length;
+                    if(!writes.size){
+                        if(autoApply)result.replaceChildren();
+                        el('p',result,'所选省份已经是目标值。');
+                        status('所选省份已经是目标值');
+                        return;
+                    }
+                    if(autoApply){
+                        if(studioProvinceCommit(writes,'已应用修改 · '+count+' 省'))render();
+                        return;
+                    }
+                    draft={scope,epoch,writes,count};commit.disabled=false;
                 }catch(error){
                     if(key===revision&&preview.isConnected){waiting.remove();el('p',result,error.message);}
-                }finally{preview.disabled=false;}
+                }finally{
+                    busy=false;
+                    preview.disabled=false;
+                    if(!result.querySelector('tr[data-conflict]'))commit.disabled=false;
+                }
+            }
+            const commit=btn(detail,'应用到所选省份',()=>{
+                if(draft&&draft.scope===projectScope&&draft.epoch===provinceProject.epoch){
+                    if(studioProvinceCommit(draft.writes,'已应用修改 · '+draft.count+' 省'))render();
+                    return;
+                }
+                evaluateBatch(true);
             });
+            invalidate=()=>{revision++;draft=null;commit.disabled=false;result.replaceChildren();};
+            const preview=btn(detail,'预览本批修改',()=>evaluateBatch(false));
             detail.insertBefore(preview,commit);
             return;
         }
@@ -894,7 +918,10 @@ function studioProvinceMapEditor(panel,world){
     operation.addEventListener('change',render);
     const bar=el('div',panel);
     btn(bar,'撤销上一项剧本修改',()=>{if(studioUndo()){render();status('已撤销上一项剧本修改');}});
-    btn(bar,'地图工厂与传统批改',batchDialog);
+    const advanced=el('details',panel);
+    el('summary',advanced,'高级工具');
+    el('small',advanced,'旧版批量修改与地图工厂工具，常规改图请优先使用上方表单或地图工作台。');
+    btn(advanced,'地图工厂与传统批改',batchDialog);
     render();
 }
 
@@ -969,10 +996,24 @@ function studioProvinceBuffEditor(panel,world){
         });
         const remove=btn(main,'删除此效果',()=>{
             checkCurrent();
-            if(!confirm('删除「'+properties.sName.value+'」？'))return;
-            studioProvinceCommit(studioProvinceBuffRow(studioProvinceBuffGraph(),index,null,world),'已删除省份效果');
-            index=-1;
-            render();
+            const doRemove=()=>{
+                checkCurrent();
+                studioProvinceCommit(studioProvinceBuffRow(studioProvinceBuffGraph(),index,null,world),'已删除省份效果');
+                index=-1;
+                render();
+            };
+            if(typeof studioConfirmDialog==='function'){
+                studioConfirmDialog({
+                    title:'删除省份效果',
+                    message:'确定要删除省份效果「'+(properties.sName.value||'未命名')+'」吗？',
+                    confirmLabel:'确认删除',
+                    cancelLabel:'取消',
+                    danger:true,
+                    onConfirm:doRemove
+                });
+            }else{
+                doRemove();
+            }
         });
         remove.disabled=index<0;
         btn(main,'撤销上一项剧本修改',()=>{if(studioUndo()){render();status('已撤销上一项剧本修改');}});
@@ -982,7 +1023,7 @@ function studioProvinceBuffEditor(panel,world){
 
 function studioProvinces(panel,section){
     if(!studioDoc('')||!studioDoc('_PD')){
-        el('p',panel,'打开同时包含剧本主档和 _PD 的剧本 ZIP 后，即可编辑省份。');
+        el('p',panel,'打开包含剧本主档和省份归属数据（_PD）的剧本 ZIP 后，即可编辑省份。');
         return;
     }
     const world=studioProvinceWorld();

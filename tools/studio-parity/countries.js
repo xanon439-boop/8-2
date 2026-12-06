@@ -43,7 +43,7 @@ function studioCountryTag(raw, tags, governments, index) {
   if (tags.some((item,i) => i!==index && item.s.toLowerCase()===tag.toLowerCase()))
     fail('该国家标签已经存在 · ' + tag);
   const government = tag.slice(studioCountryBase(tag).length);
-  if (government && !governments.has(government)) fail('请从政体列表选择后缀，或载入游戏的 Governments.json。');
+  if (government && !governments.has(government)) fail('请从政体列表选择后缀，或载入游戏政体配置文件（Governments.json）。');
   return tag;
 }
 
@@ -363,9 +363,10 @@ function studioCountries(panel, section) {
     return;
   }
   let current=studioEditorCountry(panel,of(studioGraph('').root,'lCivsTags').map(tag=>tag.s));
+  if (typeof studioEnsureCountryLinks === 'function') studioEnsureCountryLinks(panel, section || '国家与首都');
   const governments=new Map([['','无后缀']]);
   function governmentChoices(doc) {
-    if (!Array.isArray(doc.Government)) fail('政府文件缺少 Government 列表。');
+    if (!Array.isArray(doc.Government)) fail('政体配置文件缺少政体列表（Government）。');
     for (const record of doc.Government) {
       const extra=record.Extra_Tag ?? record.extraTag;
       const suffix=typeof extra==='string' && extra && !extra.startsWith('_') ? '_'+extra : extra;
@@ -374,15 +375,16 @@ function studioCountries(panel, section) {
     }
   }
   let catalogError='';
+  let lastFeedback='';
   const catalog=studioReference('game/Governments.json');
   if (catalog) {
     try {governmentChoices(jsonDocument(catalog))}
-    catch(error) {catalogError='Governments.json · '+error.message}
+    catch(error) {catalogError='政体配置文件（Governments.json）读取失败 · '+error.message}
   }
   const draw=()=>{
     panel.replaceChildren();
     if (!studioDoc('') || !studioDoc('_PD')) {
-      el('p',panel,'请打开有主文件和省份归属（_PD）的剧本。');
+      el('p',panel,'请打开包含剧本主档和省份归属数据（_PD）的剧本。');
       return;
     }
     const open=()=>[studioGraph(''),studioCountryRoot('_PD')];
@@ -390,30 +392,83 @@ function studioCountries(panel, section) {
     const caps=of(main,'lCivsCapitals').map(node=>val(node,'value'));
     for (const item of tags) {
       const suffix=item.s.slice(studioCountryBase(item.s).length);
-      if (!governments.has(suffix)) governments.set(suffix,suffix);
+      if (!governments.has(suffix)) {
+        const zhSuffix = typeof studioIdeologySuffixLabel === 'function' ? studioIdeologySuffixLabel(suffix) : '';
+        governments.set(suffix, zhSuffix ? zhSuffix + ' · ' + suffix : suffix);
+      }
     }
     current=Math.min(Math.max(1,current),tags.length);
     studioSetEditorCountry(panel,tags.map(tag=>tag.s),current);
     const chosen=studioCountryBase(tags[current-1].s);
-    const picker=select(panel,'剧本国家',tags.map((tag,index)=>[index+1,tag.s+' #'+(index+1)]));
+    const formatCountry=(tag,index)=>typeof studioCountryDisplay==='function'
+      ? studioCountryDisplay(tag,index+1) : tag+' #'+(index+1);
+    const picker=select(panel,'剧本国家',tags.map((tag,index)=>[index+1,formatCountry(tag.s,index)]));
     picker.dataset.studioNav='1';
     picker.value=String(current);
     if (typeof studioCountryFilter === 'function') studioCountryFilter(picker);
-    picker.onchange=()=>{current=+picker.value;draw()};
+    let localDirty=false;
+    const markDirty=()=>{localDirty=true;};
+    picker.onchange=()=>{
+      const next=+picker.value;
+      if (next===current) return;
+      const proceed=()=>{
+        localDirty=false;
+        lastFeedback='';
+        current=next;
+        draw();
+      };
+      if (localDirty && typeof studioConfirmDialog==='function') {
+        studioConfirmDialog({
+          title:'切换国家',
+          message:'当前国家有未保存的修改，切换国家将放弃这些修改。',
+          confirmLabel:'放弃并切换',
+          cancelLabel:'继续编辑',
+          onConfirm:proceed,
+          onCancel:()=>{picker.value=String(current);}
+        });
+        return;
+      }
+      proceed();
+    };
     const government=select(panel,'政府／意识形态',[...governments]);
     government.value=tags[current-1].s.slice(chosen.length);
-    const config=input(panel,'载入 Governments.json','',null,'file');
+    government.addEventListener('change',markDirty);
+    const configWrap=typeof studioFileButton==='function'
+      ? studioFileButton(panel,'载入政体配置文件','.json',{ariaLabel:'载入政体配置文件'})
+      : {input:input(panel,'载入政体配置文件','',null,'file')};
+    const config=configWrap.input;
     config.accept='.json';
-    const status=el('p',panel,catalogError);
+    el('small',panel,'可选：从游戏目录选择政体配置（Governments.json）以补充完整政体列表。');
+    const feedback=el('p',panel,catalogError || lastFeedback);
+    feedback.setAttribute('role','status');
+    feedback.dataset.studioCountryStatus='';
+    const reportStatus=(msg, isError=false)=>{
+      const footerOut=panel.closest?.('dialog.studio-parity')?.querySelector?.('.studio-footer output');
+      if (footerOut) footerOut.textContent=msg||'';
+      if (typeof status==='function' && msg) status(msg, isError);
+    };
     const apply=action=>{
-      try {action();draw()} catch (error) {status.textContent=error.message}
+      try {
+        const msg=action();
+        localDirty=false;
+        if (typeof studioDirtyHooks!=='undefined') studioDirtyHooks.forEach(fn=>{try{fn();}catch{}});
+        lastFeedback=typeof msg==='string'?msg:'已保存修改';
+        reportStatus(lastFeedback, false);
+        draw();
+      } catch (error) {
+        feedback.textContent=error.message;
+        reportStatus(error.message, true);
+      }
     };
     config.onchange=async()=>{
+      if (!config.files?.length) return;
       try {
         governmentChoices(jsonDocument(new Uint8Array(await config.files[0].arrayBuffer())));
         catalogError='';
+        lastFeedback='已载入政体配置文件';
+        if (typeof status==='function') status(lastFeedback);
         draw();
-      } catch (error) {status.textContent=error.message}
+      } catch (error) {feedback.textContent=error.message}
     };
     btn(panel,'应用政府／意识形态',()=>apply(()=>{
       const [working]=open(), rows=of(working.root,'lCivsTags');
@@ -422,9 +477,12 @@ function studioCountries(panel, section) {
         rows[current-1]=str(tag);
         replace(working.root,'lCivsTags',rows);
         studioSaveMany(new Map([['',Wire.pack(working.root)]]));
+        return '已保存政府／意识形态 · '+tag;
       }
+      return '政府／意识形态未改动';
     }));
     const capital=input(panel,'首都省份编号',caps[current-1],null,'number');
+    capital.addEventListener('input',markDirty);
     if (typeof geoButton==='function') geoButton(panel,capital,false);
     btn(panel,'设置首都',()=>apply(()=>{
       const [working,owners]=open(), rows=of(working.root,'lCivsCapitals');
@@ -433,16 +491,33 @@ function studioCountries(panel, section) {
         rows[current-1]=boxed(next);
         replace(working.root,'lCivsCapitals',rows);
         studioSaveMany(new Map([['',Wire.pack(working.root)]]));
+        return '已保存首都 · 省份 #'+next;
       }
+      return '首都未改动';
     }));
     btn(panel,'移除国家',()=>{
-      if (!confirm('移除 '+tags[current-1].s+'，并更新其他国家编号及直接引用？')) return;
-      apply(()=>{
+      const targetTag=tags[current-1].s;
+      const targetLabel=formatCountry(targetTag,current-1);
+      const doRemove=()=>apply(()=>{
         const [working,owners]=open();
-        studioCountryRemove(working,owners,tags[current-1].s,current);
+        studioCountryRemove(working,owners,targetTag,current);
+        return '已移除国家 · '+targetTag;
       });
+      if (typeof studioConfirmDialog==='function') {
+        studioConfirmDialog({
+          title:'确认移除国家',
+          message:'确定要移除「'+targetLabel+'」吗？此操作会更新其他国家编号及直接引用。',
+          confirmLabel:'确认移除',
+          cancelLabel:'取消',
+          danger:true,
+          onConfirm:doRemove
+        });
+      } else {
+        doRemove();
+      }
     });
     const newTag=input(panel,'新增国家标签','',null);
+    newTag.addEventListener('input',markDirty);
     const suggestions=el('datalist',panel);
     suggestions.id='studio-country-tags';
     newTag.setAttribute('list',suggestions.id);
@@ -457,13 +532,15 @@ function studioCountries(panel, section) {
       }
     }
     const newCapital=input(panel,'新增国家首都（-1 为无首都）','',null,'number');
+    newCapital.addEventListener('input',markDirty);
     btn(panel,'添加国家',()=>apply(()=>{
       const [working,owners]=open(), rows=of(working.root,'lCivsTags');
       const tag=studioCountryTag(newTag.value,rows,governments);
-      const capital=studioCountryProvince(newCapital.value,of(owners,'lProvinceOwners'),
+      const nextCapital=studioCountryProvince(newCapital.value,of(owners,'lProvinceOwners'),
         of(working.root,'lCivsCapitals').map(node=>val(node,'value')),rows.length+1,true);
-      studioCountryAppend(working,rows,owners,tag,capital);
+      studioCountryAppend(working,rows,owners,tag,nextCapital);
       current=rows.length+1;
+      return '已添加国家 · '+tag;
     }));
   };
   draw();
