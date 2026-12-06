@@ -317,6 +317,7 @@ function studioOpenMapWorkspace(options = {}) {
   const strokeIds = new Set();
   const activePointers = new Map();
   let gesture = null;
+  let layerPlugin = null;
 
   const pickMulti = options.multi !== false;
   const pickTitleText = options.title || (pickMulti ? '选择多个省份' : '选择一个省份');
@@ -607,7 +608,7 @@ function studioOpenMapWorkspace(options = {}) {
     if (isPickMode) {
       statusTool.textContent = !pickMulti ? '模式：单选' : (pickBrush ? (pickErase ? '模式：擦除' : '模式：刷选') : '模式：点选');
     } else {
-      statusTool.textContent = '工具：' + (mwToolNames[tool] || tool);
+      statusTool.textContent = layerPlugin?.getStatusTool?.(tool) || ('工具：' + (mwToolNames[tool] || tool));
     }
     if (message !== undefined) statusMsg.textContent = message;
   }
@@ -637,6 +638,7 @@ function studioOpenMapWorkspace(options = {}) {
     panelToggle.textContent = panelCollapsed ? '‹' : '›';
     panelToggle.setAttribute('aria-label', panelCollapsed ? '展开省份面板' : '收起省份面板');
     mwWriteStorage('studio-map-panel-collapsed', panelCollapsed ? '1' : '0');
+    layerPlugin?.onPanelToggle?.(panelCollapsed);
     schedulePaint();
   }
   panelToggle.addEventListener('click', () => setPanelCollapsed(!panelCollapsed));
@@ -668,6 +670,7 @@ function studioOpenMapWorkspace(options = {}) {
     for (const [key, b] of Object.entries(toolButtons)) {
       b.setAttribute('aria-pressed', key === tool ? 'true' : 'false');
     }
+    layerPlugin?.onToolChange?.(tool);
     setStatus();
   }
 
@@ -902,6 +905,7 @@ function studioOpenMapWorkspace(options = {}) {
     rebuildFillCache();
     rebuildBorderPaths();
     rebuildCountryStats();
+    layerPlugin?.onRefreshWorld?.();
   }
 
   function focusBox(minX, minY, maxX, maxY) {
@@ -1179,14 +1183,17 @@ function studioOpenMapWorkspace(options = {}) {
       const isWaste = wasteland.has(a.id);
       const hasPreview = previewOverrides.has(a.id);
       const owner = hasPreview ? previewOverrides.get(a.id) : (world.owners[a.id] || 0);
-      if (isWaste) {
+      const layerFill = layerPlugin?.getProvinceFill?.(a, owner, isWaste, ctx, s);
+      if (layerFill) {
+        ctx.fillStyle = layerFill;
+      } else if (isWaste) {
         ctx.fillStyle = '#cfc8b8';
         visibleWastes.push(path);
       } else {
         ctx.fillStyle = fillCache.get(owner) || mwFill(a, owner, colors, false);
       }
       ctx.fill(path);
-      if (showProvBorders && !isWaste) {
+      if (showProvBorders && (!isWaste || layerFill)) {
         ctx.stroke(path);
       }
       if (hasPreview) previewPaths.push(path);
@@ -1321,6 +1328,9 @@ function studioOpenMapWorkspace(options = {}) {
       }
     }
 
+    // 6.5 图层叠加绘制（补给范围、补给中心标记、驻军数字、画笔预览）
+    layerPlugin?.paintOverlay?.(ctx, { s, ratio, width, height, viewX, viewY, minVX, maxVX, minVY, maxVY, avgProvSize, strokeIds });
+
     // 7. 国家名称标签（按领土面积降序 + 宽度筛选 + 矩形碰撞避让）
     if (showLabels && sortedCountryLabels.length) {
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -1402,6 +1412,7 @@ function studioOpenMapWorkspace(options = {}) {
   function paintAt(e) {
     const hit = hitProvince(e.clientX, e.clientY);
     if (!hit) return;
+    if (layerPlugin?.strokeAt?.(hit, tool)) return;
     const id = hit.id;
     if (hit.sea === true) return;
     if (wasteland.has(id)) return;
@@ -1466,6 +1477,7 @@ function studioOpenMapWorkspace(options = {}) {
   }
 
   function runEyedropper(id) {
+    if (layerPlugin?.onEyedropper?.(id)) return;
     const row = geometry.get(id);
     if (row?.sea === true) {
       setStatus('海区无归属');
@@ -1553,7 +1565,7 @@ function studioOpenMapWorkspace(options = {}) {
       }
       return;
     }
-    if (tool === 'paint') {
+    if ((tool === 'paint' && !layerPlugin?.isTapTool?.(tool)) || layerPlugin?.isStrokeTool?.(tool)) {
       gesture = { type: 'paint', pointerId: e.pointerId };
       strokeIds.clear();
       previewOverrides.clear();
@@ -1617,7 +1629,9 @@ function studioOpenMapWorkspace(options = {}) {
       strokeIds.clear();
       previewOverrides.clear();
       if (!cancelled && ids.length) {
-        commitOwnership(ids, currentCountry, '已涂');
+        if (!layerPlugin?.commitStroke?.(ids, tool)) {
+          commitOwnership(ids, currentCountry, '已涂');
+        }
       } else {
         schedulePaint();
       }
@@ -1635,6 +1649,7 @@ function studioOpenMapWorkspace(options = {}) {
     } else if (g.type === 'tap' && dist < 12) {
       const hit = hitProvince(e.clientX, e.clientY);
       if (!hit) return;
+      if (layerPlugin?.onTap?.(hit, tool)) return;
       if (tool === 'fill') runFloodFill(hit.id);
       else if (tool === 'eyedropper') runEyedropper(hit.id);
     }
@@ -1885,6 +1900,7 @@ function studioOpenMapWorkspace(options = {}) {
 
   function renderPanel() {
     panelBody.replaceChildren();
+    layerPlugin?.renderBrushPanel?.(panelBody);
     if (selectedProvince === null || !world || selectedProvince < 0 || selectedProvince >= world.owners.length) {
       panelTitle.textContent = '省份详情';
       panelSub.textContent = '';
@@ -1930,6 +1946,9 @@ function studioOpenMapWorkspace(options = {}) {
       }
       panelBody.append(badges);
     }
+
+    // 图层专属单省编辑
+    layerPlugin?.renderProvinceSection?.(panelBody, id);
 
     // 归属
     const ownerSec = mwSection('归属');
@@ -2296,6 +2315,7 @@ function studioOpenMapWorkspace(options = {}) {
     adjJobId++;
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     if (draftObserver) draftObserver.disconnect();
+    layerPlugin?.destroy?.();
     if (typeof studioDirtyHooks !== 'undefined') studioDirtyHooks.delete(onProjectChanged);
     window.removeEventListener('resize', onResize);
     if (isPickMode && root.open) {
@@ -2351,7 +2371,21 @@ function studioOpenMapWorkspace(options = {}) {
     getSelected: () => [...pickSelected],
   };
   if (isPickMode) mwActivePicker = instance;
-  else mwActiveInstance = instance;
+  else {
+    mwActiveInstance = instance;
+    if (typeof mwAttachLayers === 'function') {
+      layerPlugin = mwAttachLayers({
+        root, toolbar, canvasWrap, panel, panelBody, toolsGroup, toolButtons, countryBox,
+        getWorld: () => world, getWasteland: () => wasteland, getCapitalSet: () => capitalSet,
+        getColors: () => colors, getFillCache: () => fillCache, getPaths: () => paths, getPath,
+        getAdjacency: () => (adjacencyReady && adjacency ? adjacency : mwEnsureAdjacencySync(geometry)),
+        getCurrentCountry: () => currentCountry, setCurrentCountry,
+        getTool: () => tool, setTool, getSelectedProvince: () => selectedProvince, selectProvince,
+        isPanelCollapsed: () => panelCollapsed, setPanelCollapsed, getStrokeIds: () => strokeIds,
+        refreshWorld, renderPanel, schedulePaint, setStatus, mwProvinceTitle, mwCountryShortName,
+      });
+    }
+  }
 
   document.body.append(root);
   if (isPickMode) root.showModal();
