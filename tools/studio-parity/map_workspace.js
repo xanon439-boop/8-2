@@ -1,6 +1,9 @@
-// 地图工作台：全屏交互式省份涂色、填充、吸管与右侧省份面板。
+// 地图工作台：全屏交互式省份涂色、填充、吸管、右侧省份面板与选择模式。
 let mwAdjacencyCache = { geometry: null, map: null };
 let mwActiveInstance = null;
+let mwActivePicker = null;
+let mwPickClipboard = '';
+const mwLegacyShowMap = typeof showMap === 'function' ? showMap : null;
 
 const mwToolNames = {
   view: '查看',
@@ -178,13 +181,104 @@ function mwBuildAdjacencyAsync(geoMap, isCancelled, onDone) {
   mwScheduleIdle(step);
 }
 
-function studioOpenMapWorkspace(options = {}) {
-  if (!projectScope || !studioDoc('') || !studioDoc('_PD')) {
-    throw Error('请先打开剧本');
+function mwEnsureAdjacencySync(geoMap) {
+  if (!geoMap || !geoMap.size) return new Map();
+  if (mwAdjacencyCache.geometry === geoMap && mwAdjacencyCache.map) {
+    return mwAdjacencyCache.map;
   }
-  if (mwActiveInstance) {
-    mwActiveInstance.refreshAll();
-    return mwActiveInstance;
+  const vertexToProvs = new Map();
+  for (const row of geoMap.values()) {
+    if (!row || row.sea === true || !Array.isArray(row.points) || row.points.length < 2) continue;
+    const id = row.id;
+    const pts = row.points;
+    const seen = new Set();
+    for (let i = 0; i < pts.length; i++) {
+      const rx = Math.round(pts[i][0]);
+      const ry = Math.round(pts[i][1]);
+      const key = (rx + 1048576) * 4194304 + (ry + 1048576);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      let list = vertexToProvs.get(key);
+      if (!list) {
+        list = [id];
+        vertexToProvs.set(key, list);
+      } else {
+        list.push(id);
+      }
+    }
+  }
+  const pairCounts = new Map();
+  const adj = new Map();
+  const STRIDE = 65536;
+  for (const list of vertexToProvs.values()) {
+    const len = list.length;
+    if (len < 2) continue;
+    for (let i = 0; i < len; i++) {
+      const a = list[i];
+      for (let j = i + 1; j < len; j++) {
+        const b = list[j];
+        const lo = a < b ? a : b;
+        const hi = a < b ? b : a;
+        const pk = lo * STRIDE + hi;
+        const count = (pairCounts.get(pk) || 0) + 1;
+        pairCounts.set(pk, count);
+        if (count === 2) {
+          let listA = adj.get(lo);
+          if (!listA) { listA = []; adj.set(lo, listA); }
+          listA.push(hi);
+          let listB = adj.get(hi);
+          if (!listB) { listB = []; adj.set(hi, listB); }
+          listB.push(lo);
+        }
+      }
+    }
+  }
+  mwAdjacencyCache = { geometry: geoMap, map: adj };
+  return adj;
+}
+
+function mwParseProvinceText(raw, maxId) {
+  const str = String(raw || '').trim();
+  if (!str) return [];
+  const tokens = str.replace(/(\d+)\s*[-–—~]\s*(\d+)/g, '$1-$2').split(/[\s,，、;；]+/);
+  const out = [];
+  const seen = new Set();
+  const add = id => {
+    if (!Number.isInteger(id) || id < 0) return;
+    if (Number.isInteger(maxId) && maxId > 0 && id >= maxId) return;
+    if (seen.has(id)) return;
+    seen.add(id);
+    out.push(id);
+  };
+  for (const tok of tokens) {
+    if (!tok) continue;
+    const m = /^(\d+)-(\d+)$/.exec(tok);
+    if (m) {
+      let a = Number(m[1]), b = Number(m[2]);
+      if (a > b) [a, b] = [b, a];
+      if (b - a > 100000) continue;
+      for (let id = a; id <= b; id++) add(id);
+    } else if (/^\d+$/.test(tok)) {
+      add(Number(tok));
+    }
+  }
+  return out;
+}
+
+function studioOpenMapWorkspace(options = {}) {
+  const isPickMode = options.mode === 'pick';
+  if (isPickMode) {
+    if (typeof studioCheckGlobalGeometry === 'function') studioCheckGlobalGeometry();
+    if (!geometry || !geometry.size) return null;
+    if (mwActivePicker) mwActivePicker.cancel();
+  } else {
+    if (!projectScope || !studioDoc('') || !studioDoc('_PD')) {
+      throw Error('请先打开剧本');
+    }
+    if (mwActiveInstance) {
+      mwActiveInstance.refreshAll();
+      return mwActiveInstance;
+    }
   }
 
   let closed = false;
@@ -224,10 +318,26 @@ function studioOpenMapWorkspace(options = {}) {
   const activePointers = new Map();
   let gesture = null;
 
-  const root = document.createElement('section');
-  root.id = 'studio-map-workspace';
-  root.className = 'mw-root';
-  root.setAttribute('aria-label', '地图工作台');
+  const pickMulti = options.multi !== false;
+  const pickTitleText = options.title || (pickMulti ? '选择多个省份' : '选择一个省份');
+  const pickSelected = new Set();
+  if (isPickMode && Array.isArray(options.initial)) {
+    for (const rawId of options.initial) {
+      const id = Number(rawId);
+      if (Number.isInteger(id) && id >= 0) {
+        pickSelected.add(id);
+        if (!pickMulti) break;
+      }
+    }
+  }
+  let pickBrush = false;
+  let pickErase = false;
+  let pickSettled = false;
+
+  const root = document.createElement(isPickMode ? 'dialog' : 'section');
+  root.id = isPickMode ? 'studio-map-picker' : 'studio-map-workspace';
+  root.className = isPickMode ? 'mw-root mw-pick-mode' : 'mw-root';
+  root.setAttribute('aria-label', isPickMode ? pickTitleText : '地图工作台');
 
   // 1. 顶部工具栏
   const toolbar = document.createElement('div');
@@ -236,10 +346,24 @@ function studioOpenMapWorkspace(options = {}) {
 
   const backBtn = document.createElement('button');
   backBtn.type = 'button';
-  backBtn.className = 'mw-back';
-  backBtn.textContent = '‹ 返回';
-  backBtn.setAttribute('aria-label', '返回');
+  backBtn.className = isPickMode ? 'mw-back mw-pick-cancel' : 'mw-back';
+  backBtn.textContent = isPickMode ? '‹ 取消' : '‹ 返回';
+  backBtn.setAttribute('aria-label', isPickMode ? '取消' : '返回');
   toolbar.append(backBtn);
+
+  let pickTitleEl = null;
+  let pickCountEl = null;
+  let brushBtn = null;
+  let eraseBtn = null;
+  let selToolsBtn = null;
+  let doneBtn = null;
+
+  if (isPickMode) {
+    pickTitleEl = document.createElement('span');
+    pickTitleEl.className = 'mw-pick-title';
+    pickTitleEl.textContent = pickTitleText;
+    toolbar.append(pickTitleEl);
+  }
 
   const countryBox = document.createElement('div');
   countryBox.className = 'mw-country-box';
@@ -259,8 +383,6 @@ function studioOpenMapWorkspace(options = {}) {
   toolsGroup.className = 'mw-tools';
   toolsGroup.setAttribute('role', 'group');
   toolsGroup.setAttribute('aria-label', '地图工具');
-  toolbar.append(toolsGroup);
-
   const toolButtons = {};
   for (const [key, label] of [['view', '查看'], ['paint', '涂色'], ['fill', '填充'], ['eyedropper', '吸管']]) {
     const b = document.createElement('button');
@@ -275,14 +397,11 @@ function studioOpenMapWorkspace(options = {}) {
 
   const historyGroup = document.createElement('div');
   historyGroup.className = 'mw-history';
-  toolbar.append(historyGroup);
-
   const undoBtn = document.createElement('button');
   undoBtn.type = 'button';
   undoBtn.className = 'mw-undo';
   undoBtn.textContent = '撤销一笔';
   historyGroup.append(undoBtn);
-
   const redoBtn = document.createElement('button');
   redoBtn.type = 'button';
   redoBtn.className = 'mw-redo';
@@ -293,7 +412,43 @@ function studioOpenMapWorkspace(options = {}) {
   moreBtn.type = 'button';
   moreBtn.className = 'mw-more';
   moreBtn.textContent = '更多';
-  toolbar.append(moreBtn);
+
+  if (isPickMode) {
+    pickCountEl = document.createElement('span');
+    pickCountEl.className = 'mw-pick-count';
+    pickCountEl.setAttribute('aria-live', 'polite');
+    toolbar.append(pickCountEl);
+
+    if (pickMulti) {
+      brushBtn = document.createElement('button');
+      brushBtn.type = 'button';
+      brushBtn.className = 'mw-pick-brush';
+      brushBtn.textContent = '刷选';
+      brushBtn.setAttribute('aria-pressed', 'false');
+      toolbar.append(brushBtn);
+
+      eraseBtn = document.createElement('button');
+      eraseBtn.type = 'button';
+      eraseBtn.className = 'mw-pick-erase';
+      eraseBtn.textContent = '擦除';
+      eraseBtn.setAttribute('aria-pressed', 'false');
+      toolbar.append(eraseBtn);
+    }
+
+    selToolsBtn = document.createElement('button');
+    selToolsBtn.type = 'button';
+    selToolsBtn.className = 'mw-pick-tools';
+    selToolsBtn.textContent = '选区工具';
+    toolbar.append(selToolsBtn);
+
+    doneBtn = document.createElement('button');
+    doneBtn.type = 'button';
+    doneBtn.className = 'mw-pick-done';
+    doneBtn.textContent = '完成';
+    toolbar.append(doneBtn);
+  } else {
+    toolbar.append(toolsGroup, historyGroup, moreBtn);
+  }
 
   // 2. 状态行
   const statusBar = document.createElement('div');
@@ -416,11 +571,11 @@ function studioOpenMapWorkspace(options = {}) {
   emptyCard.append(emptyTitle, emptyDesc, bindLabel, fallbackRow, emptyStatus);
   canvasWrap.append(emptyOverlay);
 
-  // 右侧省份面板
+  // 右侧省份面板（选择模式不显示）
   const panel = document.createElement('aside');
   panel.className = 'mw-panel' + (panelCollapsed ? ' collapsed' : '');
   panel.setAttribute('aria-label', '省份面板');
-  main.append(panel);
+  if (!isPickMode) main.append(panel);
 
   const panelHead = document.createElement('div');
   panelHead.className = 'mw-panel-head';
@@ -444,9 +599,36 @@ function studioOpenMapWorkspace(options = {}) {
   panelBody.className = 'mw-panel-body';
   panel.append(panelHead, panelBody);
 
+  function updatePickCount() {
+    if (pickCountEl) pickCountEl.textContent = '已选 ' + pickSelected.size + ' 个';
+  }
+
   function setStatus(message) {
-    statusTool.textContent = '工具：' + (mwToolNames[tool] || tool);
+    if (isPickMode) {
+      statusTool.textContent = !pickMulti ? '模式：单选' : (pickBrush ? (pickErase ? '模式：擦除' : '模式：刷选') : '模式：点选');
+    } else {
+      statusTool.textContent = '工具：' + (mwToolNames[tool] || tool);
+    }
     if (message !== undefined) statusMsg.textContent = message;
+  }
+
+  if (brushBtn) {
+    brushBtn.addEventListener('click', () => {
+      pickBrush = !pickBrush;
+      if (!pickBrush) pickErase = false;
+      brushBtn.setAttribute('aria-pressed', pickBrush ? 'true' : 'false');
+      if (eraseBtn) eraseBtn.setAttribute('aria-pressed', pickErase ? 'true' : 'false');
+      setStatus(pickBrush ? '单指划过加入选区，双指平移缩放' : '单击切换选中，单指拖动平移');
+    });
+  }
+  if (eraseBtn) {
+    eraseBtn.addEventListener('click', () => {
+      pickErase = !pickErase;
+      if (pickErase) pickBrush = true;
+      if (brushBtn) brushBtn.setAttribute('aria-pressed', pickBrush ? 'true' : 'false');
+      eraseBtn.setAttribute('aria-pressed', pickErase ? 'true' : 'false');
+      setStatus(pickErase ? '单指划过移出选区，双指平移缩放' : (pickBrush ? '单指划过加入选区，双指平移缩放' : '单击切换选中'));
+    });
   }
 
   function setPanelCollapsed(next) {
@@ -699,8 +881,13 @@ function studioOpenMapWorkspace(options = {}) {
   }
 
   function refreshWorld() {
-    world = studioProvinceWorld();
-    wasteland = typeof studioProvinceClosed === 'function' ? studioProvinceClosed() : new Set();
+    if (projectScope && studioDoc('') && studioDoc('_PD')) {
+      world = studioProvinceWorld();
+      wasteland = typeof studioProvinceClosed === 'function' ? studioProvinceClosed() : new Set();
+    } else {
+      world = { owners: [], tags: [], capitals: [], main: null };
+      wasteland = new Set();
+    }
     capitalSet = new Set();
     capitalByProvince = new Map();
     for (let i = 0; i < world.capitals.length; i++) {
@@ -711,9 +898,44 @@ function studioOpenMapWorkspace(options = {}) {
       }
     }
     if (currentCountry > world.tags.length) currentCountry = world.tags.length ? 1 : 0;
+    if (isPickMode) countryBox.hidden = world.tags.length === 0;
     rebuildFillCache();
     rebuildBorderPaths();
     rebuildCountryStats();
+  }
+
+  function focusBox(minX, minY, maxX, maxY) {
+    if (!paths.length) return false;
+    viewX = (minX + maxX) * 0.5;
+    viewY = (minY + maxY) * 0.5;
+    const bw = Math.max(1, maxX - minX);
+    const bh = Math.max(1, maxY - minY);
+    const width = canvas.clientWidth || 1;
+    const height = canvas.clientHeight || 1;
+    const curBase = Math.min(width / Math.max(1, bounds[2] - bounds[0]), height / Math.max(1, bounds[3] - bounds[1])) * 0.96;
+    if (curBase > 0) base = curBase;
+    const targetS = Math.min((width * 0.6) / bw, (height * 0.6) / bh);
+    const targetZoom = base > 0 ? targetS / base : 1;
+    zoom = Math.max(1, Math.min(24, targetZoom));
+    schedulePaint();
+    return true;
+  }
+
+  function focusSelection() {
+    if (!paths.length || !pickSelected.size) return false;
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    let count = 0;
+    for (const id of pickSelected) {
+      const row = geometry?.get(id);
+      if (!row) continue;
+      if (row.minX < x1) x1 = row.minX;
+      if (row.minY < y1) y1 = row.minY;
+      if (row.maxX > x2) x2 = row.maxX;
+      if (row.maxY > y2) y2 = row.maxY;
+      count++;
+    }
+    if (!count) return false;
+    return focusBox(x1, y1, x2, y2);
   }
 
   function focusCountry(civId, forceZoom = false) {
@@ -1011,8 +1233,47 @@ function studioOpenMapWorkspace(options = {}) {
       }
     }
 
-    // 5. 选中省高亮：白内黑外双描边（≥3 屏幕像素），全图缩放下加半径 14px 定位圈
-    if (selectedProvince !== null) {
+    // 5. 选中省高亮
+    if (isPickMode) {
+      if (pickSelected.size > 0) {
+        ctx.lineJoin = 'round';
+        const showDots = pickSelected.size <= 30;
+        for (const id of pickSelected) {
+          const selRow = geometry?.get(id);
+          if (!selRow) continue;
+          if (selRow.maxX < minVX || selRow.minX > maxVX || selRow.maxY < minVY || selRow.minY > maxVY) continue;
+          const selPath = getPath(selRow);
+          ctx.fillStyle = 'rgba(255, 198, 0, 0.45)';
+          ctx.fill(selPath);
+          ctx.strokeStyle = '#6b2d00';
+          ctx.lineWidth = 3.6 / s;
+          ctx.stroke(selPath);
+          ctx.strokeStyle = '#fff3a0';
+          ctx.lineWidth = 1.6 / s;
+          ctx.stroke(selPath);
+
+          if (showDots) {
+            const provScreenSpan = Math.max(selRow.maxX - selRow.minX, selRow.maxY - selRow.minY) * s;
+            if (zoom < 2.2 || provScreenSpan < 16) {
+              const scx = (selRow.minX + selRow.maxX) * 0.5;
+              const scy = (selRow.minY + selRow.maxY) * 0.5;
+              const ringR = 8 / s;
+              ctx.beginPath();
+              ctx.arc(scx, scy, ringR, 0, Math.PI * 2);
+              ctx.strokeStyle = '#6b2d00';
+              ctx.lineWidth = 2.8 / s;
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(scx, scy, ringR, 0, Math.PI * 2);
+              ctx.strokeStyle = '#fff3a0';
+              ctx.lineWidth = 1.4 / s;
+              ctx.stroke();
+            }
+          }
+        }
+      }
+    } else if (selectedProvince !== null) {
+      // 白内黑外双描边（≥3 屏幕像素），全图缩放下加半径 14px 定位圈
       const selRow = geometry?.get(selectedProvince);
       if (selRow) {
         const selPath = getPath(selRow);
@@ -1069,6 +1330,18 @@ function studioOpenMapWorkspace(options = {}) {
       ctx.strokeStyle = 'rgba(255,255,255,0.9)';
       ctx.fillStyle = '#182620';
       const placed = [];
+      if (!fabGroup.hidden) {
+        const cRect = canvas.getBoundingClientRect();
+        const fRect = fabGroup.getBoundingClientRect();
+        if (fRect.width > 0 && fRect.height > 0) {
+          placed.push([
+            fRect.left - cRect.left - 4,
+            fRect.top - cRect.top - 4,
+            fRect.right - cRect.left + 4,
+            fRect.bottom - cRect.top + 4,
+          ]);
+        }
+      }
       for (let i = 0; i < sortedCountryLabels.length; i++) {
         const info = sortedCountryLabels[i];
         const sx = width * 0.5 + (info.cx - viewX) * s;
@@ -1223,6 +1496,45 @@ function studioOpenMapWorkspace(options = {}) {
     gesture = { type: 'pinch', startDist: dist, startZoom: zoom, anchorWX: wx, anchorWY: wy };
   }
 
+  function applyPickBrushAt(e) {
+    const hit = hitProvince(e.clientX, e.clientY);
+    if (!hit) return;
+    const id = hit.id;
+    const had = pickSelected.has(id);
+    if (pickErase) {
+      if (!had) return;
+      pickSelected.delete(id);
+    } else {
+      if (had) return;
+      pickSelected.add(id);
+    }
+    updatePickCount();
+    setStatus((pickErase ? '已移出 ' : '已加入 ') + mwProvinceTitle(id));
+    schedulePaint();
+  }
+
+  function handlePickTap(hit) {
+    if (!hit) return;
+    const id = hit.id;
+    if (!pickMulti) {
+      pickSelected.clear();
+      pickSelected.add(id);
+      updatePickCount();
+      setStatus('已选 ' + mwProvinceTitle(id) + '，点“完成”确认');
+      schedulePaint();
+      return;
+    }
+    if (pickSelected.has(id)) {
+      pickSelected.delete(id);
+      setStatus('已取消选中 ' + mwProvinceTitle(id));
+    } else {
+      pickSelected.add(id);
+      setStatus('已选中 ' + mwProvinceTitle(id));
+    }
+    updatePickCount();
+    schedulePaint();
+  }
+
   canvas.addEventListener('pointerdown', e => {
     if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
     try { canvas.setPointerCapture(e.pointerId); } catch {}
@@ -1230,6 +1542,15 @@ function studioOpenMapWorkspace(options = {}) {
 
     if (activePointers.size >= 2) {
       startPinch();
+      return;
+    }
+    if (isPickMode) {
+      if (pickMulti && pickBrush) {
+        gesture = { type: 'pick-brush', pointerId: e.pointerId };
+        applyPickBrushAt(e);
+      } else {
+        gesture = { type: 'pan', pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, vx: viewX, vy: viewY, moved: false };
+      }
       return;
     }
     if (tool === 'paint') {
@@ -1274,6 +1595,8 @@ function studioOpenMapWorkspace(options = {}) {
       schedulePaint();
     } else if (gesture.type === 'paint') {
       paintAt(e);
+    } else if (gesture.type === 'pick-brush') {
+      applyPickBrushAt(e);
     }
   });
 
@@ -1286,6 +1609,8 @@ function studioOpenMapWorkspace(options = {}) {
     if (!gesture || gesture.pointerId !== e.pointerId) return;
     const g = gesture;
     gesture = null;
+
+    if (g.type === 'pick-brush') return;
 
     if (g.type === 'paint') {
       const ids = [...strokeIds];
@@ -1302,7 +1627,11 @@ function studioOpenMapWorkspace(options = {}) {
     const dist = Math.hypot(e.clientX - g.sx, e.clientY - g.sy);
     if (g.type === 'pan' && !g.moved && dist < 8) {
       const hit = hitProvince(e.clientX, e.clientY);
-      if (hit) selectProvince(hit.id);
+      if (isPickMode) {
+        if (hit) handlePickTap(hit);
+      } else if (hit) {
+        selectProvince(hit.id);
+      }
     } else if (g.type === 'tap' && dist < 12) {
       const hit = hitProvince(e.clientX, e.clientY);
       if (!hit) return;
@@ -1746,17 +2075,220 @@ function studioOpenMapWorkspace(options = {}) {
     armySec.append(armyVal, armyEditBtn);
   }
 
+  // 选择模式：选区工具弹窗
+  function openSelectionToolsDialog() {
+    if (document.querySelector('dialog.mw-more-dialog[open]')) return;
+    const dlg = document.createElement('dialog');
+    dlg.className = 'mw-more-dialog mw-pick-tools-dialog';
+    dlg.addEventListener('close', () => dlg.remove());
+    const h = document.createElement('h3');
+    h.textContent = '选区工具';
+    const list = document.createElement('div');
+    list.className = 'mw-more-list';
+
+    const addItem = (label, handler, disabled = false) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.disabled = disabled;
+      b.addEventListener('click', async () => {
+        dlg.close();
+        await handler();
+      });
+      list.append(b);
+      return b;
+    };
+
+    if (pickMulti) {
+      const curName = currentCountry > 0 ? mwCountryShortName(world, currentCountry) : '未选国家';
+      addItem('选当前国家全部领土（' + curName + '）', () => {
+        if (!world || !currentCountry || currentCountry <= 0) {
+          setStatus('请先在顶栏选择国家');
+          return;
+        }
+        let added = 0;
+        for (let id = 0; id < world.owners.length; id++) {
+          if (world.owners[id] === currentCountry && geometry?.get(id)?.sea !== true) {
+            if (!pickSelected.has(id)) added++;
+            pickSelected.add(id);
+          }
+        }
+        updatePickCount();
+        schedulePaint();
+        if (pickSelected.size) focusCountry(currentCountry, false);
+        setStatus('已选中 ' + mwCountryShortName(world, currentCountry) + ' 全部领土（共 ' + pickSelected.size + ' 个）');
+      }, !world || world.tags.length === 0 || currentCountry <= 0);
+
+      addItem('所选省份所属国家的全部领土', () => {
+        if (!world || !pickSelected.size) {
+          setStatus('请先至少选择一个省份');
+          return;
+        }
+        const civs = new Set();
+        for (const id of pickSelected) {
+          const owner = world.owners[id] || 0;
+          if (owner > 0) civs.add(owner);
+        }
+        if (!civs.size) {
+          setStatus('所选省份均为无主或海区');
+          return;
+        }
+        for (let id = 0; id < world.owners.length; id++) {
+          if (civs.has(world.owners[id]) && geometry?.get(id)?.sea !== true) {
+            pickSelected.add(id);
+          }
+        }
+        updatePickCount();
+        schedulePaint();
+        if (civs.size === 1) focusCountry([...civs][0], false);
+        setStatus('已扩展至所属国家全部领土（共 ' + pickSelected.size + ' 个）');
+      }, !world || !pickSelected.size);
+
+      addItem('向外扩一圈', () => {
+        if (!pickSelected.size || !geometry || !geometry.size) {
+          setStatus('当前选区为空');
+          return;
+        }
+        const adj = adjacencyReady && adjacency ? adjacency : mwEnsureAdjacencySync(geometry);
+        adjacency = adj;
+        adjacencyReady = true;
+        const toAdd = [];
+        for (const id of pickSelected) {
+          const nbs = adj.get(id);
+          if (!nbs) continue;
+          for (let i = 0; i < nbs.length; i++) {
+            const nb = nbs[i];
+            if (!pickSelected.has(nb) && geometry.get(nb)?.sea !== true) {
+              toAdd.push(nb);
+            }
+          }
+        }
+        for (let i = 0; i < toAdd.length; i++) pickSelected.add(toAdd[i]);
+        updatePickCount();
+        schedulePaint();
+        setStatus('向外扩一圈：新增 ' + toAdd.length + ' 个，共 ' + pickSelected.size + ' 个');
+      }, !pickSelected.size);
+
+      addItem('向内缩一圈', () => {
+        if (!pickSelected.size || !geometry || !geometry.size) {
+          setStatus('当前选区为空');
+          return;
+        }
+        const adj = adjacencyReady && adjacency ? adjacency : mwEnsureAdjacencySync(geometry);
+        adjacency = adj;
+        adjacencyReady = true;
+        const prevSize = pickSelected.size;
+        const kept = new Set();
+        for (const id of pickSelected) {
+          const nbs = adj.get(id);
+          if (!nbs || !nbs.length) continue;
+          let allIn = true;
+          for (let i = 0; i < nbs.length; i++) {
+            if (!pickSelected.has(nbs[i])) {
+              allIn = false;
+              break;
+            }
+          }
+          if (allIn) kept.add(id);
+        }
+        pickSelected.clear();
+        for (const id of kept) pickSelected.add(id);
+        updatePickCount();
+        schedulePaint();
+        setStatus('向内缩一圈：移出 ' + (prevSize - pickSelected.size) + ' 个，剩余 ' + pickSelected.size + ' 个');
+      }, !pickSelected.size);
+
+      addItem('只留陆地', () => {
+        let removed = 0;
+        for (const id of [...pickSelected]) {
+          if (geometry?.get(id)?.sea === true) {
+            pickSelected.delete(id);
+            removed++;
+          }
+        }
+        updatePickCount();
+        schedulePaint();
+        setStatus(removed ? '已移出 ' + removed + ' 个海省，剩余 ' + pickSelected.size + ' 个' : '选区中没有海省');
+      }, !pickSelected.size);
+    }
+
+    addItem('清空', () => {
+      pickSelected.clear();
+      updatePickCount();
+      schedulePaint();
+      setStatus('已清空选区');
+    }, !pickSelected.size);
+
+    addItem('复制省号', async () => {
+      const ids = [...pickSelected].sort((a, b) => a - b);
+      const text = ids.join(', ');
+      mwPickClipboard = text;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(text);
+        }
+      } catch {}
+      setStatus('已复制 ' + ids.length + ' 个省号');
+    });
+
+    addItem('粘贴省号', async () => {
+      let raw = '';
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+          raw = await navigator.clipboard.readText();
+        }
+      } catch {}
+      if (!raw || !raw.trim()) raw = mwPickClipboard;
+      const maxId = world?.owners?.length || 0;
+      const parsed = mwParseProvinceText(raw, maxId);
+      if (!parsed.length) {
+        setStatus('未读取到有效省号');
+        return;
+      }
+      if (!pickMulti) {
+        pickSelected.clear();
+        pickSelected.add(parsed[0]);
+      } else {
+        for (let i = 0; i < parsed.length; i++) pickSelected.add(parsed[i]);
+      }
+      updatePickCount();
+      schedulePaint();
+      setStatus('已粘贴 ' + (pickMulti ? parsed.length : 1) + ' 个省号（共 ' + pickSelected.size + ' 个）');
+    });
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = '关闭';
+    closeBtn.addEventListener('click', () => dlg.close());
+    list.append(closeBtn);
+
+    dlg.append(h, list);
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+
+  if (selToolsBtn) {
+    selToolsBtn.addEventListener('click', openSelectionToolsDialog);
+  }
+
   // 响应外部数据变化（例如在剧本编辑器中修改后返回）
   const onProjectChanged = () => {
     if (closed || !studioDoc('') || !studioDoc('_PD')) return;
     refreshWorld();
-    renderPanel();
+    if (!isPickMode) renderPanel();
     schedulePaint();
   };
-  if (typeof studioDirtyHooks !== 'undefined') studioDirtyHooks.add(onProjectChanged);
+  if (!isPickMode && typeof studioDirtyHooks !== 'undefined') studioDirtyHooks.add(onProjectChanged);
 
   const onResize = () => schedulePaint();
   window.addEventListener('resize', onResize);
+
+  function finishPick(result) {
+    if (pickSettled) return;
+    pickSettled = true;
+    close(false);
+    if (typeof options.onPickResult === 'function') options.onPickResult(result);
+  }
 
   function close(fromPopstate = false) {
     if (closed) return;
@@ -1766,43 +2298,82 @@ function studioOpenMapWorkspace(options = {}) {
     if (draftObserver) draftObserver.disconnect();
     if (typeof studioDirtyHooks !== 'undefined') studioDirtyHooks.delete(onProjectChanged);
     window.removeEventListener('resize', onResize);
+    if (isPickMode && root.open) {
+      try { root.close(); } catch {}
+    }
     root.remove();
-    if (mwActiveInstance === instance) mwActiveInstance = null;
+    if (isPickMode) {
+      if (mwActivePicker === instance) mwActivePicker = null;
+      if (!pickSettled) {
+        pickSettled = true;
+        if (typeof options.onPickResult === 'function') options.onPickResult(null);
+      }
+    } else {
+      if (mwActiveInstance === instance) mwActiveInstance = null;
+    }
     if (typeof options.onClose === 'function') options.onClose(fromPopstate);
   }
 
-  backBtn.addEventListener('click', () => close(false));
+  if (isPickMode) {
+    backBtn.addEventListener('click', () => finishPick(null));
+    doneBtn.addEventListener('click', () => {
+      if (!pickMulti && pickSelected.size === 0) {
+        setStatus('请先选择一个省份');
+        return;
+      }
+      finishPick([...pickSelected]);
+    });
+    root.addEventListener('cancel', e => {
+      e.preventDefault();
+      finishPick(null);
+    });
+    root.addEventListener('close', () => finishPick(null));
+  } else {
+    backBtn.addEventListener('click', () => close(false));
+  }
 
   function refreshAll() {
     refreshWorld();
     populateCountries();
     loadColors();
     syncGeometry(false);
-    renderPanel();
+    if (!isPickMode) renderPanel();
     setStatus();
   }
 
   const instance = {
     close,
+    cancel: () => finishPick(null),
     refreshAll,
     selectProvince,
     focusCountry,
     getView: () => ({ viewX, viewY, zoom, base }),
+    getSelected: () => [...pickSelected],
   };
-  mwActiveInstance = instance;
+  if (isPickMode) mwActivePicker = instance;
+  else mwActiveInstance = instance;
 
   document.body.append(root);
+  if (isPickMode) root.showModal();
   refreshWorld();
   populateCountries();
   loadColors();
-  renderPanel();
-  setStatus('点选省份或切换工具开始编辑');
+  if (isPickMode) {
+    updatePickCount();
+    setStatus(pickMulti ? '单击切换选中，双指平移缩放' : '单击选择一个省份，点“完成”确认');
+  } else {
+    renderPanel();
+    setStatus('点选省份或切换工具开始编辑');
+  }
 
   if (geometry && geometry.size > 0) {
     syncGeometry(true);
+    if (isPickMode && pickSelected.size > 0) {
+      focusSelection();
+    }
   } else {
     syncGeometry(false);
-    if (typeof atlasRestoreGeometry === 'function') {
+    if (!isPickMode && typeof atlasRestoreGeometry === 'function') {
       const snapScope = projectScope;
       atlasRestoreGeometry(
         (done, total) => {
@@ -1829,9 +2400,59 @@ function studioOpenMapWorkspace(options = {}) {
 
 projectAPI.openMapWorkspace = studioOpenMapWorkspace;
 projectAPI.closeMapWorkspace = (fromPopstate = false) => {
+  if (mwActivePicker) {
+    mwActivePicker.cancel();
+    return true;
+  }
   if (!mwActiveInstance) return false;
   mwActiveInstance.close(fromPopstate);
   return true;
 };
 projectAPI.isMapWorkspaceOpen = () => !!mwActiveInstance;
-projectAPI.getMapWorkspaceView = () => mwActiveInstance?.getView?.() || null;
+projectAPI.getMapWorkspaceView = () => (mwActivePicker || mwActiveInstance)?.getView?.() || null;
+
+projectAPI.pickProvinces = ({ initial = [], multi = true, title = '' } = {}) => {
+  if (typeof studioCheckGlobalGeometry === 'function') studioCheckGlobalGeometry();
+  if (!geometry || !geometry.size) return Promise.resolve(null);
+  return new Promise(resolve => {
+    const inst = studioOpenMapWorkspace({
+      mode: 'pick',
+      initial: Array.isArray(initial) ? initial : [],
+      multi: multi !== false,
+      title: title || (multi !== false ? '选择多个省份' : '选择一个省份'),
+      onPickResult: result => resolve(result),
+    });
+    if (!inst) resolve(null);
+  });
+};
+
+window.showMap = showMap = function studioShowMap(w, multi, options = {}) {
+  if (typeof studioCheckGlobalGeometry === 'function') studioCheckGlobalGeometry();
+  if (options?.preview || !geometry || !geometry.size) {
+    return mwLegacyShowMap ? mwLegacyShowMap(w, multi, options) : undefined;
+  }
+  let initial = [];
+  try {
+    if (multi) {
+      initial = (typeof decodeSeq === 'function' ? decodeSeq(w.value) : [])
+        .filter(n => Number.isInteger(n) && n >= 0);
+    } else {
+      const raw = String(w?.value ?? '').trim();
+      if (raw !== '') {
+        const n = Number(raw);
+        if (Number.isInteger(n) && n >= 0) initial = [n];
+      }
+    }
+  } catch {
+    initial = [];
+  }
+  const title = options?.title || (multi ? '选择多个省份' : '选择一个省份');
+  return projectAPI.pickProvinces({ initial, multi: !!multi, title }).then(picked => {
+    if (picked === null) return null;
+    if (!multi && !picked.length) return null;
+    w.value = picked.join(', ');
+    w.dispatchEvent(new Event('input', { bubbles: true }));
+    w.dispatchEvent(new Event('change', { bubbles: true }));
+    return picked;
+  });
+};

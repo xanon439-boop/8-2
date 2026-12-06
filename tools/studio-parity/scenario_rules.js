@@ -387,6 +387,55 @@ function studioScenarioRules(panel) {
       const source = original.includes('\r\n') ? text.value.replace(/\n/g, '\r\n') : text.value;
       return studioRuleFiles.validate(suffix, source);
     }
+    btn(section, '在地图选省号', async () => {
+      if (text.disabled) return;
+      if (typeof studioCheckGlobalGeometry === 'function') studioCheckGlobalGeometry();
+      if (!geometry || !geometry.size) {
+        report('尚未载入省份轮廓，请先关联版图包', true);
+        return;
+      }
+      const start = text.selectionStart ?? text.value.length;
+      const end = text.selectionEnd ?? start;
+      const picked = await projectAPI.pickProvinces?.({ initial: [], multi: true, title: '选择规则省号' });
+      if (!picked || !picked.length) return;
+      const before = text.value.slice(0, start);
+      const after = text.value.slice(end);
+      const stack = [];
+      let inStr = false, esc = false;
+      for (let i = 0; i < before.length; i++) {
+        const ch = before[i];
+        if (inStr) {
+          if (esc) esc = false;
+          else if (ch === '\\') esc = true;
+          else if (ch === '"') inStr = false;
+        } else if (ch === '"') {
+          inStr = true;
+        } else if (ch === '[' || ch === '{') {
+          stack.push(ch);
+        } else if (ch === ']' && stack[stack.length - 1] === '[') {
+          stack.pop();
+        } else if (ch === '}' && stack[stack.length - 1] === '{') {
+          stack.pop();
+        }
+      }
+      const inArray = !inStr && stack[stack.length - 1] === '[';
+      const listText = picked.join(', ');
+      let snippet;
+      if (inArray) {
+        const prevChar = before.trimEnd().slice(-1);
+        const nextChar = after.trimStart().slice(0, 1);
+        const prefix = prevChar && prevChar !== '[' && prevChar !== ',' ? ', ' : '';
+        const suffix = nextChar && nextChar !== ']' && nextChar !== ',' ? ', ' : '';
+        snippet = prefix + listText + suffix;
+      } else {
+        snippet = '[' + listText + ']';
+      }
+      text.value = before + snippet + after;
+      const pos = start + snippet.length;
+      try { text.setSelectionRange(pos, pos); } catch {}
+      text.dispatchEvent(new Event('input', { bubbles: true }));
+      report('已插入 ' + picked.length + ' 个省号');
+    });
     btn(section, '校验规则文件', () => {
       try { checkedBytes(); report('规则文件校验通过'); }
       catch (error) { report(error.message, true); }
