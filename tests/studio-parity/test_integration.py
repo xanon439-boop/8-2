@@ -116,13 +116,14 @@ class StudioIntegrationTest(unittest.TestCase):
 
             events.evaluate("() => { projectAPI.scenarioEditor(); projectAPI.globalEditor(); }")
             expect(dialogs).to_have_count(1)
-            editor.get_by_role("button", name="另存为新剧本", exact=True).tap()
-            expect(dialogs).to_have_count(2)
             self.assertTrue(page.evaluate("dismissEditorLayer()"))
+            expect(dialogs).to_have_count(0)
+            expect(page.locator("#global-editor")).not_to_have_attribute("aria-disabled", "true")
+            tap("#export")
+            page.locator("dialog[open]").get_by_role("button", name="另存为新剧本", exact=True).tap()
+            expect(page.locator("dialog[open]")).to_have_count(0)
             expect(dialogs).to_have_count(1)
-            expect(author).to_have_value("触屏连点草稿")
-            editor.get_by_role("button", name="另存为新剧本", exact=True).tap()
-            self.assertEqual(page.evaluate("[dismissEditorLayer(), dismissEditorLayer()]"), [True, True])
+            self.assertTrue(page.evaluate("dismissEditorLayer()"))
             expect(dialogs).to_have_count(0)
             expect(page.locator("#global-editor")).not_to_have_attribute("aria-disabled", "true")
 
@@ -132,7 +133,7 @@ class StudioIntegrationTest(unittest.TestCase):
             for selector in ("#global-editor", "#global-editor", "#full-editor"):
                 tap(selector)
                 expect(dialogs).to_have_count(1)
-            dialogs.get_by_role("button", name="关闭", exact=True).tap()
+            dialogs.locator(".studio-back").tap()
             expect(dialogs).to_have_count(0)
             page.add_init_script("""if (window === top) {
                 const original = crypto.subtle.digest.bind(crypto.subtle);
@@ -159,11 +160,11 @@ class StudioIntegrationTest(unittest.TestCase):
             tap("#audit")
             host_dialogs = page.locator("dialog[open]")
             host_dialogs.get_by_role("button", name="校准回合日 · 1936-01-01", exact=True).tap()
-            expect(host_dialogs).to_have_count(2)
+            expect(host_dialogs).to_have_count(1)
             expect(host_dialogs.last.locator('input[type="date"]')).to_have_value("1936-01-01")
             self.assertTrue(page.evaluate("dismissEditorLayer()"))
             expect(host_dialogs).to_have_count(1)
-            expect(host_dialogs.locator("h2")).to_have_text("检查国策与事件引用")
+            expect(host_dialogs.locator("h2")).to_have_text("剧本检查")
             self.assertTrue(page.evaluate("dismissEditorLayer()"))
             expect(host_dialogs).to_have_count(0)
             self.assertEqual(errors, [])
@@ -549,7 +550,8 @@ class StudioIntegrationTest(unittest.TestCase):
                 "name": "edited.png", "mimeType": "image/png", "buffer": png,
             })
             expect(pane.get_by_text("已更新预览图 · 30 × 20")).to_be_visible()
-            pane.get_by_role("button", name="关闭", exact=True).click()
+            while pane.count() > 0:
+                pane.locator(".studio-back").click()
             page.locator("#global-editor").click()
 
             prompts = []
@@ -564,7 +566,8 @@ class StudioIntegrationTest(unittest.TestCase):
             self.assertTrue(events.evaluate("() => sameBytes(studioDoc('preview.png').original,studioDoc('preview.png').bytes)"))
 
             def switch_project(tag):
-                pane.get_by_role("button", name="关闭", exact=True).click()
+                while pane.count() > 0:
+                    pane.locator(".studio-back").click()
                 page.locator("#creator-projects").click()
                 project_list = page.locator("dialog[open]")
                 project_list.get_by_role("button", name="Earth / " + tag).click()
@@ -627,7 +630,8 @@ class StudioIntegrationTest(unittest.TestCase):
             self.assertTrue(events.evaluate("() => sameBytes(studioDoc('preview.png').original,studioDoc('preview.png').bytes)"))
             dialog.get_by_label("选择预览图 PNG").set_input_files(png)
             expect(dialog.get_by_text("已更新预览图 · 48 × 24")).to_be_visible()
-            dialog.get_by_role("button", name="另存为新剧本", exact=True).click()
+            dialog.get_by_role("button", name="检查与导出", exact=True).click()
+            page.locator("dialog[open]").get_by_role("button", name="另存为新剧本", exact=True).click()
             events.get_by_label("新剧本目录名", exact=True).fill("studio_copy")
             events.get_by_role("button", name="选择要导出的文件", exact=True).click()
             bundle = self.choose_game_export_files(page, events)

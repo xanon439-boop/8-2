@@ -53,7 +53,7 @@ function studioPreview(panel) {
     showMap(w,true,{capitals:new Set(capitals.filter(n=>n>=0)),owners,preview:true});
   });
   studioPreviewPicture(panel);
-  btn(panel,'检查国策与事件引用',()=>{panel.closest('dialog').close();parent.document.getElementById('audit').click()});
+  btn(panel,'剧本检查',()=>{panel.closest('dialog').close();parent.document.getElementById('audit').click()});
   const list=el('ul',panel);
   for (const [label,suffix] of [['国家与开局',''],['归属','_PD'],['外交','_D'],['荒地','_W'],['驻军','_A'],['核心','_C'],['原生事件','events/_E']]) {
     const doc=studioDoc(suffix);
@@ -68,6 +68,7 @@ function studioPreviewPicture(panel) {
   image.className='studio-preview-img';
   const change=input(section,'选择预览图 PNG','',null,'file');
   change.accept='image/png,.png';
+  change.parentElement?.classList?.add('studio-file-pick');
   const note=el('output',section);
   note.setAttribute('role','status');
   const restore=btn(section,'恢复原预览图',()=>{
@@ -115,6 +116,7 @@ function studioPreviewPicture(panel) {
   show();
 }
 function studioCopyDialog(panel) {
+  for (const open of document.querySelectorAll('dialog[open]:not(.studio-parity)')) open.close();
   const d=popupStudio('另存为新剧本');
   const field=input(d,'新剧本目录名','',null);
   el('p',d,'游戏会在同一地图下创建新剧本。导回时，请选中此次导出的来源剧本。');
@@ -122,7 +124,7 @@ function studioCopyDialog(panel) {
     const tag=field.value.trim();
     if (!safePart(tag) || tag===projectScope.tag) throw Error('请填写与来源不同的有效剧本目录名');
     const copy={sourceTag:projectScope.tag,tag};
-    d.close();panel.closest('dialog').close();window.openBundle(copy);
+    d.close();panel?.closest?.('dialog')?.close();window.openBundle(copy);
   });
 }
 // The dialog keeps the original slot identity even when multiple slots share a tag.
@@ -243,13 +245,18 @@ function studioOpen(section, options={}) {
   if (document.querySelector('dialog[open]')) return;
   const hasScenario=!!(projectScope && studioDoc('') && studioDoc('_PD'));
   const dialog=el('dialog',document.body);dialog.className='studio-parity';
+  dialog.dataset.editorKind='scenario';
   let dirty=false;
   const sectionHistory=[];
   const MAX_HISTORY=20;
+  const syncBackBtn=()=>{
+    backBtn.title=sectionHistory.length?'返回上一分区':'返回并关闭剧本编辑器';
+  };
   const pushHistory=prev=>{
     if (!prev) return;
     sectionHistory.push(prev);
     if (sectionHistory.length>MAX_HISTORY) sectionHistory.shift();
+    syncBackBtn();
   };
   const clearDirty=()=>{dirty=false;};
   if (typeof studioDirtyHooks !== 'undefined') studioDirtyHooks.add(clearDirty);
@@ -257,6 +264,7 @@ function studioOpen(section, options={}) {
   const backBtn=btn(head,'‹ 返回',()=>stepBack());
   backBtn.className='studio-back';
   backBtn.setAttribute('aria-label','返回');
+  syncBackBtn();
   const titleBox=el('div',head);titleBox.className='studio-head-title';
   const titleMain=el('div',titleBox);titleMain.className='studio-head-main';
   el('strong',titleMain,'剧本编辑器');
@@ -277,6 +285,7 @@ function studioOpen(section, options={}) {
   function confirmDiscard(proceed) {
     if (!dirty) { proceed(); return; }
     if (document.querySelector('dialog.studio-confirm[open]')) return;
+    for (const open of document.querySelectorAll('dialog[open]:not(.studio-parity)')) open.close();
     const confirm=el('dialog',document.body);
     confirm.className='studio-confirm';
     confirm.onclose=()=>confirm.remove();
@@ -305,6 +314,7 @@ function studioOpen(section, options={}) {
     if (sectionHistory.length) {
       confirmDiscard(()=>{
         const prev=sectionHistory.pop();
+        syncBackBtn();
         if (prev) renderSection(prev);
       });
       return;
@@ -320,6 +330,7 @@ function studioOpen(section, options={}) {
     if (draftObserver) draftObserver.disconnect();
     if (typeof studioDirtyHooks !== 'undefined') studioDirtyHooks.delete(clearDirty);
     dialog.remove();
+    try { parent?.creatorSyncHeaderState?.(); } catch {}
   };
   const body=el('div',dialog);body.className='studio-body';
   const nav=el('nav',body);nav.setAttribute('aria-label','剧本编辑项目');
@@ -412,8 +423,6 @@ function studioOpen(section, options={}) {
       const group=['国家开局','工业与法律','陆军与编制','海军与船坞','开局政治'].includes(title)?'开局与军政':'地图与外交规则';
       active.set(title,btn(sections.get(group),title,()=>openSection(title)));
     }
-    btn(sections.get('项目工具'),'国策画布',()=>closeThen(()=>parent.document.getElementById('focus').click()));
-    btn(sections.get('项目工具'),'事件编辑',()=>closeThen());
     for (const group of sections.values()) {
       const badge=el('span',group.querySelector('summary'),'（'+group.querySelectorAll('button').length+'）');
       badge.className='studio-count';
@@ -441,9 +450,6 @@ function studioOpen(section, options={}) {
     btn(headActions,'查找',()=>{
       if (typeof parent?.creatorSearch === 'function') parent.creatorSearch({allowModal:true});
     });
-    const saveAsBtn=btn(headActions,'另存',()=>studioCopyDialog(main));
-    saveAsBtn.setAttribute('aria-label','另存为新剧本');
-    saveAsBtn.title='另存为新剧本';
     const exportBtn=btn(headActions,'导出',()=>closeThen(()=>parent.document.getElementById('export').click()));
     exportBtn.className='studio-primary-action';
     exportBtn.setAttribute('aria-label','检查与导出');
@@ -451,17 +457,26 @@ function studioOpen(section, options={}) {
   } else {
     btn(headActions,'查找',()=>{notice.textContent='请先打开剧本';});
   }
-  const closeBtn=btn(headActions,'×',()=>dialog.close());
-  closeBtn.className='studio-close';
-  closeBtn.setAttribute('aria-label','关闭');
-  closeBtn.title='关闭';
   dialog.showModal();
+  try { parent?.creatorSyncHeaderState?.(); } catch {}
   if (navCtl) navCtl.sync();
   if (hasScenario) {
     applyTarget(options);
     renderSection(section||'剧本设置');
+  } else {
+    el('p',main,'尚未打开剧本。请先打开一份完整剧本 ZIP，或从最近项目中继续制作。');
+    const emptyActions=el('div',main);
+    emptyActions.className='studio-empty-actions';
+    const openBtn=btn(emptyActions,'打开剧本 ZIP',()=>{
+      rawClose();
+      parent?.document?.getElementById?.('open')?.click();
+    });
+    openBtn.className='studio-primary-action';
+    btn(emptyActions,'最近项目',()=>{
+      rawClose();
+      parent?.creatorContinue?.();
+    });
   }
-  else el('p',main,'请在顶部打开同一地图的完整剧本 ZIP。可编辑该剧本，也可把地图作为新建剧本的模板。');
 }
 queueMicrotask(()=>{
   if (typeof projectAPI.globalEditor !== 'function' || projectAPI.globalEditor._studioPageWrapped) return;
@@ -522,6 +537,7 @@ queueMicrotask(()=>{
   projectAPI.globalEditor=wrappedGlobal;
 });
 projectAPI.scenarioEditor=studioOpen;
+projectAPI.copyScenarioDialog=()=>studioCopyDialog();
 projectAPI.closeScenarioEditor=(after)=>{
   const existing=document.querySelector('dialog.studio-parity[open]');
   if (!existing) { if (after) after(); return; }
@@ -565,3 +581,24 @@ projectAPI.searchIndex=()=>{
   }
   return {hasScenario,countries,provinces,focuses,events};
 };
+(function studioInstallViewportAndFocusHelpers() {
+  if (typeof document === 'undefined') return;
+  document.addEventListener('focusin', event => {
+    const target = event.target;
+    if (!target || !target.matches?.('input:not([type=file]):not([type=checkbox]):not([type=radio]), textarea, select')) return;
+    if (typeof target.scrollIntoView === 'function') {
+      setTimeout(() => {
+        if (document.activeElement === target) {
+          try { target.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch {}
+        }
+      }, 120);
+    }
+  });
+  const syncViewport = () => {
+    const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    document.documentElement.classList.toggle('studio-short-viewport', h <= 300);
+  };
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', syncViewport);
+  window.addEventListener('resize', syncViewport);
+  syncViewport();
+})();

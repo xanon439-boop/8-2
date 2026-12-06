@@ -88,7 +88,7 @@ class MapLayersTest(unittest.TestCase):
             page.goto(self.url)
 
             home = page.locator("#creator-start")
-            expect(home.get_by_role("button", name="继续制作", exact=True)).to_be_visible(timeout=30000)
+            expect(home.get_by_role("button", name="打开剧本 ZIP", exact=True)).to_be_visible(timeout=30000)
 
             page.get_by_label("打开剧本 ZIP", exact=True).set_input_files(str(SCENARIO))
             expect(page.locator("#project")).to_have_text("kaissreich", timeout=45000)

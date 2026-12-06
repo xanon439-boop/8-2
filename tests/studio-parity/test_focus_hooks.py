@@ -208,7 +208,7 @@ class StudioFocusHooksTest(unittest.TestCase):
             events.locator("#saveE").click()
             expect(events.locator("#status")).to_contain_text("typo_opening")
             events.get_by_role("button", name="检查剧本", exact=True).click()
-            checks = events.locator("dialog[open]")
+            checks = page.locator("dialog[data-creator-checks][open]")
             checks.get_by_role("button", name=re.compile("onStart.*typo_opening")).click()
             self.assertEqual(page.evaluate("workbench.tab"), "focus")
             expect(focus.locator("#editor h2")).to_have_text("恢复跨党团委员会")

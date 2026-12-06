@@ -28,6 +28,12 @@ dialog.studio-parity[data-nav-collapsed="1"] .studio-body nav{display:none}
 button,select,input:not([type=checkbox]):not([type=radio]){min-height:44px}
 dialog:not(.studio-parity){max-height:calc(100dvh - 16px)!important;overflow:auto;box-sizing:border-box}
 dialog:not(.studio-parity)>button:last-of-type{position:sticky;bottom:0;background:#f6f6ef;z-index:1}
+.studio-file-pick{position:relative;display:inline-flex!important;align-items:center;justify-content:center;min-height:44px;padding:6px 12px;background:#fff;border:1px solid #9db0a4;border-radius:6px;color:#22352e;cursor:pointer;gap:6px;margin:4px 8px 4px 0!important}
+.studio-file-pick input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0;padding:0}
+.studio-file-pick:focus-within{outline:2px solid #38674d;outline-offset:-2px}
+.studio-file-pick:has(input:disabled){opacity:.55;cursor:default}
+.studio-empty-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.studio-empty-actions .studio-primary-action{background:#285745;border-color:#285745;color:#fff}
 .studio-table-wrap{overflow-x:auto;max-width:100%}
 .studio-preview-img{max-width:100%;max-height:240px;object-fit:contain}
 .studio-count{color:#526657;font-weight:400}
@@ -51,3 +57,5 @@ dialog:not(.studio-parity)>button:last-of-type{position:sticky;bottom:0;backgrou
 .studio-country-filter{display:inline-block;width:min(100%,240px);margin:3px 8px 3px 0;padding:4px 8px}
 dialog.studio-confirm{padding:16px;width:min(92vw,400px);border:1px solid #75877c;background:#f6f6ef;border-radius:9px;color:#22352e;font:15px/1.4 system-ui,sans-serif}
 .studio-confirm-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;justify-content:flex-end}
+@media(max-height:300px){dialog:not(.studio-parity)>button:last-of-type,.studio-confirm-actions,.studio-sticky-bar{position:static!important;bottom:auto!important}}
+:root.studio-short-viewport dialog:not(.studio-parity)>button:last-of-type,:root.studio-short-viewport .studio-confirm-actions,:root.studio-short-viewport .studio-sticky-bar{position:static!important;bottom:auto!important}

@@ -106,7 +106,7 @@ class BuiltinEarthTest(unittest.TestCase):
             expect(panel.locator("[data-atlas-builtin='map']")).to_contain_text("使用中")
             expect(panel.get_by_role("button", name="使用内置地图", exact=True)).to_be_disabled()
             expect(panel.get_by_role("button", name="地图点选 / 涂选", exact=True)).to_be_enabled()
-            panel.get_by_role("button", name="关闭", exact=True).click()
+            panel.locator(".studio-back").click()
 
             page.evaluate("flushDraft()")
             page.reload()

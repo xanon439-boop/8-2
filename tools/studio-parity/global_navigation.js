@@ -34,6 +34,7 @@ async function globalScenarioFile(scenario) {
 }
 
 function studioOpenGlobal(section = '资源与修改') {
+  if (typeof studioInstallBackHook === 'function') studioInstallBackHook();
   if (document.querySelector('dialog[open]')) return;
   const sections = [
     ['资源与修改', null],
@@ -46,20 +47,44 @@ function studioOpenGlobal(section = '资源与修改') {
   ];
   const dialog = el('dialog', document.body);
   dialog.className = 'studio-parity';
-  dialog.addEventListener('close', () => dialog.remove(), {once: true});
+  dialog.dataset.editorKind = 'global';
+  dialog.dataset.studioGlobalEnhanced = '1';
+  const sectionHistory = [];
+  const MAX_HISTORY = 20;
+  let steppingBack = false;
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    try { parent?.creatorSyncHeaderState?.(); } catch {}
+  }, {once: true});
   const header = el('div', dialog);
   header.className = 'studio-head';
-  el('strong', header, '全局编辑器');
-  const source = el('span', header);
-  btn(header, '关闭', () => dialog.close()).className = 'studio-close';
+  const backBtn = btn(header, '‹ 返回', () => stepBack());
+  backBtn.className = 'studio-back';
+  backBtn.setAttribute('aria-label', '返回');
+  const syncBackBtn = () => {
+    backBtn.title = sectionHistory.length ? '返回上一分区' : '返回并关闭全局编辑器';
+  };
+  syncBackBtn();
+  const titleBox = el('div', header);
+  titleBox.className = 'studio-head-title';
+  const titleMain = el('div', titleBox);
+  titleMain.className = 'studio-head-main';
+  el('strong', titleMain, '全局编辑器');
+  const source = el('span', titleMain);
+  source.className = 'studio-head-scope';
+  const headActions = el('div', header);
+  headActions.className = 'studio-head-actions';
   const body = el('div', dialog);
   body.className = 'studio-body';
   const navigation = el('nav', body);
   navigation.setAttribute('aria-label', '全局编辑项目');
   const panel = el('section', body);
   panel.className = 'studio-fields';
+  const navCtl = typeof studioAttachNavToggle === 'function'
+    ? studioAttachNavToggle(dialog, header, navigation, panel, backBtn)
+    : null;
   const footer = el('div', dialog);
-  footer.className = 'studio-footer';
+  footer.className = 'studio-footer studio-footer-slim';
   const notice = el('output', footer);
   notice.setAttribute('role', 'status');
   const links = new Map();
@@ -67,6 +92,27 @@ function studioOpenGlobal(section = '资源与修改') {
   let loading = true;
   let pending = false;
   let active = section;
+
+  function stepBack() {
+    if (!dialog.open) return;
+    while (sectionHistory.length) {
+      const prev = sectionHistory.pop();
+      syncBackBtn();
+      const targetBtn = links.get(prev);
+      if (targetBtn && !targetBtn.disabled) {
+        steppingBack = true;
+        try { show(prev); }
+        finally { steppingBack = false; }
+        return;
+      }
+    }
+    dialog.close();
+  }
+  dialog.studioBack = stepBack;
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    stepBack();
+  });
 
   function report(error) {
     notice.textContent = error.message;
@@ -88,6 +134,7 @@ function studioOpenGlobal(section = '资源与修改') {
     const file = input(parent, label, '', null, 'file');
     file.accept = accept;
     file.multiple = multiple;
+    file.parentElement?.classList?.add('studio-file-pick');
     file.onchange = handle(async () => {
       const selected = Array.from(file.files || []);
       file.value = '';
@@ -114,6 +161,11 @@ function studioOpenGlobal(section = '资源与修改') {
   function show(name) {
     const record = sections.find(row => row[0] === name);
     if (!record) throw Error('未知的全局编辑项目');
+    if (!steppingBack && dialog.dataset.section && dialog.dataset.section !== name) {
+      sectionHistory.push(dialog.dataset.section);
+      if (sectionHistory.length > MAX_HISTORY) sectionHistory.shift();
+      syncBackBtn();
+    }
     active = name;
     dialog.dataset.section = name;
     panel.replaceChildren();
@@ -126,6 +178,7 @@ function studioOpenGlobal(section = '资源与修改') {
       if (active === name && dialog.isConnected) return record[1](panel, name);
     }).catch(report);
     panel.scrollTop = 0;
+    if (navCtl) navCtl.closeDrawer();
     summary();
   }
 
@@ -198,26 +251,35 @@ function studioOpenGlobal(section = '资源与修改') {
   }
 
   for (const [name] of sections) links.set(name, btn(navigation, name, () => show(name)));
-  const undo = btn(footer, '撤销上次修改', handle(async () => {
+  const undo = btn(headActions, '撤销', handle(async () => {
     notice.textContent = await globalUndo() ? '已撤销上次全局修改' : '没有可撤销的修改';
     show(active);
   }));
-  const patchExport = btn(footer, '导出全局修改包', handle(async () => {
+  undo.setAttribute('aria-label', '撤销上次修改');
+  undo.title = '撤销上次修改';
+  const patchExport = btn(headActions, '导出修改包', handle(async () => {
     const kind=studioExportKinds.globalChanges;
     notice.textContent = '正在整理修改包'+studioExportLimitText(kind);
     const stem = studioGlobal.name.replace(/\.(apk|zip)$/i, '');
     await globalDeliver(await globalPatch(), stem + '_全局修改.zip', notice, dialog, kind);
   }));
-  const packageExport = btn(footer, '导出重打包资源', handle(async () => {
+  patchExport.setAttribute('aria-label', '导出全局修改包');
+  patchExport.title = '导出全局修改包';
+  const packageExport = btn(headActions, '重打包', handle(async () => {
     const kind=studioExportKinds.rebuiltResources;
     notice.textContent = '正在重打包游戏资源'+studioExportLimitText(kind);
     const stem = studioGlobal.name.replace(/\.(apk|zip)$/i, '');
     await globalDeliver(await globalRebuild(), stem + (studioGlobal.apk ? '-global-unsigned.apk' : '-global-resources.zip'), notice, dialog, kind);
   }));
+  packageExport.className = 'studio-primary-action';
+  packageExport.setAttribute('aria-label', '导出重打包资源');
+  packageExport.title = '导出重打包资源';
   const updated = () => { if (active === '资源与修改' && !pending) show(active); else summary(); };
   document.addEventListener('global-editor-changed', updated);
   dialog.addEventListener('close', () => document.removeEventListener('global-editor-changed', updated), {once: true});
   dialog.showModal();
+  try { parent?.creatorSyncHeaderState?.(); } catch {}
+  if (navCtl) navCtl.sync();
   show(active);
   globalReady().catch(report).finally(() => {
     loading = false;

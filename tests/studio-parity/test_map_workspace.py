@@ -79,11 +79,14 @@ class MapWorkspaceTest(unittest.TestCase):
             page.goto(self.url)
 
             home = page.locator("#creator-start")
-            expect(home.get_by_role("button", name="继续制作", exact=True)).to_be_visible(timeout=30000)
+            expect(home.get_by_role("button", name="打开剧本 ZIP", exact=True)).to_be_visible(timeout=30000)
 
-            # 1. 未打开剧本时点顶栏“地图” -> 提示“请先打开剧本”并留在首页
+            # 1. 未打开剧本时点顶栏“地图” -> 提示“请先打开剧本”并给出打开快捷按钮，关闭后留在首页
             page.locator("#creator-map").tap()
             expect(page.locator("#draft")).to_contain_text("请先打开剧本")
+            empty_map = page.locator("dialog.creator-dialog[open]")
+            expect(empty_map.get_by_role("button", name="打开剧本 ZIP", exact=True)).to_be_visible()
+            empty_map.get_by_role("button", name="关闭", exact=True).tap()
             expect(home).to_be_visible()
 
             # 打开测试剧本

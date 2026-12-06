@@ -156,7 +156,7 @@ class MapNamesTest(unittest.TestCase):
             page.set_default_timeout(60000)
             page.on("pageerror", lambda err: errors.append(str(err)))
             page.goto(url)
-            expect(page.locator("#creator-start").get_by_role("button", name="继续制作", exact=True)).to_be_visible()
+            expect(page.locator("#creator-start").get_by_role("button", name="打开剧本 ZIP", exact=True)).to_be_visible()
 
             page.get_by_label("打开剧本 ZIP", exact=True).set_input_files(str(SCENARIO))
             expect(page.locator("#project")).to_have_text("kaissreich", timeout=60000)
