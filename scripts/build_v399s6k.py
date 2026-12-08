@@ -2,7 +2,7 @@
 """从固定的 v399s6a 发行 DEX 构建 v399s6k（开发构建）：沿用 v399s6j 的整条构建链（含 src/v399s6j-perf 覆盖），
 在编入 Java 源码时用 src/v399s6j-perf 里的同名类覆盖旧实现（性能优化，纯显示层，不新增存档字段），
 并在最终汇编前由 scripts/prune_dead.py 删除 data/v399s6j_dead_classes.txt 里的冗余 app 类，
-再由 scripts/prune_dead_methods.py 删除 data/v399s6k_dead_methods.txt 里 294 个从不被调用的方法。
+再由 scripts/prune_dead_methods.py 删除 data/v399s6k_dead_methods.txt 里 290 个从不被调用的方法。
 
 覆盖机制：各旧补丁模块的 SOURCES 里，凡是 src/v399s6j-perf 下有同名文件的条目，整条换成 perf 目录里的文件；
 旧版本目录的源码一字不动，旧版本仍可原样复现。被覆盖的类只编译一次，不会重复。

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """v399s6k 静态核对：反汇编候选 DEX 与 v399s6j 基线 DEX，确认
 1. 类集合相同，且每个类的 .field 集合相同；
-2. 方法集合相对基线只少了 data/v399s6k_dead_methods.txt 里的 294 个，不多不少；
+2. 方法集合相对基线只少了 data/v399s6k_dead_methods.txt 里的 290 个，不多不少；
 3. 候选 DEX 里所有 invoke-* 指向 app 自有类的方法都存在（含沿父类/接口链查找，查不到即失败）；
 4. data/v399s6k_classes2_method_refs.txt 里 classes2 调用的方法都能解析。
 用法：check_dex.py 候选DEX 基线DEX 工具包目录"""
@@ -65,7 +65,7 @@ def main():
             c, n, s = line.split(" ")
             dead.setdefault(c, set()).add(n + s)
     total = sum(len(v) for v in dead.values())
-    assert total == 294, f"清单应有 294 个方法：{total}"
+    assert total == 290, f"清单应有 290 个方法：{total}"
     with tempfile.TemporaryDirectory(prefix="aoc2-v399s6k-") as tmp:
         a, b = Path(tmp) / "base", Path(tmp) / "new"
         disassemble(base, a, tools)
