@@ -1,0 +1,31 @@
+v399s6l 游戏补丁与重复资源清单验证记录（2026-12-08）
+
+游戏 DEX
+  构建：scripts/build_v399s6l.py（沿用 v399s6k 整条链，追加 src/v399s6l-alias/AssetAlias400s6l 与
+    DefaultAndroidFiles.internal / getFileHandle(Internal) 开头的别名改写；表由 data/apk_dedupe_v1.tsv 经 scripts/gen_asset_alias.py 生成）
+  子代理两次构建与主代理独立重建，sha256 均为 9bb81dba85b42f37f1cc9b024e0e8318ad420f966d14f867b960f689cdbdb3d3，12,945,328 字节
+  v399s6k 构建结果不变（ebebb68a…）
+
+读取入口核实
+  所有 internal 资源读取（含 ImageManager 外 9 处直接 Files.internal、Texture(String)、AssetManager 解析器、Hoi4Hud 反射）
+    都经 DefaultAndroidFiles；FileHandle.child() 拼接只出现在本地文件（地形类型备份/损坏恢复）与剧本本地 studio-assets，
+    不涉及清单内路径；没有代码枚举 UI/<密度> 目录
+  游戏导出给制作台的 SHARED_MEDIA 枚举的是剧本本地 studio-assets 子目录，不是 APK 的 UI/events，导出内容不变
+
+测试（主代理独立运行，均退出码 0）
+  tests/v399s6l/run.sh：对比 v399s6k 只新增 AssetAlias400s6l（只有 static 字段、不可序列化、只被 DefaultAndroidFiles 引用），
+    别名表 899 项与 data/apk_dedupe_v1.tsv 逐项相同、无链式别名；JVM 探针用测试替身驱动打补丁后的 DefaultAndroidFiles，
+    在“已删/未删”两种 APK 下 23,427 项检查通过（-Xverify:all）；单次查表约 4 ns
+  scripts/apk_dedupe_check.py：用户 APK 先套用 apk_trim_v1 再套用本清单，899 对逐字节相同，规范副本不在任何删除清单中，
+    DEX 中 183 条路径常量全部仍存在，别名改写后全部可读
+  子代理另跑旧回归均为 0：tests/v399s6j/legacy_checks.sh、v399s6i/focus、v399s6b/{touch,dip}、v399s6a/{country,hud,tempo}、
+    v399s3-trade、v399s3-editor-interop/exchange、tests.v399s6.scenario.test_release_dependencies
+  预期不通过（未放宽旧测试）：tests/v399s6k/run.sh 与 tests/v399s6j/perf/check_dex.py 断言“类集合与基线相同/只新增 Perf400s6j”，
+    因新增 AssetAlias400s6l 而失败；其 JVM 探针部分单独运行通过，类集合差异由 tests/v399s6l/run.sh 逐项核对
+
+发布产物
+  补丁 ZIP 只含 classes.dex（1980-01-01 固定时间戳），分卷 3,145,728 字节一卷，拼接后与整包逐字节一致
+  重复资源删除清单.txt 与 data/apk_dedupe_v1.txt 相同
+
+未覆盖
+  未在真机上运行；界面缩放 1～5 档与核爆事件图未上机查看。
