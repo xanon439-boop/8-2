@@ -42,25 +42,28 @@ public class SpiritProbe {
 
     static final class Screen {
         final String name;
-        final int w, h;
+        final int w, h, buttonHeight;
         final float density;
 
-        Screen(String name, int w, int h, float density) {
+        /** buttonHeight：按钮底图高（AoCGame 里 BUTTON_HEIGHT = btn_menu_h 图高，随资源档位 H/XH/XXH 为约 68/91/121，档位是按 dpi 的假设）。 */
+        Screen(String name, int w, int h, float density, int buttonHeight) {
             this.name = name;
             this.w = w;
             this.h = h;
             this.density = density;
+            this.buttonHeight = buttonHeight;
         }
 
-        /** 与手机上同量级的假设值：字高约 9dp、内边距 3dp、栏所在面板宽约四分之一屏宽。 */
+        /** AoCGame：GUI_SCALE = BUTTON_HEIGHT*100/68/100，PADDING = int(5*GUI_SCALE)，CIV_INFO_MENU_WIDTH = int(280*GUI_SCALE)。 */
         void apply() {
+            float scale = buttonHeight * 100f / 68f / 100f;
             CFG.GAME_WIDTH = w;
             CFG.GAME_HEIGHT = h;
             CFG.DENSITY = density;
             CFG.TEXT_HEIGHT = Math.round(9 * density);
-            CFG.PADDING = Math.round(3 * density);
-            CFG.BUTTON_HEIGHT = Math.round(20 * density);
-            CFG.CIV_INFO_MENU_WIDTH = w / 4;
+            CFG.BUTTON_HEIGHT = buttonHeight;
+            CFG.PADDING = (int) (5 * scale);
+            CFG.CIV_INFO_MENU_WIDTH = (int) (280 * scale);
             Touch399s6b.densityOverride = density;
             SpiritLayout400s7.shown = null;
         }
@@ -68,15 +71,21 @@ public class SpiritProbe {
         int dp(int n) {
             return Math.round(n * density);
         }
+
+        /** 栏的可用宽度（面板宽 - 2*inset）。 */
+        int viewWidth() {
+            apply();
+            return CFG.CIV_INFO_MENU_WIDTH - 2 * SpiritLayout400s7.inset();
+        }
     }
 
     static final Screen[] SCREENS = {
-        new Screen("2400x1080@2.75", 2400, 1080, 2.75f),
-        new Screen("1280x720@2", 1280, 720, 2f),
-        new Screen("1920x1080@2.63", 1920, 1080, 2.63f),
+        new Screen("2400x1080@2.75", 2400, 1080, 2.75f, 121),
+        new Screen("1280x720@2", 1280, 720, 2f, 91),
+        new Screen("1920x1080@2.63", 1920, 1080, 2.63f, 121),
     };
-    static final Screen TABLET = new Screen("2560x1600@2", 2560, 1600, 2f);
-    static final Screen SMALL = new Screen("800x360@1.5", 800, 360, 1.5f);
+    static final Screen TABLET = new Screen("2560x1600@2", 2560, 1600, 2f, 91);
+    static final Screen SMALL = new Screen("800x360@1.5", 800, 360, 1.5f, 68);
 
     // ------------------------------------------------------------------ 夹具
 
@@ -131,58 +140,68 @@ public class SpiritProbe {
         all.add(SMALL);
         for (Screen s : all) {
             s.apply();
-            int tile = SpiritLayout400s7.tile();
+            int w = s.viewWidth();
+            String tag = s.name + " W=" + w + " ";
             int gap = SpiritLayout400s7.gap();
-            String tag = s.name + " ";
-            ok(tile >= s.dp(48), tag + "方块边长不小于 48dp");
-            ok(tile <= s.dp(64), tag + "方块边长不大于 64dp");
-            eq(s.dp(52), tile, tag + "方块边长 = 52dp");
             ok(gap >= s.dp(4) && gap >= SpiritLayout400s7.inset(), tag + "间距 = max(inset, 4dp)");
-            eq(s.h >= 8 * tile ? 2 : 1, SpiritLayout400s7.visibleRows(), tag + "可视行数");
-            int strip = SpiritLayout400s7.stripHeight();
-            if (SpiritLayout400s7.modernFits()) {
-                ok(strip <= s.h / 4, tag + "栏高不超过画面高度的四分之一（" + strip + " <= " + s.h / 4 + "）");
-                eq(2 * SpiritLayout400s7.inset() + SpiritLayout400s7.header()
-                        + SpiritLayout400s7.visibleRows() * (tile + gap) + gap, strip, tag + "栏高公式");
-            } else {
-                int legacy = Math.min(Math.max(72, CFG.TEXT_HEIGHT * 2 + 42), Math.max(44, Math.min(88, s.h / 6)));
-                eq(legacy, strip, tag + "放不下时回退旧公式");
-                ok(strip >= 44 && strip <= 88, tag + "旧公式范围 44~88");
+            if (SpiritLayout400s7.wideEnough(w)) {
+                int cols = SpiritLayout400s7.cols(w);
+                int tile = SpiritLayout400s7.tile(w);
+                eq(Math.max(1, (w - gap) / (s.dp(48) + gap)), cols, tag + "列数公式");
+                ok(tile >= s.dp(48), tag + "方块边长不小于 48dp（" + tile + " >= " + s.dp(48) + "）");
+                ok(tile <= s.dp(64), tag + "方块边长不大于 64dp");
+                ok(cols * tile + (cols + 1) * gap <= w, tag + "一行放得下");
+                ok(w - (cols * tile + (cols + 1) * gap) < cols + 1 || tile == s.dp(64), tag + "行内均匀铺满（余数小于列数）");
+                eq(s.h >= 8 * tile ? 2 : 1, SpiritLayout400s7.maxRows(tile), tag + "maxRows");
             }
-            System.out.println("   " + tag + "T=" + tile + " gap=" + gap + " 栏高=" + strip + " 新版式="
-                    + SpiritLayout400s7.modernFits() + " 可视行=" + SpiritLayout400s7.visibleRows());
+            for (int n : new int[] {0, 1, 3, 7, 20}) {
+                int strip = SpiritLayout400s7.modernFits(n) ? SpiritLayout400s7.modernStrip(n) : SpiritLayout400s7.legacyStrip();
+                if (SpiritLayout400s7.modernFits(n)) {
+                    ok(strip <= s.h / 4, tag + "n=" + n + " 栏高不超过四分之一（" + strip + " <= " + s.h / 4 + "）");
+                } else {
+                    ok(strip >= 44 && strip <= 88, tag + "n=" + n + " 回退旧公式范围 44~88");
+                }
+            }
+            ok(SpiritLayout400s7.modernStrip(0) < SpiritLayout400s7.modernStrip(7) || !SpiritLayout400s7.wideEnough(w),
+                    tag + "0 个精神的栏比有精神的矮");
+            eq(2 * SpiritLayout400s7.inset() + SpiritLayout400s7.header() + CFG.TEXT_HEIGHT + gap,
+                    SpiritLayout400s7.modernStrip(0), tag + "0 个精神 = 栏头 + 一行暂无");
+            System.out.println("   " + tag + "CIV_INFO_MENU_WIDTH=" + CFG.CIV_INFO_MENU_WIDTH + " PADDING=" + CFG.PADDING
+                    + " cols=" + SpiritLayout400s7.cols(w) + " T=" + SpiritLayout400s7.tile(w) + " 栏高(0/3/7/20)="
+                    + SpiritLayout400s7.modernStrip(0) + "/" + SpiritLayout400s7.modernStrip(3) + "/"
+                    + SpiritLayout400s7.modernStrip(7) + "/" + SpiritLayout400s7.modernStrip(20)
+                    + " 新版式(7)=" + SpiritLayout400s7.modernFits(7));
         }
-        // 预期：3 种手机屏放得下新版式；平板 2 行；小屏回退。
         for (Screen s : SCREENS) {
             s.apply();
-            ok(SpiritLayout400s7.modernFits(), s.name + " 放得下新版式");
+            ok(SpiritLayout400s7.modernFits(7), s.name + " 7 个精神放得下新版式");
+            ok(SpiritLayout400s7.cols(s.viewWidth()) >= 3, s.name + " 一行至少 3 个");
         }
         TABLET.apply();
-        eq(2, SpiritLayout400s7.visibleRows(), "平板 2 行");
+        eq(2, SpiritLayout400s7.maxRows(SpiritLayout400s7.tile(TABLET.viewWidth())), "平板 maxRows = 2");
         SMALL.apply();
-        ok(!SpiritLayout400s7.modernFits(), "小屏回退旧版式");
-        // 0 / 1 / 7 / 20 个精神的行数与滚动（栏宽取面板宽 - 2*inset）。
+        ok(!SpiritLayout400s7.modernFits(7), "小屏回退旧版式");
+        // 0 / 1 / 7 / 20 个精神的行数与滚动。
         for (Screen s : new Screen[] {SCREENS[0], SCREENS[1], SCREENS[2], TABLET}) {
-            s.apply();
-            int w = CFG.CIV_INFO_MENU_WIDTH - 2 * SpiritLayout400s7.inset();
-            int h = SpiritLayout400s7.modernBox();
+            int w = s.viewWidth();
             for (int n : new int[] {0, 1, 7, 20}) {
+                int h = SpiritLayout400s7.box(w, n);
                 SpiritLayout400s7.Layout l = SpiritLayout400s7.compute(w, h, n);
                 ok(l.modern, s.name + " n=" + n + " 新版式");
                 eq((n + l.cols - 1) / l.cols, l.contentRows, s.name + " n=" + n + " 内容行数");
+                eq(n == 0 ? 0 : Math.min(l.contentRows, SpiritLayout400s7.maxRows(l.tile)), l.rows, s.name + " n=" + n + " 可视行数");
                 eq(l.contentRows > l.rows, l.scrollable(), s.name + " n=" + n + " 滚动");
-                ok(l.cols >= 1 && l.cols * l.step() + l.gap <= w, s.name + " n=" + n + " 列数放得下");
-                if (n == 0) ok(!l.scrollable(), s.name + " 0 个不滚动");
-                System.out.println("   " + s.name + " n=" + n + " 列=" + l.cols + " 内容行=" + l.contentRows + " 可视行="
-                        + l.rows + " 滚动=" + l.scrollable());
+                if (n <= l.cols) ok(!l.scrollable(), s.name + " n=" + n + " 一行放得下不滚动");
+                System.out.println("   " + s.name + " n=" + n + " 列=" + l.cols + " T=" + l.tile + " 内容行=" + l.contentRows
+                        + " 可视行=" + l.rows + " 滚动=" + l.scrollable());
             }
         }
         // 缓存：同样输入复用同一对象，环境变化后重算。
         SCREENS[0].apply();
-        SpiritLayout400s7.Layout a = SpiritLayout400s7.get(500, SpiritLayout400s7.modernBox(), 3);
-        ok(a == SpiritLayout400s7.get(500, SpiritLayout400s7.modernBox(), 3), "布局缓存复用");
+        SpiritLayout400s7.Layout a = SpiritLayout400s7.get(480, SpiritLayout400s7.box(480, 3), 3);
+        ok(a == SpiritLayout400s7.get(480, SpiritLayout400s7.box(480, 3), 3), "布局缓存复用");
         SCREENS[1].apply();
-        ok(a != SpiritLayout400s7.get(500, SpiritLayout400s7.modernBox(), 3), "换屏后缓存失效");
+        ok(a != SpiritLayout400s7.get(480, SpiritLayout400s7.box(480, 3), 3), "换屏后缓存失效");
     }
 
     // ------------------------------------------------------------------ B 图标查找顺序
@@ -470,16 +489,18 @@ public class SpiritProbe {
                 int strip = CountrySpirits.stripHeight();
                 ok(CountrySpirits.belowStrip(10) == 10 + strip, tag + "belowStrip = 原高 + 栏高");
                 eq(Math.max(Math.min(500, CFG.BUTTON_HEIGHT * 2), 500 - strip), CountrySpirits.listHeight(500), tag + "listHeight");
-                boolean modern = s != SMALL;
+                boolean modern = s != SMALL || n == 0;
                 eq(modern, l.modern, tag + "版式");
                 int inset = SpiritLayout400s7.inset();
                 // 栏占位 = 栏高：View 区 + 栏头 + 上下外边距。
                 eq(strip, v.getHeight() + l.header + 2 * inset, tag + "栏占位 = stripHeight");
                 if (modern) {
                     ok(strip <= CFG.GAME_HEIGHT / 4, tag + "栏高不超过 GAME_HEIGHT/4");
-                    eq(s.dp(52), l.tile, tag + "T = 52dp");
-                    eq(l.rows * (l.tile + l.gap) + l.gap, v.getHeight(), tag + "方块区高度 = 可视行数 * (T + gap) + gap");
-                    eq(s.h >= 8 * l.tile ? 2 : 1, l.rows, tag + "可视行数");
+                    eq(SpiritLayout400s7.tile(v.getWidth()), l.tile, tag + "T 按栏宽均分");
+                    ok(l.tile >= s.dp(48) && l.tile <= s.dp(64), tag + "T 在 48~64dp");
+                    eq(SpiritLayout400s7.rowsFor(v.getWidth(), n), l.rows, tag + "可视行数 = min(需要行数, maxRows)");
+                    eq(n == 0 ? CFG.TEXT_HEIGHT + l.gap : l.rows * (l.tile + l.gap) + l.gap, v.getHeight(),
+                            tag + "方块区高度（0 个精神只留一行暂无）");
                 }
                 // 每个方块：尺寸、不越界、不重叠、行优先排列。
                 for (int i = 0; i < n; i++) {

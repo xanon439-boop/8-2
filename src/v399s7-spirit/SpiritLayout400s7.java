@@ -5,11 +5,15 @@ package age.of.civilizations2.jakowski.lukasz;
  *
  * 两种版式：
  *  1. 新版式（钢铁雄心4 风格）：栏头在上（金色标题 + 1px 分隔线），下面是边长 T 的方块，从左到右排列、换行；
- *     T = clamp(dp(52), dp(48), dp(64))，方块间距 gap = max(inset, dp(4))；
- *     可视行数 rows：画面高度 GAME_HEIGHT >= 8*T 时 2 行，否则 1 行，更多行在栏内滚动。
+ *     先定列数再均分：gap = max(inset, dp(4))，cols = max(1, floor((W - gap) / (dp(48) + gap)))，
+ *     T = min(dp(64), floor((W - (cols+1)*gap) / cols))（永不小于 dp(48)），方块在行内均匀铺满（余数左右平分）；
+ *     W 是栏的可用宽度。需要的行数 needRows = ceil(n / cols)；可视行数 = min(needRows, maxRows)，
+ *     maxRows：画面高度 GAME_HEIGHT >= 8*T 时 2，否则 1；只有 needRows 超过可视行数才在栏内滚动。
+ *     0 个精神时只保留栏头 + 一行“暂无”（TEXT_HEIGHT 高）。
  *  2. 旧版式（回退）：左侧标题列 + 单行图标，与 v399s6l 完全相同的算法。
  *
- * 栏总高 stripHeight = 2*inset（上下外边距，旧版就有）+ 栏头高 + rows*(T+gap) + gap；超过 GAME_HEIGHT/4 时整体回退旧版式，
+ * 栏总高 stripHeight = 2*inset（上下外边距，旧版就有）+ 栏头高 + rows*(T+gap) + gap（0 个精神：栏头高 + TEXT_HEIGHT + gap）；
+ * 栏高按当前国家的精神个数与名义栏宽（CIV_INFO_MENU_WIDTH - 2*inset）算，随国家切换由各面板初始化时取用；超过 GAME_HEIGHT/4 时整体回退旧版式，
  * 旧版栏高仍是原来的 44~88 公式，保证下方列表（belowStrip/listHeight 联动）在小屏仍可用。
  */
 final class SpiritLayout400s7 {
@@ -54,15 +58,6 @@ final class SpiritLayout400s7 {
         return Math.max(2, Math.min(5, CFG.PADDING));
     }
 
-    static int clamp(int value, int low, int high) {
-        return Math.min(Math.max(value, low), high);
-    }
-
-    /** 方块边长 T：52 dp，限制在 48~64 dp（触控下限 48 dp）。 */
-    static int tile() {
-        return clamp(Touch399s6b.dp(52), Touch399s6b.dp(48), Touch399s6b.dp(64));
-    }
-
     static int gap() {
         return Math.max(inset(), Touch399s6b.dp(4));
     }
@@ -77,19 +72,49 @@ final class SpiritLayout400s7 {
         return Math.max(1, Touch399s6b.dp(1) / 2);
     }
 
-    /** 可视行数：画面高度够 8 个方块高就 2 行，否则 1 行。 */
-    static int visibleRows() {
-        return CFG.GAME_HEIGHT >= 8 * tile() ? 2 : 1;
+    /** 名义栏宽：国家总览面板宽（CIV_INFO_MENU_WIDTH）减去左右外边距。 */
+    static int nominalWidth() {
+        return CFG.CIV_INFO_MENU_WIDTH - 2 * inset();
+    }
+
+    /** 宽度 w 放得下新版式（至少一列 48 dp 的方块加两侧间距）。 */
+    static boolean wideEnough(int w) {
+        return w >= Touch399s6b.dp(48) + 2 * gap();
+    }
+
+    /** 列数：先按最小边长 48 dp 定。 */
+    static int cols(int w) {
+        return Math.max(1, (w - gap()) / (Touch399s6b.dp(48) + gap()));
+    }
+
+    /** 方块边长：把宽度按列数均分，最大 64 dp，不小于 48 dp（宽度够时）。 */
+    static int tile(int w) {
+        int c = cols(w);
+        return Math.min(Touch399s6b.dp(64), (w - (c + 1) * gap()) / c);
+    }
+
+    /** 最多可视行数：画面高度够 8 个方块高就 2 行，否则 1 行。 */
+    static int maxRows(int tile) {
+        return CFG.GAME_HEIGHT >= 8 * tile ? 2 : 1;
+    }
+
+    /** 宽 w、count 个精神时的可视行数（0 个精神为 0）。 */
+    static int rowsFor(int w, int count) {
+        if (count <= 0) return 0;
+        int c = cols(w);
+        int need = (count + c - 1) / c;
+        return Math.min(need, maxRows(tile(w)));
     }
 
     /** 新版式栏内高（栏头 + 方块区），不含上下外边距。 */
-    static int modernBox() {
-        return header() + visibleRows() * (tile() + gap()) + gap();
+    static int box(int w, int count) {
+        if (count <= 0) return header() + CFG.TEXT_HEIGHT + gap();
+        return header() + rowsFor(w, count) * (tile(w) + gap()) + gap();
     }
 
-    /** 新版式栏总高（含上下外边距）。 */
-    static int modernStrip() {
-        return 2 * inset() + modernBox();
+    /** 新版式栏总高（含上下外边距），按名义栏宽。 */
+    static int modernStrip(int count) {
+        return 2 * inset() + box(nominalWidth(), count);
     }
 
     /** 旧版栏总高：与 v399s6l 的 CountrySpirits.stripHeight 相同。 */
@@ -99,20 +124,37 @@ final class SpiritLayout400s7 {
         return Math.min(by, by2);
     }
 
-    /** 新版式是否放得下（栏总高不超过画面高度的四分之一）。 */
-    static boolean modernFits() {
-        return modernStrip() <= CFG.GAME_HEIGHT / 4;
+    /** 当前国家的民族精神个数（没有游戏或国家时为 0）。 */
+    static int activeCount() {
+        Game game = CFG.game;
+        int id = CFG.getActiveCivInfo();
+        if (game == null || !FrontlineRules.valid(id)) return 0;
+        Civilization civ = game.getCiv(id);
+        if (civ == null) return 0;
+        int count = 0;
+        int size = civ.getBonusesSize();
+        for (int i = 0; i < size; i++) {
+            CivBonus_GameData bonus = civ.getBonus(i);
+            if (bonus != null && bonus.BONUS_TYPE == CivBonus_Type.BONUS) count++;
+        }
+        return count;
+    }
+
+    /** 新版式是否放得下：栏总高不超过画面高度的四分之一，且名义栏宽够放一列。 */
+    static boolean modernFits(int count) {
+        return wideEnough(nominalWidth()) && modernStrip(count) <= CFG.GAME_HEIGHT / 4;
     }
 
     /** 栏总高：能放新版式就用新版式，否则回退旧公式。 */
     static int stripHeight() {
-        return modernFits() ? modernStrip() : legacyStrip();
+        int count = activeCount();
+        return modernFits(count) ? modernStrip(count) : legacyStrip();
     }
 
     // ------------------------------------------------------------------ 布局
 
     private static Layout last;
-    private static int keyW, keyH, keyCount, keyGame, keyText, keyPad;
+    private static int keyW, keyH, keyCount, keyGame, keyText, keyPad, keyMenu;
     private static float keyDensity;
 
     /** 按栏宽 w、栏总高 h（含栏头）和精神个数 count 算出布局；环境没变且输入相同时返回上一次的对象。 */
@@ -120,7 +162,8 @@ final class SpiritLayout400s7 {
         float density = Touch399s6b.density();
         Layout cached = last;
         if (cached != null && keyW == w && keyH == h && keyCount == count && keyGame == CFG.GAME_HEIGHT
-                && keyText == CFG.TEXT_HEIGHT && keyPad == CFG.PADDING && keyDensity == density) {
+                && keyText == CFG.TEXT_HEIGHT && keyPad == CFG.PADDING && keyMenu == CFG.CIV_INFO_MENU_WIDTH
+                && keyDensity == density) {
             return cached;
         }
         Layout layout = compute(w, h, count);
@@ -131,6 +174,7 @@ final class SpiritLayout400s7 {
         keyGame = CFG.GAME_HEIGHT;
         keyText = CFG.TEXT_HEIGHT;
         keyPad = CFG.PADDING;
+        keyMenu = CFG.CIV_INFO_MENU_WIDTH;
         keyDensity = density;
         return layout;
     }
@@ -142,24 +186,28 @@ final class SpiritLayout400s7 {
         l.h = h;
         l.count = Math.max(0, count);
         int inset = inset();
-        int tile = tile();
         int gap = gap();
         int header = header();
-        int rows = visibleRows();
-        if (modernFits() && h >= modernBox() && w >= tile + 2 * gap) {
-            l.modern = true;
-            l.tile = tile;
-            l.gap = gap;
-            l.header = header;
-            l.titleWidth = 0;
-            l.padX = gap;
-            l.padY = gap;
-            l.cols = Math.max(1, (w - gap) / (tile + gap));
-            l.rows = rows;
-            l.areaHeight = h - header;
-            l.contentRows = (l.count + l.cols - 1) / l.cols;
-            l.contentHeight = l.contentRows * (tile + gap);
-            return l;
+        if (modernFits(l.count) && wideEnough(w)) {
+            int cols = cols(w);
+            int tile = tile(w);
+            int rows = rowsFor(w, l.count);
+            if (l.count > 0) rows = Math.min(rows, (h - header - gap) / (tile + gap));
+            if (l.count == 0 ? h >= header + CFG.TEXT_HEIGHT : rows >= 1) {
+                l.modern = true;
+                l.tile = tile;
+                l.gap = gap;
+                l.header = header;
+                l.titleWidth = 0;
+                l.cols = cols;
+                l.rows = rows;
+                l.padX = gap + (w - (cols * tile + (cols + 1) * gap)) / 2;
+                l.padY = gap;
+                l.areaHeight = h - header;
+                l.contentRows = (l.count + cols - 1) / cols;
+                l.contentHeight = l.contentRows * (tile + gap);
+                return l;
+            }
         }
         // 旧版式：与 v399s6l 的 CountrySpirits$View.fit 相同。
         int icon = h - 2 * inset;

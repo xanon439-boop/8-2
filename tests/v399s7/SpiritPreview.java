@@ -71,7 +71,7 @@ final class SpiritPreview {
         w = Math.min(w, src.getWidth() - x);
         h = Math.min(h, src.getHeight() - y);
         int bar = 26;
-        BufferedImage out = new BufferedImage(Math.max(w, 760), h + bar, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage out = new BufferedImage(Math.max(w, 900), h + bar, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = out.createGraphics();
         g.setColor(new Color(0.06f, 0.06f, 0.07f));
         g.fillRect(0, 0, out.getWidth(), out.getHeight());
@@ -96,7 +96,7 @@ final class SpiritPreview {
         int top = v.getPosY() - l.header - 14;
         int bottom = v.getPosY() + v.getHeight() + 14;
         String note = "示意（离线宿主，真实布局代码）" + s.name + " 精神" + count + "个 栏高" + CountrySpirits.stripHeight()
-                + " T=" + l.tile + " 列" + l.cols + " 可视行" + l.rows + (l.modern ? "" : " 回退旧版式")
+                + " 面板宽CIV_INFO_MENU_WIDTH=" + CFG.CIV_INFO_MENU_WIDTH + "(栏宽" + v.getWidth() + ") T=" + l.tile + " 列" + l.cols + " 可视行" + l.rows + (l.modern ? "" : " 回退旧版式")
                 + (scroll > 0 ? " 已滚动" : "");
         BufferedImage img = crop(Canvas.img, v.getPosX() - 16, top, v.getWidth() + 32, bottom - top, note);
         ImageIO.write(img, "png", new File(dir, file));
@@ -158,6 +158,7 @@ final class SpiritPreview {
         System.setProperty("java.awt.headless", "true");
         strip(dir, SpiritProbe.SCREENS[0], 7, "preview_strip_2400x1080.png", 0);
         strip(dir, SpiritProbe.SCREENS[1], 7, "preview_strip_1280x720.png", 0);
+        strip(dir, SpiritProbe.SCREENS[1], 3, "preview_strip_1280x720_3.png", 0);
         strip(dir, SpiritProbe.SCREENS[1], 20, "preview_strip_1280x720_20scrolled.png", Integer.MAX_VALUE);
         strip(dir, SpiritProbe.SCREENS[2], 7, "preview_strip_1920x1080.png", 0);
         strip(dir, SpiritProbe.TABLET, 20, "preview_strip_tablet_2rows.png", 0);
