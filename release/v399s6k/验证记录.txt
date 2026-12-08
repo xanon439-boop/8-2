@@ -1,0 +1,26 @@
+v399s6k 游戏补丁验证记录（2026-12-08）
+
+游戏 DEX
+  构建：scripts/build_v399s6k.py（沿用 v399s6j 整条链，删类之后、汇编之前由 scripts/prune_dead_methods.py
+    按 data/v399s6k_dead_methods.txt 删除 290 个方法）
+  子代理两次构建与主代理独立重建，sha256 均为 ebebb68a0acd32e0ec7f8f684e4c5b58364fc6ab551b22d5fbc3671d3ff26c2f
+  大小 12,936,328 字节（v399s6j 为 12,994,628）；v399s6j 构建结果不变（87137485…）
+  删除前后均核对：全部 smali 与 classes2.dex 方法引用清单（data/v399s6k_classes2_method_refs.txt，94 条）中
+    不存在被删方法的“名+签名”引用；被删方法名不在任何字符串常量中
+
+剔除（保留）的方法
+  10 个被旧测试源码直接调用；DivisionAi 4 个（tests/v399s6b/army/check_dex.py 要求该类方法集合不变）；
+  凡旧 check_dex 按类比对方法集合的类整类不删
+
+测试（主代理独立运行，均退出码 0）
+  tests/v399s6k/run.sh：类集合与 .field 与 v399s6j 一致，方法只少清单内 290 个，所有 invoke 目标可解析，
+    classes2 引用可解析；tests/v399s6j/perf 通过；tests/v399s6j/legacy_checks.sh 5/5 通过
+  旧回归：tests/v399s6i/focus、tests/v399s6b/{touch,dip}、tests/v399s6a/{country,hud,tempo}、
+    tests/v399s3-trade（LC_ALL=C.UTF-8）、tests/v399s3-editor-interop/exchange candidate（KR 6596）、
+    tests.v399s6.scenario.test_release_dependencies
+
+发布产物
+  补丁 ZIP 只含 classes.dex（1980-01-01 固定时间戳），分卷 3,145,728 字节一卷，拼接后与整包逐字节一致
+
+未覆盖
+  未在真机上运行。
