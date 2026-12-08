@@ -1,4 +1,5 @@
-# v399s6k 待删死方法清单（304 个），每行：类描述符 方法名 签名
+# v399s6k 待删死方法清单（294 个），每行：类描述符 方法名 签名
+# 已剔除（被旧回归探针/测试源码直接调用）：Army400.canDisband；CFG.deserialize；Generals.loadFromJson；Law341.cooldown；Law341.setTrade；PartyDrift.preferredFocus；ResourceDeposits.restoreCells；Touch399s6b.replayPending；TradeDesk400.order。
 # 来源：对 v399s6j 的 classes.dex 做调用可达性分析（只读分析产物 batch1.txt）。
 # 排除规则：仅限 age/of/civilizations2/jakowski/lukasz 包内 private 或 static 方法；
 #   排除 <init>/<clinit>/abstract/native/bridge/synthetic/lambda/access$；
@@ -13,7 +14,6 @@ Lage/of/civilizations2/jakowski/lukasz/AiReadiness; weak (Lage/of/civilizations2
 Lage/of/civilizations2/jakowski/lukasz/Army378Ops; assignFromMap (J)I
 Lage/of/civilizations2/jakowski/lukasz/Army398t; donors (Ljava/util/List;)Ljava/util/Iterator;
 Lage/of/civilizations2/jakowski/lukasz/Army398t; editUndo ()Lage/of/civilizations2/jakowski/lukasz/Army398t$Edit;
-Lage/of/civilizations2/jakowski/lukasz/Army400; canDisband (Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;J)Z
 Lage/of/civilizations2/jakowski/lukasz/ArmyAutomation; landings ()V
 Lage/of/civilizations2/jakowski/lukasz/ArmyAutomation; troopCount (ILage/of/civilizations2/jakowski/lukasz/Province;)J
 Lage/of/civilizations2/jakowski/lukasz/ArmyDesk; badgeColor (Lage/of/civilizations2/jakowski/lukasz/DivisionMap$Group;Lcom/badlogic/gdx/graphics/Color;)Lcom/badlogic/gdx/graphics/Color;
@@ -42,7 +42,6 @@ Lage/of/civilizations2/jakowski/lukasz/BuildingsManager; getTower_MaitenanceCost
 Lage/of/civilizations2/jakowski/lukasz/BuildingsManager; getWorkshop_MaitenanceCost (I)I
 Lage/of/civilizations2/jakowski/lukasz/Button_Menu; uiDrawBase (Lage/of/civilizations2/jakowski/lukasz/Button_Menu;Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;IIZ)V
 Lage/of/civilizations2/jakowski/lukasz/CFG; changeAnimationPos (JFZI)F
-Lage/of/civilizations2/jakowski/lukasz/CFG; deserialize (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
 Lage/of/civilizations2/jakowski/lukasz/CFG; drawArmyText_WithShadow (Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;Ljava/lang/String;IILcom/badlogic/gdx/graphics/Color;)V
 Lage/of/civilizations2/jakowski/lukasz/CFG; drawTextWithScale (Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;Ljava/lang/String;IILcom/badlogic/gdx/graphics/Color;F)V
 Lage/of/civilizations2/jakowski/lukasz/CFG; drawTextWithShadow (Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;Ljava/lang/String;IIILcom/badlogic/gdx/graphics/Color;)V
@@ -78,7 +77,6 @@ Lage/of/civilizations2/jakowski/lukasz/CommandDrawer; place (Lage/of/civilizatio
 Lage/of/civilizations2/jakowski/lukasz/CommandDrawer; toggle (Ljava/lang/String;ZIIIILjava/lang/Runnable;)Lage/of/civilizations2/jakowski/lukasz/Button_Menu;
 Lage/of/civilizations2/jakowski/lukasz/ConstructionCalendar; industrialRate (D)D
 Lage/of/civilizations2/jakowski/lukasz/ConstructionCalendar; mayQueue (IILage/of/civilizations2/jakowski/lukasz/ConstructionType;)Z
-Lage/of/civilizations2/jakowski/lukasz/DipView400; clearTextCache ()V
 Lage/of/civilizations2/jakowski/lukasz/DiplomacyManager; acceptDefensivePact (III)V
 Lage/of/civilizations2/jakowski/lukasz/DiplomacyManager; acceptGuaranteeIndependence_Ask (III)V
 Lage/of/civilizations2/jakowski/lukasz/DiplomacyManager; acceptOfferVasalization (III)V
@@ -154,7 +152,6 @@ Lage/of/civilizations2/jakowski/lukasz/Game_Calendar; addYears (I)V
 Lage/of/civilizations2/jakowski/lukasz/Gen378; effectiveSkill (ILjava/lang/String;)I
 Lage/of/civilizations2/jakowski/lukasz/Generals; combatMultiplier (ILage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;Z)D
 Lage/of/civilizations2/jakowski/lukasz/Generals; combatMultiplier0 (ILage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;Z)D
-Lage/of/civilizations2/jakowski/lukasz/Generals; loadFromJson (Ljava/lang/String;)V
 Lage/of/civilizations2/jakowski/lukasz/Generals; supplyUseMultiplier (ILage/of/civilizations2/jakowski/lukasz/DivisionModel$Division;)D
 Lage/of/civilizations2/jakowski/lukasz/GenericFocusRules; serializeWithTrees (Ljava/util/Map;Ljava/util/Map;)Ljava/lang/String;
 Lage/of/civilizations2/jakowski/lukasz/Graph; getDataLastPoint (I)I
@@ -183,8 +180,6 @@ Lage/of/civilizations2/jakowski/lukasz/Land397l; aiDepth (III)I
 Lage/of/civilizations2/jakowski/lukasz/LandFront300; skip (Lage/of/civilizations2/jakowski/lukasz/BattlePlans$Plan;)Z
 Lage/of/civilizations2/jakowski/lukasz/LandPlanTouch273; allUnassigned (Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;Ljava/util/Set;)Z
 Lage/of/civilizations2/jakowski/lukasz/LandPlanTouch273; arrowHead (Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;IIIIILcom/badlogic/gdx/graphics/Color;)V
-Lage/of/civilizations2/jakowski/lukasz/Law341; cooldown (I)I
-Lage/of/civilizations2/jakowski/lukasz/Law341; setTrade (II)V
 Lage/of/civilizations2/jakowski/lukasz/Leaders399h; editorFiles ([Ljava/lang/String;)[Ljava/lang/String;
 Lage/of/civilizations2/jakowski/lukasz/LegacyEventRepair; retiredRule (Ljava/lang/String;)Z
 Lage/of/civilizations2/jakowski/lukasz/LightFlow397j; cityCosEast (FF)D
@@ -224,7 +219,6 @@ Lage/of/civilizations2/jakowski/lukasz/PBSearch; matchesCivTag (I)Z
 Lage/of/civilizations2/jakowski/lukasz/PBTextInput; hasPending ()Z
 Lage/of/civilizations2/jakowski/lukasz/PartyChart; segment ([ID)I
 Lage/of/civilizations2/jakowski/lukasz/PartyDrift; act (Lage/of/civilizations2/jakowski/lukasz/Game;ILage/of/civilizations2/jakowski/lukasz/PartyPolitics$State;)V
-Lage/of/civilizations2/jakowski/lukasz/PartyDrift; preferredFocus (ILjava/util/List;)Lage/of/civilizations2/jakowski/lukasz/FocusTrees$Node;
 Lage/of/civilizations2/jakowski/lukasz/PartyDrift; totals (Lage/of/civilizations2/jakowski/lukasz/Civilization;ILage/of/civilizations2/jakowski/lukasz/PartyPolitics$State;)Ljava/util/Map;
 Lage/of/civilizations2/jakowski/lukasz/PartyElections; firstDue (II)I
 Lage/of/civilizations2/jakowski/lukasz/PartyElections; nextAfter (II)I
@@ -245,7 +239,6 @@ Lage/of/civilizations2/jakowski/lukasz/ResearchSettlement; retryPending ()V
 Lage/of/civilizations2/jakowski/lukasz/ResearchUi; displayGain (I)F
 Lage/of/civilizations2/jakowski/lukasz/ResearchUi; displayGoal (I)I
 Lage/of/civilizations2/jakowski/lukasz/ResearchUi; displayProgress (Lage/of/civilizations2/jakowski/lukasz/Civilization;)F
-Lage/of/civilizations2/jakowski/lukasz/ResourceDeposits; restoreCells (Lage/of/civilizations2/jakowski/lukasz/Game;[II[I)Z
 Lage/of/civilizations2/jakowski/lukasz/ResourceDeposits; viewOverrides (Ljava/util/Map;)Ljava/util/Map;
 Lage/of/civilizations2/jakowski/lukasz/ResourceMap$MarkerGrid; occupy (III)Z
 Lage/of/civilizations2/jakowski/lukasz/ResourceMap; addMenuRow (Ljava/util/List;I)V
@@ -284,9 +277,7 @@ Lage/of/civilizations2/jakowski/lukasz/TensionBalance; activityStep (Lage/of/civ
 Lage/of/civilizations2/jakowski/lukasz/TensionBalance; applyClaims (Lage/of/civilizations2/jakowski/lukasz/TensionBalance$Snapshot;)V
 Lage/of/civilizations2/jakowski/lukasz/TerrainTypesManager; recoverCorruptedFile (Lcom/badlogic/gdx/files/FileHandle;Ljava/lang/String;)V
 Lage/of/civilizations2/jakowski/lukasz/TopHoverSession; touch (II)Z
-Lage/of/civilizations2/jakowski/lukasz/Touch399s6b; replayPending ()Z
 Lage/of/civilizations2/jakowski/lukasz/Trade323; capExport (Lage/of/civilizations2/jakowski/lukasz/CampaignTrade$Market;III)I
-Lage/of/civilizations2/jakowski/lukasz/TradeDesk400; order ()Ljava/util/List;
 Lage/of/civilizations2/jakowski/lukasz/TurnRecovery; hasCurrentIssue (Z)Z
 Lage/of/civilizations2/jakowski/lukasz/TurnRecovery; hasCurrentPhaseIssue ()Z
 Lage/of/civilizations2/jakowski/lukasz/TurnRecovery; transactionNow (Ljava/lang/Runnable;Ljava/lang/String;)Z
