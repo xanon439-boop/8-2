@@ -1,5 +1,6 @@
-# v399s6k 待删死方法清单（294 个），每行：类描述符 方法名 签名
+# v399s6k 待删死方法清单（290 个），每行：类描述符 方法名 签名
 # 已剔除（被旧回归探针/测试源码直接调用）：Army400.canDisband；CFG.deserialize；Generals.loadFromJson；Law341.cooldown；Law341.setTrade；PartyDrift.preferredFocus；ResourceDeposits.restoreCells；Touch399s6b.replayPending；TradeDesk400.order。
+# 已剔除（旧 check_dex 按类断言“方法集合不变”，整类方法不删）：ArmyLimit389、DivisionAi、FrontlineAi、AI_*（tests/v399s6b/army/check_dex.py:208），以及 Map_TouchManager$27、Menu_CreateScenario_Assign、Menu_CreateScenario_Settings_Top、TradeDeskData400、CampaignTrade$Market 的方法比对类。
 # 来源：对 v399s6j 的 classes.dex 做调用可达性分析（只读分析产物 batch1.txt）。
 # 排除规则：仅限 age/of/civilizations2/jakowski/lukasz 包内 private 或 static 方法；
 #   排除 <init>/<clinit>/abstract/native/bridge/synthetic/lambda/access$；
@@ -96,10 +97,6 @@ Lage/of/civilizations2/jakowski/lukasz/DiplomacyManager; takeLoan_MinValue ()I
 Lage/of/civilizations2/jakowski/lukasz/DiplomacyManager; vassalDeclareIndependence_Fine (II)V
 Lage/of/civilizations2/jakowski/lukasz/DiplomacyManager; vassalDeclareIndependence_War (II)V
 Lage/of/civilizations2/jakowski/lukasz/DiplomaticIntel; smallEstimate (JIIII)D
-Lage/of/civilizations2/jakowski/lukasz/DivisionAi; attackPower (IIII)D
-Lage/of/civilizations2/jakowski/lukasz/DivisionAi; deficit (I)D
-Lage/of/civilizations2/jakowski/lukasz/DivisionAi; desiredStock (I)D
-Lage/of/civilizations2/jakowski/lukasz/DivisionAi; sectorPower (ILage/of/civilizations2/jakowski/lukasz/Province;)D
 Lage/of/civilizations2/jakowski/lukasz/DivisionBalance; templatePower (Lage/of/civilizations2/jakowski/lukasz/DivisionModel$Template;Z)D
 Lage/of/civilizations2/jakowski/lukasz/DivisionCombat; estimate (JJIDD)Lage/of/civilizations2/jakowski/lukasz/DivisionCombat$CombatEstimate;
 Lage/of/civilizations2/jakowski/lukasz/DivisionCombat; fireSupport (Ljava/util/List;)D

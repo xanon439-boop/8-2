@@ -1,5 +1,5 @@
 # APK 无用资源删除清单 v1（A 类：游戏代码不读取的资源）
-# 每行一个 APK 内完整路径，已排序；"#" 开头为注释。共 401 个文件，未压缩 49,528,811 字节（47.23 MiB），APK 内压缩后 40,905,901 字节。
+# 每行一个 APK 内完整路径，已排序；"#" 开头为注释。共 399 个文件，未压缩 49,069,538 字节（46.80 MiB），APK 内压缩后 40,828,944 字节。
 # 分组（文件数 / 未压缩字节）与依据：
 #  A3 地图瓦片 366 / 21,528,069：assets/map/backgrounds/AoC2_3D 瓦片 240 个（13,581,286）、AoC2_HD 瓦片 126 个（7,946,783）。
 #     HdMap383.configure 先选 AoC2_4x（layout 须等于 "17760 10400 168 8"），APK 带有它，3D/HD 瓦片永远走不到；
@@ -10,9 +10,12 @@
 #  A2 assets/assets.txt 1 / 484,720：旧桌面索引，libGDX Android 后端不读，DEX 无此名。
 #  A5 ZetvlUniverse 9 / 51,921：focus/*.json、ideologies.json、interface/*_Example.json。
 #     只有 Zetvl_Configuration.properties 被读取（保留）；*_Example.json 只被 Files.local 检查并由代码写出，不读 APK 内置副本。
-#  A6 frontline 6 / 563,490：research.json、kr_resources.json、opening_navy.json、opening_resource_regions.json、migration/earth-resource-pairs.tsv、focus392/catalog.json。
+#  A6 frontline 5 / 104,217：research.json、kr_resources.json、opening_navy.json、opening_resource_regions.json、migration/earth-resource-pairs.tsv。
 #     当前 DEX 不读；opening_resource_regions.json 仅被无调用者的死类 RegionalResources279 引用（v399s6j 起已不在 DEX 里）。
-#  A8 杂项 11 / 47,371：mod/{QQ.json,index.html,logo.png}、ic_32x32.ico/png、steam_appid.txt、game/civilizations_informations/o（0 字节）、UI/{loadpix,snowflake,pixelpoint,patt4}.png。
+#  A8 杂项 10 / 47,371：mod/{QQ.json,index.html,logo.png}、ic_32x32.ico/png、steam_appid.txt、UI/{loadpix,snowflake,pixelpoint,patt4}.png。
+# 移出：frontline/focus392/catalog.json（ScenarioStudioExport.SHARED_MEDIA 导出制作台时枚举 focus392 整目录，制作台靠它显示国策图集）；
+#       game/civilizations_informations/o（国家标签 o 真实存在于 Age_of_Civilizations 列表，按标签读取该文件；0 字节，删了也不省空间）。
+# 不得含：被枚举/按标签读取的目录（见 scripts/apk_trim_check.py 的 ENUMERATED_DIRS）。
 # 不删：声音、lib/x86*、scenarios/1440、地图缩放 scales、所有 B/C 类文件。
 # 核验：python3 -B scripts/apk_trim_check.py 某.apk [--apply 输出.apk]
 assets/UI/loadpix.png
@@ -29,13 +32,11 @@ assets/ZetvlUniverse/interface/colorful_Example.json
 assets/ZetvlUniverse/interface/main_Example.json
 assets/ZetvlUniverse/interface/textures_Example.json
 assets/assets.txt
-assets/frontline/focus392/catalog.json
 assets/frontline/kr_resources.json
 assets/frontline/migration/earth-resource-pairs.tsv
 assets/frontline/opening_navy.json
 assets/frontline/opening_resource_regions.json
 assets/frontline/research.json
-assets/game/civilizations_informations/o
 assets/game/fonts/NotoSansCJKkr-Regular.otf
 assets/game/fonts/NotoSansHebrew-Regular.ttf
 assets/game/fonts/WCSF.ttf

@@ -31,6 +31,15 @@ EXEMPT = {
     "assets/ZetvlUniverse/interface/textures_Example.json": "同上",
     "assets/frontline/opening_resource_regions.json": "只有无任何调用者的死类 RegionalResources279（v399s6j 起已不在 DEX 里）",
 }
+# 游戏会枚举目录（FileHandle.list）或按国家标签/文件名整体读取的目录：删除清单不得含其下任何文件。
+# 来源：ScenarioStudioExport.SHARED_MEDIA 导出制作台时枚举整个目录；CFG_Zetvl.loadBG 枚举 UI/bg；
+# Focuses_Image 枚举 gfx/goals；Menu_ProvinceBuffIcons 枚举 UI/events；TerrainTypesManager 枚举 game/terrain_types；
+# game/civilizations_informations 按国家标签读取（标签 o 真实存在，文件 o 不能删）；ScenarioGeneration399s 枚举 map/*/scenarios。
+ENUMERATED_DIRS = (
+    "game/leaders/", "game/leadersIMG/", "gfx/events/", "UI/events/", "frontline/focuses/", "frontline/focus392/",
+    "UI/bg/", "gfx/goals/", "game/terrain_types/", "game/civilizations_informations/", "game/civilizations/",
+    "music/", "map/Earth/scenarios/", "sounds/",
+)
 # 游戏代码用这些顶层目录名拼接资源路径，据此识别“assets 路径形式”的字符串
 ASSET_EXT = (".png", ".jpg", ".json", ".tsv", ".txt", ".ogg", ".mp3", ".wav", ".ttf", ".otf", ".properties",
              ".atlas", ".glsl", ".bin", ".dat", ".idx", ".ico", ".html", ".csv", ".fnt", ".rl", ".vert", ".frag")
@@ -106,6 +115,12 @@ def main():
               % (len(trim), len(present), total, total / 1048576, comp, len(absent)))
         for p in absent[:10]:
             print("    不在 APK：" + p)
+
+        for p in trim:
+            for d in ENUMERATED_DIRS:
+                if p.startswith("assets/" + d):
+                    fail("清单文件位于会被枚举或按标签读取的目录 %s：%s" % (d, p))
+        print("(b0) 清单不含任何被枚举目录（%d 个）下的文件：%s" % (len(ENUMERATED_DIRS), "通过" if not problems else "有失败"))
 
         strings = all_dex_strings(zf)
         print("(b) DEX 字符串 %d 条" % len(strings))
