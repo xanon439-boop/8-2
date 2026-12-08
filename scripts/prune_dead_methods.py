@@ -23,6 +23,7 @@ REFS = ROOT / "data/v399s6k_classes2_method_refs.txt"
 
 METHOD = re.compile(r"^\.method [^\n]*?([^\s(]+)(\([^)\n]*\)\S+)\n.*?^\.end method\n", re.M | re.S)
 STRING = re.compile(r'const-string(?:/jumbo)? [vp]\d+, "((?:[^"\\]|\\.)*)"')
+TOKEN = re.compile(r"[A-Za-z_$][\w$]*")
 CALL = re.compile(r"->([^\s(:]+)(\([^)\n]*\)\S+)")
 
 
@@ -66,10 +67,10 @@ def prune(smali_dir, dead_file=DEAD, refs_file=REFS):
     for n, s in sorted(keys & called):
         errors.append(f"{n}{s} 仍被 smali 调用")
     names = {n for n, _ in keys}
+    # 按完整标识符匹配（反射按整名查找），不做子串匹配，避免 act 之类短名误报。
     for lit in literals:
-        for n in names:
-            if n in lit:
-                errors.append(f"方法名 {n} 出现在 const-string {lit!r} 中")
+        for tok in set(TOKEN.findall(lit)) & names:
+            errors.append(f"方法名 {tok} 出现在 const-string {lit!r} 中")
     if errors:
         raise SystemExit("prune_dead_methods 失败：\n  " + "\n  ".join(errors[:50]))
 
