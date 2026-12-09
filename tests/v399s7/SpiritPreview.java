@@ -162,7 +162,8 @@ final class SpiritPreview {
         strip(dir, SpiritProbe.SCREENS[1], 20, "preview_strip_1280x720_20scrolled.png", Integer.MAX_VALUE);
         strip(dir, SpiritProbe.SCREENS[2], 7, "preview_strip_1920x1080.png", 0);
         strip(dir, SpiritProbe.TABLET, 20, "preview_strip_tablet_2rows.png", 0);
-        strip(dir, SpiritProbe.SMALL, 7, "preview_strip_small_fallback.png", 0);
+        strip(dir, SpiritProbe.TINY, 7, "preview_strip_small_fallback.png", 0);
+        strip(dir, SpiritProbe.SMALL, 7, "preview_strip_800x360.png", 0);
         strip(dir, SpiritProbe.SCREENS[1], 0, "preview_strip_empty.png", 0);
         List<java.util.Map<String, String>> blocks = SpiritProbe.blocks(System.getProperty("aoc.root") + "/tests/v399s7/kr_spirits.txt");
         for (java.util.Map<String, String> block : blocks) {

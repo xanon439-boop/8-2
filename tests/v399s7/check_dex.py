@@ -10,7 +10,7 @@
 6. View / SliderMenu / 新类都不可序列化；新类没有被任何存档类引用；
 7. 候选 DEX 里所有指向 app 类的 invoke 都能解析；data/v399s6k_classes2_method_refs.txt 的 classes2 引用全部可解析；
 8. 新代码引用的资源路径（UI/national_spirits/、UI/H/icons/ 七张角标）不在 data/apk_trim_v1.txt 与 data/apk_dedupe_v1.txt 的删除清单里；
-9. 方块边长与间距用 Touch399s6b.dp 换算（30/34/40/3 dp）。
+9. 方块边长与间距用 Touch399s6b.dp 换算（28/32/40/3 dp）。
 用法：check_dex.py 候选DEX 基线DEX(v399s6l) 工具包目录"""
 
 import os
@@ -225,7 +225,7 @@ def main():
         # 9. dp 换算
         lay = new[P + "SpiritLayout400s7;"]["text"]
         assert lay.count(P + "Touch399s6b;->dp(I)I") >= 5, "SpiritLayout400s7 应用 Touch399s6b.dp 换算"
-        print("触控核对通过：方块边长/间距由 Touch399s6b.dp(30/34/40/3) 换算")
+        print("触控核对通过：方块边长/间距由 Touch399s6b.dp(28/32/40/3) 换算")
 
 
 if __name__ == "__main__":

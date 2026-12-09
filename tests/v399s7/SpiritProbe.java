@@ -86,6 +86,8 @@ public class SpiritProbe {
     };
     static final Screen TABLET = new Screen("2560x1600@2", 2560, 1600, 2f, 91);
     static final Screen SMALL = new Screen("800x360@1.5", 800, 360, 1.5f, 68);
+    /** 极矮屏：0.3 * 270 = 81 放不下 1 行新版式（87），用来覆盖回退旧版式。 */
+    static final Screen TINY = new Screen("800x270@1.5", 800, 270, 1.5f, 68);
 
     // ------------------------------------------------------------------ 夹具
 
@@ -138,6 +140,7 @@ public class SpiritProbe {
         for (Screen s : SCREENS) all.add(s);
         all.add(TABLET);
         all.add(SMALL);
+        all.add(TINY);
         for (Screen s : all) {
             s.apply();
             int w = s.viewWidth();
@@ -147,8 +150,8 @@ public class SpiritProbe {
             if (SpiritLayout400s7.wideEnough(w)) {
                 int cols = SpiritLayout400s7.cols(w);
                 int tile = SpiritLayout400s7.tile(w);
-                eq(Math.max(1, (w - gap) / (s.dp(34) + gap)), cols, tag + "列数公式");
-                ok(tile >= s.dp(30), tag + "方块边长不小于 30dp（" + tile + " >= " + s.dp(30) + "）");
+                eq(Math.max(1, (w - gap) / (s.dp(32) + gap)), cols, tag + "列数公式");
+                ok(tile >= s.dp(28), tag + "方块边长不小于 28dp（" + tile + " >= " + s.dp(28) + "）");
                 ok(tile <= s.dp(40), tag + "方块边长不大于 40dp");
                 ok(cols * tile + (cols + 1) * gap <= w, tag + "一行放得下");
                 ok(w - (cols * tile + (cols + 1) * gap) < cols + 1 || tile == s.dp(40), tag + "行内均匀铺满（余数小于列数）");
@@ -157,7 +160,7 @@ public class SpiritProbe {
             for (int n : new int[] {0, 1, 3, 7, 20}) {
                 int strip = SpiritLayout400s7.modernFits(n) ? SpiritLayout400s7.modernStrip(n) : SpiritLayout400s7.legacyStrip();
                 if (SpiritLayout400s7.modernFits(n)) {
-                    ok(strip <= s.h / 4, tag + "n=" + n + " 栏高不超过四分之一（" + strip + " <= " + s.h / 4 + "）");
+                    ok(strip <= s.h * 3 / 10, tag + "n=" + n + " 栏高不超过 GAME_HEIGHT*0.3（" + strip + " <= " + s.h * 3 / 10 + "）");
                 } else {
                     ok(strip >= 44 && strip <= 88, tag + "n=" + n + " 回退旧公式范围 44~88");
                 }
@@ -180,7 +183,17 @@ public class SpiritProbe {
         TABLET.apply();
         eq(2, SpiritLayout400s7.rowsFor(TABLET.viewWidth(), 20), "平板 20 个精神显示 2 行");
         SMALL.apply();
-        ok(!SpiritLayout400s7.modernFits(7), "小屏回退旧版式");
+        ok(SpiritLayout400s7.modernFits(7), "800x360 小屏 7 个精神仍是新版式（1 行 + 滚动）");
+        eq(1, SpiritLayout400s7.rowsFor(SMALL.viewWidth(), 7), "800x360 7 个精神可视 1 行");
+        TINY.apply();
+        ok(!SpiritLayout400s7.modernFits(7), "极矮屏回退旧版式");
+        for (Screen s : SCREENS) {
+            s.apply();
+            eq(5, SpiritLayout400s7.cols(s.viewWidth()), s.name + " 每行 5 列");
+            eq(2, SpiritLayout400s7.rowsFor(s.viewWidth(), 7), s.name + " 7 个精神两行全可见");
+            ok(SpiritLayout400s7.compute(s.viewWidth(), SpiritLayout400s7.box(s.viewWidth(), 7), 7).scrollable() == false, s.name + " 7 个精神不滚动");
+            ok(CountrySpirits.listHeight(s.h - 80) >= 3 * CFG.BUTTON_HEIGHT, s.name + " 下方列表至少 3 行");
+        }
         // 0 / 1 / 7 / 20 个精神的行数与滚动。
         for (Screen s : new Screen[] {SCREENS[0], SCREENS[1], SCREENS[2], TABLET}) {
             int w = s.viewWidth();
@@ -191,8 +204,8 @@ public class SpiritProbe {
                 eq((n + l.cols - 1) / l.cols, l.contentRows, s.name + " n=" + n + " 内容行数");
                 eq(SpiritLayout400s7.rowsFor(w, n), l.rows, s.name + " n=" + n + " 可视行数");
                 ok(l.rows <= 2 && l.rows <= Math.max(l.contentRows, 0) && (n == 0 || l.rows >= 1), s.name + " n=" + n + " 可视行数 <= 2");
-                if (n > 0 && l.contentRows >= 2 && s.h / 4 >= SpiritLayout400s7.modernStrip(n) ) ok(l.rows >= 1, s.name + " 行数合理");
-                ok(2 * SpiritLayout400s7.inset() + h <= s.h / 4, s.name + " n=" + n + " 栏高不超过四分之一");
+                if (n > 0 && l.contentRows >= 2 && s.h * 3 / 10 >= SpiritLayout400s7.modernStrip(n) ) ok(l.rows >= 1, s.name + " 行数合理");
+                ok(2 * SpiritLayout400s7.inset() + h <= s.h * 3 / 10, s.name + " n=" + n + " 栏高不超过 GAME_HEIGHT*0.3");
                 eq(l.contentRows > l.rows, l.scrollable(), s.name + " n=" + n + " 滚动");
                 if (n <= l.cols) ok(!l.scrollable(), s.name + " n=" + n + " 一行放得下不滚动");
                 System.out.println("   " + s.name + " n=" + n + " 列=" + l.cols + " T=" + l.tile + " 内容行=" + l.contentRows
@@ -481,6 +494,7 @@ public class SpiritProbe {
         for (Screen s : SCREENS) all.add(s);
         all.add(TABLET);
         all.add(SMALL);
+        all.add(TINY);
         for (Screen s : all) {
             for (int n : new int[] {0, 1, 7, 20}) {
                 String tag = s.name + " n=" + n + " ";
@@ -492,15 +506,15 @@ public class SpiritProbe {
                 int strip = CountrySpirits.stripHeight();
                 ok(CountrySpirits.belowStrip(10) == 10 + strip, tag + "belowStrip = 原高 + 栏高");
                 eq(Math.max(Math.min(500, CFG.BUTTON_HEIGHT * 2), 500 - strip), CountrySpirits.listHeight(500), tag + "listHeight");
-                boolean modern = s != SMALL || n == 0;
+                boolean modern = s != TINY || n == 0;
                 eq(modern, l.modern, tag + "版式");
                 int inset = SpiritLayout400s7.inset();
                 // 栏占位 = 栏高：View 区 + 栏头 + 上下外边距。
                 eq(strip, v.getHeight() + l.header + 2 * inset, tag + "栏占位 = stripHeight");
                 if (modern) {
-                    ok(strip <= CFG.GAME_HEIGHT / 4, tag + "栏高不超过 GAME_HEIGHT/4");
+                    ok(strip <= CFG.GAME_HEIGHT * 3 / 10, tag + "栏高不超过 GAME_HEIGHT*0.3");
                     eq(SpiritLayout400s7.tile(v.getWidth()), l.tile, tag + "T 按栏宽均分");
-                    ok(l.tile >= s.dp(30) && l.tile <= s.dp(40), tag + "T 在 30~40dp");
+                    ok(l.tile >= s.dp(28) && l.tile <= s.dp(40), tag + "T 在 28~40dp");
                     eq(SpiritLayout400s7.rowsFor(v.getWidth(), n), l.rows, tag + "可视行数 = min(需要行数, maxRows)");
                     eq(n == 0 ? CFG.TEXT_HEIGHT + l.gap : l.rows * (l.tile + l.gap) + l.gap, v.getHeight(),
                             tag + "方块区高度（0 个精神只留一行暂无）");
@@ -551,7 +565,8 @@ public class SpiritProbe {
                 // 说明框一律不为 null（hover 在悬停时才建，这里只检查 text）。
                 if (n > 0) ok(SpiritHover400s7.text(((AdaptiveUi$SpiritIcon) v.getMenuElement(0)).bonus).length() > 0, tag + "说明框文案非空");
                 System.out.println("   " + tag + "栏高=" + strip + " 列=" + l.cols + " 内容行=" + l.contentRows + " 可视行=" + l.rows
-                        + " 滚动=" + v.getScrollableY() + (modern ? "" : "（回退旧版式）"));
+                        + " T=" + l.tile + " 滚动=" + v.getScrollableY() + (modern ? "" : "（回退旧版式）")
+                        + " 下方列表高=" + CountrySpirits.listHeight(s.h - 80) + "(=" + (CountrySpirits.listHeight(s.h - 80) / CFG.BUTTON_HEIGHT) + "行@BUTTON_HEIGHT " + CFG.BUTTON_HEIGHT + ")");
             }
         }
         // 数量变化重建；滚动位置保留。

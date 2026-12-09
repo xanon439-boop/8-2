@@ -17,7 +17,7 @@ import java.util.Objects;
  *
  * 新版式：栏头在图标上方（金色“民族精神  n” + 1px 分隔线），下面是边长 T 的方块（T = 52 dp，限制 48~64 dp），
  * 从左到右排列、换行；栏头画在 View 之外（View 本身只是方块区），所以滚动只在方块区内，不会盖住栏头。
- * 画面放不下新版式（栏总高超过 GAME_HEIGHT/4）或栏被外交菜单挤矮时，整体回退旧版式（左侧标题列 + 单行图标，与 v399s6l 相同）。
+ * 画面放不下新版式（栏总高超过 GAME_HEIGHT*0.3）或栏被外交菜单挤矮时，整体回退旧版式（左侧标题列 + 单行图标，与 v399s6l 相同）。
  */
 final class CountrySpirits {
     private static final String TITLE = "民族精神";

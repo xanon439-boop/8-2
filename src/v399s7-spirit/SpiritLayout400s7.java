@@ -5,15 +5,15 @@ package age.of.civilizations2.jakowski.lukasz;
  *
  * 两种版式：
  *  1. 新版式（钢铁雄心4 风格，一排小图标）：栏头在上（金色标题 + 1px 分隔线），下面是边长 T 的小方块，从左到右排列、换行；
- *     gap = max(inset, dp(3))，cols = max(1, floor((W - gap) / (dp(34) + gap)))，
- *     T = clamp(floor((W - (cols+1)*gap) / cols), dp(30), dp(40))，方块在行内均匀铺满（余数左右平分）；W 是栏的可用宽度。
+ *     gap = max(inset, dp(3))，cols = max(1, floor((W - gap) / (dp(32) + gap)))，
+ *     T = clamp(floor((W - (cols+1)*gap) / cols), dp(28), dp(40))，方块在行内均匀铺满（余数左右平分）；W 是栏的可用宽度。
  *     可视行数 = min(needRows, 2)：needRows <= 2 全显示，> 2 显示 2 行并在栏内滚动；0 个精神只留栏头 + 一行“暂无”。
  *     方块小于 48 dp 时按下判定区向四周扩展到间距中线：每个方块的元素是 (T+gap) 见方的“格子”，格子首尾相接、互不重叠，
  *     可见的方块画在格子中央（见 cell/register）。
  *  2. 旧版式（回退）：左侧标题列 + 单行图标，与 v399s6l 完全相同的算法。
  *
  * 栏总高 stripHeight = 2*inset（上下外边距，旧版就有）+ 栏头高 + rows*(T+gap) + gap（0 个精神：栏头高 + TEXT_HEIGHT + gap）；
- * 栏高按当前国家的精神个数与名义栏宽（CIV_INFO_MENU_WIDTH - 2*inset）算，随国家切换由各面板初始化时取用；超过 GAME_HEIGHT/4 时整体回退旧版式，
+ * 栏高按当前国家的精神个数与名义栏宽（CIV_INFO_MENU_WIDTH - 2*inset）算，随国家切换由各面板初始化时取用；超过 GAME_HEIGHT*0.3 时整体回退旧版式，
  * 旧版栏高仍是原来的 44~88 公式，保证下方列表（belowStrip/listHeight 联动）在小屏仍可用。
  */
 final class SpiritLayout400s7 {
@@ -100,18 +100,23 @@ final class SpiritLayout400s7 {
 
     /** 宽度 w 放得下新版式（至少一列 48 dp 的方块加两侧间距）。 */
     static boolean wideEnough(int w) {
-        return w >= Touch399s6b.dp(30) + 2 * gap();
+        return w >= Touch399s6b.dp(28) + 2 * gap();
     }
 
-    /** 列数：按目标边长 34 dp 定。 */
+    /** 列数：按目标边长 32 dp 定。 */
     static int cols(int w) {
-        return Math.max(1, (w - gap()) / (Touch399s6b.dp(34) + gap()));
+        return Math.max(1, (w - gap()) / (Touch399s6b.dp(32) + gap()));
     }
 
-    /** 方块边长：把宽度按列数均分，限制在 30~40 dp。 */
+    /** 方块边长：把宽度按列数均分，限制在 28~40 dp。 */
     static int tile(int w) {
         int c = cols(w);
-        return clamp((w - (c + 1) * gap()) / c, Touch399s6b.dp(30), Touch399s6b.dp(40));
+        return clamp((w - (c + 1) * gap()) / c, Touch399s6b.dp(28), Touch399s6b.dp(40));
+    }
+
+    /** 栏总高上限：GAME_HEIGHT 的 30%。 */
+    static int capHeight() {
+        return CFG.GAME_HEIGHT * 3 / 10;
     }
 
     /** 最多可视行数：2 行，更多行在栏内滚动。 */
@@ -123,14 +128,14 @@ final class SpiritLayout400s7 {
         return Math.min(Math.max(value, low), high);
     }
 
-    /** 宽 w、count 个精神时的可视行数（0 个精神为 0）：min(需要行数, 2)；2 行放不进 GAME_HEIGHT/4 时减为 1 行（再放不下就回退旧版式）。 */
+    /** 宽 w、count 个精神时的可视行数（0 个精神为 0）：min(需要行数, 2)；2 行放不进 GAME_HEIGHT*0.3 时减为 1 行（再放不下就回退旧版式）。 */
     static int rowsFor(int w, int count) {
         if (count <= 0) return 0;
         int c = cols(w);
         int need = (count + c - 1) / c;
         int rows = Math.min(need, maxRows());
         int fixed = 2 * inset() + header() + gap();
-        while (rows > 1 && fixed + rows * (tile(w) + gap()) > CFG.GAME_HEIGHT / 4) rows--;
+        while (rows > 1 && fixed + rows * (tile(w) + gap()) > capHeight()) rows--;
         return rows;
     }
 
@@ -168,9 +173,9 @@ final class SpiritLayout400s7 {
         return count;
     }
 
-    /** 新版式是否放得下：栏总高不超过画面高度的四分之一，且名义栏宽够放一列。 */
+    /** 新版式是否放得下：栏总高不超过画面高度的 30%，且名义栏宽够放一列。 */
     static boolean modernFits(int count) {
-        return wideEnough(nominalWidth()) && modernStrip(count) <= CFG.GAME_HEIGHT / 4;
+        return wideEnough(nominalWidth()) && modernStrip(count) <= capHeight();
     }
 
     /** 栏总高：能放新版式就用新版式，否则回退旧公式。 */
