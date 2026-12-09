@@ -326,6 +326,67 @@ def check_release_dependencies(report, path, flavor):
                              member, "发行包缺少国策图集 PNG 或格式无效")
 
 
+IDEA_KEYS = ("stability", "support", "construction", "output", "goods", "supply", "training", "surrender",
+             "attack", "defense", "research")
+
+
+def check_ideas(report, ideas, path):
+    """CONTENT.json 的 ideas 段：{id: [名称, {数值键: 有限数值, 可选 group: 字符串}]}，供 Kr398g.spirit 读取。"""
+    report.check(isinstance(ideas, dict), path, "ideas 必须是对象")
+    if not isinstance(ideas, dict):
+        return
+    for ident, entry in ideas.items():
+        where = path + "/" + str(ident)
+        ok = isinstance(entry, list) and len(entry) == 2 and isinstance(entry[0], str) and entry[0].strip() \
+            and isinstance(entry[1], dict)
+        report.check(ok, where, "条目必须是 [名称, 数值表]")
+        if not ok:
+            continue
+        for key, value in entry[1].items():
+            if key == "group":
+                report.check(isinstance(value, str) and value.strip() != "", where + "/group", "group 必须是非空字符串")
+            else:
+                report.check(key in IDEA_KEYS and type(value) in (int, float) and math.isfinite(value),
+                             where + "/" + str(key), "数值键未知或不是有限数值")
+
+
+def walk_objects(value, suffix, found, seen):
+    """递归收集类名以 suffix 结尾的序列化对象。"""
+    if id(value) in seen:
+        return
+    seen.add(id(value))
+    if isinstance(value, Obj):
+        if value.cls.endswith(suffix):
+            found.append(value)
+        for child in list(value.fields.values()) + list(value.extra):
+            walk_objects(child, suffix, found, seen)
+    elif isinstance(value, (list, tuple)):
+        for child in value:
+            walk_objects(child, suffix, found, seen)
+
+
+def check_spirit_removals(report, base, definitions):
+    """事件“移除民族精神”的目标（名称或 tag:标签）必须在该国开局精神或本剧本的添加结果里出现过，否则警告。"""
+    known = {}
+    for setup in items(base["initialCountrySetup"]):
+        if setup is None or setup.fields.get("spirits") is None:
+            continue
+        for spirit in items(setup.fields["spirits"]):
+            known.setdefault(spirit.fields["iCivID"], set()).update((spirit.fields["sName"], spirit.fields["sTag"]))
+    adds, removes = [], []
+    for event in definitions:
+        walk_objects(event, "Event_Outcome_AddNationalSpirit", adds, set())
+        walk_objects(event, "Event_Outcome_RemoveNationalSpirit", removes, set())
+    for spirit in adds:
+        known.setdefault(spirit.fields["iCivID"], set()).update((spirit.fields["sName"], spirit.fields["sTag"]))
+    for outcome in removes:
+        civ, name = outcome.fields["iCivID"], (outcome.fields["sName"] or "")
+        target = name[4:].strip() if name.startswith("tag:") else name
+        report.check(target in known.get(civ, ()), "events/移除民族精神",
+                     "国家槽 %s 的删除目标 %r 不在该国开局精神或本剧本添加结果里" % (civ, name), "Warning/P1")
+    report.counts["spirit_removals"] = len(removes)
+
+
 def check_events(report, definitions, civs, provinces):
     tags = [e.fields.get("sEventTag") for e in definitions]
     unique(report, (t for t in tags if t), "events/lEvents")
@@ -397,6 +458,7 @@ def check_scenario(report, objects, docs, tag, local_atlas=True):
     events = objects["events/" + tag + "_E"].fields
     definitions = items(events["lEvents"])
     check_events(report, definitions, len(tags), n)
+    check_spirit_removals(report, base, definitions)
     available_events = {event.fields["sEventTag"] for event in definitions}
     for key in (tag + "_RULES.json", tag + "_FOCUSES.json"):
         for event in sorted(set(action_references(docs.get(key))) - available_events):
@@ -417,6 +479,8 @@ def check_scenario(report, objects, docs, tag, local_atlas=True):
         report.check(type(marker["focuses"]) is bool, tag + "_CONTENT.json/focuses", "国策声明必须是布尔值")
         if marker["focuses"] is True:
             report.check(tag + "_FOCUSES.json" in docs, tag + "_CONTENT.json/focuses", "声明的国策文件缺失")
+    if "ideas" in marker:
+        check_ideas(report, marker["ideas"], tag + "_CONTENT.json/ideas")
     if tag + "_FOCUSES.json" in docs:
         path = tag + "_FOCUSES.json"
         report.counts["scenario_focus_nodes"] = check_focus_file(report, docs[path], path, local_atlas)

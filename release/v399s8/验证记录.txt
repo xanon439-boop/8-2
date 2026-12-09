@@ -1,0 +1,35 @@
+v399s8 游戏补丁验证记录（2026-12-09）
+
+游戏 DEX
+  构建：scripts/build_v399s8.py（沿用 v399s7 整条链；scripts/v399s8_spirit_rules.py 按锚点各 1 次挂钩，src/v399s8-spirit-rules/ 编入）
+  子代理两次构建与主代理独立重建，sha256 均为 b0a0521b15d93b1b06d415390d78803811cc7e25c40b452363a88aa69caecc73，12,960,360 字节
+  v399s7 构建结果不变（ee523c4c…）
+
+改动范围
+  SpiritRules.addBeforeMarket399s：仅 pending 为 Event_Outcome_AddNationalSpirit 时复制数值/规则/组
+  ScenarioContent398j.get：krContent398j 为空时经新类 KrIdeas400s8 读 kaissreich_CONTENT.json 的 ideas 段，缺失或损坏回到原空配置
+  Kr398g.spirit → 新类 KrSpirit400s8（kr171g/ 与 kr_ 两种 tag、梯子分组 + 规则 3、重复添加不改永久性、缺定义写日志）
+  SpiritRules.removeName → 新类 SpiritOps400s8（"tag:" 前缀按 sTag 删除、找不到写日志）
+  已有类 .field 全部不变（9509 个）；classes2 方法引用全部可解析
+剧本与工具
+  assets/map/Earth/scenarios/kaissreich/kaissreich_CONTENT.json 新增 ideas 段（2 条：RUS_military_anger、RUS_popular_anger，数值取自开局精神）
+  scripts/build_kr_ideas.py（确定性生成 / --check / --missing）；scripts/check_kr_scenario.py 新增删除目标不存在警告与 ideas 格式校验；
+  scripts/kr_file_authority/event_import.py 新增“添加的 id 必须有定义”警告；缺定义 86 个，见 缺定义精神清单.txt
+
+测试（主代理独立运行，均退出码 0）
+  tests/v399s8/run.sh：587 项断言——规则 0～3 加后删还原修饰值（1e-6）、事件期间 8 个 system* 保留、开局复制路径与 v399s7 逐行相同、
+    序列化往返不重复累加、removeName 同名/找不到/tag: 前缀、kr_ 开局精神可被 KR 删除、梯子 1→2→3 只剩最高级、
+    永久/限时重复添加、iTurnsLeft=1/2 与 iEndYear 边界（玩家与 AI 同夹具）、定义表生成一致
+  旧回归：tests/v399s6j/legacy_checks.sh、v399s6i/focus、v399s6b/{touch,dip}、v399s6a/{country,hud,tempo}、v399s3-trade、
+    v399s3-editor-interop/exchange candidate、tests.v399s6.scenario.test_release_dependencies、tests/studio-parity/test_spirit_builder
+  子代理另跑：tests/v399s7 探针 2519 项、test_focus_export_rus1、test_focus_hooks、test_packaging 均通过
+  预期不通过（未放宽）：tests/v399s7/run.sh 与 tests/v399s6l/run.sh 的“新增类”断言；其探针单独通过
+
+核实不改
+  同回合添加不多活一回合（TURN_ID 先自增再结算）；statEffects 仅跳过回合时少执行，iTurnsLeft 按间隔正确扣减
+
+发布产物
+  补丁 ZIP 只含 classes.dex（1980-01-01 固定时间戳），分卷 3,145,728 字节一卷，拼接后与整包逐字节一致
+
+未覆盖
+  未在真机上运行；KR 归档事件未启用（archiveIsAppliedOnLoad=false 未改）。

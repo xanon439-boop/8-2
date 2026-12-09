@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from kr_file_authority.event_archive import HOOKS_FILE, Reader, require_baseline, write_json
 from kr_file_authority.events import GAME, method
+from build_kr_ideas import effect_ids, event_ideas_report
 
 PACKAGE = Path("age/of/civilizations2/jakowski/lukasz")
 SOURCES = Path(__file__).resolve().with_name("event_tools")
@@ -62,6 +63,18 @@ def convert(args, work, input_fragment, output_fragment, archives):
         str(args.include_complete_recovery).lower())
 
 
+def check_ideas(scenario, archive_dir):
+    """事件里所有 add（["idea", id, 天数]）的 id 必须在剧本 <tag>_CONTENT.json 的 ideas 定义表中，否则列出（只警告，不中断导入）。"""
+    content = scenario / (scenario.name + "_CONTENT.json")
+    table = json.loads(content.read_text(encoding="utf-8")).get("ideas", {}) if content.is_file() else {}
+    adds, _ = effect_ids(archive_dir)
+    missing = event_ideas_report(table, adds)
+    if missing:
+        print("警告：事件添加的 %d 个民族精神 id 不在定义表（%s 的 ideas）中，事件执行时会跳过并写日志：%s"
+              % (len(missing), content.name, "、".join(missing)), file=sys.stderr)
+    return missing
+
+
 def import_scenario(args):
     require_baseline(args.baseline_dex)
     scenario = args.scenario.resolve()
@@ -75,6 +88,7 @@ def import_scenario(args):
     metadata = json.loads((scenario / metadata_name).read_text(encoding="utf-8"))
     if len(metadata["Data_Scenario_Info"]) != 1:
         raise ValueError("剧本元数据中必须恰有一条记录")
+    check_ideas(scenario, archive_dir)
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="event-import-", dir=output.parent) as tmp:
         work = Path(tmp)
