@@ -107,7 +107,7 @@ public final class PanelPreview {
         }
         g.setColor(new Color(0.72f, 0.60f, 0.36f));
         g.fillRect(x, y, T, 2); g.fillRect(x, y + T - 2, T, 2); g.fillRect(x, y, 2, T); g.fillRect(x + T - 2, y, 2, T);
-        icon(g, im, x + T / 2, y + T / 2, T * 0.5, 2.0);
+        icon(g, im, x + T / 2, y + T / 2, T * 0.55, 2.5);
     }
 
     /** 画精神栏，返回高度。 */
@@ -148,16 +148,16 @@ public final class PanelPreview {
         in.W = W;
         int g0 = Math.max(PAD, dp(3));
         in.hCard = clamp(Math.max(dp(80), 2 * TH + 4 * g0 + dp(16)), dp(80), (int) (0.22 * SCREEN_H));
-        in.hHead = 3 * TH + 2 * PAD + 10;
+        in.hHead = 3 * TH + 2 * PAD;
         Grid gr = new Grid(W, 9);
         in.c = gr.c; in.T = gr.T; in.rem = gr.rem;
         in.hSpirit = gr.height(9);
-        in.hD = in.hCard + 2 * PAD;
-        in.rowE = Math.max(dp(40), TH + 2 * PAD);
+        in.hD = 2 * TH + 3 * PAD;
+        in.rowE = Math.max(dp(28), TH + PAD);
         in.hE = 5 * in.rowE + 5;
         int gap = PAD;
         in.content = in.hHead + gap + in.hCard + gap + in.hSpirit + gap + in.hD + gap + in.hE + gap;
-        in.H = Math.max(SCREEN_H, in.content);
+        in.H = SCREEN_H;
         BufferedImage im = new BufferedImage(W, in.H, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = gfx(im);
         g.setColor(BG);
@@ -173,7 +173,7 @@ public final class PanelPreview {
         g.setColor(new Color(235, 200, 60)); g.fillRect(fx, fy + 2 * fh / 3, fw, fh - 2 * (fh / 3) - fh / 3 + fh / 3);
         g.setColor(GOLD); g.drawRect(fx - 1, fy - 1, fw + 1, fh + 1);
         int tx = fx + fw + 14, tw = W - PAD - 10 - tx;
-        int ty = PAD + 5;
+        int ty = PAD + 2;
         text(g, "德意志帝国", tx, ty, TH + 6, tw, TXT, 32);
         text(g, "领袖：库尔特·冯·施莱歇尔", tx, ty + TH + 6, TH, tw, GOLD, 22);
         text(g, "地区：勃兰登堡 · 柏林", tx, ty + 2 * TH + 6, TH, tw, DIM, 22);
@@ -186,25 +186,27 @@ public final class PanelPreview {
         g.setColor(CARD); g.fillRect(cx, y, cw, hc);
         int ay = y + g0, ah = hc - 2 * g0, aw = ah * 3 / 4, ax = cx + g0;
         g.setColor(new Color(60, 66, 76)); g.fillRect(ax, ay, aw, ah);
+        g.setClip(ax, ay, aw, ah);
         g.setColor(new Color(110, 117, 128));
         g.fillOval(ax + aw / 2 - aw / 5, ay + ah / 5, 2 * aw / 5, 2 * aw / 5);
         g.fillArc(ax + aw / 2 - aw * 2 / 5, ay + ah / 2 + 4, aw * 4 / 5, ah, 0, 180);
+        g.setClip(null);
         g.setColor(GOLD); g.drawRect(ax, ay, aw, ah);
-        in.pie = Math.min(dp(56), (int) (0.6 * (hc - 2 * g0)));
-        int legendW = W < 700 ? 86 : 112;
-        float lfs = W < 700 ? 15 : 17;
-        in.right = in.pie + 8 + legendW;
+        in.pie = Math.min(Math.min(dp(56), (int) (0.6 * (hc - 2 * g0))), (int) (0.22 * W));
+        int statW = W < 700 ? 92 : 110;
+        in.right = in.pie + 8 + statW;
         int mx = ax + aw + g0 + 4;
         int rx = cx + cw - g0 - in.right;
+        int fullW = cx + cw - g0 - mx;
         in.mid = rx - g0 - mx;
-        text(g, "三月联盟·迪尔克森内阁", mx, ay, TH, in.mid, GOLD, 24);
+        int ry0 = ay + TH + 4; // 右栏从党名行下方开始
+        text(g, "三月联盟·迪尔克森内阁", mx, ay, TH, fullW, GOLD, 24);
         text(g, "民族民主主义", mx, ay + TH + 4, TH, in.mid, TXT, 22);
         int fb = dp(40);
         int fy2 = ay + ah - fb;
         g.setColor(new Color(20, 25, 34)); g.fillRect(mx, fy2, in.mid, fb);
         g.setColor(GOLD); g.drawRect(mx, fy2, in.mid - 1, fb - 1);
         text(g, "未选择国策", mx + 12, fy2, fb, in.mid - 24, DIM, 24);
-        // 饼图
         double[] pv = {45, 25, 20, 10};
         String[] pn = {"民族", "保守", "军国", "其他"};
         Color[] pc = {new Color(190, 70, 50), new Color(70, 110, 170), new Color(120, 120, 60), new Color(110, 110, 120)};
@@ -212,21 +214,27 @@ public final class PanelPreview {
         for (int i = 0; i < 4; i++) {
             double ext = -pv[i] * 3.6;
             g.setColor(pc[i]);
-            g.fill(new Arc2D.Double(rx, ay, in.pie, in.pie, a0, ext, Arc2D.PIE));
+            g.fill(new Arc2D.Double(rx, ry0, in.pie, in.pie, a0, ext, Arc2D.PIE));
             a0 += ext;
         }
-        g.setColor(BG); g.setStroke(new BasicStroke(2f)); g.drawOval(rx, ay, in.pie, in.pie);
-        int lx = rx + in.pie + 8, lh = in.pie / 4;
+        g.setColor(CARD); g.setStroke(new BasicStroke(2f)); g.drawOval(rx, ry0, in.pie, in.pie);
+        // 图例：饼图下方两列小字
+        float lfs = W < 700 ? 15 : 16;
+        int ly = ry0 + in.pie + 3, lrh = 18, lcw = in.right / 2;
         for (int i = 0; i < 4; i++) {
-            g.setColor(pc[i]); g.fillRect(lx, ay + i * lh + lh / 2 - 6, 12, 12);
-            text(g, pn[i] + " " + (int) pv[i] + "%", lx + 18, ay + i * lh, lh, legendW - 18, TXT, lfs);
+            int lx = rx + (i % 2) * lcw, lyy = ly + (i / 2) * lrh;
+            g.setColor(pc[i]); g.fillRect(lx, lyy + lrh / 2 - 5, 10, 10);
+            text(g, pn[i] + " " + (int) pv[i] + "%", lx + 14, lyy, lrh, lcw - 14, TXT, lfs);
         }
-        // 小数据
-        int sy = ay + in.pie + 8, sh = (ah - in.pie - 8) / 2;
-        icon(g, icon("happiness"), rx + 12, sy + sh / 2, 24, 99);
-        text(g, "稳定度 72%", rx + 32, sy, sh, in.right - 32, TXT, 20);
-        icon(g, icon("war_support"), rx + 12, sy + sh + sh / 2, 24, 99);
-        text(g, "战争支持度 35%", rx + 32, sy + sh, sh, in.right - 32, TXT, 20);
+        // 小数据：饼图右侧，两格（图标+数值 / 小字标签）
+        String[] sl = {"稳定度", "战争支持度"}, sv = {"72%", "35%"}, si = {"happiness", "war_support"};
+        int sx = rx + in.pie + 8, sh = in.pie / 2;
+        for (int i = 0; i < 2; i++) {
+            int sy = ry0 + i * sh;
+            icon(g, icon(si[i]), sx + 10, sy + 16, 20, 99);
+            text(g, sv[i], sx + 26, sy, 32, statW - 26, TXT, 21);
+            text(g, sl[i], sx, sy + 30, sh - 30, statW, DIM, 15);
+        }
         y += hc + gap();
 
         // C 精神栏
@@ -241,24 +249,27 @@ public final class PanelPreview {
         int cw4 = (W - 2 * PAD) / 4;
         for (int i = 0; i < 4; i++) {
             int x0 = PAD + i * cw4;
-            int ih = 56, vh = 36, lbh = 28, tot = ih + vh + lbh + 10, top = y + (in.hD - tot) / 2;
-            icon(g, icon(di[i]), x0 + cw4 / 2, top + ih / 2, ih, 2.0);
-            g.setFont(font(26));
+            int ih = 28, vh = 34, lbh = 22, tot = vh + lbh, top = y + (in.hD - tot) / 2;
+            g.setFont(font(24));
             int vw = g.getFontMetrics().stringWidth(dv[i]);
-            text(g, dv[i], x0 + (cw4 - Math.min(vw, cw4 - 8)) / 2, top + ih + 4, vh, cw4 - 8, TXT, 26);
-            g.setFont(font(19));
+            int rowW = ih + 6 + Math.min(vw, cw4 - ih - 14), rx0 = x0 + (cw4 - rowW) / 2;
+            icon(g, icon(di[i]), rx0 + ih / 2, top + vh / 2, ih, 1.0);
+            text(g, dv[i], rx0 + ih + 6, top, vh, cw4 - ih - 14, TXT, 24);
+            g.setFont(font(16));
             int lw = g.getFontMetrics().stringWidth(dn[i]);
-            text(g, dn[i], x0 + (cw4 - Math.min(lw, cw4 - 8)) / 2, top + ih + vh + 6, lbh, cw4 - 8, DIM, 19);
+            text(g, dn[i], x0 + (cw4 - Math.min(lw, cw4 - 8)) / 2, top + vh, lbh, cw4 - 8, DIM, 16);
             if (i > 0) { g.setColor(new Color(200, 165, 90, 90)); g.fillRect(x0, y + PAD, 1, in.hD - 2 * PAD); }
         }
         y += in.hD + gap();
 
         // E 国家管理
         String[] en = {"离开阵营", "附庸/傀儡", "领土管理·解除附属关系", "外交行动", "迁都"};
+        String[] ei = {"alliance", "vassal", "provinces", "relations", "stats"};
         g.setColor(CARD); g.fillRect(PAD, y, W - 2 * PAD, in.hE);
         for (int i = 0; i < 5; i++) {
             int ry = y + i * (in.rowE + 1);
-            text(g, en[i], PAD + 14, ry, in.rowE, W - 2 * PAD - 80, i == 4 ? RED : TXT, 24);
+            icon(g, icon(ei[i]), PAD + 14 + 15, ry + in.rowE / 2, 30, 1.0);
+            text(g, en[i], PAD + 14 + 40, ry, in.rowE, W - 2 * PAD - 120, i == 4 ? RED : TXT, 24);
             if (i == 3) { // 字体无 › 字形，用折线代替
                 g.setColor(GOLD); g.setStroke(new BasicStroke(3f));
                 int ax2 = W - PAD - 24, ay2 = ry + in.rowE / 2;
@@ -266,11 +277,10 @@ public final class PanelPreview {
             }
             if (i < 4) line(g, PAD, ry + in.rowE, W - 2 * PAD);
         }
-        // 屏幕底边提示
-        if (in.content > SCREEN_H) {
-            g.setColor(new Color(255, 255, 255, 70));
-            for (int x = 0; x < W; x += 16) g.fillRect(x, SCREEN_H, 8, 1);
-        }
+        // 小地图保留区（约 110px）
+        g.setColor(new Color(12, 15, 21)); g.fillRect(0, SCREEN_H - 110, W, 110);
+        g.setColor(DIM);
+        text(g, "（底部小地图区，约 110px）", PAD, SCREEN_H - 110, 110, W - 2 * PAD, DIM, 18);
         g.dispose();
         out[0] = im;
         return in;
@@ -309,7 +319,7 @@ public final class PanelPreview {
     static void save(BufferedImage im, File f) throws Exception { ImageIO.write(im, "png", f); }
 
     static String fmt(Info i) {
-        return "W=" + i.W + " H=" + i.H + " 内容高=" + i.content + " c=" + i.c + " T=" + i.T + " 余数=" + i.rem
+        return "W=" + i.W + " H=" + i.H + " 内容高=" + i.content + (i.content <= SCREEN_H - 110 ? "(<=1110 OK)" : "(超出!)") + " c=" + i.c + " T=" + i.T + " 余数=" + i.rem
                 + " A头部=" + i.hHead + " B政治卡=" + i.hCard + "(饼=" + i.pie + ",中栏宽=" + i.mid + ",右栏宽=" + i.right + ")"
                 + " C精神栏=" + i.hSpirit + " D国情=" + i.hD + " E管理=" + i.hE + "(行高" + i.rowE + ")";
     }
