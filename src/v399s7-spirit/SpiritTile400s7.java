@@ -30,13 +30,20 @@ final class SpiritTile400s7 {
 
     /** 替代 AdaptiveUi$SpiritIcon.drawButtonBG：画外框与内底。 */
     static void bg(AdaptiveUi$SpiritIcon icon, SpriteBatch batch, int ox, int oy, boolean active) {
-        bg(batch, icon.getPosX() + ox, icon.getPosY() + oy, icon.getWidth(), icon.getHeight(), active);
+        int[] c = SpiritLayout400s7.cell(icon);
+        int x = icon.getPosX() + ox;
+        int y = icon.getPosY() + oy;
+        if (c == null) bg(batch, x, y, icon.getWidth(), icon.getHeight(), active);
+        else bg(batch, x + c[0], y + c[0], c[1], c[1], active);
     }
 
     /** 替代 AdaptiveUi$SpiritIcon.drawText：画图标或首字方块，再画回合数与未生效遮罩。 */
     static void face(AdaptiveUi$SpiritIcon icon, SpriteBatch batch, int ox, int oy, boolean active) {
-        face(batch, icon.getPosX() + ox, icon.getPosY() + oy, icon.getWidth(), icon.getHeight(), active, icon.bonus,
-                icon.image);
+        int[] c = SpiritLayout400s7.cell(icon);
+        int x = icon.getPosX() + ox;
+        int y = icon.getPosY() + oy;
+        if (c == null) face(batch, x, y, icon.getWidth(), icon.getHeight(), active, icon.bonus, icon.image);
+        else face(batch, x + c[0], y + c[0], c[1], c[1], active, icon.bonus, icon.image);
     }
 
     // ------------------------------------------------------------------ 绘制本体（按坐标与尺寸，便于测试与预览）
@@ -51,7 +58,7 @@ final class SpiritTile400s7 {
             Image image) {
         int line = SpiritLayout400s7.border();
         int side = Math.min(w, h);
-        int pad = Math.max(line, Touch399s6b.dp(3));
+        int pad = Math.max(line, side / 10);
         int room = Math.max(1, side - 2 * pad);
         if (image != null) {
             drawImage(batch, image, x + (w - room) / 2, y + (h - room) / 2, room);
@@ -90,7 +97,8 @@ final class SpiritTile400s7 {
         UiLayout.label(batch, letter, x + (w - tw) / 2, y + (h - th) / 2, LETTER, scale);
         // 右上角类别小角标。
         Image badge = SpiritIcons400s7.badge(SpiritIcons400s7.category(bonus));
-        if (badge != null) {
+        // T 很小时省略角标，保证首字可读。
+        if (badge != null && side(w, h) >= Touch399s6b.dp(32)) {
             int bs = Math.max(8, room * 9 / 32);
             int bx = x + w - line - bs - 2;
             int by = y + line + 2;
@@ -103,10 +111,11 @@ final class SpiritTile400s7 {
         return Math.min(w, h);
     }
 
-    /** 右下角小字剩余回合（字号为正文的 0.75 倍）。 */
+    /** 右下角小字剩余回合（字号 0.6~0.75 倍）。 */
     private static void turns(SpriteBatch batch, int x, int y, int w, int h, int line, int turns) {
         String text = String.valueOf(turns);
-        float scale = 0.75f;
+        // 字号随方块缩小，但不小于正文的 0.6 倍。
+        float scale = Math.max(0.6f, Math.min(0.75f, Math.min(w, h) * 0.28f / Math.max(1, CFG.TEXT_HEIGHT)));
         int tw = Math.round(CFG.frontTextWidth(text) * scale);
         int th = Math.round(CFG.TEXT_HEIGHT * scale);
         int bw = tw + 4;

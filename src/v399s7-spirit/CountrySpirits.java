@@ -162,6 +162,7 @@ final class CountrySpirits {
                 bonuses.clear();
                 names.clear();
                 controls.clear();
+                SpiritLayout400s7.clearCells();
                 int size = civ.getBonusesSize();
                 int step = l.step();
                 int rightGap = l.modern ? l.gap : 3;
@@ -171,7 +172,16 @@ final class CountrySpirits {
                     int n = bonuses.size();
                     int ex = l.padX + (n % l.cols) * step;
                     int ey = l.padY + (n / l.cols) * step;
-                    controls.add(new AdaptiveUi$SpiritIcon(bonus, ex, ey, Math.min(l.tile, w - ex - rightGap), l.tile));
+                    if (l.modern) {
+                        // 判定区扩展到间距中线：元素是 (T+gap) 见方的格子，方块画在格子中央。
+                        int lo = l.gap / 2;
+                        AdaptiveUi$SpiritIcon cell = new AdaptiveUi$SpiritIcon(bonus, ex - lo, ey - lo, l.tile + l.gap,
+                                l.tile + l.gap);
+                        SpiritLayout400s7.register(cell, lo, l.tile);
+                        controls.add(cell);
+                    } else {
+                        controls.add(new AdaptiveUi$SpiritIcon(bonus, ex, ey, Math.min(l.tile, w - ex - rightGap), l.tile));
+                    }
                     bonuses.add(bonus);
                     names.add(bonus.sIconName);
                 }

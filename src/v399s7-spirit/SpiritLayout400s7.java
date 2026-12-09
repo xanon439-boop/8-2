@@ -4,12 +4,12 @@ package age.of.civilizations2.jakowski.lukasz;
  * v399s7：民族精神栏（国家总览里的精神条）的布局计算，纯整数运算，不碰任何存档字段。
  *
  * 两种版式：
- *  1. 新版式（钢铁雄心4 风格）：栏头在上（金色标题 + 1px 分隔线），下面是边长 T 的方块，从左到右排列、换行；
- *     先定列数再均分：gap = max(inset, dp(4))，cols = max(1, floor((W - gap) / (dp(48) + gap)))，
- *     T = min(dp(64), floor((W - (cols+1)*gap) / cols))（永不小于 dp(48)），方块在行内均匀铺满（余数左右平分）；
- *     W 是栏的可用宽度。需要的行数 needRows = ceil(n / cols)；可视行数 = min(needRows, maxRows)，
- *     maxRows：画面高度 GAME_HEIGHT >= 8*T 时 2，否则 1；只有 needRows 超过可视行数才在栏内滚动。
- *     0 个精神时只保留栏头 + 一行“暂无”（TEXT_HEIGHT 高）。
+ *  1. 新版式（钢铁雄心4 风格，一排小图标）：栏头在上（金色标题 + 1px 分隔线），下面是边长 T 的小方块，从左到右排列、换行；
+ *     gap = max(inset, dp(3))，cols = max(1, floor((W - gap) / (dp(34) + gap)))，
+ *     T = clamp(floor((W - (cols+1)*gap) / cols), dp(30), dp(40))，方块在行内均匀铺满（余数左右平分）；W 是栏的可用宽度。
+ *     可视行数 = min(needRows, 2)：needRows <= 2 全显示，> 2 显示 2 行并在栏内滚动；0 个精神只留栏头 + 一行“暂无”。
+ *     方块小于 48 dp 时按下判定区向四周扩展到间距中线：每个方块的元素是 (T+gap) 见方的“格子”，格子首尾相接、互不重叠，
+ *     可见的方块画在格子中央（见 cell/register）。
  *  2. 旧版式（回退）：左侧标题列 + 单行图标，与 v399s6l 完全相同的算法。
  *
  * 栏总高 stripHeight = 2*inset（上下外边距，旧版就有）+ 栏头高 + rows*(T+gap) + gap（0 个精神：栏头高 + TEXT_HEIGHT + gap）；
@@ -59,7 +59,28 @@ final class SpiritLayout400s7 {
     }
 
     static int gap() {
-        return Math.max(inset(), Touch399s6b.dp(4));
+        return Math.max(inset(), Touch399s6b.dp(3));
+    }
+
+    /** 判定区向四周扩展的像素（间距的一半）。 */
+    static int lo() {
+        return gap() / 2;
+    }
+
+    // 方块 -> {格子内的偏移 lo, 方块边长}：只有栏里的方块登记，整屏面板的方块不登记（整格就是方块）。
+    private static final java.util.IdentityHashMap<Object, int[]> CELLS = new java.util.IdentityHashMap<Object, int[]>();
+
+    static void clearCells() {
+        CELLS.clear();
+    }
+
+    static void register(Object element, int lo, int tile) {
+        CELLS.put(element, new int[] {lo, tile});
+    }
+
+    /** 登记过的方块返回 {lo, 边长}，否则 null。 */
+    static int[] cell(Object element) {
+        return CELLS.get(element);
     }
 
     /** 栏头高。 */
@@ -79,31 +100,38 @@ final class SpiritLayout400s7 {
 
     /** 宽度 w 放得下新版式（至少一列 48 dp 的方块加两侧间距）。 */
     static boolean wideEnough(int w) {
-        return w >= Touch399s6b.dp(48) + 2 * gap();
+        return w >= Touch399s6b.dp(30) + 2 * gap();
     }
 
-    /** 列数：先按最小边长 48 dp 定。 */
+    /** 列数：按目标边长 34 dp 定。 */
     static int cols(int w) {
-        return Math.max(1, (w - gap()) / (Touch399s6b.dp(48) + gap()));
+        return Math.max(1, (w - gap()) / (Touch399s6b.dp(34) + gap()));
     }
 
-    /** 方块边长：把宽度按列数均分，最大 64 dp，不小于 48 dp（宽度够时）。 */
+    /** 方块边长：把宽度按列数均分，限制在 30~40 dp。 */
     static int tile(int w) {
         int c = cols(w);
-        return Math.min(Touch399s6b.dp(64), (w - (c + 1) * gap()) / c);
+        return clamp((w - (c + 1) * gap()) / c, Touch399s6b.dp(30), Touch399s6b.dp(40));
     }
 
-    /** 最多可视行数：画面高度够 8 个方块高就 2 行，否则 1 行。 */
-    static int maxRows(int tile) {
-        return CFG.GAME_HEIGHT >= 8 * tile ? 2 : 1;
+    /** 最多可视行数：2 行，更多行在栏内滚动。 */
+    static int maxRows() {
+        return 2;
     }
 
-    /** 宽 w、count 个精神时的可视行数（0 个精神为 0）。 */
+    static int clamp(int value, int low, int high) {
+        return Math.min(Math.max(value, low), high);
+    }
+
+    /** 宽 w、count 个精神时的可视行数（0 个精神为 0）：min(需要行数, 2)；2 行放不进 GAME_HEIGHT/4 时减为 1 行（再放不下就回退旧版式）。 */
     static int rowsFor(int w, int count) {
         if (count <= 0) return 0;
         int c = cols(w);
         int need = (count + c - 1) / c;
-        return Math.min(need, maxRows(tile(w)));
+        int rows = Math.min(need, maxRows());
+        int fixed = 2 * inset() + header() + gap();
+        while (rows > 1 && fixed + rows * (tile(w) + gap()) > CFG.GAME_HEIGHT / 4) rows--;
+        return rows;
     }
 
     /** 新版式栏内高（栏头 + 方块区），不含上下外边距。 */
@@ -205,7 +233,7 @@ final class SpiritLayout400s7 {
                 l.padY = gap;
                 l.areaHeight = h - header;
                 l.contentRows = (l.count + cols - 1) / cols;
-                l.contentHeight = l.contentRows * (tile + gap);
+                l.contentHeight = gap - lo() + l.contentRows * (tile + gap);
                 return l;
             }
         }

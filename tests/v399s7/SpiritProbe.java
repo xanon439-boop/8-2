@@ -143,16 +143,16 @@ public class SpiritProbe {
             int w = s.viewWidth();
             String tag = s.name + " W=" + w + " ";
             int gap = SpiritLayout400s7.gap();
-            ok(gap >= s.dp(4) && gap >= SpiritLayout400s7.inset(), tag + "间距 = max(inset, 4dp)");
+            ok(gap >= s.dp(3) && gap >= SpiritLayout400s7.inset(), tag + "间距 = max(inset, 3dp)");
             if (SpiritLayout400s7.wideEnough(w)) {
                 int cols = SpiritLayout400s7.cols(w);
                 int tile = SpiritLayout400s7.tile(w);
-                eq(Math.max(1, (w - gap) / (s.dp(48) + gap)), cols, tag + "列数公式");
-                ok(tile >= s.dp(48), tag + "方块边长不小于 48dp（" + tile + " >= " + s.dp(48) + "）");
-                ok(tile <= s.dp(64), tag + "方块边长不大于 64dp");
+                eq(Math.max(1, (w - gap) / (s.dp(34) + gap)), cols, tag + "列数公式");
+                ok(tile >= s.dp(30), tag + "方块边长不小于 30dp（" + tile + " >= " + s.dp(30) + "）");
+                ok(tile <= s.dp(40), tag + "方块边长不大于 40dp");
                 ok(cols * tile + (cols + 1) * gap <= w, tag + "一行放得下");
-                ok(w - (cols * tile + (cols + 1) * gap) < cols + 1 || tile == s.dp(64), tag + "行内均匀铺满（余数小于列数）");
-                eq(s.h >= 8 * tile ? 2 : 1, SpiritLayout400s7.maxRows(tile), tag + "maxRows");
+                ok(w - (cols * tile + (cols + 1) * gap) < cols + 1 || tile == s.dp(40), tag + "行内均匀铺满（余数小于列数）");
+                eq(2, SpiritLayout400s7.maxRows(), tag + "maxRows = 2");
             }
             for (int n : new int[] {0, 1, 3, 7, 20}) {
                 int strip = SpiritLayout400s7.modernFits(n) ? SpiritLayout400s7.modernStrip(n) : SpiritLayout400s7.legacyStrip();
@@ -175,10 +175,10 @@ public class SpiritProbe {
         for (Screen s : SCREENS) {
             s.apply();
             ok(SpiritLayout400s7.modernFits(7), s.name + " 7 个精神放得下新版式");
-            ok(SpiritLayout400s7.cols(s.viewWidth()) >= 3, s.name + " 一行至少 3 个");
+            ok(SpiritLayout400s7.cols(s.viewWidth()) >= 4, s.name + " 一行至少 4 个（HOI4 式小图标）");
         }
         TABLET.apply();
-        eq(2, SpiritLayout400s7.maxRows(SpiritLayout400s7.tile(TABLET.viewWidth())), "平板 maxRows = 2");
+        eq(2, SpiritLayout400s7.rowsFor(TABLET.viewWidth(), 20), "平板 20 个精神显示 2 行");
         SMALL.apply();
         ok(!SpiritLayout400s7.modernFits(7), "小屏回退旧版式");
         // 0 / 1 / 7 / 20 个精神的行数与滚动。
@@ -189,7 +189,10 @@ public class SpiritProbe {
                 SpiritLayout400s7.Layout l = SpiritLayout400s7.compute(w, h, n);
                 ok(l.modern, s.name + " n=" + n + " 新版式");
                 eq((n + l.cols - 1) / l.cols, l.contentRows, s.name + " n=" + n + " 内容行数");
-                eq(n == 0 ? 0 : Math.min(l.contentRows, SpiritLayout400s7.maxRows(l.tile)), l.rows, s.name + " n=" + n + " 可视行数");
+                eq(SpiritLayout400s7.rowsFor(w, n), l.rows, s.name + " n=" + n + " 可视行数");
+                ok(l.rows <= 2 && l.rows <= Math.max(l.contentRows, 0) && (n == 0 || l.rows >= 1), s.name + " n=" + n + " 可视行数 <= 2");
+                if (n > 0 && l.contentRows >= 2 && s.h / 4 >= SpiritLayout400s7.modernStrip(n) ) ok(l.rows >= 1, s.name + " 行数合理");
+                ok(2 * SpiritLayout400s7.inset() + h <= s.h / 4, s.name + " n=" + n + " 栏高不超过四分之一");
                 eq(l.contentRows > l.rows, l.scrollable(), s.name + " n=" + n + " 滚动");
                 if (n <= l.cols) ok(!l.scrollable(), s.name + " n=" + n + " 一行放得下不滚动");
                 System.out.println("   " + s.name + " n=" + n + " 列=" + l.cols + " T=" + l.tile + " 内容行=" + l.contentRows
@@ -497,23 +500,38 @@ public class SpiritProbe {
                 if (modern) {
                     ok(strip <= CFG.GAME_HEIGHT / 4, tag + "栏高不超过 GAME_HEIGHT/4");
                     eq(SpiritLayout400s7.tile(v.getWidth()), l.tile, tag + "T 按栏宽均分");
-                    ok(l.tile >= s.dp(48) && l.tile <= s.dp(64), tag + "T 在 48~64dp");
+                    ok(l.tile >= s.dp(30) && l.tile <= s.dp(40), tag + "T 在 30~40dp");
                     eq(SpiritLayout400s7.rowsFor(v.getWidth(), n), l.rows, tag + "可视行数 = min(需要行数, maxRows)");
                     eq(n == 0 ? CFG.TEXT_HEIGHT + l.gap : l.rows * (l.tile + l.gap) + l.gap, v.getHeight(),
                             tag + "方块区高度（0 个精神只留一行暂无）");
                 }
-                // 每个方块：尺寸、不越界、不重叠、行优先排列。
+                // 每个方块：格子（判定区）首尾相接、互不重叠、覆盖到间距中线；方块画在格子中央；行优先排列。
                 for (int i = 0; i < n; i++) {
                     MenuElement e = v.getMenuElement(i);
-                    ok(e.getWidth() >= (modern ? s.dp(48) : 1) && e.getHeight() >= (modern ? s.dp(48) : 1),
-                            tag + "方块 " + i + " 不小于 48dp：" + e.getWidth() + "x" + e.getHeight());
-                    ok(e.getPosX() >= 0 && e.getPosX() + e.getWidth() <= v.getWidth(), tag + "方块 " + i + " 不越右边界");
                     int col = i % l.cols, row = i / l.cols;
-                    eq(l.padX + col * l.step(), e.getPosX(), tag + "方块 " + i + " 列位置");
-                    eq(l.padY + row * l.step(), e.getPosY(), tag + "方块 " + i + " 行位置");
-                    if (modern && i > 0 && col > 0) {
-                        MenuElement p = v.getMenuElement(i - 1);
-                        ok(e.getPosX() - (p.getPosX() + p.getWidth()) >= s.dp(4), tag + "相邻间距不小于 4dp");
+                    if (modern) {
+                        int lo = l.gap / 2;
+                        int[] c = SpiritLayout400s7.cell(e);
+                        ok(c != null && c[0] == lo && c[1] == l.tile, tag + "方块 " + i + " 已登记格子");
+                        eq(l.tile + l.gap, e.getWidth(), tag + "格子 " + i + " 宽 = T + gap");
+                        eq(l.tile + l.gap, e.getHeight(), tag + "格子 " + i + " 高 = T + gap");
+                        eq(l.padX + col * l.step() - lo, e.getPosX(), tag + "格子 " + i + " 列位置");
+                        eq(l.padY + row * l.step() - lo, e.getPosY(), tag + "格子 " + i + " 行位置");
+                        ok(e.getPosX() >= 0 && e.getPosX() + e.getWidth() <= v.getWidth(), tag + "格子 " + i + " 不越边界");
+                        ok(e.getPosY() >= 0, tag + "格子 " + i + " 不越上边界");
+                        if (col > 0) {
+                            MenuElement p = v.getMenuElement(i - 1);
+                            eq(p.getPosX() + p.getWidth(), e.getPosX(), tag + "同行相邻格子无缝（不重叠）");
+                        }
+                        if (row > 0) {
+                            MenuElement p = v.getMenuElement(i - l.cols);
+                            eq(p.getPosY() + p.getHeight(), e.getPosY(), tag + "上下相邻格子无缝（不重叠）");
+                        }
+                        // 方块完全落在格子内，四周各留出间距的一半。
+                        ok(lo >= 0 && lo + l.tile <= e.getWidth() && l.gap - lo >= lo, tag + "方块在格子中央");
+                    } else {
+                        eq(l.padX + col * l.step(), e.getPosX(), tag + "方块 " + i + " 列位置");
+                        eq(l.padY + row * l.step(), e.getPosY(), tag + "方块 " + i + " 行位置");
                     }
                 }
                 eq(l.scrollable(), modern ? v.getScrollableY() : v.getScrollableY(), tag + "滚动状态与布局一致");
