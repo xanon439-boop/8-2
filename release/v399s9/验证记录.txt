@@ -1,24 +1,24 @@
-v399s9 全面排版重构 + 他国国策迷雾 构建与独立验证记录
-====================================================
+v399s9 方案 C（HOI4 顶部页签式国家面板）构建与双路独立验证记录
+================================================================
 构建命令：python -B scripts/build_v399s9.py --base release/v399s6a/classes.dex --android-jar android.jar --tools aoc2-toolchain --jdk zulu17 --output release/v399s9/classes.dex
 工具链：Zulu JDK 17 + D8 8.5.35 (min-api 19) + smali/baksmali 3.0.4 + android.jar
 
 1. DEX 输出
    - 文件：release/v399s9/classes.dex
-   - 大小：13003916 字节
-   - SHA-256：b0589efa97f1a0694cc57bb35d70e0df1a300414660d46f2570795d079ff41ed
+   - 大小：13007384 字节
+   - SHA-256：bbc85c7051983da42d7a836e23b7a99fb4d1031093ccf567795e97e72f8b7258
    - prune_dead：删除 161 冗余类，无悬空引用
    - prune_dead_methods：删除 290 死方法，无悬空引用
 
 2. 字节码链接与字段兼容性检查
-   - tools/resolve.py（30 个新增与挂钩类）：checked 2637 missing 0
-   - 46 处 smali 挂钩：全部唯一命中（count=1）
-   - Chrome/Live/Polish 合成 Lambda 类数量：0
+   - tools/resolve.py（38 个新增与挂钩类）：checked 10698 missing 0
+   - 60 处 smali 挂钩：全部精确命中预期次数
+   - v399s9 合成 Lambda 类数量：0
    - 与 v399s8 全量已有类字段对比：漂移数为 0（100% 存档兼容）
 
-3. GPT-6.2-Sol 独立审查闭环记录
-   - Verify A（他国国策迷雾 + 国家面板排布）：他国国策迷雾 0 泄露通过；揪出 1 项 Major（SliderMenu.setHeight 存在 getMinHeight 下限，短屏下需同步夹紧 Y 坐标），已用 clampPosYAboveMinimap + clampAboveMinimap 闭环修复并重编打包。
-   - Verify B（GameUiPolish399s9 + 5 处全局挂钩）：PASS（0 Blocker / 0 Major，寄存器、无递归、空指针保护与色值恢复全部通过）。
+3. GPT-6.2-Sol 双路独立审查闭环记录
+   - Review A（Java 状态机与渲染逻辑）：首轮捕获 2 处 Major（退场动画期点击页签无前置拦截、超矮屏 bodyH 越界防护）与 1 处 Minor（极窄屏政党卡列宽），全部修复重编后原会话复验 PASS。
+   - Review B（Smali 钩子与 Dalvik 寄存器安全）：首轮捕获 1 处 Major（MenuManager.setVisible_InGame_CivInfo_Stats_Opinions 原钩子位于 rebuild 之后可能读取被嵌套 sync 改写的标志位），前移至 rebuild 之前并重编后原会话复验 PASS。
 
 4. 尚未完成的验证
-   - Android 真机实测渲染、触控与切国表现（待用户在手机上用 MT 管理器装入验证）
+   - Android 真机实测渲染、页签触控、切国与退场动画（待用户在手机上用 MT 管理器装入验证）

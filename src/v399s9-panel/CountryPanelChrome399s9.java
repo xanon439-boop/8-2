@@ -59,6 +59,63 @@ public final class CountryPanelChrome399s9 {
         } catch (Throwable ignored) {}
     }
 
+    public static void drawGreatPowerBadge(SliderMenu menu, SpriteBatch batch, int ox, int oy, String label) {
+        if (menu == null || batch == null || !batch.isDrawing()) return;
+        if (label == null || label.trim().isEmpty()) label = "列强";
+
+        float oldColor = batch.getPackedColor();
+        try {
+            int w = menu.getWidth(), h = menu.getHeight();
+            int pad = Math.max(4, CFG.PADDING);
+            int bh = Math.min(Math.max(CFG.TEXT_HEIGHT + 2, Touch399s6b.dp(17)),
+                    Math.min(h * 36 / 100, h - pad));
+            int maxW = Math.min(w * 32 / 100, w - pad);
+            if (bh < 5 || maxW < 5) return;
+
+            int inset = Math.min(pad, Math.min(bh, maxW) / 4);
+            int textW = Math.max(1, CFG.frontTextWidth(label));
+            int textH = Math.max(1, CFG.TEXT_HEIGHT);
+            float scale = Math.min(1f, (bh - 2f) / textH);
+
+            Image rank = null;
+            int iconSize = Math.min(bh - 4, maxW / 4);
+            if (iconSize >= 3) {
+                try {
+                    if (Images.rank >= 0) {
+                        Image candidate = ImageManager.getImage(Images.rank);
+                        if (candidate != null && candidate.getWidth() > 0 && candidate.getHeight() > 0) {
+                            rank = candidate;
+                        }
+                    }
+                } catch (RuntimeException | LinkageError unavailable) {
+                    // The label can still be drawn if the rank image is unavailable.
+                }
+            }
+            int iconSpace = rank == null ? 0 : iconSize + 2;
+            int bw = Math.min(maxW, 2 * inset + iconSpace + Math.max(1, Math.round(textW * scale)));
+            int bx = menu.getPosX() + ox + w - pad - bw;
+            int by = menu.getPosY() + oy + h - pad - bh;
+            scale = Math.min(scale, (bw - 2 * inset - iconSpace) / (float) textW);
+            int drawnW = Math.round(textW * scale), drawnH = Math.round(textH * scale);
+
+            rect(batch, bx + 1, by, bw - 2, bh, BRASS);
+            rect(batch, bx, by + 1, bw, bh - 2, BRASS);
+            rect(batch, bx + 1, by + 1, bw - 2, bh - 2, COPPER);
+            int contentX = bx + (bw - iconSpace - drawnW) / 2;
+            if (rank != null) {
+                batch.setColor(1f, 1f, 1f, 1f);
+                rank.draw(batch, contentX, by + (bh - iconSize) / 2 - rank.getHeight(), iconSize, iconSize);
+            }
+            UiLayout.label(batch, label, contentX + iconSpace, by + (bh - drawnH) / 2, GOLD, scale);
+        } finally {
+            batch.setPackedColor(oldColor);
+        }
+    }
+
+    public static String spiritHeaderText(int count, boolean scrollable) {
+        return scrollable ? ("民族精神 " + count + " · 点击展开 >") : ("民族精神 " + count);
+    }
+
     public static void drawStatsChrome(SliderMenu menu, SpriteBatch batch, int ox, int oy) {
         if (menu == null) return;
         if (batch == null || !batch.isDrawing()) return;
@@ -351,7 +408,10 @@ public final class CountryPanelChrome399s9 {
     public static void drawIntelFooter(SpriteBatch batch, String text, int x, int y, int w, int h,
                                        Color color, boolean center) {
         if (text == null || w <= 0 || h <= 2) return;
-        text = text.replace('›', '>').replace('\u00b1', '±');
+        text = text.replace("估算 \u00b1", "误差")
+                   .replace("估算\u00b1", "误差")
+                   .replace('\u00b1', '约')
+                   .replace('\u203a', '>');
         int tw = Math.max(1, CFG.frontTextWidth(text)), th = Math.max(1, CFG.TEXT_HEIGHT);
         float scale = Math.min(0.76f, Math.min(w / (float) tw, (h - 2f) / th));
         int left = x + (center ? (w - Math.round(tw * scale)) / 2 : 0);

@@ -70,6 +70,26 @@ public final class GameUiPolish399s9 {
         } catch (Throwable ignored) {}
     }
 
+    public static void drawOpinionRowBG(MenuElement btn, SpriteBatch batch, int ox, int oy,
+                                        boolean active) {
+        try {
+            if (btn == null || batch == null || !batch.isDrawing()) return;
+            int x = btn.getPosX() + ox + 3;
+            int y = btn.getPosY() + oy + 2;
+            int w = btn.getWidth() - 6;
+            int h = btn.getHeight() - 4;
+            if (w <= 0 || h <= 0) return;
+            boolean lit = active || btn.getIsHovered();
+            float packed = batch.getPackedColor();
+            try {
+                rect(batch, x, y, w, h, lit ? GOLD : DARK_BRASS);
+                rect(batch, x + 1, y + 1, w - 2, h - 2, lit ? STEEL_LIT : STEEL);
+            } finally {
+                batch.setPackedColor(packed);
+            }
+        } catch (Throwable ignored) {}
+    }
+
     public static Color actionTextColor(boolean active, boolean clickable, boolean hovered) {
         if (active) {
             Color configured = CFG.COLOR_TEXT_OPTIONS_NS_ACTIVE;

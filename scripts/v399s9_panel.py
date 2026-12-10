@@ -14,6 +14,7 @@ SOURCES = tuple("src/v399s9-panel/" + name for name in (
     "CountryPanelText399s9.java",
     "CountryPanelChrome399s9.java",
     "CountryPanelLive399s9.java",
+    "CountryPanelTabs399s9.java",
     "GameUiPolish399s9.java",
 ))
 
@@ -22,6 +23,7 @@ BATCH = "Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;"
 MENU = P + "SliderMenu;"
 CHROME = P + "CountryPanelChrome399s9;->"
 LIVE = P + "CountryPanelLive399s9;->"
+TABS = P + "CountryPanelTabs399s9;->"
 POLISH = P + "GameUiPolish399s9;->"
 LIST = "Ljava/util/ArrayList;"
 DRAW = f"draw({BATCH}IIZ)V"
@@ -71,10 +73,122 @@ def stats_chrome(source):
                        "drawStatsChrome", "v0, v9, v13, v10")
 
 
+def great_power_badge(source):
+    start = f"    sget v1, {P}Images;->dialog_title:I\n"
+    end = (
+        "    invoke-virtual {v1, v10}, "
+        "Lcom/badlogic/gdx/graphics/g2d/BitmapFont$BitmapFontData;->setScale(F)V\n\n"
+    )
+    # Preserve both branch labels. Their offsets vary across disassemblies.
+    pattern = (r"(    :cond_[0-9a-f]+\n)" + re.escape(start)
+               + r"(?:(?!    :)[^\n]*\n)*?" + re.escape(end)
+               + r"(?=    :cond_[0-9a-f]+\n)")
+    call = (
+        "    move-object v1, p0\n\n"
+        "    move-object v2, p1\n\n"
+        "    move v3, v12\n\n"
+        "    move/from16 v4, p3\n\n"
+        f"    iget-object v5, v0, {P}Menu_InGame_CivInfo;->sGreatPower:Ljava/lang/String;\n\n"
+        f"    invoke-static/range {{v1 .. v5}}, {CHROME}drawGreatPowerBadge("
+        f"{MENU}{BATCH}IILjava/lang/String;)V\n\n"
+    )
+
+    def change(body):
+        once_pattern(body, pattern, "Great Power drawing block")
+        return re.sub(pattern, lambda match: match[1] + call, body, count=1)
+
+    return method(source, DRAW, change)
+
+
 def actions_chrome(source):
     clip = f"    invoke-virtual {{p0, p1, p2, p3, p4}}, {MENU}->beginClip({BATCH}IIZ)V\n"
     return menu_chrome(source, "new_game_top_edge_line", "v2", clip,
                        "drawActionsChrome", "p0, p1, p2, p3")
+
+
+def tab_bar_hooks(source):
+    # The AoCGame.LEFT read follows the second add, and v0-v2 are reloaded.
+    add = f"    invoke-virtual {{v6, v0}}, {LIST}->add(Ljava/lang/Object;)Z\n\n"
+    following = f"    sget v2, {P}AoCGame;->LEFT:I\n"
+    init_tabs = (
+        f"    invoke-static {{}}, {P}FocusBadge;->panelWidth()I\n\n"
+        "    move-result v0\n\n"
+        f"    sget v1, {P}CFG;->PADDING:I\n\n"
+        "    mul-int/lit8 v1, v1, 0x3\n\n"
+        f"    sget v2, {P}CFG;->TEXT_HEIGHT:I\n\n"
+        "    add-int/2addr v1, v2\n\n"
+        f"    invoke-static {{v6, v0, v1}}, {TABS}initTabElements({LIST}II)V\n\n"
+    )
+    source = method(source, "<init>()V",
+                    lambda body: once(body, add + following, add + init_tabs + following))
+    source = method(source, "actionElement(I)V", lambda body: replace_body(body, 2, [
+        f"invoke-static {{p1}}, {TABS}onTabClick(I)V",
+        "return-void",
+    ]))
+    registers = "{p0, p1, p2, p3, p4}"
+    old = f"    invoke-virtual {registers}, {MENU}->drawMenu({BATCH}IIZ)V\n"
+    new = f"    invoke-static {registers}, {TABS}drawTabBar({MENU}{BATCH}IIZ)V\n"
+    return method(source, DRAW, lambda body: once(body, old, new))
+
+
+def diplomacy_action_close(source):
+    if re.search(r"^\.method (?:[^\n]+ )?actionClose\(\)V$", source, re.M):
+        return source
+    return source.rstrip() + "\n\n" + replace_body(".method protected actionClose()V", 2, [
+        "const/4 v0, 0x0",
+        f"invoke-super {{p0, v0}}, {MENU}->setVisible(Z)V",
+        "return-void",
+    ]) + "\n"
+
+
+def hide_redundant_title(source, owner):
+    signature = f"<init>({P}{owner};Ljava/lang/String;IZZ)V"
+    anchor = (
+        f"    invoke-direct {{p0, p2, p3, p4, p5}}, {P}SliderMenuTitle;->"
+        "<init>(Ljava/lang/String;IZZ)V\n"
+    )
+    source = method(source, signature, lambda body: once(body, anchor, "    const/4 p3, 0x0\n\n" + anchor))
+    return method(source, f"draw{SLOT_ARGS}", lambda body: replace_body(body, 7, ["return-void"]))
+
+
+def opinion_row_style(source):
+    return method(source, BUTTON_BG, lambda body: replace_body(body, 5, [
+        f"invoke-static {{p0, p1, p2, p3, p4}}, {POLISH}drawOpinionRowBG({P}MenuElement;{BATCH}IIZ)V",
+        "return-void",
+    ]))
+
+
+def civ_info_tabs_sync(source):
+    exit_anchor = "    return-void\n.end method"
+    manager = P + "MenuManager;"
+    sync = f"    invoke-static {{p0}}, {TABS}syncLowerPanel({manager})V\n\n"
+    for signature in (
+        "setVisible_InGame_CivInfo(Z)V",
+        "setVisible_InGame_CivInfo_Decisions(Z)V",
+        "rebuildInGame_Civ_Info_Diplomacy()V",
+        "rebuildInGame_Civ_Info_Decisions()V",
+        "rebuildInGame_Civ_Info_Actions()V",
+        "rebuildInGame_Civ_Info_Opinions()V",
+    ):
+        source = method(source, signature, lambda body: once(body, exit_anchor, sync + exit_anchor))
+
+    # Both branches overwrite p1 and store the inverse of the original argument.
+    toggle = (
+        f"    iget-boolean v0, p0, {manager}->INGAME_CIV_INFO_ACTIONS_VISIBLE:Z\n\n"
+        "    xor-int/lit8 v0, v0, 0x1\n\n"
+        f"    invoke-static {{p0, v0}}, {TABS}onLegacyOpinionsToggle({manager}Z)V\n\n"
+    )
+    rebuild = f"    invoke-virtual {{p0}}, {manager}->rebuildInGame_Civ_Info_Opinions()V\n"
+    return method(source, "setVisible_InGame_CivInfo_Stats_Opinions(Z)V",
+                  lambda body: once(body, rebuild, toggle + rebuild))
+
+
+def dept314_alert_labels(source):
+    def change(body):
+        body = once(body, r'"\u53ef\u4efb\u547d\u987e\u95ee"', r'"\u4efb\u547d\u987e\u95ee"')
+        return once(body, r'"\u53ef\u6267\u884c\u51b3\u8bae"', r'"\u53ef\u9009\u51b3\u8bae"')
+
+    return method(source, "alerts(Ljava/util/List;)V", change)
 
 
 def politics_card(source):
@@ -398,14 +512,50 @@ def spirit_rule(source):
     return method(source, signature, lambda body: once(body, anchor, replacement))
 
 
+def spirit_header_hint(source):
+    layout = f"{P}SpiritLayout400s7$Layout;"
+    bonuses = f"{P}CountrySpirits$View;->bonuses:Ljava/util/List;"
+    anchor = (
+        "    new-instance v0, Ljava/lang/StringBuilder;\n\n"
+        r'    const-string v1, "\u6c11\u65cf\u7cbe\u795e  "' "\n\n"
+        "    invoke-direct {v0, v1}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V\n\n"
+        f"    iget-object v1, p0, {bonuses}\n\n"
+        "    invoke-interface {v1}, Ljava/util/List;->size()I\n\n"
+        "    move-result v1\n\n"
+        "    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;\n\n"
+        "    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;\n\n"
+        "    move-result-object v3\n"
+    )
+    replacement = (
+        f"    iget-object v0, p0, {bonuses}\n\n"
+        "    invoke-interface {v0}, Ljava/util/List;->size()I\n\n"
+        "    move-result v0\n\n"
+        f"    invoke-virtual {{p5}}, {layout}->scrollable()Z\n\n"
+        "    move-result v1\n\n"
+        f"    invoke-static {{v0, v1}}, {CHROME}spiritHeaderText(IZ)Ljava/lang/String;\n\n"
+        "    move-result-object v3\n"
+    )
+    return method(source, f"drawHeader({BATCH}III{layout})V",
+                  lambda body: once(body, anchor, replacement))
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "Menu_InGame_CivInfo", header_chrome)
+    edit(root, "Menu_InGame_CivInfo", great_power_badge)
     edit(root, "Menu_InGame_CivInfo_Stats", stats_chrome)
     edit(root, "FocusBadge", focus_badge)
     edit(root, "Menu_InGame_CivInfo_Stats_Actions", actions_chrome)
     edit(root, "Menu_InGame_CivInfo_Stats_Decisions", actions_chrome)
     edit(root, "Menu_InGame_CivInfo_Stats_Diplomacy", actions_chrome)
+    edit(root, "Menu_InGame_CivInfo_Stats_Opinions", actions_chrome)
+    edit(root, "Menu_InGame_CivInfo_Stats_DiploActions", tab_bar_hooks)
+    edit(root, "Menu_InGame_CivInfo_Stats_Diplomacy", diplomacy_action_close)
+    for section, number in (("Diplomacy", 9), ("Decisions", 13)):
+        owner = f"Menu_InGame_CivInfo_Stats_{section}"
+        edit(root, f"{owner}${number}", lambda text, owner=owner: hide_redundant_title(text, owner))
+    edit(root, "MenuManager", civ_info_tabs_sync)
+    edit(root, "Dept314", dept314_alert_labels)
     edit(root, "PartyChart", lambda text: public_in_package(text, ("displayShares", "texture", "familyName")))
     edit(root, "PartyChart", party_chart_focus_tap)
     edit(root, "FocusTrees$Panel", focus_panel_fog)
@@ -423,6 +573,7 @@ def apply(tree, sources=None):
     edit(root, "Button_Diplo_Actions", lambda text: diplo_tab_bg(text, opinions_selected=False))
     edit(root, "Button_Diplo_Opinions", lambda text: diplo_tab_bg(text, opinions_selected=True))
     edit(root, "Button_Diplomacy_Action", action_button_style)
+    edit(root, "Button_Diplomacy_Opinion", opinion_row_style)
     edit(root, "ProvinceResources279", resource_bar_polish)
     edit(root, "UiLayout", ui_layout_text)
     if sources is not None:
@@ -433,4 +584,5 @@ def apply_post_overlay(smali):
     root = smali / PACKAGE
     edit(root, "SpiritTile400s7", spirit_slot)
     edit(root, "CountrySpirits$View", spirit_rule)
+    edit(root, "CountrySpirits$View", spirit_header_hint)
     edit(root, "SpiritLayout400s7", spirit_strip_layout)

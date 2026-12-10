@@ -111,8 +111,8 @@ public final class CountryPanelLive399s9 {
     }
 
     public static int politicsHeight(int originalHeight) {
-        int want = Math.max(CFG.TEXT_HEIGHT * 5 + CFG.PADDING * 8, Touch399s6b.dp(146));
-        int cap = Math.max(originalHeight, CFG.GAME_HEIGHT * 28 / 100);
+        int want = Math.max(CFG.TEXT_HEIGHT * 5 + CFG.PADDING * 8, Touch399s6b.dp(150));
+        int cap = Math.max(originalHeight, CFG.GAME_HEIGHT * 29 / 100);
         return Math.max(originalHeight, Math.min(want, cap));
     }
 
@@ -139,11 +139,14 @@ public final class CountryPanelLive399s9 {
             int focusH = Math.min(focusTarget, Math.max(18, polH * 34 / 100));
             int upperH = Math.max(24, polH - 2 * pad - gap - focusH);
             int uy = my + pad, fy = uy + upperH + gap;
-            int pw = Math.min(mw * 24 / 100, Math.max(24, upperH * 3 / 4));
+            int columnsW = Math.max(0, mw - 2 * pad - 2 * gap);
+            int pw = Math.min(columnsW, Math.min(mw * 22 / 100, Math.max(24, upperH * 72 / 100)));
             int px = mx + pad;
-            int rightW = Math.min(mw * 44 / 100, Math.max(120, mw - pw - 3 * pad - 80));
+            int rightW = Math.min(columnsW - pw,
+                    Math.min(mw * 43 / 100, Math.max(114, mw - pw - 3 * pad - 88)));
             int rx = mx + mw - pad - rightW;
-            int midX = px + pw + gap, midW = Math.max(20, rx - gap - midX);
+            int midX = Math.min(rx, px + pw + gap);
+            int midW = Math.max(0, rx - gap - midX);
             int menuX = menu.getMenuPosX() + ox, menuY = menu.getMenuPosY() + oy;
             int civId = CFG.getActiveCivInfo();
 
@@ -175,7 +178,9 @@ public final class CountryPanelLive399s9 {
                 if (civ == null) return;
                 PartyPolitics$State state = PartyPolitics.state(civId);
                 int rowH = upperH / 4;
-                drawLabel(batch, "执政内阁", midX, uy, midW, rowH, MUTED, 0.60f, 0);
+                int rowPad = Math.max(1, rowH / 10);
+                int rowTextH = Math.max(1, rowH - 2 * rowPad);
+                drawLabel(batch, "执政内阁", midX, uy + rowPad, midW, rowTextH, MUTED, 0.60f, 0);
                 if (state != null) {
                     int inc = PartyPolitics.incumbent(state);
                     String family = PartyChart.familyName(civ, state, inc);
@@ -186,17 +191,20 @@ public final class CountryPanelLive399s9 {
                         if (name.endsWith(suffix)) name = name.substring(0, name.length() - suffix.length()).trim();
                     }
                     drawLabel(batch, name,
-                            midX, uy + rowH, midW, rowH, GOLD, 0.88f, 0, true);
+                            midX, uy + rowH + rowPad, midW, rowTextH, GOLD, 0.88f, 0, true);
                     drawLabel(batch, family,
-                            midX, uy + 2 * rowH, midW, rowH, WHITE, 0.76f, 0);
+                            midX, uy + 2 * rowH + rowPad, midW, rowTextH, WHITE, 0.76f, 0);
                 }
-                drawLabel(batch, "政党详情 >", midX, uy + 3 * rowH, midW, upperH - 3 * rowH, BRASS, 0.58f, 0);
+                drawLabel(batch, "政党详情 >", midX, uy + 3 * rowH + rowPad, midW, rowTextH, BRASS, 0.58f, 0);
 
+                if (rightW <= 0) return;
                 rect(batch, rx, uy, 1, upperH, DARK_BRASS);
-                int pieD = Math.max(30, Math.min(upperH - 6, rightW * 44 / 100));
+                int pieD = rightW <= 44 ? 0
+                        : Math.min(rightW - 28, Math.max(30, Math.min(upperH - 6, rightW * 44 / 100)));
                 int pieX = rx + 4, pieY = uy + (upperH - pieD) / 2;
-                if (state != null) drawPie(batch, civId, state, pieX, pieY, pieD);
-                int sx = pieX + pieD + 8, sw = rx + rightW - sx;
+                if (state != null && pieD > 0) drawPie(batch, civId, state, pieX, pieY, pieD);
+                int sx = pieD > 0 ? pieX + pieD + 8 : rx + Math.min(4, rightW - 1);
+                int sw = rx + rightW - sx;
                 float stab = civ.getStability();
                 if (Float.isNaN(stab) || stab <= 0f) stab = NationalStability370.base(civ);
                 if (Float.isNaN(stab) || stab <= 0f) stab = civ.getHappiness() / 100f;
@@ -254,12 +262,11 @@ public final class CountryPanelLive399s9 {
             }
         }
         int contentH = Math.max(cardH + 2 * pad, maxBottom + pad);
-        int finalH = Math.min(originalHeight, contentH);
         if (transparent != null) {
             transparent.setPosY(0);
             transparent.setHeight(contentH);
         }
-        return finalH;
+        return contentH;
     }
 
     public static void syncDiplomacyTitle(SliderMenu menu) {
@@ -304,7 +311,7 @@ public final class CountryPanelLive399s9 {
         }
     }
 
-    private static int minimapLimit() {
+    public static int minimapLimit() {
         int miniH = 0;
         try {
             if (CFG.map != null && CFG.map.getMapBG() != null) miniH = CFG.map.getMapBG().getMinimapHeight();
@@ -433,7 +440,12 @@ public final class CountryPanelLive399s9 {
             if (w <= 0 || h <= 7) return;
             value = Float.isNaN(value) ? 0f : Math.max(0f, Math.min(1f, value));
             int textH = h - 7, valueW = w * 43 / 100;
-            drawLabel(batch, label, x, y, w - valueW - 2, textH, BRASS, 0.66f, 0);
+            int labelW = w - valueW - 2;
+            if (labelW < CFG.frontTextWidth(label) * 0.56f) {
+                if ("稳定度".equals(label)) label = "稳定";
+                else if ("战争支持".equals(label)) label = "战支";
+            }
+            drawLabel(batch, label, x, y, labelW, textH, BRASS, 0.66f, 0);
             drawLabel(batch, PERCENT[Math.round(value * 100)], x + w - valueW, y, valueW, textH, WHITE, 0.78f, 2);
             rect(batch, x, y + textH, w, 7, DARK_BRASS);
             rect(batch, x + 1, y + textH + 1, w - 2, 5, SLOT);
