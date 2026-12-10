@@ -1,0 +1,24 @@
+v399s9 构建与独立验证记录
+================================
+构建命令：python -B scripts/build_v399s9.py --base release/v399s6a/classes.dex --android-jar android.jar --tools aoc2-toolchain --jdk zulu17 --output release/v399s9/classes.dex
+工具链：Zulu JDK 17 + D8 8.5.35 (min-api 19) + smali/baksmali 3.0.4 + android.jar
+
+1. DEX 输出
+   - 文件：release/v399s9/classes.dex
+   - 大小：12998672 字节
+   - SHA-256：6aaf7cb76bd8044b2d96c0a05d34d858b70febe97fe07336c4245211c85403b1
+   - DEX Header / File Size / SHA-1 / Adler-32：全部校验通过
+   - prune_dead：删除 161 冗余类，无悬空引用
+   - prune_dead_methods：删除 290 死方法，无悬空引用
+
+2. 字节码链接与字段兼容性检查
+   - tools/resolve.py（12 个新增与挂钩类）：checked 1171 missing 0
+   - 6 处 smali 挂钩（Menu_InGame_CivInfo / Menu_InGame_CivInfo_Stats / FocusBadge / SpiritTile400s7 / CountrySpirits$View / Menu_InGame_CivInfo_Stats_Actions）：全部唯一命中（count=1）
+   - 与 v399s8 全量已有类字段对比：漂移数为 0（100% 存档兼容）
+
+3. 自动化测试与 GPT-6.2-Sol 独立审查
+   - CountryPanelSuite399s9（Java 8 联编 18 文件）：9/9 组全过，独立审查 PASS（0 Blocker / 0 Major / 0 Minor）
+   - CountryPanelChrome399s9 + scripts/v399s9_panel.py + 成品 DEX 独立审查：0 Blocker / 0 Major（标题层级、寄存器安全、9-patch 方向、batch RGBA 恢复、空值兜底、进度/标题缓存全部通过）
+
+4. 尚未完成的验证
+   - Android 真机实测渲染与帧率采样（待用户在手机上用 MT 管理器装入验证）

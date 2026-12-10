@@ -1,0 +1,318 @@
+package age.of.civilizations2.jakowski.lukasz;
+
+import age.of.civilizations2.jakowski.lukasz.CountryPanelAssets399s9.Asset;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import java.util.List;
+
+public final class CountryPanelChrome399s9 {
+    private static final Color STEEL = new Color(0.13f, 0.15f, 0.17f, 1f);
+    private static final Color DARK = new Color(0.08f, 0.09f, 0.10f, 1f);
+    private static final Color BRASS = new Color(0.72f, 0.60f, 0.36f, 1f);
+    private static final Color DARK_BRASS = new Color(0.42f, 0.34f, 0.22f, 1f);
+    private static final Color GOLD = new Color(0.90f, 0.74f, 0.40f, 1f);
+    private static final Color PAPER = new Color(0.94f, 0.89f, 0.77f, 1f);
+    private static final Color MUTED = new Color(0.51f, 0.53f, 0.55f, 1f);
+    private static final Color COPPER = new Color(0.14f, 0.10f, 0.07f, 1f);
+    private static final Color COPPER_LIT = new Color(0.22f, 0.16f, 0.10f, 1f);
+    private static final Color PROGRESS_LIGHT = new Color(0.90f - 0.28f / 3, 0.74f - 0.25f / 3,
+            0.40f - 0.14f / 3, 1f);
+    private static final Color PROGRESS_MIDDLE = new Color(0.76f, 0.615f, 0.33f, 1f);
+    private static final Color PROGRESS_DARKER = new Color(0.90f - 0.28f * 2 / 3,
+            0.74f - 0.25f * 2 / 3, 0.40f - 0.14f * 2 / 3, 1f);
+    private static final Color PROGRESS_DARK = new Color(0.62f, 0.49f, 0.26f, 1f);
+
+    private static int lastFocusCiv, lastFocusProgress, lastFocusTurns, lastFocusDays;
+    private static String lastFocusLabel;
+    private static String lastTitleText, fittedTitle;
+    private static int lastTitleWidth, lastTitleHeight, lastTitleFontHeight;
+    private static float lastTitleScale;
+    private static boolean hasTitleLayout;
+
+    private CountryPanelChrome399s9() {}
+
+    public static void drawHeaderChrome(SliderMenu menu, SpriteBatch batch, int ox, int oy) {
+        if (menu == null) return;
+        safely(batch, () -> {
+            int x = menu.getPosX() + ox, y = menu.getPosY() + oy;
+            int w = menu.getWidth(), h = menu.getHeight();
+            if (w <= 0 || h <= 0) return;
+            if (!patch(batch, Asset.HEADER_PLATE, x, y, w, h, 16, Math.min(14, h / 3))) {
+                rect(batch, x, y, w, h, STEEL);
+                int line = Math.min(2, h);
+                rect(batch, x, y, w, line, BRASS);
+                rect(batch, x, y + h - line, w, line, BRASS);
+            }
+        });
+    }
+
+    public static void drawStatsChrome(SliderMenu menu, SpriteBatch batch, int ox, int oy) {
+        if (menu == null) return;
+        safely(batch, () -> {
+            int x = menu.getPosX() + ox, y = menu.getPosY() + oy;
+            int w = menu.getWidth();
+            int strip = CountrySpirits.stripHeight();
+            int h = Math.max(0, menu.getHeight() - strip);
+            if (w <= 0 || h <= 0) return;
+            if (!patch(batch, Asset.POLITICS_FRAME, x, y, w, h, 20, 14)) {
+                if (!safely(batch, () -> {
+                    Color edge = ShellSkin327.edge(BRASS);
+                    Color fill = ShellSkin327.panel(DARK);
+                    frame(batch, x, y, w, h, edge == null ? BRASS : edge, fill == null ? DARK : fill);
+                })) {
+                    frame(batch, x, y, w, h, BRASS, DARK);
+                }
+            }
+        });
+    }
+
+    public static void drawFocusBadge(MenuElement element, SpriteBatch batch, int x, int y, int civId) {
+        if (element == null) return;
+        safely(batch, () -> {
+            int w = element.getWidth(), h = element.getHeight();
+            if (w <= 0 || h <= 0) return;
+            boolean hovered = element.getIsHovered();
+            if (patch(batch, Asset.FOCUS_STRIP, x, y, w, h, 14, 10)) {
+                if (hovered) outline(batch, x + 1, y + 1, w - 2, h - 2, GOLD);
+            } else {
+                frame(batch, x, y, w, h, hovered ? GOLD : BRASS, DARK);
+            }
+            if (!safely(batch, () -> drawActiveFocus(batch, x, y, w, h, civId))
+                    && !safely(batch, () -> drawIdleFocus(batch, x, y, w, h, isPlayerCiv(civId)))) {
+                drawIdleFocus(batch, x, y, w, h, false);
+            }
+        });
+    }
+
+    private static void drawActiveFocus(SpriteBatch batch, int x, int y, int w, int h, int civId) {
+        FocusTrees$CountryState state = civId < 0 ? null : FocusTrees.state(civId);
+        FocusTrees$Node node = null;
+        if (state != null && state.activeId != null) {
+            List<FocusTrees$Node> tree = FocusTrees.treeFor(civId);
+            if (tree != null) node = FocusTrees.findNode(tree, state.activeId);
+        }
+        if (node == null) {
+            drawIdleFocus(batch, x, y, w, h, isPlayerCiv(civId));
+            return;
+        }
+
+        int pad = Math.min(6, Math.min(w, h) / 5);
+        int iconSize = Math.min(h - 2 * pad, w / 4);
+        if (iconSize > 2) {
+            int ix = x + pad, iy = y + (h - iconSize) / 2;
+            frame(batch, ix, iy, iconSize, iconSize, DARK_BRASS, DARK);
+            String image = node.image == null ? "" : node.image.trim();
+            if (image.isEmpty() || !safely(batch,
+                    () -> FocusTrees.drawIcon(batch, image, ix + 1, iy + 1, iconSize - 2))) {
+                int center = (iconSize - 1) / 2;
+                int radius = Math.min(center - 1, Math.max(1, iconSize / 3));
+                for (int row = -radius; row <= radius; row++) {
+                    int half = radius - Math.abs(row);
+                    rect(batch, ix + center - half, iy + center + row, 2 * half + 1, 1, BRASS);
+                }
+                rect(batch, ix + center, iy + center, 1, 1, GOLD);
+            }
+        }
+
+        float progress = Math.max(0f, Math.min(1f, state.progress / (float) Math.max(1, node.turns)));
+        if (lastFocusLabel == null || lastFocusCiv != civId || lastFocusProgress != state.progress
+                || lastFocusTurns != node.turns || lastFocusDays != node.krDays391) {
+            lastFocusCiv = civId;
+            lastFocusProgress = state.progress;
+            lastFocusTurns = node.turns;
+            lastFocusDays = node.krDays391;
+            lastFocusLabel = lastFocusDays > 0
+                    ? Math.round(progress * (double) lastFocusDays) + "/" + lastFocusDays + "天"
+                    : lastFocusProgress + "/" + lastFocusTurns + "回合";
+        }
+        String label = lastFocusLabel;
+        int contentX = x + 2 * pad + iconSize;
+        int contentW = w - 3 * pad - iconSize;
+        if (contentW <= 0) return;
+        int barH = Math.min(4, h / 6);
+        int textH = h - 2 * pad - barH;
+        int labelW = Math.min(contentW / 2, Math.max(0, CFG.frontTextWidth(label)));
+        drawFocusTitle(batch, node.name, contentX, y + pad, contentW - labelW - pad, textH);
+        drawText(batch, label, contentX + contentW - labelW, y + pad, labelW, textH, GOLD);
+        int barY = y + h - pad - barH;
+        rect(batch, contentX, barY, contentW, barH, DARK);
+        int filled = Math.round(contentW * progress);
+        for (int row = 0; row < barH && filled > 0; row++) {
+            Color tint = GOLD;
+            if (row == barH - 1 && row > 0) tint = PROGRESS_DARK;
+            else if (row > 0) tint = barH == 3 ? PROGRESS_MIDDLE : row == 1 ? PROGRESS_LIGHT : PROGRESS_DARKER;
+            rect(batch, contentX, barY + row, filled, 1, tint);
+        }
+    }
+
+    private static void drawFocusTitle(SpriteBatch batch, String name, int x, int y, int w, int h) {
+        if (w <= 0 || h <= 0) return;
+        int fontHeight = CFG.TEXT_HEIGHT;
+        if (!hasTitleLayout || !java.util.Objects.equals(lastTitleText, name) || lastTitleWidth != w
+                || lastTitleHeight != h || lastTitleFontHeight != fontHeight) {
+            String title = name == null ? "" : name.trim().replace('\n', ' ').replace('\r', ' ');
+            if (title.isEmpty()) title = "正在执行国策";
+            float scale = Math.min(1f, h / (float) Math.max(1, fontHeight));
+            scale = Math.min(scale, Math.max(0.65f, w / (float) Math.max(1, CFG.frontTextWidth(title))));
+            fittedTitle = UiLayout.fit(title, w, scale);
+            lastTitleScale = scale;
+            lastTitleText = name;
+            lastTitleWidth = w;
+            lastTitleHeight = h;
+            lastTitleFontHeight = fontHeight;
+            hasTitleLayout = true;
+        }
+        int top = y + Math.max(0, (h - Math.round(fontHeight * lastTitleScale)) / 2);
+        UiLayout.label(batch, fittedTitle, x, top, PAPER, lastTitleScale);
+    }
+
+    private static boolean isPlayerCiv(int civId) {
+        int player = CFG.PLAYER_TURNID;
+        Game game = CFG.game;
+        if (civId < 0 || game == null || player < 0 || player >= game.getPlayersSize()) return false;
+        Player current = game.getPlayer(player);
+        return current != null && current.getCivID() == civId;
+    }
+
+    private static void drawIdleFocus(SpriteBatch batch, int x, int y, int w, int h, boolean player) {
+        int pad = Math.min(8, Math.min(w, h) / 5);
+        int arrow = player ? Math.min(5, Math.min(w / 5, (h - 1) / 2)) : 0;
+        drawText(batch, player ? "未选择国策" : "当前无进行中国策", x + pad, y + pad,
+                w - 2 * pad - 2 * arrow, h - 2 * pad, player ? GOLD : MUTED);
+        int tip = x + w - pad - 1, center = y + h / 2;
+        for (int i = 0; i < arrow; i++) {
+            rect(batch, tip - i, center - i, 1, 1, GOLD);
+            rect(batch, tip - i, center + i, 1, 1, GOLD);
+        }
+    }
+
+    public static void drawSpiritSlotBg(SpriteBatch batch, int x, int y, int w, int h, boolean active) {
+        if (w <= 0 || h <= 0) return;
+        safely(batch, () -> {
+            if (asset(batch, Asset.SPIRIT_SLOT, x, y, w, h)) {
+                if (active) outline(batch, x + 1, y + 1, w - 2, h - 2, GOLD);
+            } else {
+                frame(batch, x, y, w, h, active ? SpiritTile400s7.EDGE_ON : SpiritTile400s7.EDGE,
+                        active ? COPPER_LIT : COPPER);
+            }
+        });
+    }
+
+    public static void drawSpiritRule(SpriteBatch batch, int x, int y, int w) {
+        if (w <= 0) return;
+        safely(batch, () -> {
+            int h = Math.max(6, Math.min(12, w / 42));
+            if (!asset(batch, Asset.SECTION_RULE, x, y - h / 2, w, h)) {
+                rect(batch, x, y, w, 1, SpiritTile400s7.EDGE);
+            }
+        });
+    }
+
+    public static void drawActionsChrome(SliderMenu menu, SpriteBatch batch, int ox, int oy) {
+        if (menu == null) return;
+        safely(batch, () -> {
+            int x = menu.getPosX() + ox, y = menu.getPosY() + oy;
+            int w = menu.getWidth(), h = menu.getHeight();
+            if (w <= 0 || h <= 0) return;
+            frame(batch, x, y, w, h, DARK_BRASS, STEEL);
+            drawSpiritRule(batch, x, y, w);
+        });
+    }
+
+    private static boolean patch(SpriteBatch batch, Asset asset, int x, int y, int w, int h,
+                                 int srcEdge, int dstEdge) {
+        try {
+            return drawNinePatch(batch, CountryPanelAssets399s9.get(asset), x, y, w, h,
+                    srcEdge, dstEdge, 1f, 1f, 1f, 1f);
+        } catch (RuntimeException | LinkageError unavailable) {
+            return false;
+        }
+    }
+
+    private static boolean drawNinePatch(SpriteBatch batch, Texture tex, int x, int y, int w, int h,
+                                         int srcEdge, int dstEdge, float r, float g, float b, float a) {
+        if (tex == null || srcEdge <= 0 || dstEdge <= 0 || w <= 0 || h <= 0) return false;
+        int tw = tex.getWidth(), th = tex.getHeight();
+        if (tw <= 0 || th <= 0 || srcEdge > (tw - 1) / 2 || srcEdge > (th - 1) / 2) return false;
+        return safely(batch, () -> {
+            int edge = Math.min(dstEdge, Math.min(w, h) / 2);
+            int sx1 = srcEdge, sx2 = tw - srcEdge;
+            int sy1 = srcEdge, sy2 = th - srcEdge;
+            int dx1 = x + edge, dx2 = x + w - edge, dx3 = x + w;
+            int dy1 = y + edge, dy2 = y + h - edge, dy3 = y + h;
+            batch.setColor(r, g, b, a);
+            for (int row = 0; row < 3; row++) {
+                int sy = row == 0 ? 0 : row == 1 ? sy1 : sy2;
+                int syEnd = row == 0 ? sy1 : row == 1 ? sy2 : th;
+                int dy = row == 0 ? y : row == 1 ? dy1 : dy2;
+                int dyEnd = row == 0 ? dy1 : row == 1 ? dy2 : dy3;
+                int dh = dyEnd - dy;
+                if (dh <= 0) continue;
+                for (int col = 0; col < 3; col++) {
+                    int sx = col == 0 ? 0 : col == 1 ? sx1 : sx2;
+                    int sxEnd = col == 0 ? sx1 : col == 1 ? sx2 : tw;
+                    int dx = col == 0 ? x : col == 1 ? dx1 : dx2;
+                    int dxEnd = col == 0 ? dx1 : col == 1 ? dx2 : dx3;
+                    int dw = dxEnd - dx;
+                    if (dw <= 0) continue;
+                    batch.draw(tex, dx, (float) -dyEnd, dw, dh,
+                            sx, sy, sxEnd - sx, syEnd - sy, false, false);
+                }
+            }
+        });
+    }
+
+    private static boolean asset(SpriteBatch batch, Asset asset, int x, int y, int w, int h) {
+        if (w <= 0 || h <= 0) return false;
+        try {
+            Texture tex = CountryPanelAssets399s9.get(asset);
+            if (tex == null || tex.getWidth() <= 0 || tex.getHeight() <= 0) return false;
+            return safely(batch, () -> {
+                batch.setColor(1f, 1f, 1f, 1f);
+                batch.draw(tex, x, (float) (-y - h), w, h, 0, 0,
+                        tex.getWidth(), tex.getHeight(), false, false);
+            });
+        } catch (RuntimeException | LinkageError unavailable) {
+            return false;
+        }
+    }
+
+    private static boolean safely(SpriteBatch batch, Runnable draw) {
+        if (batch == null) return false;
+        try {
+            if (!batch.isDrawing()) return false;
+            Color color = batch.getColor();
+            float r = color.r, g = color.g, b = color.b, a = color.a;
+            try {
+                draw.run();
+                return true;
+            } finally {
+                batch.setColor(r, g, b, a);
+            }
+        } catch (RuntimeException | LinkageError unavailable) {
+            return false;
+        }
+    }
+
+    private static void frame(SpriteBatch batch, int x, int y, int w, int h, Color edge, Color fill) {
+        rect(batch, x, y, w, h, edge);
+        rect(batch, x + 1, y + 1, w - 2, h - 2, fill);
+    }
+
+    private static void outline(SpriteBatch batch, int x, int y, int w, int h, Color color) {
+        if (w <= 0 || h <= 0) return;
+        rect(batch, x, y, w, 1, color);
+        rect(batch, x, y + h - 1, w, 1, color);
+        rect(batch, x, y + 1, 1, h - 2, color);
+        rect(batch, x + w - 1, y + 1, 1, h - 2, color);
+    }
+
+    private static void rect(SpriteBatch batch, int x, int y, int w, int h, Color color) {
+        if (w > 0 && h > 0) AdaptiveUi$Theme.rect(batch, x, y, w, h, color);
+    }
+
+    private static void drawText(SpriteBatch batch, String text, int x, int y, int w, int h, Color color) {
+        if (w > 0 && h > 0) UiLayout.text(batch, text, x, y, w, h, color, false);
+    }
+}
