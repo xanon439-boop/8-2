@@ -22,6 +22,11 @@ public final class CountryPanelChrome399s9 {
     private static final Color PROGRESS_DARKER = new Color(0.90f - 0.28f * 2 / 3,
             0.74f - 0.25f * 2 / 3, 0.40f - 0.14f * 2 / 3, 1f);
     private static final Color PROGRESS_DARK = new Color(0.62f, 0.49f, 0.26f, 1f);
+    private static final Color INTEL_DIVIDER = new Color(0.42f, 0.34f, 0.22f, 0.50f);
+    private static final Color[] LETTER_BASE = letterPalette(1f, 0f);
+    private static final Color[] LETTER_ACTIVE = letterPalette(1f, 0.08f);
+    private static final Color[] SLOT_LETTER_BASE = letterPalette(0.85f, 0f);
+    private static final Color[] SLOT_LETTER_ACTIVE = letterPalette(0.85f, 0.08f);
 
     private static int lastFocusCiv, lastFocusProgress, lastFocusTurns, lastFocusDays;
     private static String lastFocusLabel;
@@ -34,66 +39,88 @@ public final class CountryPanelChrome399s9 {
 
     public static void drawHeaderChrome(SliderMenu menu, SpriteBatch batch, int ox, int oy) {
         if (menu == null) return;
-        safely(batch, () -> {
-            int x = menu.getPosX() + ox, y = menu.getPosY() + oy;
-            int w = menu.getWidth(), h = menu.getHeight();
-            if (w <= 0 || h <= 0) return;
-            if (!patch(batch, Asset.HEADER_PLATE, x, y, w, h, 16, Math.min(14, h / 3))) {
-                rect(batch, x, y, w, h, STEEL);
-                int line = Math.min(2, h);
-                rect(batch, x, y, w, line, BRASS);
-                rect(batch, x, y + h - line, w, line, BRASS);
+        if (batch == null || !batch.isDrawing()) return;
+        try {
+            Color color = batch.getColor();
+            float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
+            try {
+                int x = menu.getPosX() + ox, y = menu.getPosY() + oy;
+                int w = menu.getWidth(), h = menu.getHeight();
+                if (w <= 0 || h <= 0) return;
+                if (!patch(batch, Asset.HEADER_PLATE, x, y, w, h, 16, Math.min(14, h / 3))) {
+                    rect(batch, x, y, w, h, STEEL);
+                    int line = Math.min(2, h);
+                    rect(batch, x, y, w, line, BRASS);
+                    rect(batch, x, y + h - line, w, line, BRASS);
+                }
+            } finally {
+                batch.setColor(oldR, oldG, oldB, oldA);
             }
-        });
+        } catch (Throwable ignored) {}
     }
 
     public static void drawStatsChrome(SliderMenu menu, SpriteBatch batch, int ox, int oy) {
         if (menu == null) return;
-        safely(batch, () -> {
-            int x = menu.getPosX() + ox, y = menu.getPosY() + oy;
-            int w = menu.getWidth();
-            int strip = CountrySpirits.stripHeight();
-            int h = Math.max(0, menu.getHeight() - strip);
-            if (w <= 0 || h <= 0) return;
-            if (!patch(batch, Asset.POLITICS_FRAME, x, y, w, h, 20, 14)) {
-                if (!safely(batch, () -> {
-                    Color edge = ShellSkin327.edge(BRASS);
-                    Color fill = ShellSkin327.panel(DARK);
-                    frame(batch, x, y, w, h, edge == null ? BRASS : edge, fill == null ? DARK : fill);
-                })) {
-                    frame(batch, x, y, w, h, BRASS, DARK);
+        if (batch == null || !batch.isDrawing()) return;
+        try {
+            Color color = batch.getColor();
+            float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
+            try {
+                int x = menu.getPosX() + ox, y = menu.getPosY() + oy;
+                int w = menu.getWidth();
+                int strip = CountrySpirits.stripHeight();
+                int h = Math.max(0, menu.getHeight() - strip);
+                if (w <= 0 || h <= 0) return;
+                if (!patch(batch, Asset.POLITICS_FRAME, x, y, w, h, 20, 14)) {
+                    try {
+                        Color edge = ShellSkin327.edge(BRASS);
+                        Color fill = ShellSkin327.panel(DARK);
+                        frame(batch, x, y, w, h, edge == null ? BRASS : edge, fill == null ? DARK : fill);
+                    } catch (Throwable ignored) {
+                        frame(batch, x, y, w, h, BRASS, DARK);
+                    }
                 }
+            } finally {
+                batch.setColor(oldR, oldG, oldB, oldA);
             }
-        });
+        } catch (Throwable ignored) {}
     }
 
     public static void drawFocusBadge(MenuElement element, SpriteBatch batch, int x, int y, int civId) {
         if (element == null) return;
-        safely(batch, () -> {
-            int w = element.getWidth(), h = element.getHeight();
-            if (w <= 0 || h <= 0) return;
-            boolean hovered = element.getIsHovered();
-            if (patch(batch, Asset.FOCUS_STRIP, x, y, w, h, 14, 10)) {
-                if (hovered) outline(batch, x + 1, y + 1, w - 2, h - 2, GOLD);
-            } else {
-                frame(batch, x, y, w, h, hovered ? GOLD : BRASS, DARK);
+        if (batch == null || !batch.isDrawing()) return;
+        try {
+            Color color = batch.getColor();
+            float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
+            try {
+                int w = element.getWidth(), h = element.getHeight();
+                if (w <= 0 || h <= 0) return;
+                boolean hovered = element.getIsHovered();
+                if (patch(batch, Asset.FOCUS_STRIP, x, y, w, h, 14, 10)) {
+                    if (hovered) outline(batch, x + 1, y + 1, w - 2, h - 2, GOLD);
+                } else {
+                    frame(batch, x, y, w, h, hovered ? GOLD : BRASS, DARK);
+                }
+                if (isPlayerCiv(civId)) {
+                    try {
+                        drawActiveFocus(batch, x, y, w, h, civId);
+                    } catch (Throwable unavailable) {
+                        drawIdleFocus(batch, x, y, w, h);
+                    }
+                } else {
+                    drawForeignFocus(batch, x, y, w, h, civId);
+                }
+            } finally {
+                batch.setColor(oldR, oldG, oldB, oldA);
             }
-            if (!safely(batch, () -> drawActiveFocus(batch, x, y, w, h, civId))
-                    && !safely(batch, () -> drawIdleFocus(batch, x, y, w, h, isPlayerCiv(civId)))) {
-                drawIdleFocus(batch, x, y, w, h, false);
-            }
-        });
+        } catch (Throwable ignored) {}
     }
 
     private static void drawActiveFocus(SpriteBatch batch, int x, int y, int w, int h, int civId) {
-        FocusTrees$CountryState state = civId < 0 ? null : FocusTrees.state(civId);
-        FocusTrees$Node node = null;
-        if (state != null && state.activeId != null) {
-            List<FocusTrees$Node> tree = FocusTrees.treeFor(civId);
-            if (tree != null) node = FocusTrees.findNode(tree, state.activeId);
-        }
+        FocusTrees$CountryState state = FocusTrees.state(civId);
+        FocusTrees$Node node = activeFocusNode(civId, state);
         if (node == null) {
-            drawIdleFocus(batch, x, y, w, h, isPlayerCiv(civId));
+            drawIdleFocus(batch, x, y, w, h);
             return;
         }
 
@@ -103,16 +130,14 @@ public final class CountryPanelChrome399s9 {
             int ix = x + pad, iy = y + (h - iconSize) / 2;
             frame(batch, ix, iy, iconSize, iconSize, DARK_BRASS, DARK);
             String image = node.image == null ? "" : node.image.trim();
-            if (image.isEmpty() || !safely(batch,
-                    () -> FocusTrees.drawIcon(batch, image, ix + 1, iy + 1, iconSize - 2))) {
-                int center = (iconSize - 1) / 2;
-                int radius = Math.min(center - 1, Math.max(1, iconSize / 3));
-                for (int row = -radius; row <= radius; row++) {
-                    int half = radius - Math.abs(row);
-                    rect(batch, ix + center - half, iy + center + row, 2 * half + 1, 1, BRASS);
-                }
-                rect(batch, ix + center, iy + center, 1, 1, GOLD);
+            boolean drawn = false;
+            if (!image.isEmpty()) {
+                try {
+                    FocusTrees.drawIcon(batch, image, ix + 1, iy + 1, iconSize - 2);
+                    drawn = true;
+                } catch (Throwable ignored) {}
             }
+            if (!drawn) drawFocusDiamond(batch, ix, iy, iconSize);
         }
 
         float progress = Math.max(0f, Math.min(1f, state.progress / (float) Math.max(1, node.turns)));
@@ -122,9 +147,7 @@ public final class CountryPanelChrome399s9 {
             lastFocusProgress = state.progress;
             lastFocusTurns = node.turns;
             lastFocusDays = node.krDays391;
-            lastFocusLabel = lastFocusDays > 0
-                    ? Math.round(progress * (double) lastFocusDays) + "/" + lastFocusDays + "天"
-                    : lastFocusProgress + "/" + lastFocusTurns + "回合";
+            lastFocusLabel = focusProgressLabel(state, node, progress);
         }
         String label = lastFocusLabel;
         int contentX = x + 2 * pad + iconSize;
@@ -167,7 +190,33 @@ public final class CountryPanelChrome399s9 {
         UiLayout.label(batch, fittedTitle, x, top, PAPER, lastTitleScale);
     }
 
-    private static boolean isPlayerCiv(int civId) {
+    private static FocusTrees$Node activeFocusNode(int civId, FocusTrees$CountryState state) {
+        if (state == null || state.activeId == null) return null;
+        List<?> tree = FocusTrees.treeFor(civId);
+        return tree == null ? null : FocusTrees.findNode(tree, state.activeId);
+    }
+
+    private static String focusProgressLabel(FocusTrees$CountryState state, FocusTrees$Node node, float progress) {
+        return node.krDays391 > 0
+                ? Math.round(progress * (double) node.krDays391) + "/" + node.krDays391 + "天"
+                : state.progress + "/" + node.turns + "回合";
+    }
+
+    public static String focusHoverTitle(int civId) {
+        if (!isPlayerCiv(civId)) {
+            List<?> tree = FocusTrees.treeFor(civId);
+            return tree == null || tree.isEmpty() ? "该国无专属国策树"
+                    : "点击查看该国国策树（仅可浏览内容，进度与选择已保密）";
+        }
+        FocusTrees$CountryState state = FocusTrees.state(civId);
+        FocusTrees$Node node = activeFocusNode(civId, state);
+        if (node == null) return "点击选择国策";
+        String name = node.name == null ? "" : node.name.trim();
+        float progress = Math.max(0f, Math.min(1f, state.progress / (float) Math.max(1, node.turns)));
+        return (name.isEmpty() ? "正在执行国策" : name) + " " + focusProgressLabel(state, node, progress);
+    }
+
+    public static boolean isPlayerCiv(int civId) {
         int player = CFG.PLAYER_TURNID;
         Game game = CFG.game;
         if (civId < 0 || game == null || player < 0 || player >= game.getPlayersSize()) return false;
@@ -175,11 +224,41 @@ public final class CountryPanelChrome399s9 {
         return current != null && current.getCivID() == civId;
     }
 
-    private static void drawIdleFocus(SpriteBatch batch, int x, int y, int w, int h, boolean player) {
+    private static void drawFocusDiamond(SpriteBatch batch, int x, int y, int size) {
+        int center = (size - 1) / 2;
+        int radius = Math.min(center - 1, Math.max(1, size / 3));
+        for (int row = -radius; row <= radius; row++) {
+            int half = radius - Math.abs(row);
+            rect(batch, x + center - half, y + center + row, 2 * half + 1, 1, BRASS);
+        }
+        rect(batch, x + center, y + center, 1, 1, GOLD);
+    }
+
+    private static void drawForeignFocus(SpriteBatch batch, int x, int y, int w, int h, int civId) {
+        List<?> tree = FocusTrees.treeFor(civId);
+        int pad = Math.min(6, Math.min(w, h) / 5);
+        if (tree == null || tree.isEmpty()) {
+            drawText(batch, "无专属国策树", x + pad, y + pad, w - 2 * pad, h - 2 * pad, MUTED);
+            return;
+        }
+        int size = Math.min(h - 2 * pad, w / 4);
+        if (size > 2) {
+            int ix = x + pad, iy = y + (h - size) / 2;
+            frame(batch, ix, iy, size, size, DARK_BRASS, DARK);
+            drawFocusDiamond(batch, ix, iy, size);
+        }
+        int contentX = x + size + 2 * pad, contentW = w - size - 3 * pad;
+        String privacy = "进度保密 >";
+        int privacyW = Math.min(contentW / 2, CFG.frontTextWidth(privacy));
+        drawFocusTitle(batch, "查看国策树 (" + tree.size() + "项)", contentX, y + pad,
+                contentW - privacyW - pad, h - 2 * pad);
+        drawText(batch, privacy, x + w - pad - privacyW, y + pad, privacyW, h - 2 * pad, BRASS);
+    }
+
+    private static void drawIdleFocus(SpriteBatch batch, int x, int y, int w, int h) {
         int pad = Math.min(8, Math.min(w, h) / 5);
-        int arrow = player ? Math.min(5, Math.min(w / 5, (h - 1) / 2)) : 0;
-        drawText(batch, player ? "未选择国策" : "当前无进行中国策", x + pad, y + pad,
-                w - 2 * pad - 2 * arrow, h - 2 * pad, player ? GOLD : MUTED);
+        int arrow = Math.min(5, Math.min(w / 5, (h - 1) / 2));
+        drawText(batch, "未选择国策", x + pad, y + pad, w - 2 * pad - 2 * arrow, h - 2 * pad, GOLD);
         int tip = x + w - pad - 1, center = y + h / 2;
         for (int i = 0; i < arrow; i++) {
             rect(batch, tip - i, center - i, 1, 1, GOLD);
@@ -189,35 +268,140 @@ public final class CountryPanelChrome399s9 {
 
     public static void drawSpiritSlotBg(SpriteBatch batch, int x, int y, int w, int h, boolean active) {
         if (w <= 0 || h <= 0) return;
-        safely(batch, () -> {
-            if (asset(batch, Asset.SPIRIT_SLOT, x, y, w, h)) {
-                if (active) outline(batch, x + 1, y + 1, w - 2, h - 2, GOLD);
-            } else {
-                frame(batch, x, y, w, h, active ? SpiritTile400s7.EDGE_ON : SpiritTile400s7.EDGE,
-                        active ? COPPER_LIT : COPPER);
+        if (batch == null || !batch.isDrawing()) return;
+        try {
+            Color color = batch.getColor();
+            float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
+            try {
+                if (asset(batch, Asset.SPIRIT_SLOT, x, y, w, h)) {
+                    if (active) outline(batch, x + 1, y + 1, w - 2, h - 2, GOLD);
+                } else {
+                    frame(batch, x, y, w, h, active ? SpiritTile400s7.EDGE_ON : SpiritTile400s7.EDGE,
+                            active ? COPPER_LIT : COPPER);
+                }
+            } finally {
+                batch.setColor(oldR, oldG, oldB, oldA);
             }
-        });
+        } catch (Throwable ignored) {}
+    }
+
+    private static Color[] letterPalette(float shade, float lift) {
+        float[][] bases = SpiritIcons400s7.BASE;
+        Color[] colors = new Color[bases.length];
+        for (int i = 0; i < bases.length; i++) {
+            float[] rgb = bases[i];
+            colors[i] = new Color((rgb[0] + lift) * shade, (rgb[1] + lift) * shade,
+                    (rgb[2] + lift) * shade, 1f);
+        }
+        return colors;
+    }
+
+    public static void drawSpiritLetterTile(SpriteBatch batch, int x, int y, int w, int h,
+                                            boolean active, CivBonus_GameData bonus, int line, int room) {
+        boolean hasSlot = CountryPanelAssets399s9.get(Asset.SPIRIT_SLOT) != null;
+        int pad = hasSlot ? Math.max(line + 2, Math.min(w, h) * 15 / 100) : line;
+        int iw = w - 2 * pad, ih = h - 2 * pad;
+        int side = Math.min(iw, ih);
+        if (side <= 0) return;
+        int ix = x + pad, iy = y + pad;
+        Color[] palette = hasSlot ? (active ? SLOT_LETTER_ACTIVE : SLOT_LETTER_BASE)
+                : (active ? LETTER_ACTIVE : LETTER_BASE);
+        rect(batch, ix, iy, iw, ih, palette[SpiritIcons400s7.baseIndex(bonus)]);
+
+        String letter = SpiritIcons400s7.letter(bonus);
+        int fontHeight = Math.max(1, CFG.TEXT_HEIGHT);
+        int fontWidth = Math.max(1, CFG.frontTextWidth(letter));
+        float scale = Math.min(4f, side * 0.56f / fontHeight);
+        scale = Math.min(scale, iw / (float) fontWidth);
+        int tw = Math.round(fontWidth * scale), th = Math.round(fontHeight * scale);
+        UiLayout.label(batch, letter, ix + (iw - tw) / 2, iy + (ih - th) / 2, SpiritTile400s7.LETTER, scale);
+
+        Image badge = SpiritIcons400s7.badge(SpiritIcons400s7.category(bonus));
+        if (badge != null && Math.min(w, h) >= Touch399s6b.dp(32) && side > 4) {
+            int bs = Math.min(side - 4, Math.max(8, (hasSlot ? side : room) * 9 / 32));
+            int bx = ix + iw - bs - 2, by = iy + 2;
+            rect(batch, bx - 1, by - 1, bs + 2, bs + 2, SpiritTile400s7.BADGE_BACK);
+            badge.draw(batch, bx, by - badge.getHeight(), bs, bs);
+        }
+    }
+
+    public static void drawIntelLabel(SpriteBatch batch, String text, int x, int y, int w, int h,
+                                      Color color, boolean center) {
+        if (text == null || w <= 0 || h <= 0) return;
+        int fontWidth = CFG.frontTextWidth(text);
+        if (w < fontWidth * 0.86f) {
+            switch (text) {
+                case "陆军人数": text = "陆军"; break;
+                case "工厂总数": text = "工厂"; break;
+                case "可用船坞": text = "船坞"; break;
+                default: break;
+            }
+            fontWidth = CFG.frontTextWidth(text);
+        }
+        drawIntelText(batch, text, x, y, w, h, color, center, fontWidth, 0.72f);
+    }
+
+    public static void drawIntelValue(SpriteBatch batch, String text, int x, int y, int w, int h,
+                                      Color color, boolean center) {
+        if (text == null || w <= 0 || h <= 0) return;
+        if (x > 0 && h > 2) rect(batch, x - 1, y + 2, 1, h - 2, INTEL_DIVIDER);
+        drawIntelText(batch, text, x, y, w, h, color, center, CFG.frontTextWidth(text), 0.86f);
+    }
+
+    public static void drawIntelFooter(SpriteBatch batch, String text, int x, int y, int w, int h,
+                                       Color color, boolean center) {
+        if (text == null || w <= 0 || h <= 2) return;
+        text = text.replace('›', '>').replace('\u00b1', '±');
+        int tw = Math.max(1, CFG.frontTextWidth(text)), th = Math.max(1, CFG.TEXT_HEIGHT);
+        float scale = Math.min(0.76f, Math.min(w / (float) tw, (h - 2f) / th));
+        int left = x + (center ? (w - Math.round(tw * scale)) / 2 : 0);
+        UiLayout.label(batch, text, left, y + (h - Math.round(th * scale)) / 2 - 1, color, scale);
+    }
+
+    private static void drawIntelText(SpriteBatch batch, String text, int x, int y, int w, int h,
+                                      Color color, boolean center, int fontWidth, float cap) {
+        int fontHeight = Math.max(1, CFG.TEXT_HEIGHT);
+        fontWidth = Math.max(1, fontWidth);
+        float scale = Math.min(cap, Math.max(1, h - 2) / (float) fontHeight);
+        scale = Math.min(scale, Math.max(1, w - 4) / (float) fontWidth);
+        int tw = Math.round(fontWidth * scale), th = Math.round(fontHeight * scale);
+        int left = x + (center ? (w - tw) / 2 : Math.min(2, (w - tw) / 2));
+        UiLayout.label(batch, text, left, y + (h - th) / 2, color, scale);
     }
 
     public static void drawSpiritRule(SpriteBatch batch, int x, int y, int w) {
         if (w <= 0) return;
-        safely(batch, () -> {
-            int h = Math.max(6, Math.min(12, w / 42));
-            if (!asset(batch, Asset.SECTION_RULE, x, y - h / 2, w, h)) {
-                rect(batch, x, y, w, 1, SpiritTile400s7.EDGE);
+        if (batch == null || !batch.isDrawing()) return;
+        try {
+            Color color = batch.getColor();
+            float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
+            try {
+                int h = Math.max(6, Math.min(12, w / 42));
+                if (!asset(batch, Asset.SECTION_RULE, x, y - h / 2, w, h)) {
+                    rect(batch, x, y, w, 1, SpiritTile400s7.EDGE);
+                }
+            } finally {
+                batch.setColor(oldR, oldG, oldB, oldA);
             }
-        });
+        } catch (Throwable ignored) {}
     }
 
     public static void drawActionsChrome(SliderMenu menu, SpriteBatch batch, int ox, int oy) {
         if (menu == null) return;
-        safely(batch, () -> {
-            int x = menu.getPosX() + ox, y = menu.getPosY() + oy;
-            int w = menu.getWidth(), h = menu.getHeight();
-            if (w <= 0 || h <= 0) return;
-            frame(batch, x, y, w, h, DARK_BRASS, STEEL);
-            drawSpiritRule(batch, x, y, w);
-        });
+        if (batch == null || !batch.isDrawing()) return;
+        try {
+            Color color = batch.getColor();
+            float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
+            try {
+                int x = menu.getPosX() + ox, y = menu.getPosY() + oy;
+                int w = menu.getWidth(), h = menu.getHeight();
+                if (w <= 0 || h <= 0) return;
+                frame(batch, x, y, w, h, DARK_BRASS, STEEL);
+                drawSpiritRule(batch, x, y, w);
+            } finally {
+                batch.setColor(oldR, oldG, oldB, oldA);
+            }
+        } catch (Throwable ignored) {}
     }
 
     private static boolean patch(SpriteBatch batch, Asset asset, int x, int y, int w, int h,
@@ -235,62 +419,60 @@ public final class CountryPanelChrome399s9 {
         if (tex == null || srcEdge <= 0 || dstEdge <= 0 || w <= 0 || h <= 0) return false;
         int tw = tex.getWidth(), th = tex.getHeight();
         if (tw <= 0 || th <= 0 || srcEdge > (tw - 1) / 2 || srcEdge > (th - 1) / 2) return false;
-        return safely(batch, () -> {
-            int edge = Math.min(dstEdge, Math.min(w, h) / 2);
-            int sx1 = srcEdge, sx2 = tw - srcEdge;
-            int sy1 = srcEdge, sy2 = th - srcEdge;
-            int dx1 = x + edge, dx2 = x + w - edge, dx3 = x + w;
-            int dy1 = y + edge, dy2 = y + h - edge, dy3 = y + h;
-            batch.setColor(r, g, b, a);
-            for (int row = 0; row < 3; row++) {
-                int sy = row == 0 ? 0 : row == 1 ? sy1 : sy2;
-                int syEnd = row == 0 ? sy1 : row == 1 ? sy2 : th;
-                int dy = row == 0 ? y : row == 1 ? dy1 : dy2;
-                int dyEnd = row == 0 ? dy1 : row == 1 ? dy2 : dy3;
-                int dh = dyEnd - dy;
-                if (dh <= 0) continue;
-                for (int col = 0; col < 3; col++) {
-                    int sx = col == 0 ? 0 : col == 1 ? sx1 : sx2;
-                    int sxEnd = col == 0 ? sx1 : col == 1 ? sx2 : tw;
-                    int dx = col == 0 ? x : col == 1 ? dx1 : dx2;
-                    int dxEnd = col == 0 ? dx1 : col == 1 ? dx2 : dx3;
-                    int dw = dxEnd - dx;
-                    if (dw <= 0) continue;
-                    batch.draw(tex, dx, (float) -dyEnd, dw, dh,
-                            sx, sy, sxEnd - sx, syEnd - sy, false, false);
-                }
-            }
-        });
-    }
-
-    private static boolean asset(SpriteBatch batch, Asset asset, int x, int y, int w, int h) {
-        if (w <= 0 || h <= 0) return false;
+        if (batch == null || !batch.isDrawing()) return false;
         try {
-            Texture tex = CountryPanelAssets399s9.get(asset);
-            if (tex == null || tex.getWidth() <= 0 || tex.getHeight() <= 0) return false;
-            return safely(batch, () -> {
-                batch.setColor(1f, 1f, 1f, 1f);
-                batch.draw(tex, x, (float) (-y - h), w, h, 0, 0,
-                        tex.getWidth(), tex.getHeight(), false, false);
-            });
-        } catch (RuntimeException | LinkageError unavailable) {
+            Color color = batch.getColor();
+            float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
+            try {
+                int edge = Math.min(dstEdge, Math.min(w, h) / 2);
+                int sx1 = srcEdge, sx2 = tw - srcEdge;
+                int sy1 = srcEdge, sy2 = th - srcEdge;
+                int dx1 = x + edge, dx2 = x + w - edge, dx3 = x + w;
+                int dy1 = y + edge, dy2 = y + h - edge, dy3 = y + h;
+                batch.setColor(r, g, b, a);
+                for (int row = 0; row < 3; row++) {
+                    int sy = row == 0 ? 0 : row == 1 ? sy1 : sy2;
+                    int syEnd = row == 0 ? sy1 : row == 1 ? sy2 : th;
+                    int dy = row == 0 ? y : row == 1 ? dy1 : dy2;
+                    int dyEnd = row == 0 ? dy1 : row == 1 ? dy2 : dy3;
+                    int dh = dyEnd - dy;
+                    if (dh <= 0) continue;
+                    for (int col = 0; col < 3; col++) {
+                        int sx = col == 0 ? 0 : col == 1 ? sx1 : sx2;
+                        int sxEnd = col == 0 ? sx1 : col == 1 ? sx2 : tw;
+                        int dx = col == 0 ? x : col == 1 ? dx1 : dx2;
+                        int dxEnd = col == 0 ? dx1 : col == 1 ? dx2 : dx3;
+                        int dw = dxEnd - dx;
+                        if (dw <= 0) continue;
+                        batch.draw(tex, dx, (float) -dyEnd, dw, dh,
+                                sx, sy, sxEnd - sx, syEnd - sy, false, false);
+                    }
+                }
+                return true;
+            } finally {
+                batch.setColor(oldR, oldG, oldB, oldA);
+            }
+        } catch (Throwable ignored) {
             return false;
         }
     }
 
-    private static boolean safely(SpriteBatch batch, Runnable draw) {
-        if (batch == null) return false;
+    private static boolean asset(SpriteBatch batch, Asset asset, int x, int y, int w, int h) {
+        if (batch == null || !batch.isDrawing() || w <= 0 || h <= 0) return false;
         try {
-            if (!batch.isDrawing()) return false;
+            Texture tex = CountryPanelAssets399s9.get(asset);
+            if (tex == null || tex.getWidth() <= 0 || tex.getHeight() <= 0) return false;
             Color color = batch.getColor();
             float r = color.r, g = color.g, b = color.b, a = color.a;
             try {
-                draw.run();
+                batch.setColor(1f, 1f, 1f, 1f);
+                batch.draw(tex, x, (float) (-y - h), w, h, 0, 0,
+                        tex.getWidth(), tex.getHeight(), false, false);
                 return true;
             } finally {
                 batch.setColor(r, g, b, a);
             }
-        } catch (RuntimeException | LinkageError unavailable) {
+        } catch (Throwable ignored) {
             return false;
         }
     }

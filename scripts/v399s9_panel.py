@@ -2,7 +2,7 @@
 
 import re
 
-from patch388 import P, method, once
+from patch388 import P, method, once, public_in_package
 from v399s6b_dip import edit, font
 from v399s7_spirit import once as once_pattern, replace_body
 
@@ -13,16 +13,25 @@ SOURCES = tuple("src/v399s9-panel/" + name for name in (
     "CountryPanelRenderer399s9.java",
     "CountryPanelText399s9.java",
     "CountryPanelChrome399s9.java",
+    "CountryPanelLive399s9.java",
+    "GameUiPolish399s9.java",
 ))
 
 PACKAGE = "age/of/civilizations2/jakowski/lukasz"
 BATCH = "Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;"
 MENU = P + "SliderMenu;"
 CHROME = P + "CountryPanelChrome399s9;->"
+LIVE = P + "CountryPanelLive399s9;->"
+POLISH = P + "GameUiPolish399s9;->"
+LIST = "Ljava/util/ArrayList;"
 DRAW = f"draw({BATCH}IIZ)V"
 DRAW2 = f"    invoke-virtual/range {{v1 .. v8}}, {P}Image;->draw2({BATCH}IIIIZZ)V\n"
 BADGE_ARGS = f"({P}MenuElement;{BATCH}III)V"
 SLOT_ARGS = f"({BATCH}IIIIZ)V"
+LETTER_ARGS = f"({BATCH}IIIIZ{P}CivBonus_GameData;II)V"
+COLOR = "Lcom/badlogic/gdx/graphics/Color;"
+INTEL_ARGS = f"({BATCH}Ljava/lang/String;IIII{COLOR}Z)V"
+BUTTON_BG = f"drawButtonBG({BATCH}IIZ)V"
 
 
 def menu_chrome(source, edge, edge_register, following, hook, registers, setup=""):
@@ -68,6 +77,67 @@ def actions_chrome(source):
                        "drawActionsChrome", "p0, p1, p2, p3")
 
 
+def politics_card(source):
+    registers = "v0, v9, v13, v10, v11"
+    virtual = f"    invoke-virtual {{{registers}}}, {MENU}->"
+    begin = virtual + f"beginClip({BATCH}IIZ)V\n\n"
+    end = virtual + f"endClip({BATCH}IIZ)V\n"
+    old_chart = (
+        f"    invoke-static {{v0, v9, v13, v10}}, {P}PartyChart;->draw({MENU}{BATCH}II)V\n\n"
+    )
+    old_tail = old_chart + virtual + f"drawMenu({BATCH}IIZ)V\n\n"
+    pattern = (re.escape(begin) + r"(?:(?![^\n]*->(?:beginClip|endClip)\()[^\n]*\n)*?"
+               + re.escape(old_tail + end))
+    call = f"    invoke-static {{{registers}}}, {LIVE}drawPoliticsCard({MENU}{BATCH}IIZ)V\n\n"
+
+    def change(body):
+        once_pattern(body, pattern, "drawPoliticsCard")
+        return once(body, re.search(pattern, body).group(), begin + call + end)
+
+    return method(source, DRAW, change)
+
+
+def deputy_position(source):
+    for signature in ("getPosX()I", "getPosY()I"):
+        source = method(source, signature, lambda body, signature=signature: replace_body(body, 2, [
+            f"invoke-super {{p0}}, {P}Button_Rank;->{signature}",
+            "move-result v0",
+            "return v0",
+        ]))
+    return source
+
+
+def politics_height(source):
+    below = f"    invoke-static {{v5}}, {P}CountrySpirits;->belowStrip(I)I\n"
+    height = f"    invoke-static {{v5}}, {LIVE}politicsHeight(I)I\n\n    move-result v5\n\n"
+    return method(source, "<init>()V", lambda body: once(body, below, height + below))
+
+
+def diplomacy_layout(source):
+    rows = f"    invoke-static {{v0, v6, v4, v5}}, {P}DiplomaticIntel;->rows({MENU}{LIST}II)V\n\n"
+    below = f"    invoke-static {{v3}}, {P}CountrySpirits;->belowStrip(I)I\n"
+    fit = (
+        f"    invoke-static {{v6, v5}}, {LIVE}fitDiplomacyHeight({LIST}I)I\n\n"
+        "    move-result v5\n\n"
+    )
+    source = method(source, "<init>()V", lambda body: once(body, rows + below, rows + fit + below))
+    exit_anchor = "    return-void\n.end method"
+    sync = f"    invoke-static {{p0}}, {LIVE}syncDiplomacyTitle({MENU})V\n\n"
+    return method(source, "updateLanguage()V", lambda body: once(body, exit_anchor, sync + exit_anchor))
+
+
+def decisions_layout(source):
+    height = f"    invoke-static {{v5}}, {P}CountrySpirits;->listHeight(I)I\n\n    move-result v5\n\n"
+    init = f"    invoke-virtual/range {{v0 .. v8}}, {MENU}->initMenu({P}SliderMenuTitle;IIIILjava/util/List;ZZ)V\n"
+    layout = f"    invoke-static {{v6, v4}}, {LIVE}layoutDecisions({LIST}I)V\n\n"
+    pad = f"\n    invoke-static {{v0}}, {LIVE}padDecisionsMenu({MENU})V\n"
+    source = method(source, "<init>()V", lambda body: once(body, height + init, height + layout + init + pad))
+    registers = "{p0, p1, p2, p3, p4}"
+    old = f"    invoke-virtual {registers}, {MENU}->drawMenu({BATCH}IIZ)V\n"
+    new = f"    invoke-static {registers}, {LIVE}drawDecisionsGrid({MENU}{BATCH}IIZ)V\n"
+    return method(source, DRAW, lambda body: once(body, old, new))
+
+
 def focus_badge(source):
     def change(body):
         anchor = f"    invoke-static/range {{p4 .. p4}}, {P}FocusTrees;->state(I){P}FocusTrees$CountryState;\n"
@@ -77,7 +147,100 @@ def focus_badge(source):
             "return-void",
         ])
 
-    return method(source, "draw" + BADGE_ARGS, change)
+    source = method(source, "draw" + BADGE_ARGS, change)
+    title = "(I)Ljava/lang/String;"
+
+    def change_title(body):
+        anchor = f"    invoke-static {{p0}}, {P}FocusTrees;->state(I){P}FocusTrees$CountryState;\n"
+        once_pattern(body, re.escape(anchor), "FocusBadge.fullTitle")
+        return replace_body(body, 2, [
+            f"invoke-static {{p0}}, {CHROME}focusHoverTitle{title}",
+            "move-result-object v0",
+            "return-object v0",
+        ])
+
+    return method(source, "fullTitle" + title, change_title)
+
+
+def party_chart_focus_tap(source):
+    gate = (
+        f"    invoke-static {{}}, {P}FrontRoster;->country()I\n\n"
+        "    move-result p0\n\n"
+        "    if-ne v0, p0, :cond_4a\n\n"
+        f"    invoke-static {{}}, {P}FocusTrees;->open()V\n"
+    )
+    call = f"    invoke-static {{v0}}, {LIVE}openFocusTree(I)V\n"
+    return method(source, f"tap({MENU}I)Z", lambda body: once(body, gate, call))
+
+
+def focus_panel_fog(source):
+    def change(body):
+        for registers, original, replacement, signature in (
+            ("v0", "state", "panelFocusState", f"(I){P}FocusTrees$CountryState;"),
+            ("v4, v5", "canStart", "panelCanStart", f"(I{P}FocusTrees$Node;)Z"),
+            ("v7, v9", "isCompleted", "panelIsCompleted", "(ILjava/lang/String;)Z"),
+            ("v12, v5", "isExcluded", "panelIsExcluded", f"(I{P}FocusTrees$Node;)Z"),
+        ):
+            invoke = f"    invoke-static {{{registers}}}, "
+            body = once(body, f"{invoke}{P}FocusTrees;->{original}{signature}\n",
+                        f"{invoke}{LIVE}{replacement}{signature}\n")
+        label = "    :goto_3e8\n"
+        # v4 is unused here until move v4, v7, before the button constructor.
+        call = (
+            f"    iget v4, v1, {P}FocusTrees$Panel;->cid:I\n\n"
+            f"    invoke-static {{v4, v2}}, {LIVE}panelActionLabel(ILjava/lang/String;)Ljava/lang/String;\n\n"
+            "    move-result-object v2\n\n"
+        )
+        tail = "    nop\n\n    .line 825\n    nop\n\n    .line 826\n    move-object v14, v0\n"
+        return once(body, label + tail, label + call + tail)
+
+    return method(source, "rebuild()V", change)
+
+
+def focus_panel_start_guard(source):
+    cid = f"    iget v0, v0, {P}FocusTrees$Panel;->cid:I\n\n"
+    selected = (
+        f"    iget-object v1, p0, {P}FocusTrees$Panel$9;->val$selFinal:{P}FocusTrees$Node;\n\n"
+        f"    iget-object v1, v1, {P}FocusTrees$Node;->id:Ljava/lang/String;\n\n"
+        f"    invoke-static {{v0, v1}}, {P}FocusTrees;->start(ILjava/lang/String;)Z\n"
+    )
+    guard = (
+        f"    invoke-static {{v0}}, {LIVE}allowFocusStart(I)Z\n\n"
+        "    move-result v1\n\n"
+        "    if-eqz v1, :cond_20\n\n"
+    )
+    return method(source, "run()V", lambda body: once(body, cid + selected, cid + guard + selected))
+
+
+def focus398f_fog(source):
+    label = "    :goto_292\n"
+    cache = f"    sget-object v1, {P}Focus398f;->models:Ljava/util/WeakHashMap;\n"
+    mask = f"    invoke-static {{p0, v0}}, {LIVE}maskForeignFocusModel({P}FocusTrees$Panel;{P}Focus398f$Model;)V\n\n"
+    eligibility = f"    invoke-static {{v7, v2}}, {P}FocusTrees;->canStart(I{P}FocusTrees$Node;)Z\n"
+    safe_eligibility = f"    invoke-static {{v7, v2}}, {LIVE}panelCanStart(I{P}FocusTrees$Node;)Z\n"
+
+    def change(body):
+        body = once(body, eligibility, safe_eligibility)
+        return once(body, label + cache, label + mask + cache)
+
+    source = method(source, f"prepare({P}FocusTrees$Panel;)V", change)
+    excluded = f"    invoke-static {{v0, v2}}, {P}FocusTrees;->isExcluded(I{P}FocusTrees$Node;)Z\n"
+    safe_excluded = f"    invoke-static {{v0, v2}}, {LIVE}panelIsExcluded(I{P}FocusTrees$Node;)Z\n"
+    signature = f"reason({P}FocusTrees$Panel;{P}Focus398f$Model;{P}Focus398f$Item;)Ljava/lang/String;"
+    return method(source, signature, lambda body: once(body, excluded, safe_excluded))
+
+
+def minimap_clearance(source):
+    set_pos = f"    invoke-super {{p0, p1}}, {MENU}->setPosY(I)V\n"
+    clamp_pos = f"    invoke-static {{p0, p1}}, {LIVE}clampPosYAboveMinimap({MENU}I)I\n\n    move-result p1\n\n"
+    update = f"    invoke-virtual {{p0}}, {MENU}->updateMenuElements_IsInView()V\n"
+    clamp = f"    invoke-static {{p0}}, {LIVE}clampAboveMinimap({MENU})V\n\n"
+
+    def change(body):
+        body = once(body, set_pos, clamp_pos + set_pos)
+        return once(body, update, clamp + update)
+
+    return method(source, "setPosY(I)V", change)
 
 
 def spirit_slot(source):
@@ -89,7 +252,133 @@ def spirit_slot(source):
             "return-void",
         ])
 
-    return method(source, "bg" + SLOT_ARGS, change)
+    source = method(source, "bg" + SLOT_ARGS, change)
+    return method(source, "letterTile" + LETTER_ARGS, lambda body: replace_body(body, 9, [
+        f"invoke-static/range {{p0 .. p8}}, {CHROME}drawSpiritLetterTile{LETTER_ARGS}",
+        "return-void",
+    ]))
+
+
+def intel_label(source):
+    return method(source, "drawLabel" + INTEL_ARGS, lambda body: replace_body(body, 8, [
+        f"invoke-static/range {{p0 .. p7}}, {CHROME}drawIntelLabel{INTEL_ARGS}",
+        "return-void",
+    ]))
+
+
+def intel_value(source):
+    setup = (
+        f"    sget-object v32, {P}DiplomaticIntel$IntelCard;->VALUE:{COLOR}\n\n"
+        "    const/16 v33, 0x1\n\n"
+        "    move-object/from16 v26, p1\n\n"
+        "    move/from16 v31, v4\n\n"
+        "    invoke-static/range {v26 .. v33}, "
+    )
+    old = setup + f"{P}UiLayout;->text{INTEL_ARGS}\n"
+    new = setup + f"{CHROME}drawIntelValue{INTEL_ARGS}\n"
+    footer = (
+        f"    sget-object v19, {P}DiplomaticIntel$IntelCard;->LABEL:{COLOR}\n\n"
+        "    const/16 v20, 0x1\n\n"
+        "    move-object/from16 v13, p1\n\n"
+        "    invoke-static/range {v13 .. v20}, "
+    )
+
+    def change(body):
+        body = once(body, old, new)
+        return once(body, footer + f"{P}UiLayout;->text{INTEL_ARGS}\n",
+                    footer + f"{CHROME}drawIntelFooter{INTEL_ARGS}\n")
+
+    return method(source, f"drawText({BATCH}IIZ)V", change)
+
+
+def spirit_strip_layout(source):
+    source = method(source, "nominalWidth()I", lambda body: replace_body(body, 2, [
+        f"invoke-static {{}}, {P}FocusBadge;->panelWidth()I",
+        "move-result v0",
+        f"invoke-static {{}}, {P}SpiritLayout400s7;->inset()I",
+        "move-result v1",
+        "mul-int/lit8 v1, v1, 0x2",
+        "sub-int/2addr v0, v1",
+        "return v0",
+    ]))
+    return method(source, "maxRows()I", lambda body: replace_body(body, 1, [
+        "const/4 v0, 0x1",
+        "return v0",
+    ]))
+
+
+def diplo_tab_bg(source, opinions_selected):
+    manager = f"sget-object v0, {P}CFG;->menuManager:{P}MenuManager;"
+    visible = f"invoke-virtual {{v0}}, {P}MenuManager;->getVisible_InGame_CivInfo_Stats_Opinions()Z"
+
+    def change(body):
+        once_pattern(body, re.escape(f"    {manager}\n\n    {visible}\n"), BUTTON_BG)
+        # Copy the five incoming arguments into a contiguous range with selected.
+        lines = [
+            manager,
+            "const/4 v5, 0x0",
+            "if-eqz v0, :selection_ready",
+            visible,
+            "move-result v5",
+        ]
+        if not opinions_selected:
+            lines.append("xor-int/lit8 v5, v5, 0x1")
+        lines.extend([
+            ":selection_ready",
+            "move-object v0, p0",
+            "move-object v1, p1",
+            "move v2, p2",
+            "move v3, p3",
+            "move v4, p4",
+            f"invoke-static/range {{v0 .. v5}}, {POLISH}drawDiploTabBG({P}MenuElement;{BATCH}IIZZ)V",
+            "return-void",
+        ])
+        return replace_body(body, 11, lines)
+
+    return method(source, BUTTON_BG, change)
+
+
+def action_button_style(source):
+    source = method(source, BUTTON_BG, lambda body: replace_body(body, 5, [
+        f"invoke-static {{p0, p1, p2, p3, p4}}, {POLISH}drawActionRowBG({P}MenuElement;{BATCH}IIZ)V",
+        "return-void",
+    ]))
+    return method(source, f"getColor(Z){COLOR}", lambda body: replace_body(body, 4, [
+        f"invoke-virtual {{p0}}, {P}MenuElement;->getClickable()Z",
+        "move-result v0",
+        f"invoke-virtual {{p0}}, {P}MenuElement;->getIsHovered()Z",
+        "move-result v1",
+        f"invoke-static {{p1, v0, v1}}, {POLISH}actionTextColor(ZZZ){COLOR}",
+        "move-result-object v0",
+        "return-object v0",
+    ]))
+
+
+def resource_bar_polish(source):
+    def change(body):
+        for color_register, saved_register, flag_register, label, hook in (
+            ("v17", "v20", "v18", "try_start_88", "drawResourceTitle"),
+            ("v19", "v19", "v20", "try_start_f7", "drawResourceCount"),
+        ):
+            setup = (
+                f"    move-object/from16 v6, {color_register}\n\n"
+                f"    move/from16 {saved_register}, v7\n\n"
+                f"    move/from16 v7, {flag_register}\n\n"
+                f"    :{label}\n"
+                "    invoke-static/range {v0 .. v7}, "
+            )
+            body = once(body, setup + f"{P}UiLayout;->text{INTEL_ARGS}\n",
+                        setup + f"{POLISH}{hook}{INTEL_ARGS}\n")
+        return body
+
+    return method(source, f"draw({MENU}{BATCH}III)V", change)
+
+
+def ui_layout_text(source):
+    return method(source, "text" + INTEL_ARGS, lambda body: replace_body(body, 8, [
+        f"invoke-static/range {{p0 .. p7}}, {POLISH}drawBoundedText{INTEL_ARGS}",
+        "return-void",
+    ]))
 
 
 def spirit_rule(source):
@@ -115,6 +404,27 @@ def apply(tree, sources=None):
     edit(root, "Menu_InGame_CivInfo_Stats", stats_chrome)
     edit(root, "FocusBadge", focus_badge)
     edit(root, "Menu_InGame_CivInfo_Stats_Actions", actions_chrome)
+    edit(root, "Menu_InGame_CivInfo_Stats_Decisions", actions_chrome)
+    edit(root, "Menu_InGame_CivInfo_Stats_Diplomacy", actions_chrome)
+    edit(root, "PartyChart", lambda text: public_in_package(text, ("displayShares", "texture", "familyName")))
+    edit(root, "PartyChart", party_chart_focus_tap)
+    edit(root, "FocusTrees$Panel", focus_panel_fog)
+    edit(root, "FocusTrees$Panel$9", focus_panel_start_guard)
+    edit(root, "Focus398f", focus398f_fog)
+    edit(root, "Menu_InGame_CivInfo_Stats", politics_card)
+    edit(root, "Menu_InGame_CivInfo_Stats", politics_height)
+    edit(root, "DeputyButton", deputy_position)
+    edit(root, "Menu_InGame_CivInfo_Stats_Diplomacy", diplomacy_layout)
+    edit(root, "Menu_InGame_CivInfo_Stats_Decisions", decisions_layout)
+    for section in ("Decisions", "Actions", "Opinions"):
+        edit(root, f"Menu_InGame_CivInfo_Stats_{section}", minimap_clearance)
+    edit(root, "IntelMetricLayout", intel_label)
+    edit(root, "DiplomaticIntel$IntelCard", intel_value)
+    edit(root, "Button_Diplo_Actions", lambda text: diplo_tab_bg(text, opinions_selected=False))
+    edit(root, "Button_Diplo_Opinions", lambda text: diplo_tab_bg(text, opinions_selected=True))
+    edit(root, "Button_Diplomacy_Action", action_button_style)
+    edit(root, "ProvinceResources279", resource_bar_polish)
+    edit(root, "UiLayout", ui_layout_text)
     if sources is not None:
         font(root, sources)
 
@@ -123,3 +433,4 @@ def apply_post_overlay(smali):
     root = smali / PACKAGE
     edit(root, "SpiritTile400s7", spirit_slot)
     edit(root, "CountrySpirits$View", spirit_rule)
+    edit(root, "SpiritLayout400s7", spirit_strip_layout)
