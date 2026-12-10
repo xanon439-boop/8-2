@@ -234,3 +234,47 @@
 2. **钩子精确命中**：所有新旧钩子在反编译的 `v399s9` smali 中精确命中（无遗漏、无重复注入）。
 3. **零字段漂移 & 零合成 Lambda**：相对 `v399s8` 基线 0 字段变更；`CountryPanel*399s9` 与 `GameUiPolish399s9` 产生 0 个 `$$ExternalSyntheticLambda*`。
 4. **独立审查（`codex_verify`）**：覆盖本国/他国切换、2/3 页签切换、关闭动画不复活、`Decisions` 隐藏后重显按钮可见性、`Opinions` 切国防脏数据、寄存器安全与空指针防护，无任何 `Blocker`/`Major` 缺陷。
+
+
+---
+
+## 5. 老代码冲突根治补丁规格（v399s9-plan-c-compat）
+
+经全量字节码交叉审计确认以下 6 处老代码冲突，按下列契约根治（继续保持 0 已有类 `.field` 漂移、0 合成 Lambda）：
+
+### 5.1 `src/v399s9-panel/CountryPanelTabs399s9.java` 新增与升级契约
+
+1. **`public static boolean shouldAdaptiveShift(String simpleName)`**
+   - 仅当 `"Menu_InGame_CivInfo".equals(simpleName) || "Menu_InGame_CivInfo_Stats".equals(simpleName)` 时返回 `true`，其余 5 个下半区菜单（`DiploActions`/`Diplomacy`/`Decisions`/`Actions`/`Opinions`）一律返回 `false`，禁止老代码 `AdaptiveUi.drawTop` 抢夺或二次下移。
+
+2. **`public static void buildTabHover(MenuElement element, int slot)`**
+   - 根据当前 `CFG.getActiveCivInfo()` 是否为本国，动态构造正确中文悬停提示并赋值给 `element.menuElementHover`（若 `slot` 超出当前页签数则置 `null`）：
+     - 本国：`slot 0` → `"国情与外交"`，`slot 1` → `"国家管理"`
+     - 他国：`slot 0` → `"国情与盟友"`，`slot 1` → `"外交行动"`，`slot 2` → `"关系评价"`
+   - 使用与 `$1/$2` 相同的 `MenuElement_Hover_v2` / `MenuElement_Hover_v2_Element2` / `MenuElement_Hover_v2_Element_Type_Text` 构造，无 Lambda，带 `try/catch (Throwable ignored)`。
+
+3. **`syncLowerPanel(MenuManager mm)` 增量优化**
+   - **页签栏无变更短路**：若 `tabBar` 的 `posX/posY/width/height/visible` 已与目标一致，跳过重复 `setPosY/setHeight`；且在布局页签槽位时顺带刷新可见槽位的悬停提示或交由 `buildTabHover` 动态响应。
+   - **防止隐藏态 `Diplomacy` 影响 `CountrySpirits.anchor()`**：若 `diplomacy != null && diplomacy != activeBody && diplomacy.getPosY() < bodyY`，同步设置 `diplomacy.setPosY(bodyY)`（不改变其隐藏态，保持 `actionClose()` 关闭），作为与 `CountrySpirits` 改读页签栏顶边的双保险。
+   - **`placeBody(...)` 零回弹滚动保护**：
+     - 计算目标 `targetH` 前，先检查当前是否已满足：`menu.getVisible() && menu.getPosX() == x && menu.getPosY() == bodyY && menu.getWidth() == width && menu.getHeight() == targetH`。若全部相等，直接返回（不触发 `setPosY`/`setHeight`，100% 保留玩家当前滚动进度！）。
+     - 若确实需要移动或缩放：先记录 `int scrollOffset = menu.getMenuPosY() - menu.getPosY();`（通常 `<= 0`）；应用 `setPosX/setWidth/setPosY/setHeight/setVisible(true)` 后，计算最大可滚距离 `int maxScroll = Math.max(0, contentH - targetH);`，将 `scrollOffset` 钳位至 `[-maxScroll, 0]` 并调用 `menu.setMenuPosY(menu.getPosY() + clampedOffset)`，再调用 `menu.updateMenuElements_IsInView()`。
+
+### 5.2 `scripts/v399s9_panel.py` 新增老代码隔离钩子
+
+1. **`AdaptiveUi`（`apply` 阶段，`adaptive_ui_civinfo_isolation`）**：
+   - 在 `AdaptiveUi.drawTop(...)` 中：
+     - 将 `const-string v3, "Menu_InGame_CivInfo"` + `invoke-virtual {v2, v3}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z` 替换为 `invoke-static {v2}, CountryPanelTabs399s9;->shouldAdaptiveShift(Ljava/lang/String;)Z`（结果仍落入 `v3`，不改变后续分支与寄存器）。
+     - 在循环结束处（`:cond_107` 内 `if-nez v1, :cond_10e` 之后的 `return-void` 之前）插入：
+       ```smali
+       sget-object v1, Lage/of/civilizations2/jakowski/lukasz/CFG;->menuManager:Lage/of/civilizations2/jakowski/lukasz/MenuManager;
+       invoke-static {v1}, Lage/of/civilizations2/jakowski/lukasz/CountryPanelTabs399s9;->syncLowerPanel(Lage/of/civilizations2/jakowski/lukasz/MenuManager;)V
+       ```
+2. **`CountrySpirits`（`apply_post_overlay` 阶段，`spirits_anchor_tabbar`）**：
+   - 在 `CountrySpirits.anchor(...)` 中将 `iget v6, v5, MenuManager;->INGAME_CIV_INFO_DIPLOMACY:I` 替换为 `iget v6, v5, MenuManager;->INGAME_CIV_INFO_DIPLO_ACTIONS:I`，使民族精神条底边始终贴合常驻页签栏顶边。
+3. **`Menu_InGame_CivInfo_Stats_DiploActions$1` 与 `$2`（`apply` 阶段，`tab_hover_hook`）**：
+   - 将两者的 `buildElementHover()V` 主体分别替换为调用 `CountryPanelTabs399s9.buildTabHover(p0, 0)`（`$1`）与 `CountryPanelTabs399s9.buildTabHover(p0, 1)`（`$2`）后 `return-void`。
+4. **`Menu_InGame_CivInfo_Stats_DiploActions.draw`（`apply` 阶段，扩充 `tab_bar_hooks`）**：
+   - 清理 `beginClip` 前旧的 `new_game_top_edge_line` + `CFG.drawRect_InfoBox_Left_Title` 绘制以及 `endClip` 后 `AoCGame.LEFT` 旧左边线绘制，仅保留滑出退场动画、`beginClip`、`drawTabBar`、`endClip`。
+5. **`Menu_InGame_CivInfo_Stats_Decisions.draw`（`apply` 阶段，扩充 `decisions_layout`）**：
+   - 清理 `endClip` 之后至 `AoCGame.LEFT` 之前的 3 段旧底边白/彩/黑阴影绘制（`COLOR_CREATE_NEW_GAME_BOX_PLAYERS` / `line_32_off1` / `0.5f` 黑线），保留 `setColor(WHITE)` 与 `AoCGame.LEFT` 边界，杜绝底边 2px 渗入小地图安全缝。

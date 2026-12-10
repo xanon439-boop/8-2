@@ -21,12 +21,18 @@ SOURCES = tuple("src/v399s9-panel/" + name for name in (
 PACKAGE = "age/of/civilizations2/jakowski/lukasz"
 BATCH = "Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;"
 MENU = P + "SliderMenu;"
+MANAGER = P + "MenuManager;"
 CHROME = P + "CountryPanelChrome399s9;->"
 LIVE = P + "CountryPanelLive399s9;->"
 TABS = P + "CountryPanelTabs399s9;->"
 POLISH = P + "GameUiPolish399s9;->"
 LIST = "Ljava/util/ArrayList;"
 DRAW = f"draw({BATCH}IIZ)V"
+DRAW_REGISTERS = "{p0, p1, p2, p3, p4}"
+BEGIN_CLIP = f"    invoke-virtual {DRAW_REGISTERS}, {MENU}->beginClip({BATCH}IIZ)V\n"
+END_CLIP = f"    invoke-virtual {DRAW_REGISTERS}, {MENU}->endClip({BATCH}IIZ)V\n"
+LEFT_EDGE = f"    sget p4, {P}AoCGame;->LEFT:I\n"
+SMALI_INSTRUCTIONS = r"(?:(?!    :)[^\n]*\n)*?"
 DRAW2 = f"    invoke-virtual/range {{v1 .. v8}}, {P}Image;->draw2({BATCH}IIIIZZ)V\n"
 BADGE_ARGS = f"({P}MenuElement;{BATCH}III)V"
 SLOT_ARGS = f"({BATCH}IIIIZ)V"
@@ -101,9 +107,59 @@ def great_power_badge(source):
 
 
 def actions_chrome(source):
-    clip = f"    invoke-virtual {{p0, p1, p2, p3, p4}}, {MENU}->beginClip({BATCH}IIZ)V\n"
-    return menu_chrome(source, "new_game_top_edge_line", "v2", clip,
+    return menu_chrome(source, "new_game_top_edge_line", "v2", BEGIN_CLIP,
                        "drawActionsChrome", "p0, p1, p2, p3")
+
+
+def slider_menu_scroll_helper(source):
+    return source.rstrip() + "\n\n" + replace_body(".method final setMenuPosYNow399s9(I)V", 5, [
+        f"invoke-virtual {{p0}}, {MENU}->getPosY()I",
+        "move-result v0",
+        f"iget v1, p0, {MENU}->iMaxSliderPositionY:I",
+        f"invoke-virtual {{p0}}, {MENU}->getHeight()I",
+        "move-result v2",
+        "sub-int/2addr v1, v2",
+        "const/4 v2, 0x0",
+        "invoke-static {v2, v1}, Ljava/lang/Math;->max(II)I",
+        "move-result v1",
+        "sub-int v1, v0, v1",
+        "invoke-static {v0, p1}, Ljava/lang/Math;->min(II)I",
+        "move-result v2",
+        "invoke-static {v1, v2}, Ljava/lang/Math;->max(II)I",
+        "move-result v2",
+        f"iput v2, p0, {MENU}->iNewMenuPositionY:I",
+        f"iput v2, p0, {MENU}->iMenuPosY:I",
+        f"invoke-virtual {{p0}}, {MENU}->updateMenuElements_IsInView()V",
+        "return-void",
+    ]) + "\n"
+
+
+def adaptive_ui_civinfo_isolation(source):
+    old = (
+        '    const-string v3, "Menu_InGame_CivInfo"\n\n'
+        "    invoke-virtual {v2, v3}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z\n"
+    )
+    shift = f"    invoke-static {{v2}}, {TABS}shouldAdaptiveShift(Ljava/lang/String;)Z\n"
+    exit_anchor = "    if-nez v1, :cond_10e\n\n    .line 59\n    .line 60\n"
+    ret = "    return-void\n"
+    sync = (
+        f"    sget-object v1, {P}CFG;->menuManager:{MANAGER}\n\n"
+        f"    invoke-static {{v1}}, {TABS}syncLowerPanel({MANAGER})V\n\n"
+    )
+
+    def change(body):
+        body = once(body, old, shift)
+        return once(body, exit_anchor + ret, exit_anchor + sync + ret)
+
+    return method(source, f"drawTop({MENU}{BATCH}II)V", change)
+
+
+def tab_hover_hook(source, slot):
+    return method(source, "buildElementHover()V", lambda body: replace_body(body, 2, [
+        f"const/4 v0, {slot:#x}",
+        f"invoke-static {{p0, v0}}, {TABS}buildTabHover({P}MenuElement;I)V",
+        "return-void",
+    ]))
 
 
 def tab_bar_hooks(source):
@@ -125,10 +181,26 @@ def tab_bar_hooks(source):
         f"invoke-static {{p1}}, {TABS}onTabClick(I)V",
         "return-void",
     ]))
-    registers = "{p0, p1, p2, p3, p4}"
-    old = f"    invoke-virtual {registers}, {MENU}->drawMenu({BATCH}IIZ)V\n"
-    new = f"    invoke-static {registers}, {TABS}drawTabBar({MENU}{BATCH}IIZ)V\n"
-    return method(source, DRAW, lambda body: once(body, old, new))
+    old = f"    invoke-virtual {DRAW_REGISTERS}, {MENU}->drawMenu({BATCH}IIZ)V\n"
+    new = f"    invoke-static {DRAW_REGISTERS}, {TABS}drawTabBar({MENU}{BATCH}IIZ)V\n"
+    slide_exit = "    :goto_46\n"
+    top_edge = f"    sget v0, {P}Images;->new_game_top_edge_line:I\n"
+    title_box = f"    invoke-static {{p1, v0, v1, v2, v3}}, {P}CFG;->drawRect_InfoBox_Left_Title({BATCH}IIII)V\n\n"
+    top = re.escape(slide_exit + top_edge) + SMALI_INSTRUCTIONS + re.escape(title_box + BEGIN_CLIP)
+    ret = "    return-void\n.end method"
+    left = (
+        re.escape(END_CLIP + "\n" + LEFT_EDGE + "\n    if-eqz p4, :cond_ce\n")
+        + SMALI_INSTRUCTIONS + re.escape("    :cond_ce\n" + ret)
+    )
+
+    def change(body):
+        once_pattern(body, top, "tab bar legacy top draws")
+        body = re.sub(top, lambda _: slide_exit + BEGIN_CLIP, body, count=1)
+        once_pattern(body, left, "tab bar legacy left stroke")
+        body = re.sub(left, lambda _: END_CLIP + "\n" + ret, body, count=1)
+        return once(body, old, new)
+
+    return method(source, DRAW, change)
 
 
 def diplomacy_action_close(source):
@@ -246,10 +318,33 @@ def decisions_layout(source):
     layout = f"    invoke-static {{v6, v4}}, {LIVE}layoutDecisions({LIST}I)V\n\n"
     pad = f"\n    invoke-static {{v0}}, {LIVE}padDecisionsMenu({MENU})V\n"
     source = method(source, "<init>()V", lambda body: once(body, height + init, height + layout + init + pad))
-    registers = "{p0, p1, p2, p3, p4}"
-    old = f"    invoke-virtual {registers}, {MENU}->drawMenu({BATCH}IIZ)V\n"
-    new = f"    invoke-static {registers}, {LIVE}drawDecisionsGrid({MENU}{BATCH}IIZ)V\n"
-    return method(source, DRAW, lambda body: once(body, old, new))
+    old = f"    invoke-virtual {DRAW_REGISTERS}, {MENU}->drawMenu({BATCH}IIZ)V\n"
+    new = f"    invoke-static {DRAW_REGISTERS}, {LIVE}drawDecisionsGrid({MENU}{BATCH}IIZ)V\n"
+    slide_exit = "    :goto_46\n"
+    top_edge = f"    sget v0, {P}Images;->new_game_top_edge_line:I\n"
+    top = re.escape(slide_exit + top_edge) + SMALI_INSTRUCTIONS + re.escape(DRAW2 + "\n" + BEGIN_CLIP)
+    chrome = f"    invoke-static {{p0, p1, p2, p3}}, {CHROME}drawActionsChrome({MENU}{BATCH}II)V\n\n"
+    white = f"    invoke-virtual {{p1, v0}}, {BATCH}->setColor({COLOR})V\n\n"
+    ret = "    return-void\n.end method"
+    bottom = SMALI_INSTRUCTIONS.join(map(re.escape, (
+        END_CLIP + f"\n    sget-object p4, {P}CFG;->COLOR_CREATE_NEW_GAME_BOX_PLAYERS:{COLOR}\n",
+        f"    sget p4, {P}Images;->line_32_off1:I\n",
+        "    const/high16 v1, 0x3f000000    # 0.5f\n",
+        white + LEFT_EDGE,
+    )))
+    bottom += (
+        r"\n    if-eqz p4, (:cond_[0-9a-f]+)\n"
+        + SMALI_INSTRUCTIONS + r"    \1\n" + re.escape(ret)
+    )
+
+    def change(body):
+        once_pattern(body, top, "decisions legacy top draw")
+        body = re.sub(top, lambda _: slide_exit + chrome + BEGIN_CLIP, body, count=1)
+        once_pattern(body, bottom, "decisions legacy bottom draws")
+        body = re.sub(bottom, lambda _: END_CLIP + "\n" + white + ret, body, count=1)
+        return once(body, old, new)
+
+    return method(source, DRAW, change)
 
 
 def focus_badge(source):
@@ -539,17 +634,27 @@ def spirit_header_hint(source):
                   lambda body: once(body, anchor, replacement))
 
 
+def spirits_anchor_tabbar(source):
+    field = f"    iget v6, v5, {MANAGER}->INGAME_CIV_INFO_"
+    return method(source, f"anchor({MENU}II)V",
+                  lambda body: once(body, field + "DIPLOMACY:I\n", field + "DIPLO_ACTIONS:I\n"))
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
+    edit(root, "SliderMenu", slider_menu_scroll_helper)
     edit(root, "Menu_InGame_CivInfo", header_chrome)
     edit(root, "Menu_InGame_CivInfo", great_power_badge)
     edit(root, "Menu_InGame_CivInfo_Stats", stats_chrome)
     edit(root, "FocusBadge", focus_badge)
     edit(root, "Menu_InGame_CivInfo_Stats_Actions", actions_chrome)
-    edit(root, "Menu_InGame_CivInfo_Stats_Decisions", actions_chrome)
     edit(root, "Menu_InGame_CivInfo_Stats_Diplomacy", actions_chrome)
     edit(root, "Menu_InGame_CivInfo_Stats_Opinions", actions_chrome)
+    edit(root, "AdaptiveUi", adaptive_ui_civinfo_isolation)
     edit(root, "Menu_InGame_CivInfo_Stats_DiploActions", tab_bar_hooks)
+    for slot in range(2):
+        edit(root, f"Menu_InGame_CivInfo_Stats_DiploActions${slot + 1}",
+             lambda text, slot=slot: tab_hover_hook(text, slot))
     edit(root, "Menu_InGame_CivInfo_Stats_Diplomacy", diplomacy_action_close)
     for section, number in (("Diplomacy", 9), ("Decisions", 13)):
         owner = f"Menu_InGame_CivInfo_Stats_{section}"
@@ -582,6 +687,7 @@ def apply(tree, sources=None):
 
 def apply_post_overlay(smali):
     root = smali / PACKAGE
+    edit(root, "CountrySpirits", spirits_anchor_tabbar)
     edit(root, "SpiritTile400s7", spirit_slot)
     edit(root, "CountrySpirits$View", spirit_rule)
     edit(root, "CountrySpirits$View", spirit_header_hint)

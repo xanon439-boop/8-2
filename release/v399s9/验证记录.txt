@@ -5,20 +5,21 @@ v399s9 方案 C（HOI4 顶部页签式国家面板）构建与双路独立验证
 
 1. DEX 输出
    - 文件：release/v399s9/classes.dex
-   - 大小：13007384 字节
-   - SHA-256：bbc85c7051983da42d7a836e23b7a99fb4d1031093ccf567795e97e72f8b7258
+   - 大小：13007088 字节
+   - SHA-256：f9dc921c0643bb6d2f52dd47479ba92b26ce229d507c23dad503b8e9f45d1aa6
    - prune_dead：删除 161 冗余类，无悬空引用
    - prune_dead_methods：删除 290 死方法，无悬空引用
 
 2. 字节码链接与字段兼容性检查
-   - tools/resolve.py（38 个新增与挂钩类）：checked 10698 missing 0
-   - 60 处 smali 挂钩：全部精确命中预期次数
+   - tools/resolve.py（42 个新增与挂钩类）：checked 11117 missing 0
+   - 70 处 smali 挂钩与清零断言：全部精确命中预期次数
    - v399s9 合成 Lambda 类数量：0
    - 与 v399s8 全量已有类字段对比：漂移数为 0（100% 存档兼容）
 
-3. GPT-6.2-Sol 双路独立审查闭环记录
-   - Review A（Java 状态机与渲染逻辑）：首轮捕获 2 处 Major（退场动画期点击页签无前置拦截、超矮屏 bodyH 越界防护）与 1 处 Minor（极窄屏政党卡列宽），全部修复重编后原会话复验 PASS。
-   - Review B（Smali 钩子与 Dalvik 寄存器安全）：首轮捕获 1 处 Major（MenuManager.setVisible_InGame_CivInfo_Stats_Opinions 原钩子位于 rebuild 之后可能读取被嵌套 sync 改写的标志位），前移至 rebuild 之前并重编后原会话复验 PASS。
+3. GPT-6.2-Sol 独立审查与老代码冲突清零闭环记录
+   - Review A（Java 状态机与渲染逻辑）：修复退场动画期点击页签拦截、超矮屏 bodyH 越界与极窄屏政党卡列宽 → 原会话复验 PASS。
+   - Review B（Smali 钩子与寄存器安全）：修复 setVisible_InGame_CivInfo_Stats_Opinions 钩子时序（前移至 rebuild 前）→ 原会话复验 PASS。
+   - Review C（老代码冲突专项审计）：揪出并全部根治 6 处老代码冲突（AdaptiveUi 每帧抢夺/二次下移下半区、CountrySpirits 读取隐藏 Diplomacy Y、重排/惯性滚动回弹与不可滚短面板下移、页签旧悬停提示错位、DiploActions/Decisions 冗余旧边线）→ 新增 SliderMenu.setMenuPosYNow399s9 精确钳位同步并清理溢边绘制 → 原审查会话复验 PASS。
 
 4. 尚未完成的验证
    - Android 真机实测渲染、页签触控、切国与退场动画（待用户在手机上用 MT 管理器装入验证）

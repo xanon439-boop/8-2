@@ -24,6 +24,27 @@ public final class CountryPanelTabs399s9 {
 
     private CountryPanelTabs399s9() {}
 
+    public static boolean shouldAdaptiveShift(String simpleName) {
+        return "Menu_InGame_CivInfo".equals(simpleName) || "Menu_InGame_CivInfo_Stats".equals(simpleName);
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void buildTabHover(MenuElement element, int slot) {
+        try {
+            String[] labels = CountryPanelChrome399s9.isPlayerCiv(CFG.getActiveCivInfo())
+                    ? OWN_LABELS : FOREIGN_LABELS;
+            if (slot < 0 || slot >= labels.length) {
+                element.menuElementHover = null;
+                return;
+            }
+            List line = new ArrayList();
+            line.add(new MenuElement_Hover_v2_Element_Type_Text(labels[slot]));
+            List rows = new ArrayList();
+            rows.add(new MenuElement_Hover_v2_Element2(line));
+            element.menuElementHover = new MenuElement_Hover_v2(rows);
+        } catch (Throwable ignored) {}
+    }
+
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static void initTabElements(ArrayList elements, int width, int height) {
         try {
@@ -89,11 +110,11 @@ public final class CountryPanelTabs399s9 {
             if (limit - (tabY + tabH + 2) < CFG.BUTTON_HEIGHT + CFG.PADDING) {
                 tabH = Math.max(CFG.TEXT_HEIGHT + CFG.PADDING * 2, Touch399s6b.dp(24));
             }
-            tabBar.setPosX(tabX);
-            tabBar.setPosY(tabY);
-            tabBar.setWidth(tabW);
-            tabBar.setHeight(tabH);
-            tabBar.setVisible(true);
+            if (tabBar.getPosX() != tabX) tabBar.setPosX(tabX);
+            if (tabBar.getPosY() != tabY) tabBar.setPosY(tabY);
+            if (tabBar.getWidth() != tabW) tabBar.setWidth(tabW);
+            if (tabBar.getHeight() != tabH) tabBar.setHeight(tabH);
+            if (!tabBar.getVisible()) tabBar.setVisible(true);
 
             int activeCiv = CFG.getActiveCivInfo();
             boolean own = CountryPanelChrome399s9.isPlayerCiv(activeCiv);
@@ -107,6 +128,9 @@ public final class CountryPanelTabs399s9 {
 
             SliderMenu activeBody = own ? (ownTab == 1 ? decisions : diplomacy)
                     : (foreignTab == 0 ? diplomacy : (foreignTab == 1 ? actions : opinions));
+            if (diplomacy != null && diplomacy != activeBody && diplomacy.getPosY() < bodyY) {
+                diplomacy.setPosY(bodyY);
+            }
             closeInactive(diplomacy, activeBody);
             closeInactive(decisions, activeBody);
             closeInactive(actions, activeBody);
@@ -186,6 +210,7 @@ public final class CountryPanelTabs399s9 {
             MenuElement e = tabBar.getMenuElement(i);
             if (e == null) continue;
             e.setVisible(i < count);
+            buildTabHover(e, i);
             if (i >= count) continue;
             int x = i * slotW;
             e.setPosX(x);
@@ -204,16 +229,8 @@ public final class CountryPanelTabs399s9 {
     private static void placeBody(SliderMenu menu, int x, int bodyY, int width, int limit) {
         if (menu == null) return;
         int avail = limit - bodyY;
-        if (avail <= 4) {
-            menu.actionClose();
-            return;
-        }
-        menu.setPosX(x);
-        menu.setWidth(width);
-        // setPosY can clamp on short screens and can also reset the height.
-        menu.setPosY(bodyY);
-        int actualAvail = limit - menu.getPosY();
-        if (menu.getPosY() < bodyY || actualAvail <= 4) {
+        int minH = menu.getMinHeight();
+        if (avail <= 4 || avail < minH) {
             menu.actionClose();
             return;
         }
@@ -226,15 +243,26 @@ public final class CountryPanelTabs399s9 {
                 }
             }
         }
-        int minH = menu.getMinHeight();
-        if (actualAvail < minH) {
+        int targetH = Math.min(avail, Math.max(minH, contentH));
+        if (menu.getVisible() && menu.getPosX() == x && menu.getPosY() == bodyY
+                && menu.getWidth() == width && menu.getHeight() == targetH) return;
+
+        int scrollOffset = menu.getMenuPosY() - menu.getPosY();
+        menu.setPosX(x);
+        menu.setWidth(width);
+        // setPosY can clamp on short screens and can also reset the height.
+        menu.setPosY(bodyY);
+        int actualAvail = limit - menu.getPosY();
+        if (menu.getPosY() < bodyY || actualAvail <= 4 || actualAvail < minH) {
             menu.actionClose();
             return;
         }
-        int targetH = Math.min(actualAvail, Math.max(minH, contentH));
+        targetH = Math.min(actualAvail, targetH);
         menu.setHeight(targetH);
         menu.setVisible(true);
-        menu.updateMenuElements_IsInView();
+        int finalScrollRange = Math.max(0, menu.iMaxSliderPositionY - menu.getHeight());
+        int clampedOffset = Math.max(-finalScrollRange, Math.min(0, scrollOffset));
+        menu.setMenuPosYNow399s9(menu.getPosY() + clampedOffset);
     }
 
     private static void drawTab(SpriteBatch batch, String label, int x, int y, int w, int h,
