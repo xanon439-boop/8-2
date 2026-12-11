@@ -1524,6 +1524,190 @@ def patch_hoi4_command_bar(root):
         edit(root, owner, lambda _, result=result: result)
 
 
+def patch_phase8_unify_and_hoi4_ux(root):
+    SLIDER_MENU = MENU
+    clinit = "constructor <clinit>()V"
+    register_line = r"(?m)^    \.registers (\d+)\n"
+
+    def block(*instructions):
+        return "\n\n".join(f"    {instruction}" for instruction in instructions) + "\n"
+
+    def registers(body, minimum):
+        once_pattern(body, register_line, "Batch 8B method registers")
+        match = re.search(register_line, body)
+        if int(match[1]) < minimum:
+            raise ValueError(f"Batch 8B requires at least {minimum} registers, found {match[1]}")
+        return match
+
+    def installed(body, marker, expected):
+        if marker not in body:
+            return False
+        once_pattern(body, re.escape(expected), "Batch 8B installed patch")
+        if body.count(marker) != expected.count(marker):
+            raise ValueError(f"Batch 8B found duplicate patch marker: {marker}")
+        return True
+
+    def literals(body, replacements):
+        for old, new in replacements:
+            old_pattern = rf"\b{old}\b"
+            new_pattern = rf"\b{new}\b"
+            if re.search(old_pattern, body):
+                once_pattern(body, old_pattern, f"Batch 8B palette literal {old}")
+                if re.search(new_pattern, body):
+                    raise ValueError(f"Batch 8B found both palette literals {old} and {new}")
+                body = re.sub(old_pattern, new, body)
+            else:
+                once_pattern(body, new_pattern, f"Batch 8B palette literal {new}")
+        return body
+
+    def shell_palette(source):
+        source = method(source, clinit, lambda body: literals(body, (
+            ("0x101413", "0x0e1318"), ("0x2c3532", "0x1b242e"), ("0x555e57", "0x3a4856"),
+            ("0xa6aa99", "0x8e9ba8"), ("0xe2dfcf", "0xe6eaf0"), ("0x211f18", "0x1a212a"),
+            ("0x534d35", "0x3b3526"), ("0x746746", "0x7d673e"), ("0xa99660", "0xb89a62"),
+            ("0xd3bf88", "0xe6c578"),
+        )))
+        for tone, old, new in (
+            ("panel", "0x1e2523", "0x141b22"), ("row", "0x2c3532", "0x1e2833"),
+            ("alt", "0x343e39", "0x24303c"), ("active", "0x534d35", "0x2b3b4b"),
+            ("edge", "0x646958", "0x4a5b6c"), ("gold", "0xc7b37b", "0xd9b86c"),
+            ("text", "0xede9da", "0xf1eee6"), ("muted", "0xb4b7a9", "0xb0bcc8"),
+        ):
+            source = method(source, f"{tone}({COLOR}){COLOR}",
+                            lambda body: literals(body, ((old, new),)))
+        return source
+
+    edit(root, "ShellSkin327", shell_palette)
+
+    def color_tail(body, owner, fields):
+        registers(body, 5)
+        instructions = []
+        for field, *rgba in fields:
+            instructions.append(f"sget-object v0, {P}{owner};->{field}:{COLOR}")
+            for index, bits in enumerate(rgba, 1):
+                instructions.append(f"const v{index}, {bits:#x}")
+            instructions.append(f"invoke-virtual {{v0, v1, v2, v3, v4}}, {COLOR}->set(FFFF){COLOR}")
+        tail = block("return-void")
+        patched = block(*instructions) + "\n" + tail
+        if installed(body, block(instructions[0]), patched):
+            return body
+        return once(body, tail, patched)
+
+    for owner, fields in (
+        ("Hud390", (
+            ("PANEL", 0x3da0a0a1, 0x3dd8d8d9, 0x3e088889, 0x3f800000),
+        )),
+        ("Army378", (
+            ("BTN", 0x3dd8d8d9, 0x3e109091, 0x3e38b8b9, 0x3f70a3d7),
+            ("BTN_ON", 0x3e2cadad, 0x3e6ceced, 0x3e969697, 0x3f7851ec),
+            ("EDGE", 0x3f38b8b9, 0x3f1a9a9b, 0x3ec4c4c5, 0x3f733333),
+        )),
+        ("Army378Detail", (
+            ("BG", 0x3d808081, 0x3da0a0a1, 0x3dc8c8c9, 0x3f70a3d7),
+            ("HEAD", 0x3e109091, 0x3e44c4c5, 0x3e74f4f5, 0x3f7851ec),
+            ("ROW", 0x3dd8d8d9, 0x3e109091, 0x3e38b8b9, 0x3f733333),
+            ("TRACK", 0x3e24a4a5, 0x3e50d0d1, 0x3e808081, 0x3f800000),
+        )),
+    ):
+        edit(root, owner, lambda text: method(text, clinit, lambda body: color_tail(body, owner, fields)))
+
+    def button_entry(body, family, hook, extra):
+        register_match = registers(body, 11 if extra else 6)
+        entry = register_match[0]
+        label = f":cond_399s9_p8_{family.lower()}"
+        args = f"{P}MenuElement;{BATCH}IIZ"
+        setup = []
+        arguments = "{p0 .. p4}"
+        if extra:
+            # A 22c field read can only encode four-bit registers.
+            if family == "Statistics" and int(register_match[1]) > 21:
+                extra = extra.replace("v5, p0,", "v5, v0,")
+            setup = [
+                "move-object/from16 v0, p0",
+                "move-object/from16 v1, p1",
+                "move/from16 v2, p2",
+                "move/from16 v3, p3",
+                "move/from16 v4, p4",
+                extra,
+            ]
+            args += "Z"
+            arguments = "{v0 .. v5}"
+        patched = entry + "\n" + block(
+            *setup,
+            f"invoke-static/range {arguments}, {POLISH}{hook}({args})Z",
+            "move-result v0", f"if-eqz v0, {label}", "return-void", label,
+        )
+        if installed(body, block(label), patched):
+            return body
+        return once(body, entry, patched)
+
+    for family, hook, extra in (
+        ("Statistics_Title", "drawStatisticsTitleBG", ""),
+        ("Diplomacy_MessageAlliance", "drawInGameDiplomacyRowBG", ""),
+        ("Diplomacy_Demand", "drawInGameDiplomacyRowBG", ""),
+        ("Diplomacy_Demands", "drawInGameDiplomacyRowBG", ""),
+        ("NS_Opinion", "drawInGameDiplomacyRowBG", ""),
+        ("Game_Checkbox", "drawCheckboxButtonBG", ""),
+        ("Statistics", "drawStatisticsRowBG", f"iget-boolean v5, p0, {P}Button_Statistics;->row:Z"),
+        ("Build", "drawBuildCardBG", "const/4 v5, 0x0"),
+        ("Build_Building_Destroy", "drawBuildCardBG", "const/4 v5, 0x1"),
+    ):
+        edit(root, f"Button_{family}", lambda text: method(
+            text, BUTTON_BG, lambda body: button_entry(body, family, hook, extra),
+        ))
+
+    def flag_panel(body):
+        hook = block(f"invoke-static/range {{p0 .. p3}}, {POLISH}drawLegacyPanelChromeTight({SLIDER_MENU}{BATCH}II)V")
+        edge = block(f"sget v1, {P}Images;->new_game_top_edge:I")
+        draw = block(f"invoke-virtual/range {{v2 .. v9}}, {P}Image;->draw2({BATCH}IIIIZZ)V")
+        setup = r"(?:(?!    (?:\.end|:|goto|if-|return|packed-switch|sparse-switch|throw)|[^\n]*->draw2\()[^\n]*\n)*?"
+        pattern = re.escape(edge) + setup + re.escape(draw)
+        if installed(body, hook, hook):
+            if re.search(pattern, body):
+                raise ValueError("Batch 8B flag panel still has the legacy draw block")
+            return body
+        once_pattern(body, pattern, "Batch 8B flag panel draw block")
+        return once(body, re.search(pattern, body)[0], hook)
+
+    edit(root, "Menu_InGame_FlagAction_Bot_Right_Right", lambda text: method(text, DRAW, flag_panel))
+
+    def top_bar(body):
+        industry = block(
+            f"invoke-static {{p0, p1}}, {P}IndustryUi;->click({SLIDER_MENU}I)Z",
+            "move-result v0", "if-eqz v0, :cond_1c", "return-void", ":cond_1c",
+        )
+        label = ":cond_v399s9_topbar"
+        patched = industry + "\n" + block(
+            f"invoke-static {{p0, p1}}, {POLISH}handleTopBarClick({SLIDER_MENU}I)Z",
+            "move-result v0", f"if-eqz v0, {label}", "return-void", label,
+        )
+        if installed(body, block(label), patched):
+            return body
+        return once(body, industry, patched)
+
+    edit(root, "Menu_InGame", lambda text: method(text, "actionElement(I)V", top_bar))
+
+    def metric_menu(body):
+        legacy = (
+            "invoke-static {}, Ljava/util/Collections;->emptyList()Ljava/util/List;",
+            "move-result-object p1",
+            "const/4 v0, 0x0",
+            f"invoke-static {{p0, p1, v0, v0}}, {P}OrderMenu;->show("
+            f"Ljava/lang/String;Ljava/util/List;{P}OrderMenu$Pick;Ljava/lang/Runnable;)V",
+        )
+        hook = block(f"invoke-static {{p0, p1}}, {POLISH}openMetricShortcutMenu(Ljava/lang/String;Z)V")
+        if "openMetricShortcutMenu" in body:
+            return body
+        gap = r"(?:[ \t]*(?:\.line[ \t]+\d+[ \t]*)?\n)*"
+        pattern = (
+            "(?m)^" + gap.join(re.escape(f"    {instruction}") + r"[ \t]*\n" for instruction in legacy)
+        )
+        once_pattern(body, pattern, "Batch 8B metric menu dead-end")
+        return once(body, re.search(pattern, body)[0], hook)
+
+    edit(root, "Top397w", lambda text: method(text, f"click({SLIDER_MENU}I)Z", metric_menu))
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "SliderMenu", slider_menu_scroll_helper)
@@ -1624,6 +1808,7 @@ def apply(tree, sources=None):
         font(root, sources)
     hoi4_phase_three(root)
     patch_hoi4_command_bar(root)
+    patch_phase8_unify_and_hoi4_ux(root)
 
 
 def apply_post_overlay(smali):

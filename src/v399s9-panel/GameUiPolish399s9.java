@@ -5,6 +5,8 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 
+import java.util.ArrayList;
+
 public final class GameUiPolish399s9 {
     public static final String EXTRA_FONT_GLYPHS = "审夜灯毫迟阅昼霜雪气射藩畅锚寻扫乘析汇璀璨唯软父赔瓶颈嵌↓▸";
 
@@ -12,10 +14,11 @@ public final class GameUiPolish399s9 {
     private static final Color DARK_BRASS = new Color(0.42f, 0.34f, 0.22f, 1f);
     private static final Color GOLD = new Color(0.90f, 0.74f, 0.40f, 1f);
     private static final Color PAPER = new Color(0.94f, 0.89f, 0.77f, 1f);
-    private static final Color TAB_IDLE = new Color(0.10f, 0.12f, 0.14f, 1f);
-    private static final Color STEEL = new Color(0.13f, 0.15f, 0.17f, 1f);
-    private static final Color STEEL_LIT = new Color(0.19f, 0.22f, 0.25f, 1f);
-    private static final Color STEEL_HOVER = new Color(0.24f, 0.28f, 0.31f, 1f);
+    private static final Color TAB_IDLE = new Color(0.063f, 0.078f, 0.098f, 1f);
+    private static final Color STEEL = new Color(0.086f, 0.118f, 0.149f, 1f);
+    private static final Color STEEL_ALT = new Color(0.114f, 0.153f, 0.196f, 1f);
+    private static final Color STEEL_LIT = new Color(0.125f, 0.169f, 0.212f, 1f);
+    private static final Color STEEL_HOVER = new Color(0.165f, 0.220f, 0.275f, 1f);
     private static final Color LOCKED_EDGE = new Color(0.25f, 0.23f, 0.24f, 1f);
     private static final Color LOCKED_FILL = new Color(0.11f, 0.11f, 0.13f, 1f);
     private static final Color LOCKED_STRIPE = new Color(0.49f, 0.31f, 0.30f, 1f);
@@ -23,7 +26,7 @@ public final class GameUiPolish399s9 {
     private static final Color COPPER_FILL = new Color(0.25f, 0.13f, 0.12f, 1f);
     private static final Color COPPER_HOVER = new Color(0.33f, 0.18f, 0.15f, 1f);
     private static final Color COPPER_EDGE = new Color(0.68f, 0.32f, 0.27f, 1f);
-    private static final Color HEADER_BG = new Color(0.10f, 0.14f, 0.17f, 0.96f);
+    private static final Color HEADER_BG = new Color(0.078f, 0.106f, 0.133f, 0.96f);
     private static final Color ACCEPT_FILL = new Color(0.14f, 0.25f, 0.17f, 0.96f);
     private static final Color ACCEPT_FILL_LIT = new Color(0.20f, 0.34f, 0.23f, 0.96f);
     private static final Color DECLINE_FILL = new Color(0.29f, 0.12f, 0.12f, 0.96f);
@@ -152,6 +155,86 @@ public final class GameUiPolish399s9 {
         } finally {
             batch.setPackedColor(packed);
         }
+    }
+
+    public static void openMetricShortcutMenu(String summary, final boolean isStability) {
+        ArrayList<String> items = new ArrayList<String>(3);
+        items.add("打开政治总览");
+        items.add("打开国家决议");
+        if (isStability) {
+            final boolean hasCountry = CFG.game != null && FrontRoster.country() > 0;
+            if (hasCountry) items.add("查看执政党与政局");
+        } else {
+            items.add("法案与动员");
+        }
+        OrderMenu.show(summary == null ? "" : summary, items, new OrderMenu$Pick() {
+            @Override
+            public void choose(int index) {
+                try {
+                    if (index == 0) {
+                        if (!Board400.openPolitics()) DomesticDesk.open();
+                    } else if (index == 1) {
+                        DecisionDesk.open();
+                    } else if (index == 2) {
+                        if (isStability) {
+                            int civ = FrontRoster.country();
+                            if (CFG.game != null && civ > 0) PartyPanel399s9.open(CFG.game, civ);
+                        } else {
+                            LawDesk400.openLaws();
+                        }
+                    }
+                } catch (RuntimeException ignored) {}
+            }
+        }, null);
+    }
+
+    public static boolean handleTopBarClick(SliderMenu menu, int elementId) {
+        if (menu == null || elementId < 0 || elementId >= menu.getMenuElementsSize()) return false;
+        MenuElement el = menu.getMenuElement(elementId);
+        if (el instanceof ManpowerSupport$ManpowerTop) {
+            if (el.getVisible() && !CFG.SPECTATOR_MODE && DivisionTouch.inputReady() && CFG.game != null) {
+                Civilization civ = CFG.game.getCurrentCiv();
+                int civId = FrontRoster.country();
+                if (civ != null && civId > 0) {
+                    int avail = ManpowerSupport.available(civ);
+                    long dep = ManpowerSupport.deployed(civ);
+                    int lawIdx = ManpowerSupport.law(civ);
+                    String lawName = (ManpowerSupport.LAWS != null && lawIdx >= 0
+                            && lawIdx < ManpowerSupport.LAWS.length && ManpowerSupport.LAWS[lawIdx] != null)
+                            ? ManpowerSupport.LAWS[lawIdx] : "";
+                    String title = "人力概览 · 可用 " + ManpowerSupport.fmt(avail)
+                            + " · 已部署 " + ManpowerSupport.fmt(dep)
+                            + (lawName.isEmpty() ? "" : " · " + lawName);
+                    ArrayList<String> items = new ArrayList<String>(3);
+                    items.add("调整征兵法案");
+                    items.add("管理集团军与兵池");
+                    items.add("打开政治总览");
+                    OrderMenu.show(title, items, new OrderMenu$Pick() {
+                        @Override
+                        public void choose(int index) {
+                            try {
+                                if (index == 0) {
+                                    LawDesk400.openLaws();
+                                } else if (index == 1) {
+                                    if (!ArmyDesk400.openPool()) Dept314.open(0xf);
+                                } else if (index == 2) {
+                                    if (!Board400.openPolitics()) DomesticDesk.open();
+                                }
+                            } catch (RuntimeException ignored) {}
+                        }
+                    }, null);
+                }
+            }
+            return true;
+        }
+        if (elementId == 3 && menu instanceof Menu_InGame) {
+            if (el != null && el.getVisible() && !CFG.SPECTATOR_MODE
+                    && DivisionTouch.inputReady() && FrontRoster.country() > 0) {
+                Dept314.open(0xc);
+            }
+            return true;
+        }
+        return false;
     }
 
     public static void drawModalHeader(SliderMenuTitle header, SpriteBatch batch, int ox,
@@ -718,6 +801,142 @@ public final class GameUiPolish399s9 {
             rect(batch, x + 1, y + 1, w - 2, h - 2, HEADER_BG);
             if (btn.getClickable() || active) {
                 rect(batch, x, y, Math.min(2, w), h, GOLD);
+            }
+        } finally {
+            batch.setPackedColor(saved);
+        }
+        return true;
+    }
+
+    public static boolean drawStatisticsRowBG(MenuElement btn, SpriteBatch batch, int tx, int ty,
+                                              boolean active, boolean altRow) {
+        if (!isInGameChromeActive() || btn == null || batch == null || !batch.isDrawing()) return false;
+        int x = btn.getPosX() + tx;
+        int y = btn.getPosY() + ty;
+        int w = btn.getWidth();
+        int h = btn.getHeight();
+        if (w <= 0 || h <= 0) return true;
+        float saved = batch.getPackedColor();
+        try {
+            boolean clickable = btn.getClickable();
+            boolean hi = active || btn.getIsHovered();
+            Color fill = !clickable ? LOCKED_FILL : hi ? STEEL_LIT : (altRow ? STEEL_ALT : STEEL);
+            rect(batch, x, y, w, h, fill);
+            rect(batch, x, y + h - 1, w, 1, DARK_BRASS);
+            if (hi) {
+                rect(batch, x, y, Math.min(2, w), h, GOLD);
+            }
+        } finally {
+            batch.setPackedColor(saved);
+        }
+        return true;
+    }
+
+    public static boolean drawStatisticsTitleBG(MenuElement btn, SpriteBatch batch, int tx, int ty,
+                                                boolean active) {
+        if (!isInGameChromeActive() || btn == null || batch == null || !batch.isDrawing()) return false;
+        int x = btn.getPosX() + tx;
+        int y = btn.getPosY() + ty;
+        int w = btn.getWidth();
+        int h = btn.getHeight();
+        if (w <= 0 || h <= 0) return true;
+        float saved = batch.getPackedColor();
+        try {
+            boolean lit = active || btn.getIsHovered();
+            rect(batch, x, y, w, h, DARK_BRASS);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, HEADER_BG);
+            rect(batch, x, y, w, 1, lit ? GOLD : BRASS);
+            rect(batch, x, y + h - 1, w, 1, BRASS);
+        } finally {
+            batch.setPackedColor(saved);
+        }
+        return true;
+    }
+
+    public static boolean drawBuildCardBG(MenuElement btn, SpriteBatch batch, int tx, int ty,
+                                          boolean active, boolean destroy) {
+        if (!isInGameChromeActive() || btn == null || batch == null || !batch.isDrawing()) return false;
+        int x = btn.getPosX() + tx;
+        int y = btn.getPosY() + ty;
+        int w = btn.getWidth();
+        int h = btn.getHeight();
+        if (w <= 0 || h <= 0) return true;
+        float saved = batch.getPackedColor();
+        try {
+            boolean clickable = btn.getClickable();
+            boolean lit = clickable && (active || btn.getIsHovered());
+            Color edge;
+            Color fill;
+            Color accent;
+            if (destroy) {
+                edge = COPPER_EDGE;
+                fill = lit ? COPPER_HOVER : COPPER_FILL;
+                accent = COPPER_EDGE;
+            } else {
+                edge = clickable ? (lit ? BRASS : DARK_BRASS) : LOCKED_EDGE;
+                fill = clickable ? (lit ? STEEL_LIT : STEEL) : LOCKED_FILL;
+                accent = clickable ? (lit ? GOLD : BRASS) : LOCKED_STRIPE;
+            }
+            rect(batch, x, y, w, h, edge);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, fill);
+            rect(batch, x, y, Math.min(3, w), h, accent);
+        } finally {
+            batch.setPackedColor(saved);
+        }
+        return true;
+    }
+
+    public static boolean drawInGameDiplomacyRowBG(MenuElement btn, SpriteBatch batch, int tx, int ty,
+                                                   boolean active) {
+        if (!isInGameChromeActive() || btn == null || batch == null || !batch.isDrawing()) return false;
+        int x = btn.getPosX() + tx;
+        int y = btn.getPosY() + ty;
+        int w = btn.getWidth();
+        int h = btn.getHeight();
+        if (w <= 0 || h <= 0) return true;
+        float saved = batch.getPackedColor();
+        try {
+            boolean clickable = btn.getClickable();
+            boolean lit = clickable && (active || btn.getIsHovered());
+            Color fill = clickable ? (lit ? STEEL_LIT : STEEL) : LOCKED_FILL;
+            rect(batch, x, y, w, h, DARK_BRASS);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, fill);
+            rect(batch, x, y, Math.min(2, w), h, clickable ? GOLD : LOCKED_STRIPE);
+        } finally {
+            batch.setPackedColor(saved);
+        }
+        return true;
+    }
+
+    public static boolean drawCheckboxButtonBG(MenuElement btn, SpriteBatch batch, int tx, int ty,
+                                               boolean active) {
+        if (!isInGameChromeActive() || btn == null || batch == null || !batch.isDrawing()) return false;
+        int x = btn.getPosX() + tx;
+        int y = btn.getPosY() + ty;
+        int w = btn.getWidth();
+        int h = btn.getHeight();
+        if (w <= 0 || h <= 0) return true;
+        float saved = batch.getPackedColor();
+        try {
+            boolean clickable = btn.getClickable();
+            boolean lit = clickable && (active || btn.getIsHovered());
+            boolean checked = (btn instanceof Button) && ((Button) btn).getCheckboxState();
+            Color fill = clickable ? (lit ? STEEL_LIT : STEEL) : LOCKED_FILL;
+            rect(batch, x, y, w, h, lit ? GOLD : DARK_BRASS);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, fill);
+            rect(batch, x, y, w, Math.min(2, h), checked ? GOLD : BRASS);
+
+            int box = Math.min(h - 4, Math.max(8, h / 2));
+            int margin = Math.min(6, Math.max(2, (w - box) / 4));
+            if (box >= 4 && w > box + margin * 2) {
+                int bx = x + w - box - margin;
+                int by = y + (h - box) / 2;
+                rect(batch, bx, by, box, box, BRASS);
+                rect(batch, bx + 1, by + 1, box - 2, box - 2, TAB_IDLE);
+                if (checked) {
+                    int inset = box >= 10 ? 3 : Math.max(1, box / 4);
+                    rect(batch, bx + inset, by + inset, box - inset * 2, box - inset * 2, GOLD);
+                }
             }
         } finally {
             batch.setPackedColor(saved);

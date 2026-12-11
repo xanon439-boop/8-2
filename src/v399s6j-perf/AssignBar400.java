@@ -35,9 +35,9 @@ final class AssignBar400 {
     private static void ensureColors() {
         if (EDGE != null) return;
         EDGE = new Color(0.72f, 0.60f, 0.36f, 1f);
-        BTN = new Color(0.16f, 0.15f, 0.11f, 0.94f);
-        BTN_DOWN = new Color(0.36f, 0.30f, 0.14f, 0.96f);
-        TAB_ON = new Color(0.30f, 0.25f, 0.12f, 0.96f);
+        BTN = new Color(0.106f, 0.141f, 0.180f, 0.94f);
+        BTN_DOWN = new Color(0.161f, 0.204f, 0.251f, 0.96f);
+        TAB_ON = new Color(0.169f, 0.231f, 0.294f, 0.96f);
         TEXT = new Color(0.92f, 0.90f, 0.84f, 1f);
         GOLD = new Color(0.95f, 0.80f, 0.42f, 1f);
     }

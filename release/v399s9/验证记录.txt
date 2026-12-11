@@ -5,25 +5,25 @@ v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 �
 
 1. DEX 输出
    - 文件：release/v399s9/classes.dex
-   - 大小：13065440 字节
-   - SHA-256：3126f4dc92a66ab740412d4efcb706199e972945d313ed94152e8edc9b75eef6
+   - 大小：13069720 字节
+   - SHA-256：954951d377be9ceafdff2b4601b431d56b0ee5e5d174cb5e452b4ba050e7e628
    - prune_dead：删除 161 冗余类，无悬空引用
    - prune_dead_methods：删除 290 死方法，无悬空引用
 
 2. 全 DEX 字节码、字库与存档兼容性校验
-   - 全游戏主包 8,238 个类 tools/resolve.py 全量扫描：318,204 项引用 missing 0
-   - 重点挂钩与新增类（120 个）：checked 24490 missing 0
-   - 151 处核心 smali 挂钩 + 124 个原版弹窗 HOI4 覆盖 + 五大 400 系全屏台 HOI4 板材贴图九宫格渲染 + 10 键 HOI4 顶栏对齐与「外交图」消歧：全部精确命中
-   - 全量 1,314 改动/新增方法 Dalvik 寄存器数据流校验：undefined_reg_uses=0、live_after_mismatches=0（彻底杜绝 ART VerifyError）
-   - 全游戏主包 8,238 类字库扫描：缺失非 ASCII 字形 0 个
+   - 全游戏主包 8,240 个类 tools/resolve.py 全量扫描：318,294 项引用 missing 0
+   - 重点挂钩与新增类（135 个）：checked 26712 missing 0
+   - 170 处核心 smali 挂钩 + ShellSkin327 全局主配色底座 + 15 大原版局内按钮族 + 124+ 原版弹窗 HOI4 覆盖 + 五大 400 系全屏台九宫格板材贴图 + 10 键 HOI4 顶栏与顶栏指标直达交互：全部精确命中
+   - 全量 1,350 改动/新增方法 Dalvik 寄存器数据流校验：undefined_reg_uses=0、live_after_mismatches=0（彻底杜绝 ART VerifyError）
+   - 全游戏主包 8,240 类字库扫描：缺失非 ASCII 字形 0 个
    - v399s9 合成 Lambda 类数量：0
    - 与 v399s8 全量 Serializable 类字段对比：漂移数为 0（100% 存档兼容）
 
 3. GPT-6.2-Sol 独立审查闭环记录
-   - Phase 1–6：全部独立审查复验 PASS（0 Blocker / 0 Major / 0 Minor）。
-   - Phase 7（HOI4 10 键顶栏肌肉记忆对齐 + 「外交图」消歧 + 4 张自绘 HOI4 金属板材九宫格贴图）：
-     - 先与 GPT-6.2-Sol（codex_plan）共定 10 键顶栏顺序、Board 滚动防跳角策略、顶部窄页签保留平面深钢方案与九宫格切边参数；
-     - 落地后双路独立审查（轨道 7-1：CountryPanelAssets399s9 / GameUiPolish399s9 / BoardLayout400 / Board400 / TradeDeskView400；轨道 7-2：DipView400 / LawView400 / ArmyView400 / Touch399s6b / v399s9_panel.py），逐一闭环补齐 Touch399s6b.strip 非正宽度与 long 溢出防护、TradeDeskView400 顶栏缺图纯色回退、ArmyView400 分组标题板材贴图与 Dip/Law/Army 确认键按下保持绯红色，两路复验全部 PASS（0 Blocker / 0 Major / 0 Minor）。
+   - Phase 1–7：全部独立审查复验 PASS（0 Blocker / 0 Major / 0 Minor）。
+   - Phase 8（ShellSkin327 全局主配色底座 + 剩余 9 大原版局内按钮族 + 顶栏人力/稳定度/战争支持/外交点数 HOI4 交互升级）：
+     - 先与 GPT-6.2-Sol（codex_plan）共定主配色映射、按钮纯背景审计与顶栏交互方案；
+     - 落地后双路独立审查（轨道 8-1：AssignBar400 / GameUiPolish399s9；轨道 8-2：v399s9_panel.py），逐一修复稳定度无有效国家时去重快捷项、统计行锁态高亮、拆除卡暗绯红一致性、外交行铜边统一、紧凑复选框尺寸自适应、全宽 const 浮点指令与 Top397w 跨基线锚点，两路复验全部 PASS（0 Blocker / 0 Major / 0 Minor）。
 
 4. 尚未完成的验证
-   - Android 真机实测 10 键 HOI4 顶栏（含决议/陆军直达与返回）、顶栏「外交图」消歧、以及导入 9 张 PNG 后五大 400 系全屏台金属铆钉板材贴图观感（待用户在手机上用 MT 管理器装入验证）
+   - Android 真机实测全游戏暗钢黄铜统一配色（含国策树、科技树、战争/排名表、集团军详情浮窗、原版建筑/外交弹窗）、顶栏点击人力/稳定度/战争支持/外交点数交互与 9 张自绘 PNG 贴图观感（待用户在手机上用 MT 管理器装入验证）
