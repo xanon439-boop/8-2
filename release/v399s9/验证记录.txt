@@ -5,8 +5,8 @@ v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 �
 
 1. DEX 输出
    - 文件：release/v399s9/classes.dex
-   - 大小：13039900 字节
-   - SHA-256：c415b498d85b50f0a57c25ccd655507e728babe486a4e3bdd728a0ac6d914c0e
+   - 大小：13039908 字节
+   - SHA-256：16468946f4f71962e5748bc31b911d80bf864238e05325a003b585eca29fb915
    - prune_dead：删除 161 冗余类，无悬空引用
    - prune_dead_methods：删除 290 死方法，无悬空引用
 
@@ -14,6 +14,7 @@ v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 �
    - 全游戏主包 8,237 个类 tools/resolve.py 全量扫描：317,780+ 项引用 missing 0
    - 重点挂钩与新增类（93 个）：checked 20310 missing 0
    - 117 处 smali 挂钩与 8 个高频旧面板旧蓝底 0 残留断言：全部精确命中
+   - 全量 944 个改动/新增方法 Dalvik 寄存器数据流校验：undefined_reg_uses=0、live_after_mismatches=0（修复 FlagAction_Stats 与 FlagAction_Budget 缺失 const/4 v6, 0x1 导致的 ART VerifyError）
    - 全游戏主包 8,237 类字库扫描：缺失非 ASCII 字形 0 个
    - v399s9 合成 Lambda 类数量：0
    - 与 v399s8 全量 Serializable 类字段对比：漂移数为 0（100% 存档兼容）

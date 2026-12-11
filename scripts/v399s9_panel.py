@@ -856,6 +856,7 @@ def legacy_chrome_phase_two(root):
     normal = chrome("drawLegacyPanelChrome", 1, panel_args)
     tight = chrome("drawLegacyPanelChromeTight", 1, panel_args)
     tight_high = chrome("drawLegacyPanelChromeTight", 0, panel_args, "/from16")
+    tight_high_v6 = tight_high + "\n    const/4 v6, 0x1\n"
     options = chrome("drawOptionsCardChrome", 1, ("v0", "v9", "v10", "v11"))
     new_color_v0 = re.escape(f"    new-instance v0, {COLOR}\n")
     new_color_v1 = re.escape(f"    new-instance v1, {COLOR}\n")
@@ -893,8 +894,8 @@ def legacy_chrome_phase_two(root):
             (plate("v1", "_line", new_color_v1, registers="v2 .. v9", count=1,
                    before=re.escape("    :cond_88\n") + gap), tight),
         )),
-        ("FlagAction_Stats", 18, ((plate("v0", "_line", new_color_v0, registers="v0 .. v7"), tight_high),)),
-        ("FlagAction_Budget", 23, ((budget, tight_high, 2),)),
+        ("FlagAction_Stats", 18, ((plate("v0", "_line", new_color_v0, registers="v0 .. v7"), tight_high_v6),)),
+        ("FlagAction_Budget", 23, ((budget, tight_high_v6, 2),)),
         ("Options", 22, ((plate("v1", "", re.escape("    move/from16 v1, p4\n"), registers="v1 .. v8",
                                 before=re.escape("    :goto_175\n") + gap), options),)),
     ):
