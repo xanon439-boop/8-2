@@ -26,6 +26,8 @@ public final class GameUiPolish399s9 {
     private static final Color COPPER_FILL = new Color(0.25f, 0.13f, 0.12f, 1f);
     private static final Color COPPER_HOVER = new Color(0.33f, 0.18f, 0.15f, 1f);
     private static final Color COPPER_EDGE = new Color(0.68f, 0.32f, 0.27f, 1f);
+    private static final Color CLOSE_FILL = new Color(0.510f, 0.176f, 0.231f, 1f);
+    private static final Color CLOSE_HOVER = new Color(0.380f, 0.125f, 0.173f, 1f);
     private static final Color HEADER_BG = new Color(0.078f, 0.106f, 0.133f, 0.96f);
     private static final Color ACCEPT_FILL = new Color(0.14f, 0.25f, 0.17f, 0.96f);
     private static final Color ACCEPT_FILL_LIT = new Color(0.20f, 0.34f, 0.23f, 0.96f);
@@ -64,6 +66,17 @@ public final class GameUiPolish399s9 {
         return drawNinePatchAsset(batch, Asset.HOI4_BTN_CLOSE, x, y, w, h, 16, 12, 1f, 1f, 1f, 1f);
     }
 
+    public static boolean drawHoi4AcceptButton(SpriteBatch batch, int x, int y, int w, int h,
+                                               boolean pressed, boolean enabled) {
+        if (!enabled) {
+            return drawNinePatchAsset(batch, Asset.HOI4_BTN_ACCEPT, x, y, w, h, 20, 12, 0.56f, 0.58f, 0.60f, 0.88f);
+        }
+        if (pressed) {
+            return drawNinePatchAsset(batch, Asset.HOI4_BTN_ACCEPT, x, y, w, h, 20, 12, 0.74f, 0.78f, 0.76f, 1.0f);
+        }
+        return drawNinePatchAsset(batch, Asset.HOI4_BTN_ACCEPT, x, y, w, h, 20, 12, 1.0f, 1.0f, 1.0f, 1.0f);
+    }
+
     private static boolean drawNinePatchAsset(SpriteBatch batch, Asset asset, int x, int y, int w, int h,
                                               int srcEdge, int dstEdge, float r, float g, float b, float a) {
         try {
@@ -72,27 +85,30 @@ public final class GameUiPolish399s9 {
                 return false;
             }
             Texture tex = CountryPanelAssets399s9.get(asset);
-            if (tex == null || tex.getWidth() <= srcEdge * 2 || tex.getHeight() <= srcEdge * 2) {
+            if (tex == null) {
+                return false;
+            }
+            int tw = tex.getWidth();
+            int th = tex.getHeight();
+            if (tw <= srcEdge * 2 || th <= srcEdge * 2) {
                 return false;
             }
 
-            int[] srcX = {0, srcEdge, tex.getWidth() - srcEdge, tex.getWidth()};
-            int[] srcY = {0, srcEdge, tex.getHeight() - srcEdge, tex.getHeight()};
-            int[] dstX = {x, x + dstEdge, x + w - dstEdge, x + w};
-            int[] dstY = {y, y + dstEdge, y + h - dstEdge, y + h};
             float saved = batch.getPackedColor();
             try {
                 batch.setColor(r, g, b, a);
                 for (int row = 0; row < 3; row++) {
-                    int sy = srcY[row];
-                    int syEnd = srcY[row + 1];
-                    int dyEnd = dstY[row + 1];
-                    int dh = dyEnd - dstY[row];
+                    int sy = row == 0 ? 0 : (row == 1 ? srcEdge : th - srcEdge);
+                    int syEnd = row == 0 ? srcEdge : (row == 1 ? th - srcEdge : th);
+                    int dy = row == 0 ? y : (row == 1 ? y + dstEdge : y + h - dstEdge);
+                    int dyEnd = row == 0 ? y + dstEdge : (row == 1 ? y + h - dstEdge : y + h);
+                    int dh = dyEnd - dy;
                     for (int col = 0; col < 3; col++) {
-                        int sx = srcX[col];
-                        int sxEnd = srcX[col + 1];
-                        int dx = dstX[col];
-                        int dw = dstX[col + 1] - dx;
+                        int sx = col == 0 ? 0 : (col == 1 ? srcEdge : tw - srcEdge);
+                        int sxEnd = col == 0 ? srcEdge : (col == 1 ? tw - srcEdge : tw);
+                        int dx = col == 0 ? x : (col == 1 ? x + dstEdge : x + w - dstEdge);
+                        int dxEnd = col == 0 ? x + dstEdge : (col == 1 ? x + w - dstEdge : x + w);
+                        int dw = dxEnd - dx;
                         batch.draw(tex, dx, (float) -dyEnd, dw, dh, sx, sy, sxEnd - sx, syEnd - sy, false, false);
                     }
                 }
@@ -246,11 +262,18 @@ public final class GameUiPolish399s9 {
         int top = y - h;
         float packed = batch.getPackedColor();
         try {
-            rect(batch, left, top, w, h, STEEL);
-            rect(batch, left, top, w, 1, BRASS);
-            rect(batch, left, y - 1, w, 1, BRASS);
-            rect(batch, left, top, Math.min(4, w), h, GOLD);
             int inset = 4 + CFG.PADDING;
+            if (drawDeskHeaderPlate(batch, left, top, w, h)) {
+                if (w > 32 && h > 16) {
+                    rect(batch, left + 12, top + 6, Math.min(3, w - 24), h - 12, GOLD);
+                }
+                inset = Math.max(inset, 18);
+            } else {
+                rect(batch, left, top, w, h, STEEL);
+                rect(batch, left, top, w, 1, BRASS);
+                rect(batch, left, y - 1, w, 1, BRASS);
+                rect(batch, left, top, Math.min(4, w), h, GOLD);
+            }
             batch.setPackedColor(packed);
             drawBoundedText(batch, header.getText(), left + inset, top + 1,
                     w - inset - h, h - 2, PAPER, false);
@@ -267,6 +290,7 @@ public final class GameUiPolish399s9 {
         int h = btn.getHeight();
         if (w <= 0 || h <= 0) return;
 
+        boolean exit = false;
         Color edge = LOCKED_EDGE;
         Color fill = LOCKED_FILL;
         Color stripe = LOCKED_STRIPE;
@@ -275,8 +299,9 @@ public final class GameUiPolish399s9 {
             String text = btn.getText();
             String label = text == null ? "" : text.trim();
             if ("返回".equals(label) || "关闭".equals(label)) {
+                exit = true;
                 edge = BRASS;
-                fill = lit ? COPPER_HOVER : COPPER_FILL;
+                fill = lit ? CLOSE_HOVER : CLOSE_FILL;
                 stripe = COPPER_EDGE;
             } else {
                 edge = lit ? GOLD : DARK_BRASS;
@@ -286,6 +311,7 @@ public final class GameUiPolish399s9 {
         }
         float packed = batch.getPackedColor();
         try {
+            if (exit && drawHoi4CloseButton(batch, x, y, w, h, active)) return;
             rect(batch, x, y, w, h, edge);
             rect(batch, x + 1, y + 1, w - 2, h - 2, fill);
             rect(batch, x + 1, y + 1, Math.min(3, w - 2), h - 2, stripe);
@@ -306,8 +332,13 @@ public final class GameUiPolish399s9 {
         float packed = batch.getPackedColor();
         try {
             if (caution) {
+                if (drawHoi4CloseButton(batch, x, y, w, h, active)) return;
                 rect(batch, x, y, w, h, COPPER_EDGE);
                 rect(batch, x + 1, y + 1, w - 2, h - 2, lit ? COPPER_HOVER : COPPER_FILL);
+            } else if (drawHoi4SteelButton(batch, x, y, w, h, active, selected, btn.getClickable())) {
+                if (selected && w > 28) {
+                    rect(batch, x + 12, y + 2, w - 24, 2, GOLD);
+                }
             } else if (selected) {
                 rect(batch, x, y, w, h, GOLD);
                 rect(batch, x + 1, y + 2, w - 2, h - 3, lit ? STEEL_HOVER : STEEL_LIT);
@@ -715,10 +746,16 @@ public final class GameUiPolish399s9 {
         int y = posY - h;
         float saved = batch.getPackedColor();
         try {
-            rect(batch, x, y, width, h, DARK_BRASS);
-            rect(batch, x + 1, y + 1, width - 2, h - 2, HEADER_BG);
-            rect(batch, x, y + h - 1, width, 1, BRASS);
-            rect(batch, x, y, width, Math.min(2, h), active ? GOLD : BRASS);
+            if (drawDeskHeaderPlate(batch, x, y, width, h)) {
+                if (active && width > 28) {
+                    rect(batch, x + 12, y, width - 24, 1, GOLD);
+                }
+            } else {
+                rect(batch, x, y, width, h, DARK_BRASS);
+                rect(batch, x + 1, y + 1, width - 2, h - 2, HEADER_BG);
+                rect(batch, x, y + h - 1, width, 1, BRASS);
+                rect(batch, x, y, width, Math.min(2, h), active ? GOLD : BRASS);
+            }
         } finally {
             batch.setPackedColor(saved);
         }
@@ -742,15 +779,20 @@ public final class GameUiPolish399s9 {
             Color accent;
             int accentHeight = 1;
             if (btn instanceof Button_Game_Accept) {
+                if (drawHoi4AcceptButton(batch, x, y, w, h, active, clickable)) return true;
                 edge = lit ? GOLD : BRASS;
                 fill = lit ? ACCEPT_FILL_LIT : ACCEPT_FILL;
                 accent = GOLD;
                 accentHeight = 2;
             } else if (btn instanceof Button_Game_Decline) {
+                if (drawHoi4CloseButton(batch, x, y, w, h, active)) return true;
                 edge = COPPER_EDGE;
                 fill = lit ? COPPER_HOVER : DECLINE_FILL;
                 accent = lit ? LOCKED_TEXT : LOCKED_STRIPE;
             } else {
+                if (drawHoi4SteelButton(batch, x, y, w, h, active, clickable && btn.getIsHovered(), clickable)) {
+                    return true;
+                }
                 edge = lit ? BRASS : DARK_BRASS;
                 fill = clickable ? (lit ? STEEL_LIT : STEEL) : LOCKED_FILL;
                 accent = lit ? GOLD : BRASS;
@@ -843,10 +885,16 @@ public final class GameUiPolish399s9 {
         float saved = batch.getPackedColor();
         try {
             boolean lit = active || btn.getIsHovered();
-            rect(batch, x, y, w, h, DARK_BRASS);
-            rect(batch, x + 1, y + 1, w - 2, h - 2, HEADER_BG);
-            rect(batch, x, y, w, 1, lit ? GOLD : BRASS);
-            rect(batch, x, y + h - 1, w, 1, BRASS);
+            if (drawDeskCardHeaderPlate(batch, x, y, w, h)) {
+                if (lit && w > 12) {
+                    rect(batch, x + 6, y, w - 12, 1, GOLD);
+                }
+            } else {
+                rect(batch, x, y, w, h, DARK_BRASS);
+                rect(batch, x + 1, y + 1, w - 2, h - 2, HEADER_BG);
+                rect(batch, x, y, w, 1, lit ? GOLD : BRASS);
+                rect(batch, x, y + h - 1, w, 1, BRASS);
+            }
         } finally {
             batch.setPackedColor(saved);
         }
@@ -954,6 +1002,7 @@ public final class GameUiPolish399s9 {
         if (w <= 0 || h <= 0) return true;
         float saved = batch.getPackedColor();
         try {
+            if (drawHoi4SteelButton(batch, x, y, w, h, active, btn.getIsHovered(), btn.getClickable())) return true;
             boolean lit = active || btn.getIsHovered();
             rect(batch, x, y, w, h, DARK_BRASS);
             rect(batch, x + 1, y + 1, w - 2, h - 2, lit ? STEEL_LIT : STEEL);
@@ -1001,6 +1050,7 @@ public final class GameUiPolish399s9 {
         if (w <= 0 || h <= 0) return true;
         float saved = batch.getPackedColor();
         try {
+            if (drawHoi4AcceptButton(batch, x, y, w, h, active, btn.getClickable())) return true;
             boolean lit = active || btn.getIsHovered();
             rect(batch, x, y, w, h, BRASS);
             rect(batch, x + 1, y + 1, w - 2, h - 2, lit ? NEXT_TURN_FILL_LIT : NEXT_TURN_FILL);

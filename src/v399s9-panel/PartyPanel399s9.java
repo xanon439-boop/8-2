@@ -12,13 +12,14 @@ import java.util.WeakHashMap;
 public final class PartyPanel399s9 extends SliderMenu {
     private static final WeakHashMap<MenuManager, PartyPanel399s9> PANELS = new WeakHashMap<>();
     private static final Color DIM = new Color(0f, 0f, 0f, .45f);
-    private static final Color BLACK = new Color(.065f, .080f, .091f, 1f);
-    private static final Color STEEL = new Color(.125f, .157f, .174f, 1f);
-    private static final Color HOVER = new Color(.175f, .207f, .223f, 1f);
-    private static final Color BRASS = new Color(.34f, .30f, .21f, 1f);
-    private static final Color GOLD = new Color(.86f, .73f, .43f, 1f);
-    private static final Color COPPER = new Color(.38f, .16f, .12f, 1f);
-    private static final Color COPPER_HOVER = new Color(.51f, .24f, .17f, 1f);
+    private static final Color BLACK = new Color(0x101419FF);
+    private static final Color STEEL = new Color(0x1B242EFF);
+    private static final Color HOVER = new Color(0x293440FF);
+    private static final Color BRASS = new Color(0xB89A62FF);
+    private static final Color GOLD = new Color(0xE6C578FF);
+    private static final Color IVORY = new Color(0xF1EEE6FF);
+    private static final Color CRIMSON = new Color(0x822D3BFF);
+    private static final Color CRIMSON_DOWN = new Color(0x61202CFF);
     private static final Color MUTED = new Color(.68f, .73f, .75f, 1f);
 
     private PartyPolitics$State state;
@@ -353,116 +354,124 @@ public final class PartyPanel399s9 extends SliderMenu {
     }
 
     private void drawLeft(SpriteBatch batch, int x, int y, int bottom, int controlsY) {
-        detailClipH = 0;
-        int width = rightX - 3 * pad;
-        int line = detailLineHeight();
-        int inset = Math.max(1, pad / 2);
-        int summaryLines = summaryLineCount();
-        int detailBottom = own ? controlsY : bottom;
-        int summaryLine = line;
-        int size = pieSize(width);
-        int summaryX = x;
-        int summaryY = y + size + inset;
-        int chartX = x + (width - size) / 2;
-        int chartY = y;
-        if (compactHeader) {
-            int detailRows = own ? 6 : 2;
-            int headerBudget = detailBottom - y - detailRows * line - 3 * inset;
-            summaryLine = Math.min(line, Math.max(1, headerBudget / summaryLines));
-            int summaryHeight = summaryLines * summaryLine;
-            size = Math.min(size, summaryHeight);
-            chartX = x;
-            chartY = y + (summaryHeight - size) / 2;
-            summaryX = x + size + inset;
-            summaryY = y;
-        }
-        Texture chart = PartyChart.texture(batch, state, shares);
-        if (chart != null && size > 0) {
-            batch.setColor(Color.WHITE);
-            batch.draw(chart, chartX, -(chartY + size), size, size);
-        }
-        int summaryWidth = x + width - summaryX;
-        y = summaryY;
-        if (ruling >= 0 && ruling < state.parties.length) {
-            if (summaryLine > 4) {
-                AdaptiveUi$Theme.rect(batch, summaryX, y + 2, inset, summaryLine - 4, partyColor(ruling));
+        float saved = batch.getPackedColor();
+        try {
+            detailClipH = 0;
+            int width = rightX - 3 * pad;
+            int line = detailLineHeight();
+            int inset = Math.max(1, pad / 2);
+            int summaryLines = summaryLineCount();
+            int detailBottom = own ? controlsY : bottom;
+            int summaryLine = line;
+            int size = pieSize(width);
+            int summaryX = x;
+            int summaryY = y + size + inset;
+            int chartX = x + (width - size) / 2;
+            int chartY = y;
+            if (compactHeader) {
+                int detailRows = own ? 6 : 2;
+                int headerBudget = detailBottom - y - detailRows * line - 3 * inset;
+                summaryLine = Math.min(line, Math.max(1, headerBudget / summaryLines));
+                int summaryHeight = summaryLines * summaryLine;
+                size = Math.min(size, summaryHeight);
+                chartX = x;
+                chartY = y + (summaryHeight - size) / 2;
+                summaryX = x + size + inset;
+                summaryY = y;
             }
-            label(batch, PartyPolitics.displayName(state, ruling) + " · "
-                    + PartyChart.familyName(civilization, state, ruling), summaryX + pad, y,
-                    summaryWidth - pad, summaryLine, GOLD);
-            y += summaryLine;
-        }
-        label(batch, standing, summaryX, y, summaryWidth, summaryLine, Color.WHITE);
-        y += summaryLine;
-        label(batch, schedule, summaryX, y, summaryWidth, summaryLine, MUTED);
-        y += summaryLine;
-        if (own) {
-            label(batch, stability, summaryX, y, summaryWidth, summaryLine, MUTED);
-            y += summaryLine;
-        }
-        y += inset;
-        int textWidth = width - 2 * pad;
-        int totalLines = 0;
-        if (own) {
-            updateDetailLines(textWidth);
-            totalLines = driftLines.size() + historyLines.size();
-        }
-        int linesWithoutControls = Math.max(0, (bottom - y - 2 * inset) / line - 1);
-        if (totalLines > linesWithoutControls) {
-            bottom = controlsY;
-        }
-        maxVisibleLines = Math.max(0, (bottom - y - 2 * inset) / line - 1);
-        maxDetailScroll = maxVisibleLines > 0 ? Math.max(0, totalLines - maxVisibleLines) : 0;
-        detailScroll = Math.min(detailScroll, maxDetailScroll);
-        int available = bottom - y;
-        if (available < line + 2 * inset) {
-            return;
-        }
-        AdaptiveUi$Theme.rect(batch, x, y, width, available, BRASS);
-        AdaptiveUi$Theme.rect(batch, x + 1, y + 1, width - 2, available - 2, STEEL);
-        int textX = x + pad;
-        y += inset;
-        label(batch, leaderName(selected), textX, y, textWidth, line, GOLD);
-        y += line;
-        if (own) {
-            int end = Math.min(totalLines, detailScroll + maxVisibleLines);
-            if (maxDetailScroll > 0) {
-                int trackH = maxVisibleLines * line;
-                int thumbH = Math.min(trackH, Math.max(pad, trackH * maxVisibleLines / totalLines));
-                int thumbY = y + (trackH - thumbH) * detailScroll / maxDetailScroll;
-                int barX = x + width - inset;
-                int barW = Math.max(1, Touch399s6b.dp(2));
-                AdaptiveUi$Theme.rect(batch, barX, y, barW, trackH, BLACK);
-                AdaptiveUi$Theme.rect(batch, barX, thumbY, barW, thumbH, GOLD);
+            Texture chart = PartyChart.texture(batch, state, shares);
+            if (chart != null && size > 0) {
+                batch.setColor(Color.WHITE);
+                batch.draw(chart, chartX, -(chartY + size), size, size);
             }
-            if (end > detailScroll && textWidth > 0) {
-                batch.flush();
-                int clipH = (end - detailScroll) * line;
-                if (ScissorStack.pushGame(new Rectangle(textX, CFG.GAME_HEIGHT - y - clipH,
-                        textWidth, clipH))) {
-                    detailClipX = textX;
-                    detailClipY = y;
-                    detailClipW = textWidth;
-                    detailClipH = clipH;
-                    detailLineStep = line;
-                    try {
-                        for (int i = detailScroll; i < end; i++) {
-                            String text = i < driftLines.size() ? driftLines.get(i)
-                                    : historyLines.get(i - driftLines.size());
-                            label(batch, text, textX, y, textWidth, line, MUTED);
-                            y += line;
-                        }
-                    } finally {
+            int summaryWidth = x + width - summaryX;
+            y = summaryY;
+            if (ruling >= 0 && ruling < state.parties.length) {
+                if (summaryLine > 4) {
+                    AdaptiveUi$Theme.rect(batch, summaryX, y + 2, inset, summaryLine - 4, partyColor(ruling));
+                }
+                label(batch, PartyPolitics.displayName(state, ruling) + " · "
+                        + PartyChart.familyName(civilization, state, ruling), summaryX + pad, y,
+                        summaryWidth - pad, summaryLine, GOLD);
+                y += summaryLine;
+            }
+            label(batch, standing, summaryX, y, summaryWidth, summaryLine, Color.WHITE);
+            y += summaryLine;
+            label(batch, schedule, summaryX, y, summaryWidth, summaryLine, MUTED);
+            y += summaryLine;
+            if (own) {
+                label(batch, stability, summaryX, y, summaryWidth, summaryLine, MUTED);
+                y += summaryLine;
+            }
+            y += inset;
+            int textWidth = width - 2 * pad;
+            int totalLines = 0;
+            if (own) {
+                updateDetailLines(textWidth);
+                totalLines = driftLines.size() + historyLines.size();
+            }
+            int linesWithoutControls = Math.max(0, (bottom - y - 2 * inset) / line - 1);
+            if (totalLines > linesWithoutControls) {
+                bottom = controlsY;
+            }
+            maxVisibleLines = Math.max(0, (bottom - y - 2 * inset) / line - 1);
+            maxDetailScroll = maxVisibleLines > 0 ? Math.max(0, totalLines - maxVisibleLines) : 0;
+            detailScroll = Math.min(detailScroll, maxDetailScroll);
+            int available = bottom - y;
+            if (available < line + 2 * inset) {
+                return;
+            }
+            AdaptiveUi$Theme.rect(batch, x, y, width, available, BRASS);
+            AdaptiveUi$Theme.rect(batch, x + 1, y + 1, width - 2, available - 2, STEEL);
+            int textX = x + pad;
+            y += inset;
+            if (!GameUiPolish399s9.drawDeskCardHeaderPlate(batch, x + 1, y, width - 2, line)) {
+                AdaptiveUi$Theme.rect(batch, x + 1, y, width - 2, line, STEEL);
+            }
+            label(batch, leaderName(selected), textX, y, textWidth, line, GOLD);
+            y += line;
+            if (own) {
+                int end = Math.min(totalLines, detailScroll + maxVisibleLines);
+                if (maxDetailScroll > 0) {
+                    int trackH = maxVisibleLines * line;
+                    int thumbH = Math.min(trackH, Math.max(pad, trackH * maxVisibleLines / totalLines));
+                    int thumbY = y + (trackH - thumbH) * detailScroll / maxDetailScroll;
+                    int barX = x + width - inset;
+                    int barW = Math.max(1, Touch399s6b.dp(2));
+                    AdaptiveUi$Theme.rect(batch, barX, y, barW, trackH, BLACK);
+                    AdaptiveUi$Theme.rect(batch, barX, thumbY, barW, thumbH, GOLD);
+                }
+                if (end > detailScroll && textWidth > 0) {
+                    batch.flush();
+                    int clipH = (end - detailScroll) * line;
+                    if (ScissorStack.pushGame(new Rectangle(textX, CFG.GAME_HEIGHT - y - clipH,
+                            textWidth, clipH))) {
+                        detailClipX = textX;
+                        detailClipY = y;
+                        detailClipW = textWidth;
+                        detailClipH = clipH;
+                        detailLineStep = line;
                         try {
-                            batch.flush();
+                            for (int i = detailScroll; i < end; i++) {
+                                String text = i < driftLines.size() ? driftLines.get(i)
+                                        : historyLines.get(i - driftLines.size());
+                                label(batch, text, textX, y, textWidth, line, MUTED);
+                                y += line;
+                            }
                         } finally {
-                            ScissorStack.popScissors();
+                            try {
+                                batch.flush();
+                            } finally {
+                                ScissorStack.popScissors();
+                            }
                         }
                     }
                 }
+            } else if (y + line <= bottom - inset) {
+                label(batch, "他国政党支持度为估计值", textX, y, textWidth, line, MUTED);
             }
-        } else if (y + line <= bottom - inset) {
-            label(batch, "他国政党支持度为估计值", textX, y, textWidth, line, MUTED);
+        } finally {
+            batch.setPackedColor(saved);
         }
     }
 
@@ -547,25 +556,41 @@ public final class PartyPanel399s9 extends SliderMenu {
                 if (civilization == null) {
                     return;
                 }
-                int top = y - getHeight();
+                int h = getHeight();
+                int top = y - h;
                 x += ox;
-                int pad = Touch399s6b.dp(8);
-                int flagWidth = Touch399s6b.dp(30);
-                int flagHeight = Touch399s6b.dp(20);
-                int badgeWidth = Touch399s6b.dp(52);
-                AdaptiveUi$Theme.rect(batch, x + 1, top + 1, w - 2, getHeight() - 2, STEEL);
-                if (civilization.getFlag() != null) {
-                    batch.setColor(Color.WHITE);
-                    civilization.getFlag().draw(batch, x + pad,
-                            top + (getHeight() - flagHeight) / 2 - civilization.getFlag().getHeight(),
-                            flagWidth, flagHeight);
+                int pad = Math.max(8, Touch399s6b.dp(8));
+                int minTitleW = Math.min(Math.max(40, w * 40 / 100), Math.max(0, w - pad * 2));
+                int rawBadgeW = Touch399s6b.dp(52);
+                int badgeCap = w / 3;
+                int badgeW = Math.min(rawBadgeW, Math.max(0, Math.min(badgeCap, w - pad * 3 - minTitleW)));
+                int badgeSpace = badgeW >= 16 ? badgeW + pad : 0;
+                int maxFlagW = Math.max(0, w - pad * 3 - badgeSpace - minTitleW);
+
+                if (!GameUiPolish399s9.drawDeskHeaderPlate(batch, x, top, w, h)) {
+                    AdaptiveUi$Theme.rect(batch, x + 1, top + 1, w - 2, h - 2, STEEL);
                 }
-                label(batch, getText(), x + flagWidth + 2 * pad, top,
-                        w - flagWidth - badgeWidth - 4 * pad, getHeight(), GOLD);
-                int badgeX = x + w - pad - badgeWidth;
-                AdaptiveUi$Theme.rect(batch, badgeX, top + pad / 2, badgeWidth, getHeight() - pad, BLACK);
-                GameUiPolish399s9.drawBoundedText(batch, own ? "本国" : "他国", badgeX, top,
-                        badgeWidth, getHeight(), own ? GOLD : MUTED, true);
+                int contentH = h - pad * 2;
+                int titleX = x + pad;
+                if (civilization.getFlag() != null && contentH > 0) {
+                    int flagH = Math.min(Touch399s6b.dp(20), contentH);
+                    int rawFlagW = flagH * 3 / 2;
+                    int flagW = Math.min(rawFlagW, Math.min(maxFlagW, Math.max(24, w / 5)));
+                    if (flagW >= 10) {
+                        batch.setColor(Color.WHITE);
+                        civilization.getFlag().draw(batch, titleX, top + (h - flagH) / 2 - civilization.getFlag().getHeight(),
+                                flagW, flagH);
+                        titleX += flagW + pad;
+                    }
+                }
+                int titleW = Math.max(0, x + w - pad - badgeSpace - titleX);
+                label(batch, getText(), titleX, top + pad, titleW, contentH, GOLD);
+                if (badgeW >= 16) {
+                    int badgeX = x + w - pad - badgeW;
+                    AdaptiveUi$Theme.rect(batch, badgeX, top + pad, badgeW, contentH, BLACK);
+                    GameUiPolish399s9.drawBoundedText(batch, own ? "本国" : "他国", badgeX, top + pad,
+                            badgeW, contentH, own ? GOLD : MUTED, true);
+                }
             } finally {
                 batch.setPackedColor(saved);
             }
@@ -603,11 +628,20 @@ public final class PartyPanel399s9 extends SliderMenu {
             try {
                 int x = ox + getPosX();
                 int y = oy + getPosY();
-                boolean hovered = active && getIsHovered();
-                Color fill = primary ? (hovered ? BRASS : STEEL) : (hovered ? COPPER_HOVER : COPPER);
-                AdaptiveUi$Theme.rect(batch, x, y, getWidth(), getHeight(), primary ? GOLD : BRASS);
-                AdaptiveUi$Theme.rect(batch, x + 1, y + 1, getWidth() - 2, getHeight() - 2, fill);
-                GameUiPolish399s9.drawBoundedText(batch, text, x, y, getWidth(), getHeight(), GOLD, true);
+                int w = getWidth();
+                int h = getHeight();
+                boolean close = !primary && "关闭".equals(text);
+                boolean painted = close
+                        ? GameUiPolish399s9.drawHoi4CloseButton(batch, x, y, w, h, active)
+                        : GameUiPolish399s9.drawHoi4SteelButton(batch, x, y, w, h, active,
+                                getIsHovered(), getClickable());
+                if (!painted) {
+                    boolean hovered = active && getIsHovered();
+                    Color fill = close ? (hovered ? CRIMSON_DOWN : CRIMSON) : (hovered ? HOVER : STEEL);
+                    AdaptiveUi$Theme.rect(batch, x, y, w, h, primary ? GOLD : BRASS);
+                    AdaptiveUi$Theme.rect(batch, x + 1, y + 1, w - 2, h - 2, fill);
+                }
+                GameUiPolish399s9.drawBoundedText(batch, text, x, y, w, h, close ? IVORY : GOLD, true);
             } finally {
                 batch.setPackedColor(saved);
             }

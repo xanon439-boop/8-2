@@ -12,17 +12,18 @@ public final class SpiritPanel399s9 extends SliderMenu {
     static final WeakHashMap<MenuManager, SpiritPanel399s9> PANELS =
             new WeakHashMap<MenuManager, SpiritPanel399s9>();
     private static final Color DIM = new Color(0f, 0f, 0f, .68f);
-    private static final Color DARK = new Color(.09f, .11f, .12f, 1f);
-    private static final Color STEEL = new Color(.18f, .22f, .24f, 1f);
-    private static final Color SELECTED = new Color(.29f, .32f, .32f, 1f);
-    private static final Color BRASS = new Color(.55f, .42f, .23f, 1f);
-    private static final Color GOLD = new Color(.93f, .76f, .43f, 1f);
+    private static final Color DARK = new Color(0x101419FF);
+    private static final Color STEEL = new Color(0x1B242EFF);
+    private static final Color SELECTED = new Color(0x293440FF);
+    private static final Color BRASS = new Color(0xB89A62FF);
+    private static final Color GOLD = new Color(0xE6C578FF);
     private static final Color BORDER_GOLD = new Color(0.84f, 0.71f, 0.34f, 0.96f);
     private static final Color DARK_BRASS = new Color(0.32f, 0.27f, 0.17f, 0.90f);
     private static final Color PAPER = new Color(.89f, .85f, .74f, 1f);
     private static final Color GREEN = new Color(.61f, .81f, .51f, 1f);
     private static final Color RED = new Color(.96f, .52f, .45f, 1f);
-    private static final Color COPPER = new Color(.43f, .21f, .17f, 1f);
+    private static final Color CRIMSON = new Color(0x822D3BFF);
+    private static final Color CRIMSON_DOWN = new Color(0x61202CFF);
 
     private List<CivBonus_GameData> spirits;
     private List<MenuElement> elements;
@@ -185,22 +186,38 @@ public final class SpiritPanel399s9 extends SliderMenu {
             try {
                 x += ox;
                 int h = getHeight(), top = y - h;
-                frame(batch, x, top, w, h, STEEL);
-                Image flag = civ.getFlag();
-                int flagW = 0;
-                if (flag != null) {
-                    int fh = Math.min(flag.getHeight(), h - pad);
-                    flagW = flag.getWidth() * fh / Math.max(1, flag.getHeight());
-                    batch.setColor(Color.WHITE);
-                    flag.draw(batch, x + pad, top + (h - fh) / 2 - flag.getHeight(), flagW, fh);
+                int minTitleW = Math.min(Math.max(40, w * 40 / 100), Math.max(0, w - pad * 2));
+                int rawBadgeW = CFG.frontTextWidth(count) + pad * 2;
+                int badgeCap = w * 34 / 100;
+                int badgeW = Math.min(rawBadgeW, Math.max(0, Math.min(badgeCap, w - pad * 3 - minTitleW)));
+                int badgeSpace = badgeW >= 16 ? badgeW + pad : 0;
+                int maxFlagW = Math.max(0, w - pad * 3 - badgeSpace - minTitleW);
+
+                if (!GameUiPolish399s9.drawDeskHeaderPlate(batch, x, top, w, h)) {
+                    frame(batch, x, top, w, h, STEEL);
                 }
-                int pillW = CFG.frontTextWidth(count) + pad * 2;
-                int pillX = x + w - pad - pillW;
-                int titleX = x + pad * 2 + flagW;
-                text(batch, civ.getCivName() + " · 民族精神图鉴", titleX, top, pillX - titleX - pad,
-                        h, GOLD, false);
-                frame(batch, pillX, top + pad, pillW, h - 2 * pad, DARK);
-                text(batch, count, pillX, top + pad, pillW, h - 2 * pad, PAPER, true);
+                int contentH = h - pad * 2;
+                int titleX = x + pad;
+                Image flag = civ.getFlag();
+                if (flag != null && contentH > 0) {
+                    int flagH = Math.min(flag.getHeight(), contentH);
+                    int rawFlagW = (int) ((long) flag.getWidth() * flagH / Math.max(1, flag.getHeight()));
+                    int flagW = Math.min(rawFlagW, Math.min(maxFlagW, Math.max(24, w / 5)));
+                    if (flagW >= 10) {
+                        batch.setColor(Color.WHITE);
+                        flag.draw(batch, titleX, top + (h - flagH) / 2 - flag.getHeight(),
+                                flagW, flagH);
+                        titleX += flagW + pad;
+                    }
+                }
+                int titleW = Math.max(0, x + w - pad - badgeSpace - titleX);
+                text(batch, civ.getCivName() + " · 民族精神图鉴", titleX, top + pad, titleW,
+                        contentH, GOLD, false);
+                if (badgeW >= 16) {
+                    int badgeX = x + w - pad - badgeW;
+                    frame(batch, badgeX, top + pad, badgeW, contentH, DARK);
+                    text(batch, count, badgeX, top + pad, badgeW, contentH, PAPER, true);
+                }
             } finally {
                 batch.setPackedColor(saved);
             }
@@ -278,11 +295,18 @@ public final class SpiritPanel399s9 extends SliderMenu {
         @Override public int getWidth() { return w; }
         @Override public int getHeight() { return h; }
 
-        void drawButton(SpriteBatch batch, int x, int y) {
+        void drawButton(SpriteBatch batch, int x, int y, boolean active) {
             float saved = batch.getPackedColor();
             try {
-                frame(batch, x, y, w, h, this == close ? COPPER : STEEL);
-                text(batch, caption, x, y, w, h, GOLD, true);
+                boolean isClose = this == close;
+                boolean painted = isClose
+                        ? GameUiPolish399s9.drawHoi4CloseButton(batch, x, y, w, h, active)
+                        : GameUiPolish399s9.drawHoi4SteelButton(batch, x, y, w, h, active,
+                                getIsHovered(), getClickable());
+                if (!painted) {
+                    frame(batch, x, y, w, h, isClose ? CRIMSON : STEEL);
+                }
+                text(batch, caption, x, y, w, h, isClose ? PAPER : GOLD, true);
             } finally {
                 batch.setPackedColor(saved);
             }
@@ -305,63 +329,72 @@ public final class SpiritPanel399s9 extends SliderMenu {
     }
 
     private void drawDetail(SpriteBatch batch, int x, int y, int h) {
-        detailClipH = 0;
-        frame(batch, x, y, rightW, h, DARK);
-        if (selected < 0) return;
-        CivBonus_GameData bonus = spirits.get(selected);
-        int lineH = CFG.TEXT_HEIGHT + gap;
-        int headerSpace = Math.max(0, h - 3 * pad - lineH);
-        int headerLineH = Math.min(lineH, headerSpace / 2);
-        int size = Math.min(Math.min(Touch399s6b.dp(64), rightW / 3), headerSpace);
-        if (size > 0) icon(batch, bonus, x + pad, y + pad, size, true);
-        int tx = x + size + pad * 2, tw = x + rightW - pad - tx;
-        if (headerLineH > 0) {
-            text(batch, SpiritMenu382.caption(bonus), tx, y + pad, tw, headerLineH, GOLD, false);
-            String duration = duration(bonus);
-            int pillW = Math.min(tw, CFG.frontTextWidth(duration) + pad * 2);
-            frame(batch, tx, y + pad + headerLineH, pillW, headerLineH, STEEL);
-            text(batch, duration, tx, y + pad + headerLineH, pillW, headerLineH, PAPER, true);
-        }
-        int lineY = y + Math.max(size, headerLineH * 2) + pad * 2;
-        int width = rightW - pad * 2;
-        updateDetailLines(bonus, width);
-        visibleLines = Math.max(0, (y + h - pad - lineY) / lineH);
-        maxDetailScroll = visibleLines > 0 ? Math.max(0, detailLines.size() - visibleLines) : 0;
-        detailScrollLine = Math.min(detailScrollLine, maxDetailScroll);
-        int clipH = visibleLines * lineH;
-        if (clipH <= 0 || width <= 0) return;
-
-        batch.flush();
-        if (ScissorStack.pushGame(new Rectangle(x + pad, CFG.GAME_HEIGHT - lineY - clipH,
-                width, clipH))) {
-            detailClipX = x + pad;
-            detailClipY = lineY;
-            detailClipW = width;
-            detailClipH = clipH;
-            detailLineStep = lineH;
-            try {
-                int end = Math.min(detailLines.size(), detailScrollLine + visibleLines);
-                int textY = lineY;
-                for (int i = detailScrollLine; i < end; i++) {
-                    GameUiPolish399s9.drawBoundedText(batch, detailLines.get(i), x + pad, textY,
-                            width, lineH, detailColors.get(i), false);
-                    textY += lineH;
+        float saved = batch.getPackedColor();
+        try {
+            detailClipH = 0;
+            frame(batch, x, y, rightW, h, DARK);
+            if (selected < 0) return;
+            CivBonus_GameData bonus = spirits.get(selected);
+            int lineH = CFG.TEXT_HEIGHT + gap;
+            int headerSpace = Math.max(0, h - 3 * pad - lineH);
+            int headerLineH = Math.min(lineH, headerSpace / 2);
+            int size = Math.min(Math.min(Touch399s6b.dp(64), rightW / 3), headerSpace);
+            if (size > 0) icon(batch, bonus, x + pad, y + pad, size, true);
+            int tx = x + size + pad * 2, tw = x + rightW - pad - tx;
+            if (headerLineH > 0 && tw > 0) {
+                if (!GameUiPolish399s9.drawDeskCardHeaderPlate(batch, tx, y + pad, tw, headerLineH)) {
+                    frame(batch, tx, y + pad, tw, headerLineH, STEEL);
                 }
-            } finally {
+                text(batch, SpiritMenu382.caption(bonus), tx + gap, y + pad, tw - 2 * gap,
+                        headerLineH, GOLD, false);
+                String duration = duration(bonus);
+                int pillW = Math.min(tw, CFG.frontTextWidth(duration) + pad * 2);
+                frame(batch, tx, y + pad + headerLineH, pillW, headerLineH, STEEL);
+                text(batch, duration, tx, y + pad + headerLineH, pillW, headerLineH, PAPER, true);
+            }
+            int lineY = y + Math.max(size, headerLineH * 2) + pad * 2;
+            int width = rightW - pad * 2;
+            updateDetailLines(bonus, width);
+            visibleLines = Math.max(0, (y + h - pad - lineY) / lineH);
+            maxDetailScroll = visibleLines > 0 ? Math.max(0, detailLines.size() - visibleLines) : 0;
+            detailScrollLine = Math.min(detailScrollLine, maxDetailScroll);
+            int clipH = visibleLines * lineH;
+            if (clipH <= 0 || width <= 0) return;
+
+            batch.flush();
+            if (ScissorStack.pushGame(new Rectangle(x + pad, CFG.GAME_HEIGHT - lineY - clipH,
+                    width, clipH))) {
+                detailClipX = x + pad;
+                detailClipY = lineY;
+                detailClipW = width;
+                detailClipH = clipH;
+                detailLineStep = lineH;
                 try {
-                    batch.flush();
+                    int end = Math.min(detailLines.size(), detailScrollLine + visibleLines);
+                    int textY = lineY;
+                    for (int i = detailScrollLine; i < end; i++) {
+                        GameUiPolish399s9.drawBoundedText(batch, detailLines.get(i), x + pad, textY,
+                                width, lineH, detailColors.get(i), false);
+                        textY += lineH;
+                    }
                 } finally {
-                    ScissorStack.popScissors();
+                    try {
+                        batch.flush();
+                    } finally {
+                        ScissorStack.popScissors();
+                    }
                 }
             }
-        }
-        if (maxDetailScroll > 0) {
-            int barW = Math.max(1, gap / 2);
-            int barX = x + rightW - gap - barW;
-            int thumbH = Math.min(clipH, Math.max(pad, clipH * visibleLines / detailLines.size()));
-            int thumbY = lineY + (clipH - thumbH) * detailScrollLine / maxDetailScroll;
-            rect(batch, barX, lineY, barW, clipH, DARK_BRASS);
-            rect(batch, barX, thumbY, barW, thumbH, BORDER_GOLD);
+            if (maxDetailScroll > 0) {
+                int barW = Math.max(1, gap / 2);
+                int barX = x + rightW - gap - barW;
+                int thumbH = Math.min(clipH, Math.max(pad, clipH * visibleLines / detailLines.size()));
+                int thumbY = lineY + (clipH - thumbH) * detailScrollLine / maxDetailScroll;
+                rect(batch, barX, lineY, barW, clipH, DARK_BRASS);
+                rect(batch, barX, thumbY, barW, thumbH, BORDER_GOLD);
+            }
+        } finally {
+            batch.setPackedColor(saved);
         }
     }
 
@@ -437,10 +470,10 @@ public final class SpiritPanel399s9 extends SliderMenu {
             }
             updateMenuElements_IsInView();
             if (maxDetailScroll > 0) {
-                scrollUp.drawButton(batch, x + scrollUp.getPosX(), y + scrollUp.baseY);
-                scrollDown.drawButton(batch, x + scrollDown.getPosX(), y + scrollDown.baseY);
+                scrollUp.drawButton(batch, x + scrollUp.getPosX(), y + scrollUp.baseY, active);
+                scrollDown.drawButton(batch, x + scrollDown.getPosX(), y + scrollDown.baseY, active);
             }
-            close.drawButton(batch, x + close.getPosX(), y + close.baseY);
+            close.drawButton(batch, x + close.getPosX(), y + close.baseY, active);
         } finally {
             batch.setPackedColor(saved);
         }

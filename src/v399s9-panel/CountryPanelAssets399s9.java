@@ -21,7 +21,8 @@ public final class CountryPanelAssets399s9 {
         DESK_HEADER_PLATE("desk_header_plate.png"),
         DESK_CARD_HEADER("desk_card_header.png"),
         HOI4_BTN_STEEL("hoi4_btn_steel.png"),
-        HOI4_BTN_CLOSE("hoi4_btn_close.png");
+        HOI4_BTN_CLOSE("hoi4_btn_close.png"),
+        HOI4_BTN_ACCEPT("hoi4_btn_accept.png");
 
         public final String file;
 

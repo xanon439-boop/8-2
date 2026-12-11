@@ -81,10 +81,11 @@ final class TradeDeskView400 {
         boolean close = h.id == TradeDeskLayout400.HOT_CLOSE;
         boolean pressed = down(h);
         boolean textured = close ? GameUiPolish399s9.drawHoi4CloseButton(b, h.x, h.y, h.w, h.h, pressed)
+                : on && enabled ? GameUiPolish399s9.drawHoi4AcceptButton(b, h.x, h.y, h.w, h.h, down(h), true)
                 : !on && GameUiPolish399s9.drawHoi4SteelButton(b, h.x, h.y, h.w, h.h, pressed, false, enabled);
         if (!textured) {
             Color fill = close ? (pressed ? CLOSE_DOWN : CLOSE)
-                    : !enabled ? BTN_OFF : pressed ? BTN_DOWN : on ? BTN_ON : BTN;
+                    : !enabled ? BTN_OFF : on ? BTN_ON : pressed ? BTN_DOWN : BTN;
             frame(b, h.x, h.y, h.w, h.h, close ? CLOSE_EDGE : enabled ? EDGE : RECESS, fill);
         }
         if (label != null) {

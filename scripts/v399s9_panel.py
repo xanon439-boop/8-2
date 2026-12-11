@@ -1708,6 +1708,51 @@ def patch_phase8_unify_and_hoi4_ux(root):
     edit(root, "Top397w", lambda text: method(text, f"click({SLIDER_MENU}I)Z", metric_menu))
 
 
+def patch_phase9_submenu_palettes(root):
+    clinit = "constructor <clinit>()V"
+    register_line = r"(?m)^    \.registers (\d+)\n"
+    return_line = r"(?m)^[ \t]*return-void[ \t]*(?:#[^\n]*)?\n"
+    marker = "    # Batch 9D submenu palette\n"
+
+    def color_tail(body, owner, fields):
+        context = f"Batch 9D {owner}.<clinit>"
+        once_pattern(body, register_line, f"{context} registers")
+        register_count = int(re.search(register_line, body)[1])
+        if register_count < 5:
+            raise ValueError(f"{context} requires at least 5 registers, found {register_count}")
+
+        once_pattern(body, return_line, f"{context} return-void")
+        tail = re.search(return_line, body)[0]
+        instructions = []
+        for field, *rgba in fields:
+            instructions.append(f"sget-object v0, {P}{owner};->{field}:{COLOR}")
+            for index, bits in enumerate(rgba, 1):
+                instructions.append(f"const v{index}, {bits:#x}")
+            instructions.append(f"invoke-virtual {{v0, v1, v2, v3, v4}}, {COLOR}->set(FFFF){COLOR}")
+        patched = marker + "\n\n".join(f"    {instruction}" for instruction in instructions) + "\n\n" + tail
+        if marker in body:
+            once_pattern(body, re.escape(marker), f"{context} palette marker")
+            once_pattern(body, re.escape(patched), f"{context} installed palette")
+            return body
+        return once(body, tail, patched)
+
+    for owner, fields in (
+        ("CombatPanel397q", (
+            ("brass", 0x3f59d9da, 0x3f38b8b9, 0x3ed8d8d9, 0x3f800000),
+            ("dark", 0x3d808081, 0x3da0a0a1, 0x3dc8c8c9, 0x3f800000),
+            ("edge", 0x3e949495, 0x3eb6b6b7, 0x3ed8d8d9, 0x3f800000),
+            ("steel", 0x3dd8d8d9, 0x3e109091, 0x3e38b8b9, 0x3f800000),
+        )),
+        ("BattleDesk397p", (
+            ("rail", 0x3da0a0a1, 0x3dd8d8d9, 0x3e088889, 0x3f800000),
+        )),
+        ("Outline340", (
+            ("IDLE", 0x3dd8d8d9, 0x3e109091, 0x3e38b8b9, 0x3f733333),
+        )),
+    ):
+        edit(root, owner, lambda text: method(text, clinit, lambda body: color_tail(body, owner, fields)))
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "SliderMenu", slider_menu_scroll_helper)
@@ -1809,6 +1854,7 @@ def apply(tree, sources=None):
     hoi4_phase_three(root)
     patch_hoi4_command_bar(root)
     patch_phase8_unify_and_hoi4_ux(root)
+    patch_phase9_submenu_palettes(root)
 
 
 def apply_post_overlay(smali):

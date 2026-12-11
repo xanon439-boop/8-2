@@ -11,15 +11,16 @@ public final class IntelPanel399s9 extends SliderMenu {
             new WeakHashMap<MenuManager, IntelPanel399s9>();
     private static final String[] METRICS = {"可用人力", "民工和军工", "现役陆军人数", "可用船坞"};
     private static final Color DIM = new Color(0f, 0f, 0f, 0.46f);
-    private static final Color STEEL = new Color(0.09f, 0.11f, 0.13f, 1f);
-    private static final Color PLATE = new Color(0.15f, 0.18f, 0.20f, 1f);
-    private static final Color BRASS = new Color(0.73f, 0.59f, 0.35f, 1f);
+    private static final Color STEEL = new Color(0x141B22FF);
+    private static final Color PLATE = new Color(0x1B242EFF);
+    private static final Color BRASS = new Color(0xB89A62FF);
+    private static final Color GOLD = new Color(0xE6C578FF);
     private static final Color IVORY = new Color(0.98f, 0.93f, 0.81f, 1f);
     private static final Color GREEN = new Color(0.49f, 0.79f, 0.55f, 1f);
     private static final Color AMBER = new Color(0.94f, 0.71f, 0.32f, 1f);
     private static final Color MUTED = new Color(0.68f, 0.71f, 0.73f, 1f);
-    private static final Color COPPER = new Color(0.38f, 0.16f, 0.12f, 1f);
-    private static final Color COPPER_HOVER = new Color(0.51f, 0.24f, 0.17f, 1f);
+    private static final Color CRIMSON = new Color(0x822D3BFF);
+    private static final Color CRIMSON_DOWN = new Color(0x61202CFF);
 
     private HeaderTitle header;
     private CloseBtn close;
@@ -192,9 +193,12 @@ public final class IntelPanel399s9 extends SliderMenu {
                 int cardW = left ? leftW : gridW - leftW;
                 int cardH = top ? topH : gridH - topH;
                 plate(batch, cardX, cardY, cardW, cardH, PLATE, BRASS);
-                AdaptiveUi$Theme.rect(batch, cardX, cardY, cardW, Math.max(1, pad / 3), BRASS);
                 float labelScale = 0.8f;
                 int labelH = Math.round(CFG.TEXT_HEIGHT * labelScale) + Touch399s6b.dp(4);
+                int bandH = Math.min(cardH, pad + labelH);
+                if (bandH <= 12 || !GameUiPolish399s9.drawDeskCardHeaderPlate(batch, cardX, cardY, cardW, bandH)) {
+                    AdaptiveUi$Theme.rect(batch, cardX, cardY, cardW, Math.max(1, pad / 3), BRASS);
+                }
                 int textW = cardW - pad * 2;
                 String label = UiLayout.fit(METRICS[i], textW, labelScale);
                 UiLayout.label(batch, label, cardX + pad, cardY + pad, BRASS, labelScale);
@@ -268,25 +272,39 @@ public final class IntelPanel399s9 extends SliderMenu {
                 x += ox;
                 int h = getHeight();
                 int top = y - h;
-                int inset = Math.max(2, CFG.PADDING);
-                plate(batch, x, top, w, h, PLATE, BRASS);
-                int titleX = x + inset;
-                if (civ.getFlag() != null) {
-                    int flagH = Math.min(Touch399s6b.dp(20), h - inset * 2);
-                    int flagW = flagH * 3 / 2;
-                    batch.setColor(Color.WHITE);
-                    civ.getFlag().draw(batch, titleX, top + (h - flagH) / 2 - civ.getFlag().getHeight(),
-                            flagW, flagH);
-                    titleX += flagW + inset;
-                }
-
+                int pad = Math.max(Touch399s6b.dp(8), CFG.PADDING);
                 String statusText = GameUiPolish399s9.normalizeGlyphs(status);
-                int pillW = Math.min(w * 46 / 100, CFG.frontTextWidth(statusText) + inset * 2);
-                int pillX = x + w - inset - pillW;
-                plate(batch, pillX, top + inset, pillW, h - inset * 2, STEEL, statusColor);
-                bounded(batch, status, pillX + inset, top, pillW - inset * 2, h, statusColor, true);
+                int minTitleW = Math.min(Math.max(40, w * 40 / 100), Math.max(0, w - pad * 2));
+                int rawBadgeW = CFG.frontTextWidth(statusText) + pad * 2;
+                int badgeCap = w / 3;
+                int badgeW = Math.min(rawBadgeW, Math.max(0, Math.min(badgeCap, w - pad * 3 - minTitleW)));
+                int badgeSpace = badgeW >= 16 ? badgeW + pad : 0;
+                int maxFlagW = Math.max(0, w - pad * 3 - badgeSpace - minTitleW);
+
+                if (!GameUiPolish399s9.drawDeskHeaderPlate(batch, x, top, w, h)) {
+                    plate(batch, x, top, w, h, PLATE, BRASS);
+                }
+                int contentH = h - pad * 2;
+                int titleX = x + pad;
+                if (civ.getFlag() != null && contentH > 0) {
+                    int flagH = Math.min(Touch399s6b.dp(20), contentH);
+                    int rawFlagW = flagH * 3 / 2;
+                    int flagW = Math.min(rawFlagW, Math.min(maxFlagW, Math.max(24, w / 5)));
+                    if (flagW >= 10) {
+                        batch.setColor(Color.WHITE);
+                        civ.getFlag().draw(batch, titleX, top + (h - flagH) / 2 - civ.getFlag().getHeight(),
+                                flagW, flagH);
+                        titleX += flagW + pad;
+                    }
+                }
+                int titleW = Math.max(0, x + w - pad - badgeSpace - titleX);
                 bounded(batch, civ.getCivName() + " · 国力情报评估",
-                        titleX, top, pillX - titleX - inset, h, IVORY, false);
+                        titleX, top + pad, titleW, contentH, IVORY, false);
+                if (badgeW >= 16) {
+                    int badgeX = x + w - pad - badgeW;
+                    plate(batch, badgeX, top + pad, badgeW, contentH, STEEL, statusColor);
+                    bounded(batch, status, badgeX + pad / 2, top + pad, badgeW - pad, contentH, statusColor, true);
+                }
             } finally {
                 batch.setPackedColor(saved);
             }
@@ -310,8 +328,12 @@ public final class IntelPanel399s9 extends SliderMenu {
             try {
                 int x = ox + getPosX();
                 int y = oy + getPosY();
-                plate(batch, x, y, getWidth(), getHeight(), getIsHovered() ? COPPER_HOVER : COPPER, BRASS);
-                bounded(batch, "关闭", x, y, getWidth(), getHeight(), IVORY, true);
+                int w = getWidth();
+                int h = getHeight();
+                if (!GameUiPolish399s9.drawHoi4CloseButton(batch, x, y, w, h, active)) {
+                    plate(batch, x, y, w, h, getIsHovered() ? CRIMSON_DOWN : CRIMSON, BRASS);
+                }
+                bounded(batch, "关闭", x, y, w, h, IVORY, true);
             } finally {
                 batch.setPackedColor(saved);
             }
