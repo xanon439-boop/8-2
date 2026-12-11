@@ -18,6 +18,7 @@ SOURCES = tuple("src/v399s9-panel/" + name for name in (
     "GameUiPolish399s9.java",
     "PartyPanel399s9.java",
     "IntelPanel399s9.java",
+    "SpiritPanel399s9.java",
 ))
 
 PACKAGE = "age/of/civilizations2/jakowski/lukasz"
@@ -28,6 +29,7 @@ CHROME = P + "CountryPanelChrome399s9;->"
 LIVE = P + "CountryPanelLive399s9;->"
 TABS = P + "CountryPanelTabs399s9;->"
 POLISH = P + "GameUiPolish399s9;->"
+SPIRIT_PANEL = P + "SpiritPanel399s9;->"
 PARTY_PANEL = P + "PartyPanel399s9;->"
 INTEL_PANEL = P + "IntelPanel399s9;->"
 LIST = "Ljava/util/ArrayList;"
@@ -579,24 +581,186 @@ def action_button_style(source):
     ]))
 
 
-def resource_bar_polish(source):
+def province_resources_bar(source):
+    source = public_in_package(source, ("update",))
+    source = method(source, f"draw({MENU}{BATCH}III)V", lambda body: replace_body(body, 5, [
+        f"invoke-static {DRAW_REGISTERS}, {POLISH}drawProvinceResourcesBar({MENU}{BATCH}III)V",
+        "return-void",
+    ]))
+    height = (
+        f"    invoke-virtual {{p0}}, {MENU}->getHeight()I\n\n"
+        "    move-result v4\n\n"
+    )
+    old = (
+        "    mul-int/lit8 v6, v1, 0x2\n\n"
+        "    sub-int/2addr v4, v6\n\n"
+        f"    sget v6, {P}CFG;->TEXT_HEIGHT:I\n\n"
+        "    mul-int/lit8 v6, v6, 0x2\n\n"
+        "    add-int/2addr v6, v1\n\n"
+        "    const/16 v7, 0x1c\n\n"
+        "    invoke-static {v7, v6}, Ljava/lang/Math;->max(II)I\n\n"
+        "    move-result v6\n\n"
+        "    invoke-static {v4, v6}, Ljava/lang/Math;->min(II)I\n\n"
+        "    move-result v4\n"
+    )
+    new = (
+        f"    invoke-static {{v4, v1}}, {POLISH}provinceResourcesBoxHeight(II)I\n\n"
+        "    move-result v4\n"
+    )
+    return method(source, f"layout({MENU})V", lambda body: once(body, height + old, height + new))
+
+
+def alert_strip_width(source, *, legacy):
+    old = f"    invoke-virtual {{p0}}, {MENU}->getWidth()I\n"
+    new = f"    invoke-static {{p0}}, {POLISH}alertStripUsableWidth({MENU})I\n"
+    if legacy:
+        following = f"\n    move-result v5\n\n    iget v2, v2, {P}Alert352;->start:I\n"
+        return once(source, old + following, new + following)
+    return method(source, f"place({MENU}III)I", lambda body: once(body, old, new))
+
+
+def campaign_bounds(source):
+    bounds = P + "CampaignWindow$Bounds;->"
+    branch = "    :cond_79\n"
+    store = f"    iput p1, p0, {bounds}bodyTop:I\n"
+    clamp = (
+        f"    iget p2, p0, {bounds}headerHeight:I\n\n"
+        f"    iget p3, p0, {bounds}tabHeight:I\n\n"
+        f"    iget p4, p0, {bounds}bodyHeight:I\n\n"
+        f"    iget p5, p0, {bounds}footerHeight:I\n\n"
+        f"    sget p6, {P}CFG;->PADDING:I\n\n"
+        f"    invoke-static/range {{p1 .. p6}}, {POLISH}clampModalBodyTop(IIIIII)I\n\n"
+        "    move-result p1\n\n"
+    )
+    clamp_height = (
+        "\n    move p2, p4\n\n"
+        "    move p3, p5\n\n"
+        "    move p4, p6\n\n"
+        f"    invoke-static/range {{p1 .. p4}}, {POLISH}clampModalBodyHeight(IIII)I\n\n"
+        "    move-result p4\n\n"
+        f"    iput p4, p0, {bounds}bodyHeight:I\n"
+    )
+    return method(source, "<init>(IIIIIIII)V",
+                  lambda body: once(body, branch + store, branch + clamp + store + clamp_height))
+
+
+def compact_policy_back_row(source):
     def change(body):
-        for color_register, saved_register, flag_register, label, hook in (
-            ("v17", "v20", "v18", "try_start_88", "drawResourceTitle"),
-            ("v19", "v19", "v20", "try_start_f7", "drawResourceCount"),
+        for register, following in (
+            ("v5", '    const-string v1, "\\u8fd4\\u56de"\n'),
+            ("p2", f"    iget v0, p0, {P}PolicyCards$Page;->pad:I\n"),
         ):
-            setup = (
-                f"    move-object/from16 v6, {color_register}\n\n"
-                f"    move/from16 {saved_register}, v7\n\n"
-                f"    move/from16 v7, {flag_register}\n\n"
-                f"    :{label}\n"
-                "    invoke-static/range {v0 .. v7}, "
+            old = f"    iget {register}, p0, {P}PolicyCards$Page;->rh:I\n\n"
+            new = (
+                f"    invoke-static {{}}, {POLISH}compactBackRowHeight()I\n\n"
+                f"    move-result {register}\n\n"
             )
-            body = once(body, setup + f"{P}UiLayout;->text{INTEL_ARGS}\n",
-                        setup + f"{POLISH}{hook}{INTEL_ARGS}\n")
+            body = once(body, old + following, new + following)
         return body
 
-    return method(source, f"draw({MENU}{BATCH}III)V", change)
+    return method(source, f"<init>({MENU}Ljava/lang/Runnable;)V", change)
+
+
+def spirit_panel_hooks(source):
+    source = method(source, "showNationalSpirits(I)V", lambda body: replace_body(body, 3, [
+        "const/4 v0, 0x0",
+        f"invoke-static {{p1, v0}}, {SPIRIT_PANEL}open(II)V",
+        "return-void",
+    ]))
+    return method(source, "showNationalSpiritDetail(I)V", lambda body: replace_body(body, 3, [
+        f"sget v0, {P}AdaptiveUi$SpiritPanel;->iCivID:I",
+        f"invoke-static {{v0, p1}}, {SPIRIT_PANEL}open(II)V",
+        "return-void",
+    ]))
+
+
+def spirit_view_action(source):
+    return method(source, "actionElement(I)V", lambda body: replace_body(body, 4, [
+        f"invoke-virtual {{p0}}, {MENU}->getVisible()Z",
+        "move-result v0",
+        "if-eqz v0, :done",
+        "if-ltz p1, :done",
+        f"invoke-virtual {{p0}}, {MENU}->getMenuElementsSize()I",
+        "move-result v0",
+        "if-ge p1, v0, :done",
+        f"invoke-virtual {{p0, p1}}, {MENU}->getMenuElement(I){P}MenuElement;",
+        "move-result-object v0",
+        f"invoke-virtual {{v0}}, {P}MenuElement;->getIsInView()Z",
+        "move-result v0",
+        "if-eqz v0, :done",
+        f"invoke-static {{}}, {P}CFG;->getActiveCivInfo()I",
+        "move-result v0",
+        f"invoke-static {{v0, p1}}, {SPIRIT_PANEL}open(II)V",
+        ":done",
+        "return-void",
+    ]))
+
+
+def province_bar_chrome(source):
+    draw = f"    invoke-virtual/range {{v1 .. v6}}, {P}Image;->draw2({BATCH}IIII)V\n\n"
+    following = "    if-ltz v10, :cond_a2\n"
+    chrome = (
+        "    move-object v1, v0\n\n"
+        "    move-object v2, v9\n\n"
+        "    move/from16 v3, p2\n\n"
+        "    move/from16 v4, p3\n\n"
+        "    move/from16 v5, v16\n\n"
+        f"    invoke-static/range {{v1 .. v5}}, {POLISH}drawProvinceBarChrome({MENU}{BATCH}III)V\n\n"
+    )
+    return method(source, DRAW, lambda body: once(body, draw + following, draw + chrome + following))
+
+
+def replace_legacy_plate(source, edge, draw, following, chrome):
+    color = (
+        f"    sget-object v0, {COLOR}->WHITE:{COLOR}\n\n"
+        f"    invoke-virtual {{p1, v0}}, {BATCH}->setColor({COLOR})V\n\n"
+    )
+    start = f"    sget v1, {P}Images;->{edge}:I\n"
+    end = re.escape(draw + following)
+    pattern = re.escape(color + start) + rf"(?:(?!{end})[^\n]*\n)*" + end
+
+    def change(body):
+        once_pattern(body, pattern, edge)
+        return re.sub(pattern, lambda match: color + chrome + following, body, count=1)
+
+    return method(source, DRAW, change)
+
+
+def flag_action_chrome(source):
+    draw = f"    invoke-virtual/range {{v2 .. v8}}, {P}Image;->draw2({BATCH}IIIIZ)V\n\n"
+    following = f"    sget-object v1, {P}CFG;->game:{P}Game;\n"
+    chrome = (
+        "    move-object v1, p0\n\n"
+        "    move-object v2, p1\n\n"
+        "    move v3, p2\n\n"
+        "    move v4, p3\n\n"
+        "    const/4 v5, 0x0\n\n"
+        f"    invoke-static/range {{v1 .. v5}}, {POLISH}drawLegacyHeaderChrome({MENU}{BATCH}III)V\n\n"
+    )
+    source = replace_legacy_plate(source, "new_game_top_edge_title", draw, following, chrome)
+    if re.search(r"^\.method (?:[^\n]+ )?setPosY\(I\)V$", source, re.M):
+        return minimap_clearance(source)
+    return source.rstrip() + "\n\n" + replace_body(".method public setPosY(I)V", 2, [
+        f"invoke-static {{p0, p1}}, {LIVE}clampPosYAboveMinimap({MENU}I)I",
+        "move-result p1",
+        f"invoke-super {{p0, p1}}, {MENU}->setPosY(I)V",
+        f"invoke-static {{p0}}, {LIVE}clampAboveMinimap({MENU})V",
+        f"invoke-virtual {{p0}}, {MENU}->updateMenuElements_IsInView()V",
+        "return-void",
+    ]) + "\n"
+
+
+def war_details_chrome(source):
+    draw = f"    invoke-virtual/range {{v2 .. v9}}, {P}Image;->draw2({BATCH}IIIIZZ)V\n\n"
+    following = f"    new-instance v1, {COLOR}\n"
+    chrome = (
+        "    move-object v1, p0\n\n"
+        "    move-object v2, p1\n\n"
+        "    move v3, p2\n\n"
+        "    move v4, p3\n\n"
+        f"    invoke-static/range {{v1 .. v4}}, {POLISH}drawLegacyPanelChrome({MENU}{BATCH}II)V\n\n"
+    )
+    return replace_legacy_plate(source, "new_game_top_edge", draw, following, chrome)
 
 
 def normalize_before(body, anchor, register, prefix=""):
@@ -724,6 +888,7 @@ def apply(tree, sources=None):
         owner = f"Menu_InGame_CivInfo_Stats_{section}"
         edit(root, f"{owner}${number}", lambda text, owner=owner: hide_redundant_title(text, owner))
     edit(root, "MenuManager", civ_info_tabs_sync)
+    edit(root, "MenuManager", spirit_panel_hooks)
     edit(root, "Dept314", dept314_alert_labels)
     edit(root, "PartyChart", lambda text: public_in_package(text, ("displayShares", "texture", "familyName")))
     edit(root, "PartyChart", party_chart_focus_tap)
@@ -756,7 +921,14 @@ def apply(tree, sources=None):
     edit(root, "Button_Diplo_Opinions", lambda text: diplo_tab_bg(text, opinions_selected=True))
     edit(root, "Button_Diplomacy_Action", action_button_style)
     edit(root, "Button_Diplomacy_Opinion", opinion_row_style)
-    edit(root, "ProvinceResources279", resource_bar_polish)
+    edit(root, "ProvinceResources279", province_resources_bar)
+    edit(root, "Alert352", lambda text: alert_strip_width(text, legacy=True))
+    edit(root, "Alert397x", lambda text: alert_strip_width(text, legacy=False))
+    edit(root, "CampaignWindow$Bounds", campaign_bounds)
+    edit(root, "PolicyCards$Page", compact_policy_back_row)
+    edit(root, "Menu_InGame_ProvinceInfo", province_bar_chrome)
+    edit(root, "Menu_InGame_FlagAction", flag_action_chrome)
+    edit(root, "Menu_InGame_WarDetails", war_details_chrome)
     edit(root, "CFG", lambda text: method(text, "frontTextWidth(Ljava/lang/String;)I",
                                         lambda body: normalize_before(
         body, f"    invoke-static {{}}, {P}TextMetrics;->layout()Lcom/badlogic/gdx/graphics/g2d/GlyphLayout;\n",
@@ -800,4 +972,5 @@ def apply_post_overlay(smali):
     edit(root, "CountrySpirits$View", spirit_rule)
     edit(root, "CountrySpirits$View", spirit_header_hint)
     edit(root, "CountrySpirits$View", skip_modern_spirit_empty_label)
+    edit(root, "CountrySpirits$View", spirit_view_action)
     edit(root, "SpiritLayout400s7", spirit_strip_layout)

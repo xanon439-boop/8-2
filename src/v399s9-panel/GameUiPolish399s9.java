@@ -4,6 +4,8 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 
 public final class GameUiPolish399s9 {
+    public static final String EXTRA_FONT_GLYPHS = "审夜灯毫迟阅昼霜雪气射藩畅锚寻扫乘析汇璀璨唯软父赔瓶颈嵌↓▸";
+
     private static final Color BRASS = new Color(0.72f, 0.60f, 0.36f, 1f);
     private static final Color DARK_BRASS = new Color(0.42f, 0.34f, 0.22f, 1f);
     private static final Color GOLD = new Color(0.90f, 0.74f, 0.40f, 1f);
@@ -299,6 +301,183 @@ public final class GameUiPolish399s9 {
                 int fh = Math.round(th * scale);
                 int dy = Math.max(0, (h - fh) / 2 - (tight ? 1 : 0));
                 drawFittedLabel(batch, text, x, y + dy, w, color, center, scale);
+            } finally {
+                batch.setPackedColor(packed);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    public static int provinceResourcesBoxHeight(int menuHeight, int pad) {
+        return Math.min(Math.max(1, menuHeight - pad * 2),
+                Math.max(Touch399s6b.dp(46), CFG.TEXT_HEIGHT * 3 + pad * 3));
+    }
+
+    public static void drawProvinceResourcesBar(SliderMenu menu, SpriteBatch batch, int ox,
+                                               int oy, int provId) {
+        try {
+            if (menu == null || batch == null || !batch.isDrawing()
+                    || !ProvinceResources279.known(provId)) return;
+            ProvinceResources279.update(provId);
+
+            MenuElement btn = null;
+            for (int i = menu.getMenuElementsSize() - 1; i >= 0; i--) {
+                MenuElement element = menu.getMenuElement(i);
+                if (element instanceof ProvinceResources279$ResourceButton) {
+                    btn = element;
+                    break;
+                }
+            }
+            if (btn == null) return;
+
+            int x = menu.getPosX() + btn.getPosX() + ox;
+            int y = menu.getPosY() + btn.getPosY() + oy;
+            int w = btn.getWidth();
+            int h = btn.getHeight();
+            if (w <= 8 || h <= 8) return;
+            float packed = batch.getPackedColor();
+            try {
+                rect(batch, x, y, w, h, DARK_BRASS);
+                rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
+                rect(batch, x, y, w, 1, BRASS);
+
+                int pad = Math.max(1, CFG.PADDING);
+                int availH = h - 2;
+                int titleH = Math.min(Math.max(0, availH / 3),
+                        Math.max(CFG.TEXT_HEIGHT + 2, Touch399s6b.dp(16)));
+                if (titleH >= 4) {
+                    if (w - pad * 2 > 0) {
+                        batch.setPackedColor(packed);
+                        drawBoundedText(batch, "资源／回合", x + pad, y + 1, w - pad * 2,
+                                titleH - 2, BRASS, false);
+                    }
+                    rect(batch, x + 1, y + 1 + titleH, w - 2, 1, DARK_BRASS);
+                }
+
+                int gridY = y + 1 + titleH + (titleH >= 4 ? 2 : 0);
+                int gridH = (y + h - 1) - gridY;
+                if (gridH < 4 || w <= 8) return;
+                int innerPad = Math.max(1, Math.min(4, Math.min(CFG.PADDING / 2, (w - 6) / 6)));
+                int cellW = (w - innerPad * 2) / 3;
+                int cellH = gridH / 2;
+                if (cellW < 4 || cellH < 4) return;
+                int iconS = Math.min(cellH - 2, Math.min(cellW / 2, Math.max(4, cellW * 34 / 100)));
+                for (int i = 0; i < 6; i++) {
+                    int row = i / 3;
+                    int col = i % 3;
+                    int cx = x + innerPad + col * cellW;
+                    int cy = gridY + row * cellH;
+                    if (iconS >= 4) {
+                        batch.setColor(Color.WHITE);
+                        ResourceUi.draw(batch, i, cx + 2, cy + (cellH - iconS) / 2, iconS);
+                    }
+                    int tx = cx + (iconS >= 4 ? iconS + 4 : 2);
+                    int tw = (cx + cellW - 2) - tx;
+                    if (tw >= 4) {
+                        String val = Res322.provText(provId, i);
+                        boolean nonZero = val != null && !val.isEmpty() && !"0".equals(val.trim());
+                        batch.setPackedColor(packed);
+                        drawBoundedText(batch, val, tx, cy + 1, tw, cellH - 2,
+                                nonZero ? GOLD : PAPER, false);
+                    }
+                }
+            } finally {
+                batch.setPackedColor(packed);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    public static int alertStripUsableWidth(SliderMenu menu) {
+        if (menu == null) return 0;
+        int tensionReserve = CFG.SPECTATOR_MODE ? 0
+                : Math.max(0, Hoi4Hud.tensionWidth()) + Math.max(8, CFG.PADDING * 3);
+        int maxW = CFG.GAME_WIDTH - menu.getPosX() - tensionReserve;
+        return Math.max(0, Math.min(menu.getWidth(), maxW));
+    }
+
+    public static int clampModalBodyTop(int bodyTop, int headerHeight, int tabHeight,
+                                       int bodyHeight, int footerHeight, int pad) {
+        if (BattleDesk397p.building) return bodyTop;
+        int safePad = Math.max(2, pad);
+        int safeTop = Math.max(safePad, AdaptiveUi.bottom + Math.max(4, safePad));
+        int minBodyTop = safeTop + Math.max(0, headerHeight) + Math.max(0, tabHeight);
+        int footerH = Math.max(0, footerHeight);
+        int hardMaxTop = Math.max(0, CFG.GAME_HEIGHT - safePad - footerH - 1);
+        int effMinTop = Math.min(minBodyTop, hardMaxTop);
+        int maxBodyTop = Math.max(effMinTop,
+                CFG.GAME_HEIGHT - safePad - Math.max(0, bodyHeight) - footerH);
+        return Math.max(effMinTop, Math.min(bodyTop, maxBodyTop));
+    }
+
+    public static int clampModalBodyHeight(int bodyTop, int bodyHeight, int footerHeight, int pad) {
+        if (BattleDesk397p.building) return bodyHeight;
+        int safePad = Math.max(2, pad);
+        int maxH = CFG.GAME_HEIGHT - safePad - bodyTop - Math.max(0, footerHeight);
+        if (maxH <= 0) return 0;
+        return Math.max(1, Math.min(Math.max(1, bodyHeight), maxH));
+    }
+
+    public static int compactBackRowHeight() {
+        return Math.max(CFG.TEXT_HEIGHT + CFG.PADDING * 2, Touch399s6b.dp(28));
+    }
+
+    public static void drawProvinceBarChrome(SliderMenu menu, SpriteBatch batch, int ox,
+                                             int oy, int maxWidth) {
+        try {
+            if (menu == null || batch == null || !batch.isDrawing() || maxWidth <= 0) return;
+            int x = menu.getPosX() + ox;
+            int y = menu.getPosY() + oy;
+            int w = maxWidth;
+            int h = menu.getHeight();
+            if (w <= 0 || h <= 0) return;
+            float packed = batch.getPackedColor();
+            try {
+                rect(batch, x, y, w, h, DARK_BRASS);
+                rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
+                rect(batch, x, y, w, Math.min(2, h), BRASS);
+            } finally {
+                batch.setPackedColor(packed);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    public static void drawLegacyHeaderChrome(SliderMenu menu, SpriteBatch batch, int ox,
+                                              int oy, int headerHeight) {
+        try {
+            if (menu == null || batch == null || !batch.isDrawing()) return;
+            if (headerHeight <= 0) {
+                headerHeight = ImageManager.getImage(Images.top_flag_frame).getHeight() + CFG.PADDING * 4;
+            }
+            int x = menu.getPosX() + ox;
+            int y = menu.getPosY() + oy;
+            int w = menu.getWidth();
+            int h = headerHeight;
+            if (w <= 0 || h <= 0) return;
+            float packed = batch.getPackedColor();
+            try {
+                rect(batch, x, y, w, h, DARK_BRASS);
+                rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
+                rect(batch, x, y, w, 1, BRASS);
+                rect(batch, x, y + h - 1, w, 1, BRASS);
+                rect(batch, x, y, Math.min(3, w), h, GOLD);
+            } finally {
+                batch.setPackedColor(packed);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    public static void drawLegacyPanelChrome(SliderMenu menu, SpriteBatch batch, int ox, int oy) {
+        try {
+            if (menu == null || batch == null || !batch.isDrawing()) return;
+            int x = menu.getPosX() + ox;
+            int y = menu.getPosY() + oy;
+            int w = menu.getWidth();
+            int h = menu.getHeight() + Math.max(0, CFG.PADDING);
+            if (w <= 0 || h <= 0) return;
+            float packed = batch.getPackedColor();
+            try {
+                rect(batch, x, y, w, h, BRASS);
+                rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
+                rect(batch, x, y, w, Math.min(2, h), GOLD);
             } finally {
                 batch.setPackedColor(packed);
             }
