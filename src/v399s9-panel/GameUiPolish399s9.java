@@ -680,6 +680,13 @@ public final class GameUiPolish399s9 {
         int y = btn.getPosY() + ty;
         int w = btn.getWidth();
         int h = btn.getHeight();
+        Image topImg = ImageManager.getImage(Images.top_left2);
+        int topOff = topImg != null ? Math.max(0, topImg.getHeight()) : 0;
+        if (topOff > 0 && h <= topOff) return true;
+        if (topOff > 0) {
+            y += topOff;
+            h -= topOff;
+        }
         if (w <= 0 || h <= 0) return true;
         float saved = batch.getPackedColor();
         try {
@@ -729,6 +736,26 @@ public final class GameUiPolish399s9 {
             rect(batch, x, y, w, Math.min(2, h), GOLD);
         } finally {
             batch.setPackedColor(saved);
+        }
+    }
+
+    public static void drawProvinceActionBarChrome(SliderMenu menu, SpriteBatch oSB,
+                                                   int iTranslateX, int iTranslateY) {
+        if (menu == null || oSB == null || !oSB.isDrawing()) return;
+        int w = Math.min(menu.getWidth(), Math.max(0, ProvinceBox389.right(menu) + CFG.PADDING + 1));
+        int h = menu.getHeight();
+        if (w <= 0 || h <= 0) return;
+        float pct = CFG.fMOVE_MENU_PERCENTAGE;
+        int slideY = (int) ((float) h * (100f - pct) / 100f);
+        int x = menu.getPosX() + iTranslateX;
+        int y = menu.getPosY() + iTranslateY + slideY;
+        float saved = oSB.getPackedColor();
+        try {
+            rect(oSB, x, y, w, h, BRASS);
+            rect(oSB, x + 1, y + 1, w - 2, h - 2, STEEL);
+            rect(oSB, x, y, w, Math.min(2, h), GOLD);
+        } finally {
+            oSB.setPackedColor(saved);
         }
     }
 

@@ -90,9 +90,12 @@ public final class IntelPanel399s9 extends SliderMenu {
 
         header = new HeaderTitle(headerH);
         int closeW = Math.min(modalW - pad * 2, Touch399s6b.dp(124));
-        int closeH = Math.max(CFG.TEXT_HEIGHT + pad * 2, Touch399s6b.dp(36));
-        close = new CloseBtn((modalW - closeW) / 2, modalH - pad - closeH, closeW, closeH);
         footerH = Math.max(CFG.TEXT_HEIGHT + pad * 2, Touch399s6b.dp(32));
+        int minCardH = Math.round(CFG.TEXT_HEIGHT * 0.8f) + Touch399s6b.dp(4)
+                + CFG.TEXT_HEIGHT + 2 * pad;
+        int closeH = Math.max(Touch399s6b.dp(36),
+                Math.min(Touch399s6b.dp(40), modalH - footerH - 5 * pad - 2 * minCardH));
+        close = new CloseBtn((modalW - closeW) / 2, modalH - pad - closeH, closeW, closeH);
         footerY = close.getPosY() - pad - footerH;
         initMenu(header, x, y, modalW, modalH,
                 Collections.<MenuElement>singletonList(close), false, true);
@@ -158,11 +161,23 @@ public final class IntelPanel399s9 extends SliderMenu {
                 int cardH = top ? topH : gridH - topH;
                 plate(batch, cardX, cardY, cardW, cardH, PLATE, BRASS);
                 AdaptiveUi$Theme.rect(batch, cardX, cardY, cardW, Math.max(1, pad / 3), BRASS);
-                int labelH = cardH / 3;
-                String label = UiLayout.fit(METRICS[i], cardW - pad * 2, 0.8f);
-                UiLayout.label(batch, label, cardX + pad, cardY + pad, BRASS, 0.8f);
-                bounded(batch, values[i], cardX + pad, cardY + labelH,
-                        cardW - pad * 2, cardH - labelH - pad, IVORY, true);
+                float labelScale = 0.8f;
+                int labelH = Math.round(CFG.TEXT_HEIGHT * labelScale) + Touch399s6b.dp(4);
+                int textW = cardW - pad * 2;
+                String label = UiLayout.fit(METRICS[i], textW, labelScale);
+                UiLayout.label(batch, label, cardX + pad, cardY + pad, BRASS, labelScale);
+                int valTop = cardY + pad + labelH;
+                int valH = Math.max(1, cardY + cardH - pad - valTop);
+                if (textW > 0 && valTop < cardY + cardH - pad) {
+                    String value = GameUiPolish399s9.normalizeGlyphs(values[i]);
+                    float wantValScale = Math.min(1f, textW / (float) Math.max(1, CFG.frontTextWidth(value)));
+                    float valScale = Math.min(wantValScale, valH / (float) Math.max(1, CFG.TEXT_HEIGHT));
+                    value = UiLayout.fit(value, textW, valScale);
+                    int valueW = Math.round(CFG.frontTextWidth(value) * valScale);
+                    int valueH = Math.round(CFG.TEXT_HEIGHT * valScale);
+                    UiLayout.label(batch, value, cardX + pad + (textW - valueW) / 2,
+                            valTop + (valH - valueH) / 2, IVORY, valScale);
+                }
             }
 
             int bannerW = w - pad * 2;

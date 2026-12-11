@@ -27,7 +27,13 @@ public final class SpiritPanel399s9 extends SliderMenu {
     private List<CivBonus_GameData> spirits;
     private List<MenuElement> elements;
     private HeaderTitle header;
-    private CloseBtn close;
+    private FooterButton close, scrollUp, scrollDown;
+    private int detailScrollLine = 0;
+    private int detailClipX, detailClipY, detailClipW, detailClipH, detailLineStep;
+    private int dragPointer = -1;
+    private int dragLastY, dragAccumY;
+    private int visibleLines;
+    private int maxDetailScroll;
     private int pad, leftW, rightX, rightW, rowH, gap, selected;
     private int closeIdx = -1;
     private static int lastCivId = -1;
@@ -77,19 +83,25 @@ public final class SpiritPanel399s9 extends SliderMenu {
     }
 
     private void bind(Civilization civ, List<CivBonus_GameData> list, int initialIndex) {
+        resetDetailDrag();
+        detailClipH = 0;
         detailIndex = -1;
+        detailScrollLine = 0;
+        maxDetailScroll = 0;
         pad = Math.max(6, Touch399s6b.dp(7));
         int modalW = Math.min(CFG.GAME_WIDTH - pad * 4,
                 Math.max(Touch399s6b.dp(460), CFG.GAME_WIDTH * 68 / 100));
         int headerH = Math.max(CFG.TEXT_HEIGHT + CFG.PADDING * 3, Touch399s6b.dp(34));
-        int closeH = Touch399s6b.dp(36);
+        int closeFloor = Touch399s6b.dp(36);
         int safeTop = Math.max(pad, AdaptiveUi.bottom + pad);
         int desiredBodyH = Math.max(Touch399s6b.dp(240), CFG.GAME_HEIGHT * 72 / 100);
         int remaining = CFG.GAME_HEIGHT - safeTop - headerH - pad * 2;
         int maxBodyH = Math.max(Touch399s6b.dp(120), remaining);
         int modalH = Math.min(desiredBodyH, maxBodyH);
         // The nominal body floor can exceed the available space on short screens.
-        modalH = Math.max(closeH + pad, Math.min(modalH, remaining));
+        modalH = Math.max(closeFloor + pad, Math.min(modalH, remaining));
+        int closeH = Math.max(closeFloor, Math.min(Touch399s6b.dp(40),
+                modalH - 6 * pad - 3 * (CFG.TEXT_HEIGHT + Math.max(2, pad / 2))));
         int modalX = Math.max(pad, (CFG.GAME_WIDTH - modalW) / 2);
         int modalY = safeTop + headerH + Math.max(0, (remaining - modalH) / 2);
         modalY = Math.max(0, Math.min(modalY, CFG.GAME_HEIGHT - modalH));
@@ -107,12 +119,18 @@ public final class SpiritPanel399s9 extends SliderMenu {
         for (int i = 0; i < list.size(); i++) {
             elements.add(new SpiritRow(i, pad + i * (rowH + gap), leftW, rowH));
         }
-        int closeW = Math.max(Math.min(modalW - pad * 2, Touch399s6b.dp(88)),
-                Math.min(rightW, modalW - pad * 2));
-        int closeX = Math.max(pad, modalW - pad - closeW);
-        close = new CloseBtn(closeX, modalH - pad - closeH, closeW, closeH);
+        int footerY = modalH - pad - closeH;
+        int buttonGap = Math.min(gap, rightW / 8);
+        int scrollW = Math.min(closeH, (rightW - 2 * buttonGap) / 3);
+        int closeW = rightW - 2 * (scrollW + buttonGap);
+        int closeX = rightX + rightW - closeW;
+        close = new FooterButton("关闭", closeX, footerY, closeW, closeH);
+        scrollUp = new FooterButton("<", rightX, footerY, scrollW, closeH);
+        scrollDown = new FooterButton(">", rightX + scrollW + buttonGap, footerY, scrollW, closeH);
         closeIdx = elements.size();
         elements.add(close);
+        elements.add(scrollUp);
+        elements.add(scrollDown);
         header = new HeaderTitle(civ, headerH, list.size());
         initMenu(header, modalX, modalY, modalW, modalH, elements, true, true);
         updateMenuElements_IsInView();
@@ -191,9 +209,10 @@ public final class SpiritPanel399s9 extends SliderMenu {
 
     private final class SpiritRow extends MenuElement {
         private final SpiritPanel399s9 owner = SpiritPanel399s9.this;
-        private final int index;
+        private final int index, rowY;
         SpiritRow(int index, int y, int w, int h) {
             this.index = index;
+            rowY = y;
             this.setPosX(pad);
             this.setPosY(y);
             this.setWidth(w);
@@ -202,14 +221,20 @@ public final class SpiritPanel399s9 extends SliderMenu {
             this.setClickable(true);
         }
         @Override public int getPosX() { return pad; }
-        @Override public int getPosY() { return pad + index * (rowH + gap); }
-        @Override public int getWidth() { return leftW; }
-        @Override public int getHeight() { return rowH; }
+        @Override public int getPosY() {
+            int listTop = owner.getPosY() - owner.getMenuPosY() + pad;
+            return Math.max(rowY, listTop);
+        }
 
-        boolean isRowInClip() {
-            int y = owner.getMenuPosY() + getPosY();
-            return y + rowH > owner.getPosY() + pad
-                    && y < owner.getPosY() + owner.getHeight() - pad;
+        @Override public int getWidth() { return leftW; }
+
+        @Override public int getHeight() {
+            int listBottom = owner.getPosY() - owner.getMenuPosY() + owner.getHeight() - pad;
+            return Math.max(0, Math.min(rowY + rowH, listBottom) - getPosY());
+        }
+
+        boolean hasClickableSlice() {
+            return getHeight() >= Touch399s6b.dp(16);
         }
 
         void drawRow(SpriteBatch batch, int x, int y) {
@@ -230,10 +255,13 @@ public final class SpiritPanel399s9 extends SliderMenu {
         }
     }
 
-    private final class CloseBtn extends MenuElement {
+    private final class FooterButton extends MenuElement {
         private final SpiritPanel399s9 owner = SpiritPanel399s9.this;
         private final int x, baseY, w, h;
-        CloseBtn(int x, int y, int w, int h) {
+        private final String caption;
+
+        FooterButton(String caption, int x, int y, int w, int h) {
+            this.caption = caption;
             this.x = x;
             baseY = y;
             this.w = w;
@@ -253,8 +281,8 @@ public final class SpiritPanel399s9 extends SliderMenu {
         void drawButton(SpriteBatch batch, int x, int y) {
             float saved = batch.getPackedColor();
             try {
-                frame(batch, x, y, w, h, COPPER);
-                text(batch, "关闭", x, y, w, h, GOLD, true);
+                frame(batch, x, y, w, h, this == close ? COPPER : STEEL);
+                text(batch, caption, x, y, w, h, GOLD, true);
             } finally {
                 batch.setPackedColor(saved);
             }
@@ -264,30 +292,76 @@ public final class SpiritPanel399s9 extends SliderMenu {
     @Override
     public void updateMenuElements_IsInView() {
         for (MenuElement element : elements) {
-            element.setIsInView(element instanceof CloseBtn
-                    || (element instanceof SpiritRow && ((SpiritRow) element).isRowInClip()));
+            if (element instanceof FooterButton) {
+                boolean visible = element == close || maxDetailScroll > 0;
+                element.setVisible(visible);
+                element.setIsInView(visible);
+            } else if (element instanceof SpiritRow) {
+                SpiritRow row = (SpiritRow) element;
+                row.setIsInView(row.getHeight() > 0);
+                row.setClickable(row.hasClickableSlice());
+            }
         }
     }
 
     private void drawDetail(SpriteBatch batch, int x, int y, int h) {
+        detailClipH = 0;
         frame(batch, x, y, rightW, h, DARK);
         if (selected < 0) return;
         CivBonus_GameData bonus = spirits.get(selected);
-        int size = Math.min(Touch399s6b.dp(64), rightW / 3);
         int lineH = CFG.TEXT_HEIGHT + gap;
-        icon(batch, bonus, x + pad, y + pad, size, true);
+        int headerSpace = Math.max(0, h - 3 * pad - lineH);
+        int headerLineH = Math.min(lineH, headerSpace / 2);
+        int size = Math.min(Math.min(Touch399s6b.dp(64), rightW / 3), headerSpace);
+        if (size > 0) icon(batch, bonus, x + pad, y + pad, size, true);
         int tx = x + size + pad * 2, tw = x + rightW - pad - tx;
-        text(batch, SpiritMenu382.caption(bonus), tx, y + pad, tw, lineH, GOLD, false);
-        String duration = duration(bonus);
-        int pillW = Math.min(tw, CFG.frontTextWidth(duration) + pad * 2);
-        frame(batch, tx, y + pad + lineH, pillW, lineH, STEEL);
-        text(batch, duration, tx, y + pad + lineH, pillW, lineH, PAPER, true);
-        int lineY = y + Math.max(size, lineH * 2) + pad * 2, width = rightW - pad * 2;
+        if (headerLineH > 0) {
+            text(batch, SpiritMenu382.caption(bonus), tx, y + pad, tw, headerLineH, GOLD, false);
+            String duration = duration(bonus);
+            int pillW = Math.min(tw, CFG.frontTextWidth(duration) + pad * 2);
+            frame(batch, tx, y + pad + headerLineH, pillW, headerLineH, STEEL);
+            text(batch, duration, tx, y + pad + headerLineH, pillW, headerLineH, PAPER, true);
+        }
+        int lineY = y + Math.max(size, headerLineH * 2) + pad * 2;
+        int width = rightW - pad * 2;
         updateDetailLines(bonus, width);
-        for (int i = 0; i < detailLines.size() && lineY + lineH <= y + h - pad; i++) {
-            GameUiPolish399s9.drawBoundedText(batch, detailLines.get(i), x + pad, lineY,
-                    width, lineH, detailColors.get(i), false);
-            lineY += lineH;
+        visibleLines = Math.max(0, (y + h - pad - lineY) / lineH);
+        maxDetailScroll = visibleLines > 0 ? Math.max(0, detailLines.size() - visibleLines) : 0;
+        detailScrollLine = Math.min(detailScrollLine, maxDetailScroll);
+        int clipH = visibleLines * lineH;
+        if (clipH <= 0 || width <= 0) return;
+
+        batch.flush();
+        if (ScissorStack.pushGame(new Rectangle(x + pad, CFG.GAME_HEIGHT - lineY - clipH,
+                width, clipH))) {
+            detailClipX = x + pad;
+            detailClipY = lineY;
+            detailClipW = width;
+            detailClipH = clipH;
+            detailLineStep = lineH;
+            try {
+                int end = Math.min(detailLines.size(), detailScrollLine + visibleLines);
+                int textY = lineY;
+                for (int i = detailScrollLine; i < end; i++) {
+                    GameUiPolish399s9.drawBoundedText(batch, detailLines.get(i), x + pad, textY,
+                            width, lineH, detailColors.get(i), false);
+                    textY += lineH;
+                }
+            } finally {
+                try {
+                    batch.flush();
+                } finally {
+                    ScissorStack.popScissors();
+                }
+            }
+        }
+        if (maxDetailScroll > 0) {
+            int barW = Math.max(1, gap / 2);
+            int barX = x + rightW - gap - barW;
+            int thumbH = Math.min(clipH, Math.max(pad, clipH * visibleLines / detailLines.size()));
+            int thumbY = lineY + (clipH - thumbH) * detailScrollLine / maxDetailScroll;
+            rect(batch, barX, lineY, barW, clipH, DARK_BRASS);
+            rect(batch, barX, thumbY, barW, thumbH, BORDER_GOLD);
         }
     }
 
@@ -342,7 +416,9 @@ public final class SpiritPanel399s9 extends SliderMenu {
                     if (spirits.isEmpty()) text(batch, "当前国家暂无民族精神", clipX, clipY, leftW, rowH, PAPER, true);
                     for (int i = 0; i < spirits.size(); i++) {
                         SpiritRow row = (SpiritRow) elements.get(i);
-                        if (row.isRowInClip()) row.drawRow(batch, clipX, getMenuPosY() + oy + row.getPosY());
+                        if (row.getHeight() > 0) {
+                            row.drawRow(batch, clipX, getMenuPosY() + oy + row.rowY);
+                        }
                     }
                     int contentH = spirits.size() * (rowH + gap) - gap;
                     if (contentH > clipH) {
@@ -359,6 +435,11 @@ public final class SpiritPanel399s9 extends SliderMenu {
                     }
                 }
             }
+            updateMenuElements_IsInView();
+            if (maxDetailScroll > 0) {
+                scrollUp.drawButton(batch, x + scrollUp.getPosX(), y + scrollUp.baseY);
+                scrollDown.drawButton(batch, x + scrollDown.getPosX(), y + scrollDown.baseY);
+            }
             close.drawButton(batch, x + close.getPosX(), y + close.baseY);
         } finally {
             batch.setPackedColor(saved);
@@ -366,10 +447,75 @@ public final class SpiritPanel399s9 extends SliderMenu {
     }
 
     @Override public void actionElement(int iID) {
-        if (iID == closeIdx && closeIdx >= 0) actionClose();
-        else if (iID >= 0 && iID < spirits.size()) selected = iID;
+        if (iID == closeIdx && closeIdx >= 0) {
+            actionClose();
+        } else if (iID == closeIdx + 1 || iID == closeIdx + 2) {
+            int delta = iID == closeIdx + 1 ? -visibleLines : visibleLines;
+            detailScrollLine = Math.max(0, Math.min(maxDetailScroll, detailScrollLine + delta));
+        } else if (iID >= 0 && iID < spirits.size() && selected != iID
+                && ((SpiritRow) elements.get(iID)).hasClickableSlice()) {
+            resetDetailDrag();
+            selected = iID;
+            detailScrollLine = 0;
+            maxDetailScroll = 0;
+        }
     }
+    void resetDetailDrag() {
+        dragPointer = -1;
+        dragLastY = 0;
+        dragAccumY = 0;
+    }
+
+    int detailDragPointer() {
+        return dragPointer;
+    }
+
+    boolean isDetailDragging() {
+        return dragPointer >= 0;
+    }
+
+    boolean handleDetailTouch(int action, int x, int y, int pointer) {
+        if (action == 0) {
+            if (isDetailDragging()) {
+                return true;
+            }
+            if (maxDetailScroll > 0 && detailClipH > 0 && detailLineStep > 0
+                    && x >= detailClipX && x < detailClipX + detailClipW
+                    && y >= detailClipY && y < detailClipY + detailClipH) {
+                dragPointer = pointer;
+                dragLastY = y;
+                dragAccumY = 0;
+                return true;
+            }
+        } else if (action == 1 && isDetailDragging()) {
+            if (pointer != dragPointer) {
+                return true;
+            }
+            int dy = dragLastY - y;
+            dragLastY = y;
+            dragAccumY += dy;
+            int step = Math.max(1, detailLineStep);
+            int lines = dragAccumY / step;
+            if (lines != 0) {
+                int next = Math.max(0, Math.min(maxDetailScroll, detailScrollLine + lines));
+                if (next != detailScrollLine) {
+                    detailScrollLine = next;
+                    CFG.setRender_3(true);
+                }
+                dragAccumY -= lines * step;
+            }
+            return true;
+        } else if (action == 2 && isDetailDragging()) {
+            if (pointer == dragPointer) {
+                resetDetailDrag();
+            }
+            return true;
+        }
+        return false;
+    }
+
     @Override public void actionClose() {
+        resetDetailDrag();
         setVisible(false);
         ModalGuard399s9.deactivate(this);
     }

@@ -1062,7 +1062,7 @@ def hoi4_phase_three(root):
 
     excluded = set(sliders) | {
         "FlagAction", "FlagAction_Bot", "FlagAction_Bot_Left", "FlagAction_Stats", "FlagAction_Budget",
-        "MapModes", "Options", "ProvinceInfo", "WarDetails", "Wars", "RTO2",
+        "MapModes", "Options", "ProvinceAction", "ProvinceInfo", "WarDetails", "Wars", "RTO2",
     }
     draw_method = re.compile(rf"(?m)^\.method (?:[^\n]+ )?{re.escape(DRAW)}$")
     menu_draw = rf"    invoke-\S+ [^\n]+, {re.escape(MENU)}->(?:draw|drawMenu|drawMenuElements)\("
@@ -1071,24 +1071,76 @@ def hoi4_phase_three(root):
     edge = rf"    sget [vp]\d+, {re.escape(P)}Images;->new_game_top_edge"
     plates = re.compile(rf"(?m)^{edge}(?::I\n{setup}{draw2}{setup}{draw2}|_line:I\n(?:{setup}{draw2}){{1,2}})")
     overlay = f"\n    invoke-static/range {{p0 .. p3}}, {POLISH}drawLegacyPanelChrome({MENU}{BATCH}II)V\n"
+    province_hook = f"\n    invoke-static/range {{p0 .. p3}}, {POLISH}drawProvinceActionBarChrome({MENU}{BATCH}II)V\n"
+    lookup_setup = rf"(?:(?!    :|    (?:goto|if-|return|packed-switch|sparse-switch|throw)|[^\n]*->(?:draw2|getImage)\(|{menu_draw})[^\n]*\n)*"
+    # Look ahead so overlapping lookups can each be checked against the receiver.
+    action_background = re.compile(
+        rf"(?m)^(?=    sget (?P<field>[vp]\d+), {re.escape(P)}Images;->bg_game_action:I\n"
+        rf"(?P<before_lookup>{lookup_setup})"
+        rf"    invoke-static(?:/range)? \{{(?P<arg>[vp]\d+)(?: \.\. (?P<arg_end>[vp]\d+))?\}}, "
+        rf"{re.escape(P)}ImageManager;->getImage\(I\){re.escape(P)}Image;\n"
+        rf"(?:[ \t]*(?:\.[^\n]*|#[^\n]*)?\n)*"
+        rf"    move-result-object (?P<image>[vp]\d+)\n"
+        rf"(?P<before_draw>{setup})"
+        rf"    invoke-virtual/range \{{(?P<receiver>[vp]\d+) \.\. [vp]\d+\}}, "
+        rf"(?P<draw_call>{re.escape(f'{P}Image;->draw2({BATCH}IIIIZZ)V')}\n))"
+    )
+    write_dest = re.compile(
+        r"(?P<opcode>const\S*|move\S*|[sia]get\S*|new-instance|new-array|array-length|"
+        r"check-cast|instance-of|cmp\S*|(?:neg|not|add|sub|rsub|mul|div|rem|and|or|xor|shl|shr|ushr)-\S+|"
+        r"\w+-to-\w+) (?P<reg>[vp]\d+)(?=,|\s|$)"
+    )
+    wide_result = re.compile(r"(?:-wide|-long|-double)(?:/|$)")
+    int_result = re.compile(
+        r"(?:const(?:/4|/16|/high16)?|(?:neg|not|add|sub|rsub|mul|div|rem|and|or|xor|shl|shr|ushr)"
+        r"-int(?:/2addr|/lit8|/lit16)?|rsub-int|(?:int|long|float|double)-to-(?:int|byte|char|short)|"
+        r"cmp(?:-long|[lg]-(?:float|double))|array-length|instance-of|"
+        r"[sia]get-(?:boolean|byte|char|short))"
+    )
 
-    def overlay_plates(body):
+    def reachable(starts, edges, stop=()):
+        queue = list(starts)
+        seen = set(queue)
+        for index in queue:
+            if index in stop:
+                continue
+            for target in edges[index]:
+                if target not in seen:
+                    seen.add(target)
+                    queue.append(target)
+        return seen
+
+    def patch_draw(body, *, province_action=False):
         registers = re.search(register_line, body)
         if registers is None or int(registers[1]) < 5:
             return body
         first_param = int(registers[1]) - 5
-        # Also recognize absolute v-register aliases for the two object arguments.
-        objects = rf"(?:p[01]|v{first_param}|v{first_param + 1})"
-        writes_object = re.compile(
-            rf"(?m)^    (?:const|move|sget|iget|aget|new-instance|new-array|array-length|"
-            rf"instance-of|cmp|neg-|not-|add-|sub-|rsub-|mul-|div-|rem-|and-|or-|xor-|"
-            rf"shl-|shr-|ushr-|\w+-to-)[\w/-]* {objects}(?:,|\s*$)"
-        )
-        coordinates = rf"(?:p[23]|v{first_param + 2}|v{first_param + 3})"
-        writes_non_int = re.compile(
-            rf"(?m)^    (?:\S+-(?:object|wide|long|double|float)[\w/-]*|"
-            rf"const-(?:string|class)[\w/-]*|new-instance|new-array) {coordinates}(?:,|\s*$)"
-        )
+
+        def register_slot(reg):
+            return int(reg[1:]) + (first_param if reg[0] == "p" else 0)
+
+        def write(text):
+            match = write_dest.match(text)
+            if match is None:
+                return range(0), ""
+            opcode = match["opcode"]
+            slot = register_slot(match["reg"])
+            width = 2 if wide_result.search(opcode) and not opcode.startswith("cmp") else 1
+            return range(slot, slot + width), opcode
+
+        def clobbers_params(text):
+            slots, opcode = write(text)
+            for slot in slots:
+                if first_param <= slot <= first_param + 1:
+                    return True
+                if first_param + 2 <= slot <= first_param + 3:
+                    if int_result.fullmatch(opcode):
+                        continue
+                    if opcode in ("iget", "sget") and text.split("#", 1)[0].rstrip().endswith(":I"):
+                        continue
+                    return True
+            return False
+
         instructions = []
         labels = {}
         label_offsets = {}
@@ -1139,36 +1191,66 @@ def hoi4_phase_three(root):
                 successors[index].append(handler)
                 predecessors[handler].append(index)
 
-        def reachable(starts, edges, stop=()):
-            queue = list(starts)
-            seen = set(queue)
-            for index in queue:
-                if index in stop:
+        if not instructions:
+            return body
+        reach_from_entry = reachable((0,), successors)
+        instruction_at_end = {end: index for index, (_, end, _) in enumerate(instructions)}
+
+        def params_intact(offset):
+            # The hook runs after the draw, before any labels at the insertion offset.
+            ins_idx = instruction_at_end.get(offset)
+            if ins_idx not in reach_from_entry:
+                return False
+            can_reach_ins = reachable((ins_idx,), predecessors)
+            return not any(clobbers_params(instructions[node][2])
+                           for node in reach_from_entry & can_reach_ins)
+
+        if province_action:
+            proven = []
+            for match in action_background.finditer(body):
+                field = register_slot(match["field"])
+                arg = register_slot(match["arg"])
+                image = register_slot(match["image"])
+                receiver = register_slot(match["receiver"])
+                if (field != arg or (match["arg_end"] is not None and arg != register_slot(match["arg_end"]))
+                        or image != receiver
+                        or any(field in write(line.strip())[0] for line in match["before_lookup"].splitlines())
+                        or any(image in write(line.strip())[0] for line in match["before_draw"].splitlines())):
                     continue
-                for destination in edges[index]:
-                    if destination not in seen:
-                        seen.add(destination)
-                        queue.append(destination)
-            return seen
+                proven.append(match.end("draw_call"))
+            if len(proven) != 1:
+                raise ValueError(f"Menu_InGame_ProvinceAction expected one proven background draw, got {len(proven)}")
+            offset = proven[0]
+            if not params_intact(offset):
+                raise ValueError("Menu_InGame_ProvinceAction background draw has clobbered or unreachable parameters")
+            if any(start <= offset <= end for start, end in protected_spans):
+                raise ValueError("Menu_InGame_ProvinceAction background draw is inside a protected span")
+            return body[:offset] + province_hook + body[offset:]
 
         after_fg = reachable({target for index in fg_nodes for target in successors[index]}, successors)
         reaches_fg = reachable(fg_nodes, predecessors)
-        following_instruction = {end: index + 1 for index, (_, end, _) in enumerate(instructions)}
         insertions = []
         for plate in plates.finditer(body):
-            if writes_object.search(body, 0, plate.end()) or writes_non_int.search(body, 0, plate.end()):
-                break
-            if any(start <= plate.end() <= end for start, end in protected_spans):
+            offset = plate.end()
+            if any(start <= offset <= end for start, end in protected_spans) or not params_intact(offset):
                 continue
-            index = following_instruction.get(plate.end())
+            index = instruction_at_end[offset] + 1
             if (index in reaches_fg and index not in after_fg
                     and not terminals.intersection(reachable((index,), successors, fg_nodes))):
-                insertions.append(plate.end())
+                insertions.append(offset)
         for offset in reversed(insertions):
             body = body[:offset] + overlay + body[offset:]
         return body
 
-    patched_count = 0
+    def province_action_bar(body):
+        changed = patch_draw(body, province_action=True)
+        if changed == body:
+            raise ValueError("Menu_InGame_ProvinceAction draw could not be analyzed")
+        return changed
+
+    edit(root, "Menu_InGame_ProvinceAction", lambda text: method(text, DRAW, province_action_bar))
+
+    patched_b = set()
     for smali in sorted(root.glob("Menu_InGame_*.smali")):
         panel = smali.stem[len("Menu_InGame_"):]
         if "$" in panel or panel.startswith("CivInfo") or panel in excluded:
@@ -1176,12 +1258,23 @@ def hoi4_phase_three(root):
         source = smali.read_text(encoding="utf-8")
         if not draw_method.search(source):
             continue
-        changed = method(source, DRAW, overlay_plates)
+        changed = method(source, DRAW, patch_draw)
         if changed != source:
             edit(root, smali.stem, lambda _, changed=changed: changed)
-            patched_count += 1
-    if patched_count < 105:
-        raise ValueError(f"Phase 3 panel sweep patched {patched_count} panels, expected at least 105")
+            patched_b.add(smali.stem)
+    required_b = {"Menu_InGame_Build"} | {
+        f"Menu_InGame_View_{view}" for view in (
+            "Army", "Buildings", "Development", "Diseases", "Economy", "Goverments",
+            "GrowthRate", "Happiness", "Income", "Musics", "Population", "ProvinceStability",
+            "ProvinceValue", "Recruitable", "Terrain", "Unrest",
+        )
+    }
+    missing_b = required_b - patched_b
+    if len(patched_b) < 120 or missing_b:
+        raise ValueError(
+            f"Phase 3 panel sweep patched {len(patched_b)} panels, expected at least 120. "
+            f"Missing required panels: {', '.join(sorted(missing_b)) or 'none'}"
+        )
 
 
 def apply(tree, sources=None):

@@ -132,6 +132,27 @@ public final class CountryPanelLive399s9 {
                 : Math.max(CFG.TEXT_HEIGHT * 5 + CFG.PADDING * 8, Touch399s6b.dp(140)));
     }
 
+    static int minPoliticsHeight() {
+        return Math.max(Touch399s6b.dp(56),
+                politicsPadding() * 2 + politicsUpperFloor() + politicsGap() + focusBadgeMinHeight());
+    }
+
+    private static int politicsPadding() {
+        return Math.max(Touch399s6b.dp(4), CFG.PADDING);
+    }
+
+    private static int politicsGap() {
+        return Math.max(Touch399s6b.dp(4), CFG.PADDING / 2);
+    }
+
+    private static int politicsUpperFloor() {
+        return Math.max(Touch399s6b.dp(28), CFG.TEXT_HEIGHT + Touch399s6b.dp(4));
+    }
+
+    private static int focusBadgeMinHeight() {
+        return Math.max(Touch399s6b.dp(20), Math.round(CFG.TEXT_HEIGHT * 0.65f) + 4);
+    }
+
     /** Content layer for the existing drawStatsChrome/beginClip entry point. */
     public static void drawPoliticsCard(SliderMenu menu, SpriteBatch batch, int ox, int oy, boolean active) {
         try {
@@ -147,14 +168,29 @@ public final class CountryPanelLive399s9 {
 
             int mx = menu.getPosX() + ox, my = menu.getPosY() + oy, mw = menu.getWidth();
             int polH = Math.max(0, menu.getHeight() - CountrySpirits.stripHeight());
-            if (mw <= 16 || polH <= 24 || batch == null || !batch.isDrawing()) return;
+            if (mw <= 16 || polH <= 24 || batch == null || !batch.isDrawing()) {
+                clearPoliticsControl(focus);
+                clearPoliticsControl(details);
+                clearPoliticsControl(deputy);
+                return;
+            }
 
-            int pad = Math.max(6, CFG.PADDING + 2), gap = Math.max(5, CFG.PADDING);
-            int focusTarget = Math.min(Touch399s6b.dp(44),
-                    Math.max(CFG.TEXT_HEIGHT + 2 * pad, Touch399s6b.dp(34)));
-            int focusH = Math.min(focusTarget, Math.max(18, polH * 34 / 100));
-            int upperH = Math.max(24, polH - 2 * pad - gap - focusH);
-            int uy = my + pad, fy = uy + upperH + gap;
+            int pad = politicsPadding(), gap = politicsGap();
+            int upperFloor = politicsUpperFloor();
+            int badgeMin = focusBadgeMinHeight();
+            int badgeWanted = Math.max(badgeMin, Math.min(Touch399s6b.dp(44),
+                    Math.max(CFG.TEXT_HEIGHT + 2 * pad, Touch399s6b.dp(34))));
+            int innerH = Math.max(0, polH - pad * 2);
+            int badgeBudget = innerH - gap - upperFloor;
+            int badgeH = 0;
+            if (badgeBudget >= badgeMin) {
+                badgeH = Math.min(badgeBudget, Math.min(badgeWanted, Math.max(badgeMin, innerH * 38 / 100)));
+            }
+            int badgeGap = badgeH > 0 ? gap : 0;
+            int upperH = Math.max(0, innerH - badgeH - badgeGap);
+            int uy = my + Math.min(pad, polH);
+            int badgeY = Math.min(uy + upperH + badgeGap, my + polH);
+            badgeH = Math.min(badgeH, my + polH - badgeY);
             int columnsW = Math.max(0, mw - 2 * pad - 2 * gap);
             int pw = Math.min(columnsW, Math.min(mw * 22 / 100, Math.max(24, upperH * 72 / 100)));
             int px = mx + pad;
@@ -169,14 +205,18 @@ public final class CountryPanelLive399s9 {
             if (details != null) {
                 place(details, midX - menuX, uy - menuY, mx + mw - pad - midX, upperH);
                 details.setVisible(true);
+                details.setClickable(true);
             }
-            if (focus != null) {
-                place(focus, (mx + pad) - menuX, fy - menuY, mw - 2 * pad, focusH);
+            if (focus != null && badgeH > 0) {
+                place(focus, (mx + pad) - menuX, badgeY - menuY, mw - 2 * pad, badgeH);
                 focus.setVisible(true);
+                focus.setClickable(true);
+            } else {
+                clearPoliticsControl(focus);
             }
 
             boolean showDeputy = hasDeputy();
-            if (deputy != null) deputy.setVisible(showDeputy);
+            if (!showDeputy) clearPoliticsControl(deputy);
 
             float oldColor = batch.getPackedColor();
             try {
@@ -186,9 +226,13 @@ public final class CountryPanelLive399s9 {
                     int bw = Math.min(pw, target);
                     int bh = Math.min(upperH, target);
                     place(deputy, (px + pw - bw) - menuX, (uy + upperH - bh) - menuY, bw, bh);
+                    deputy.setVisible(true);
+                    deputy.setClickable(true);
                     deputy.draw(batch, menuX, menuY, active, false);
                 }
-                if (focus != null) CountryPanelChrome399s9.drawFocusBadge(focus, batch, mx + pad, fy, civId);
+                if (focus != null && badgeH > 0) {
+                    CountryPanelChrome399s9.drawFocusBadge(focus, batch, mx + pad, badgeY, civId);
+                }
 
                 Game game = CFG.game;
                 if (game == null || civId < 0) return;
@@ -405,6 +449,13 @@ public final class CountryPanelLive399s9 {
         if (data == null) return false;
         String name = DeputySupport.name(data);
         return name != null && !name.isEmpty();
+    }
+
+    private static void clearPoliticsControl(MenuElement control) {
+        if (control == null) return;
+        place(control, 0, 0, 0, 0);
+        control.setVisible(false);
+        control.setClickable(false);
     }
 
     private static void place(MenuElement e, int x, int y, int w, int h) {

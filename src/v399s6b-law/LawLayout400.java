@@ -3,7 +3,7 @@ package age.of.civilizations2.jakowski.lukasz;
 /**
  * v400：法律与政党面板的布局。只做整数运算，不碰游戏对象，绘制和命中用同一份结果。
  * 点击区域、行列结构与外交面板共用 DipLayout400 的 Hot / Params / Layout 数据类，
- * 全部可点区域不小于 48 dp，相邻目标净距不小于 8 dp，并避开左右系统手势边缘和安全区。
+ * 可点区域通常不小于 48 dp，受表格裁剪的按钮至少露出 24 dp；相邻目标净距不小于 8 dp。
  *
  * 结构：顶栏（标题、政治点、关闭）／左栏三行类别（贸易法、占领法、本国政党决议）／
  * 右栏（概况条、列标题、选项表）／底部提示条（最多两行）。左栏没有排序和筛选。
@@ -71,26 +71,34 @@ final class LawLayout400 {
 
     /** 在行顶 y 放一行的按钮（只占上方 48 dp 区，详情区不是点击目标）。 */
     static void placeButtons(DipLayout400.Layout l, int index, int y, int[] widths) {
+        if (l.rowsH <= 0 || y < l.rowsY) return;
+        int[] row = entry(l, index);
+        if (row == null || row[R_Y] != y) return;
+        int tableBottom = l.rowsY + l.rowsH;
+        int visH = Math.min(Math.min(l.rowH, row[R_H]), tableBottom - y);
+        if (visH <= 0 || visH < Math.min(l.rowH, Touch399s6b.dp(24))) return;
         int right = l.rightX + l.rightW;
         for (int i = widths.length - 1; i >= 0; i--) {
             int left = right - widths[i];
-            l.hots.add(new DipLayout400.Hot(HOT_BUTTON, index, i, left, y, widths[i], l.rowH));
+            l.hots.add(new DipLayout400.Hot(HOT_BUTTON, index, i, left, y, widths[i], visH));
             right = left - l.dp8;
         }
     }
 
     /**
      * 从 first 行起把选项行自上而下排进选项表：每行高度是 rowH 加详情区高度，行间距 8 dp，放不下就停。
-     * 返回上屏的行数（至少 1 行，除非没有数据），并把行顶与行高写进 rowText 条目。
+     * 返回上屏的行数（表格有高度且有数据时至少 1 行），并把行顶与行高写进 rowText 条目。
      */
     static int stack(DipLayout400.Layout l, int first, int count) {
+        if (l.rowsH <= 0) return 0;
         int y = l.rowsY;
         int bottom = l.rowsY + l.rowsH;
         int shown = 0;
         for (int i = first; i < count; i++) {
             int[] r = entry(l, i);
             int h = l.rowH + (r == null ? 0 : r[R_EXTRA]);
-            if (shown > 0 && y + h > bottom) break;
+            if (shown == 0) h = Math.min(h, bottom - y);
+            else if (y + h > bottom) break;
             if (r != null) {
                 r[R_Y] = y;
                 r[R_H] = h;
@@ -103,6 +111,7 @@ final class LawLayout400 {
 
     /** 从最后一行往前数，最靠前、且它到末行都能排进选项表的行号：滚动的上限。 */
     static int maxFirst(DipLayout400.Layout l, int count) {
+        if (l.rowsH <= 0) return 0;
         int used = 0;
         int first = count;
         for (int i = count - 1; i >= 0; i--) {
@@ -185,7 +194,7 @@ final class LawLayout400 {
         r.rowH = Math.max(touch, th * 2 + pad * 3);
         r.rowStep = r.rowH + m;
         r.visibleRows = r.rowsH <= 0 ? 0 : Math.max(0, (r.rowsH + m) / r.rowStep);
-        int firstRow = Math.max(0, Math.min(p.rowScroll, Math.max(0, p.rowCount - r.visibleRows)));
+        int firstRow = r.rowsH <= 0 ? 0 : Math.max(0, Math.min(p.rowScroll, Math.max(0, p.rowCount - r.visibleRows)));
         r.rowFirst = firstRow;
         return r;
     }

@@ -244,20 +244,27 @@ final class SpiritLayout400s7 {
         }
         // 旧版式：与 v399s6l 的 CountrySpirits$View.fit 相同。
         int icon = h - 2 * inset;
-        int step = icon + inset;
         int title = Math.min(w / 3, Math.max(50, CFG.frontTextWidth("民族精神") + 2 * inset));
+        int availableRightWidth = w - title - 5;
         l.modern = false;
-        l.tile = icon;
         l.gap = inset;
         l.header = 0;
         l.titleWidth = title;
         l.padX = title;
         l.padY = inset;
-        l.cols = Math.max(1, (w - title - 5) / step);
-        l.rows = 1;
         l.areaHeight = h;
+        if (w <= 0 || availableRightWidth <= 0) {
+            l.count = 0;
+            l.cols = 1;
+            return l;
+        }
+        int cols = Math.max(1, availableRightWidth / (Math.max(1, icon) + inset));
+        if (cols == 1) icon = Math.max(1, Math.min(icon, availableRightWidth));
+        l.tile = icon;
+        l.cols = cols;
+        l.rows = 1;
         l.contentRows = (l.count + l.cols - 1) / l.cols;
-        l.contentHeight = l.contentRows * step;
+        l.contentHeight = l.contentRows * l.step();
         return l;
     }
 }

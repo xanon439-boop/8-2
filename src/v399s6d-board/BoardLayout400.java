@@ -295,7 +295,7 @@ final class BoardLayout400 {
         l.contentH = Math.max(0, content - l.gap);
         l.maxScroll = Math.max(0, l.contentH - l.bodyH);
         l.scroll = Math.max(0, Math.min(p.scroll, l.maxScroll));
-        // 命中区：只登记完整露在正文里的按钮和可点行，半截的不登记（避免点到被裁掉的部分）。
+        // 命中区：只登记按钮和可点行在正文中露出且达到最小高度的部分。
         for (int i = 0; i < cards.size(); i++) {
             Card card = cards.get(i);
             PlacedCard pc = l.cards.get(i);
@@ -314,7 +314,11 @@ final class BoardLayout400 {
     }
 
     private static void addIfVisible(Layout l, Hot h) {
-        if (h.y >= l.bodyY && h.y + h.h <= l.bodyY + l.bodyH) l.hots.add(h);
+        int visTop = Math.max(h.y, l.bodyY);
+        int visBot = Math.min(h.y + h.h, l.bodyY + l.bodyH);
+        if (visBot - visTop >= Math.min(h.h, Touch399s6b.dp(24))) {
+            l.hots.add(new Hot(h.id, h.arg, h.arg2, h.x, visTop, h.w, visBot - visTop));
+        }
     }
 
     private static PlacedCard place(Layout l, Card card, int x, int y, int w, Measure m) {

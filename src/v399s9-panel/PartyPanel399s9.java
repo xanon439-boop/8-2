@@ -36,6 +36,16 @@ public final class PartyPanel399s9 extends SliderMenu {
     private HeaderTitle header;
     private List<MenuElement> elements = new ArrayList<>();
     private int selected;
+    private int detailScroll = 0;
+    private int detailClipX, detailClipY, detailClipW, detailClipH, detailLineStep;
+    private int dragPointer = -1;
+    private int dragLastY, dragAccumY;
+    private int maxDetailScroll;
+    private int maxVisibleLines;
+    private int footerY;
+    private int detailControlsY;
+    private boolean compactHeader;
+    private boolean pagerInFooter;
     private String standing;
     private String schedule;
     private String stability;
@@ -82,7 +92,11 @@ public final class PartyPanel399s9 extends SliderMenu {
     }
 
     private void bind(Game game, int civId, PartyPolitics$State state) {
+        resetDetailDrag();
+        detailClipH = 0;
         detailIndex = -1;
+        detailScroll = 0;
+        maxDetailScroll = 0;
         this.state = state;
         this.civId = civId;
         civilization = game.getCiv(civId);
@@ -98,7 +112,11 @@ public final class PartyPanel399s9 extends SliderMenu {
 
         pad = Touch399s6b.dp(8);
         int width = Math.min(Touch399s6b.dp(820), CFG.GAME_WIDTH - 2 * pad);
-        int height = Math.min(Touch399s6b.dp(535), CFG.GAME_HEIGHT - 2 * pad);
+        int topSafe = Math.max(pad, AdaptiveUi.bottom + pad);
+        int botSafe = pad;
+        int safeHeight = CFG.GAME_HEIGHT - topSafe - botSafe;
+        int height = Math.min(safeHeight,
+                Math.max(Touch399s6b.dp(480), CFG.GAME_HEIGHT * 86 / 100));
         header = new HeaderTitle(civilization, own, Touch399s6b.dp(34));
         contentHeight = height - header.getHeight();
         rightX = width * 38 / 100 + pad;
@@ -108,19 +126,45 @@ public final class PartyPanel399s9 extends SliderMenu {
         for (int i = 0; i < state.parties.length; i++) {
             elements.add(new PartyRow(this, i, pad + i * (rowHeight + pad), rowHeight));
         }
-        int buttonHeight = Touch399s6b.dp(36);
-        int buttonY = contentHeight - pad - buttonHeight;
         int leftWidth = rightX - 3 * pad;
+        int line = detailLineHeight();
+        int inset = Math.max(1, pad / 2);
+        int fiveLineBudget = 6 * line + pad + 5 * inset;
+        int compactSummaryH = summaryLineCount() * Math.min(line, Touch399s6b.dp(16));
+        int buttonFloor = Touch399s6b.dp(36);
+        int buttonTarget = Touch399s6b.dp(40);
+        int buttonBudget = contentHeight - pad - fiveLineBudget - compactSummaryH;
+        pagerInFooter = own && buttonBudget < 2 * buttonFloor;
+        if (own && !pagerInFooter) {
+            buttonBudget /= 2;
+        }
+        int buttonHeight = Math.max(buttonFloor, Math.min(buttonTarget, buttonBudget));
+        footerY = contentHeight - pad - buttonHeight;
+        detailControlsY = pagerInFooter ? footerY : footerY - buttonHeight;
+        compactHeader = (own ? detailControlsY : footerY) < fiveLineBudget
+                + summaryLineCount() * line + pieSize(leftWidth);
         if (own) {
-            int decisionWidth = leftWidth * 2 / 3;
-            elements.add(new FixedBtn(this, "打开该党决议 >", pad, buttonY, decisionWidth, buttonHeight, true));
-            elements.add(new FixedBtn(this, "关闭", 2 * pad + decisionWidth, buttonY,
-                    leftWidth - decisionWidth - pad, buttonHeight, false));
+            int controlWidth = Math.min(buttonTarget, (leftWidth - 3 * inset) / 4);
+            int footerX = pad;
+            int footerWidth = leftWidth;
+            if (pagerInFooter) {
+                footerX += 2 * (controlWidth + inset);
+                footerWidth -= 2 * (controlWidth + inset);
+            }
+            int decisionWidth = (footerWidth - inset) * 2 / 3;
+            elements.add(new FixedBtn(this, "打开该党决议 >", footerX, footerY,
+                    decisionWidth, buttonHeight, true));
+            elements.add(new FixedBtn(this, "关闭", footerX + decisionWidth + inset, footerY,
+                    footerWidth - decisionWidth - inset, buttonHeight, false));
+            elements.add(new FixedBtn(this, "<", pad, detailControlsY,
+                    controlWidth, buttonHeight, true));
+            elements.add(new FixedBtn(this, ">", pad + controlWidth + inset, detailControlsY,
+                    controlWidth, buttonHeight, true));
         } else {
-            elements.add(new FixedBtn(this, "关闭", pad, buttonY, leftWidth, buttonHeight, false));
+            elements.add(new FixedBtn(this, "关闭", pad, footerY, leftWidth, buttonHeight, false));
         }
         initMenu(header, (CFG.GAME_WIDTH - width) / 2,
-                (CFG.GAME_HEIGHT - height) / 2 + header.getHeight(),
+                topSafe + (safeHeight - height) / 2 + header.getHeight(),
                 width, contentHeight, elements, true, true);
         setVisible(true);
         updateMenuElements_IsInView();
@@ -132,7 +176,17 @@ public final class PartyPanel399s9 extends SliderMenu {
             return;
         }
         if (index < state.parties.length) {
-            selected = index;
+            if (((PartyRow) elements.get(index)).hasClickableSlice() && selected != index) {
+                resetDetailDrag();
+                selected = index;
+                detailScroll = 0;
+                maxDetailScroll = 0;
+            }
+            return;
+        }
+        if (own && index >= state.parties.length + 2) {
+            int delta = index == state.parties.length + 2 ? -maxVisibleLines : maxVisibleLines;
+            detailScroll = Math.max(0, Math.min(maxDetailScroll, detailScroll + delta));
             return;
         }
         actionClose();
@@ -141,8 +195,63 @@ public final class PartyPanel399s9 extends SliderMenu {
         }
     }
 
+    void resetDetailDrag() {
+        dragPointer = -1;
+        dragLastY = 0;
+        dragAccumY = 0;
+    }
+
+    int detailDragPointer() {
+        return dragPointer;
+    }
+
+    boolean isDetailDragging() {
+        return dragPointer >= 0;
+    }
+
+    boolean handleDetailTouch(int action, int x, int y, int pointer) {
+        if (action == 0) {
+            if (isDetailDragging()) {
+                return true;
+            }
+            if (maxDetailScroll > 0 && detailClipH > 0 && detailLineStep > 0
+                    && x >= detailClipX && x < detailClipX + detailClipW
+                    && y >= detailClipY && y < detailClipY + detailClipH) {
+                dragPointer = pointer;
+                dragLastY = y;
+                dragAccumY = 0;
+                return true;
+            }
+        } else if (action == 1 && isDetailDragging()) {
+            if (pointer != dragPointer) {
+                return true;
+            }
+            int dy = dragLastY - y;
+            dragLastY = y;
+            dragAccumY += dy;
+            int step = Math.max(1, detailLineStep);
+            int lines = dragAccumY / step;
+            if (lines != 0) {
+                int next = Math.max(0, Math.min(maxDetailScroll, detailScroll + lines));
+                if (next != detailScroll) {
+                    detailScroll = next;
+                    CFG.setRender_3(true);
+                }
+                dragAccumY -= lines * step;
+            }
+            return true;
+        } else if (action == 2 && isDetailDragging()) {
+            if (pointer == dragPointer) {
+                resetDetailDrag();
+            }
+            return true;
+        }
+        return false;
+    }
+
     @Override
     protected void actionClose() {
+        resetDetailDrag();
         setVisible(false);
         ModalGuard399s9.deactivate(this);
     }
@@ -154,11 +263,16 @@ public final class PartyPanel399s9 extends SliderMenu {
 
     @Override
     protected void updateMenuElements_IsInView() {
-        for (MenuElement e : elements) {
+        for (int i = 0; i < elements.size(); i++) {
+            MenuElement e = elements.get(i);
             if (e instanceof FixedBtn) {
-                e.setIsInView(true);
+                boolean visible = i < state.parties.length + 2 || maxDetailScroll > 0;
+                e.setVisible(visible);
+                e.setIsInView(visible);
             } else if (e instanceof PartyRow) {
-                e.setIsInView(((PartyRow) e).isRowInClip());
+                PartyRow row = (PartyRow) e;
+                row.setIsInView(row.getHeight() > 0);
+                row.setClickable(row.hasClickableSlice());
             } else {
                 e.setIsInView(false);
             }
@@ -180,7 +294,9 @@ public final class PartyPanel399s9 extends SliderMenu {
             AdaptiveUi$Theme.rect(batch, x + 1, y, width - 2, height - 1, BLACK);
             header.draw(batch, 0, x, y, width, active);
             AdaptiveUi$Theme.rect(batch, x + rightX - pad, y + pad, 1, height - 2 * pad, BRASS);
-            drawLeft(batch, x + pad, y + pad, y + height - 2 * pad - Touch399s6b.dp(36));
+            int inset = Math.max(1, pad / 2);
+            drawLeft(batch, x + pad, y + pad, y + footerY - inset, y + detailControlsY - inset);
+            updateMenuElements_IsInView();
 
             int clipX = x + rightX;
             int clipY = y + pad;
@@ -214,58 +330,138 @@ public final class PartyPanel399s9 extends SliderMenu {
                 }
             }
             for (int i = state.parties.length; i < elements.size(); i++) {
-                elements.get(i).draw(batch, ox + getMenuPosX(), oy + getMenuPosY(), active, false);
+                MenuElement button = elements.get(i);
+                if (button.getIsInView()) {
+                    button.draw(batch, ox + getMenuPosX(), oy + getMenuPosY(), active, false);
+                }
             }
         } finally {
             batch.setPackedColor(saved);
         }
     }
 
-    private void drawLeft(SpriteBatch batch, int x, int y, int bottom) {
+    private int detailLineHeight() {
+        return Math.max(CFG.TEXT_HEIGHT, Touch399s6b.dp(14));
+    }
+
+    private int summaryLineCount() {
+        return (ruling >= 0 && ruling < state.parties.length ? 3 : 2) + (own ? 1 : 0);
+    }
+
+    private int pieSize(int width) {
+        return Math.min(width * 38 / 100, contentHeight * 26 / 100);
+    }
+
+    private void drawLeft(SpriteBatch batch, int x, int y, int bottom, int controlsY) {
+        detailClipH = 0;
         int width = rightX - 3 * pad;
-        int line = Math.max(CFG.TEXT_HEIGHT + 2, Touch399s6b.dp(15));
-        int size = Math.min(width, Math.min(Touch399s6b.dp(190), contentHeight / 3));
+        int line = detailLineHeight();
+        int inset = Math.max(1, pad / 2);
+        int summaryLines = summaryLineCount();
+        int detailBottom = own ? controlsY : bottom;
+        int summaryLine = line;
+        int size = pieSize(width);
+        int summaryX = x;
+        int summaryY = y + size + inset;
+        int chartX = x + (width - size) / 2;
+        int chartY = y;
+        if (compactHeader) {
+            int detailRows = own ? 6 : 2;
+            int headerBudget = detailBottom - y - detailRows * line - 3 * inset;
+            summaryLine = Math.min(line, Math.max(1, headerBudget / summaryLines));
+            int summaryHeight = summaryLines * summaryLine;
+            size = Math.min(size, summaryHeight);
+            chartX = x;
+            chartY = y + (summaryHeight - size) / 2;
+            summaryX = x + size + inset;
+            summaryY = y;
+        }
         Texture chart = PartyChart.texture(batch, state, shares);
         if (chart != null && size > 0) {
             batch.setColor(Color.WHITE);
-            batch.draw(chart, x + (width - size) / 2, -(y + size), size, size);
+            batch.draw(chart, chartX, -(chartY + size), size, size);
         }
-        y += size + pad;
+        int summaryWidth = x + width - summaryX;
+        y = summaryY;
         if (ruling >= 0 && ruling < state.parties.length) {
-            AdaptiveUi$Theme.rect(batch, x, y + 2, pad, line - 4, partyColor(ruling));
+            if (summaryLine > 4) {
+                AdaptiveUi$Theme.rect(batch, summaryX, y + 2, inset, summaryLine - 4, partyColor(ruling));
+            }
             label(batch, PartyPolitics.displayName(state, ruling) + " · "
-                    + PartyChart.familyName(civilization, state, ruling), x + 2 * pad, y,
-                    width - 2 * pad, line, GOLD);
-            y += line;
+                    + PartyChart.familyName(civilization, state, ruling), summaryX + pad, y,
+                    summaryWidth - pad, summaryLine, GOLD);
+            y += summaryLine;
         }
-        label(batch, standing, x, y, width, line, Color.WHITE);
-        y += line;
-        label(batch, schedule, x, y, width, line, MUTED);
-        y += line;
+        label(batch, standing, summaryX, y, summaryWidth, summaryLine, Color.WHITE);
+        y += summaryLine;
+        label(batch, schedule, summaryX, y, summaryWidth, summaryLine, MUTED);
+        y += summaryLine;
         if (own) {
-            label(batch, stability, x, y, width, line, MUTED);
-            y += line;
+            label(batch, stability, summaryX, y, summaryWidth, summaryLine, MUTED);
+            y += summaryLine;
         }
-        y += pad;
+        y += inset;
+        int textWidth = width - 2 * pad;
+        int totalLines = 0;
+        if (own) {
+            updateDetailLines(textWidth);
+            totalLines = driftLines.size() + historyLines.size();
+        }
+        int linesWithoutControls = Math.max(0, (bottom - y - 2 * inset) / line - 1);
+        if (totalLines > linesWithoutControls) {
+            bottom = controlsY;
+        }
+        maxVisibleLines = Math.max(0, (bottom - y - 2 * inset) / line - 1);
+        maxDetailScroll = maxVisibleLines > 0 ? Math.max(0, totalLines - maxVisibleLines) : 0;
+        detailScroll = Math.min(detailScroll, maxDetailScroll);
         int available = bottom - y;
-        if (available < line + 2 * pad) {
+        if (available < line + 2 * inset) {
             return;
         }
         AdaptiveUi$Theme.rect(batch, x, y, width, available, BRASS);
         AdaptiveUi$Theme.rect(batch, x + 1, y + 1, width - 2, available - 2, STEEL);
-        int textWidth = width - 2 * pad;
         int textX = x + pad;
-        y += pad;
+        y += inset;
         label(batch, leaderName(selected), textX, y, textWidth, line, GOLD);
         y += line;
         if (own) {
-            int lastY = bottom - pad;
-            int driftBottom = y + Math.max(0, (lastY - y) / (2 * line)) * line;
-            updateDetailLines(textWidth);
-            y = drawWrapped(batch, driftLines, textX, y, textWidth, line, driftBottom);
-            drawWrapped(batch, historyLines,
-                    textX, y, textWidth, line, lastY);
-        } else {
+            int end = Math.min(totalLines, detailScroll + maxVisibleLines);
+            if (maxDetailScroll > 0) {
+                int trackH = maxVisibleLines * line;
+                int thumbH = Math.min(trackH, Math.max(pad, trackH * maxVisibleLines / totalLines));
+                int thumbY = y + (trackH - thumbH) * detailScroll / maxDetailScroll;
+                int barX = x + width - inset;
+                int barW = Math.max(1, Touch399s6b.dp(2));
+                AdaptiveUi$Theme.rect(batch, barX, y, barW, trackH, BLACK);
+                AdaptiveUi$Theme.rect(batch, barX, thumbY, barW, thumbH, GOLD);
+            }
+            if (end > detailScroll && textWidth > 0) {
+                batch.flush();
+                int clipH = (end - detailScroll) * line;
+                if (ScissorStack.pushGame(new Rectangle(textX, CFG.GAME_HEIGHT - y - clipH,
+                        textWidth, clipH))) {
+                    detailClipX = textX;
+                    detailClipY = y;
+                    detailClipW = textWidth;
+                    detailClipH = clipH;
+                    detailLineStep = line;
+                    try {
+                        for (int i = detailScroll; i < end; i++) {
+                            String text = i < driftLines.size() ? driftLines.get(i)
+                                    : historyLines.get(i - driftLines.size());
+                            label(batch, text, textX, y, textWidth, line, MUTED);
+                            y += line;
+                        }
+                    } finally {
+                        try {
+                            batch.flush();
+                        } finally {
+                            ScissorStack.popScissors();
+                        }
+                    }
+                }
+            }
+        } else if (y + line <= bottom - inset) {
             label(batch, "他国政党支持度为估计值", textX, y, textWidth, line, MUTED);
         }
     }
@@ -332,18 +528,6 @@ public final class PartyPanel399s9 extends SliderMenu {
             remaining = remaining.substring(end == limit && newline >= 0 ? end + 1 : end).trim();
         }
         return lines;
-    }
-
-    private static int drawWrapped(SpriteBatch batch, List<String> lines, int x, int y,
-                                   int width, int lineHeight, int bottom) {
-        for (int i = 0; i < lines.size() && y + lineHeight <= bottom; i++) {
-            String line = lines.get(i);
-            if (!line.isEmpty()) {
-                GameUiPolish399s9.drawBoundedText(batch, line, x, y, width, lineHeight, MUTED, false);
-            }
-            y += lineHeight;
-        }
-        return y;
     }
 
     private static final class HeaderTitle extends SliderMenuTitle {
@@ -434,11 +618,14 @@ public final class PartyPanel399s9 extends SliderMenu {
         private final PartyPanel399s9 owner;
         private final int index;
         private final Color color;
+        private final int rowY, rowHeight;
 
         private PartyRow(PartyPanel399s9 owner, int index, int y, int height) {
             this.owner = owner;
             this.index = index;
             color = owner.partyColor(index);
+            rowY = y;
+            rowHeight = height;
             setPosX(owner.rightX);
             setPosY(y);
             setWidth(owner.rightWidth);
@@ -447,10 +634,20 @@ public final class PartyPanel399s9 extends SliderMenu {
             setClickable(true);
         }
 
-        boolean isRowInClip() {
-            int y = owner.getMenuPosY() + getPosY();
-            return y + getHeight() > owner.getPosY() + owner.pad
-                    && y < owner.getPosY() + owner.getHeight() - owner.pad;
+        @Override
+        public int getPosY() {
+            int listTop = owner.getPosY() - owner.getMenuPosY() + owner.pad;
+            return Math.max(rowY, listTop);
+        }
+
+        @Override
+        public int getHeight() {
+            int listBottom = owner.getPosY() - owner.getMenuPosY() + owner.getHeight() - owner.pad;
+            return Math.max(0, Math.min(rowY + rowHeight, listBottom) - getPosY());
+        }
+
+        boolean hasClickableSlice() {
+            return getHeight() >= Touch399s6b.dp(16);
         }
 
         @Override
@@ -458,9 +655,9 @@ public final class PartyPanel399s9 extends SliderMenu {
             float saved = batch.getPackedColor();
             try {
                 int x = ox + getPosX();
-                int y = oy + getPosY();
+                int y = oy + rowY;
                 int w = getWidth();
-                int h = getHeight();
+                int h = rowHeight;
                 int pad = owner.pad;
                 int share = owner.shares == null || index < 0 || index >= owner.shares.length
                         ? 0 : owner.shares[index];

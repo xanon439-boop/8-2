@@ -142,21 +142,21 @@ public final class CountryPanelTabs399s9 {
             int tabX = stats.getPosX();
             int tabW = stats.getWidth();
             int limit = CountryPanelLive399s9.minimapLimit();
-            int stripH = Math.max(0, CountrySpirits.stripHeight());
+            int spiritMin = Math.max(0, CountrySpirits.stripHeight());
+            int polMin = CountryPanelLive399s9.minPoliticsHeight();
             int wantPolH = CountryPanelLive399s9.fixedPoliticsHeight();
             int totalAvail = Math.max(0, limit - stats.getPosY());
             int preferredTabH = Math.max(Touch399s6b.dp(32), CFG.TEXT_HEIGHT + CFG.PADDING * 2);
             int compactTabFloor = Math.max(Touch399s6b.dp(24), CFG.TEXT_HEIGHT + CFG.PADDING);
-            int minBodyH = activeBody == null ? 0 : Math.max(5, activeBody.getMinHeight());
-            int minPolFloor = stripH + Touch399s6b.dp(88);
-            int lowerAvail = totalAvail - minPolFloor - 4;
-            boolean showLower = activeBody != null && lowerAvail >= compactTabFloor + minBodyH;
-            int tabReserve = lowerAvail >= preferredTabH + minBodyH ? preferredTabH : compactTabFloor;
-            int bodyReserve = Math.min(Math.max(minBodyH, Touch399s6b.dp(64)),
-                    Math.max(minBodyH, lowerAvail - tabReserve));
-            int maxStatsH = showLower ? totalAvail - tabReserve - bodyReserve - 4 : totalAvail;
-            int wantStatsH = Math.min(maxStatsH, wantPolH + stripH);
-            if (wantStatsH <= 0) {
+            int minBodyH = Math.max(Touch399s6b.dp(48), CFG.TEXT_HEIGHT * 2 + CFG.PADDING * 2);
+            int sectionGap = 2;
+            int minStatsFloor = Math.max(Touch399s6b.dp(112), polMin + spiritMin);
+            int wantStatsH = Math.max(minStatsFloor, wantPolH + spiritMin);
+            int statsBudget = totalAvail - compactTabFloor - minBodyH - sectionGap * 2;
+            boolean showLower = activeBody != null && statsBudget >= minStatsFloor;
+            int statsH = totalAvail >= minStatsFloor
+                    ? Math.min(wantStatsH, showLower ? statsBudget : totalAvail) : 0;
+            if (statsH <= 0) {
                 if (stats.getVisible()) stats.setVisible(false);
                 tabBar.actionClose();
                 closeInactive(diplomacy, null);
@@ -167,12 +167,12 @@ public final class CountryPanelTabs399s9 {
                 return;
             }
             if (!stats.getVisible()) stats.setVisible(true);
-            if (stats.getHeight() != wantStatsH) {
-                stats.setHeight(wantStatsH);
+            if (stats.getHeight() != statsH) {
+                stats.setHeight(statsH);
                 stats.updateMenuElements_IsInView();
             }
-            int tabY = stats.getPosY() + stats.getHeight() + 2;
-            int avail = limit - tabY - 2;
+            int tabY = stats.getPosY() + stats.getHeight() + sectionGap;
+            int avail = limit - tabY - sectionGap;
             int tabH = avail >= preferredTabH + minBodyH ? preferredTabH
                     : Math.max(compactTabFloor, avail - minBodyH);
             if (!showLower || avail < compactTabFloor + minBodyH) {
@@ -184,7 +184,7 @@ public final class CountryPanelTabs399s9 {
                 mm.INGAME_CIV_INFO_ACTIONS_VISIBLE = false;
                 return;
             }
-            int bodyY = tabY + tabH + 2;
+            int bodyY = tabY + tabH + sectionGap;
 
             if (diplomacy != null && diplomacy != activeBody && diplomacy.getPosY() < bodyY) {
                 diplomacy.setPosY(bodyY);

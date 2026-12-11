@@ -190,13 +190,18 @@ final class ArmyLayout400 {
 
     /** 把一串按钮自左向右排进 [x, x+avail)，放不下折行；返回用了几行。 */
     static int flow(Layout l, int id, int[] widths, int x, int y, int avail, int h) {
-        if (widths.length == 0) return 0;
+        return flow(l, id, widths, x, y, avail, h, Integer.MAX_VALUE);
+    }
+
+    private static int flow(Layout l, int id, int[] widths, int x, int y, int avail, int h, int maxRows) {
+        if (widths.length == 0 || maxRows == 0) return 0;
         int cx = x;
         int cy = y;
         int rows = 1;
         for (int i = 0; i < widths.length; i++) {
             int w = Math.min(widths[i], avail);
             if (cx > x && cx + w > x + avail) {
+                if (rows == maxRows) break;
                 cx = x;
                 cy += h + l.dp8;
                 rows++;
@@ -323,10 +328,12 @@ final class ArmyLayout400 {
         r.headY = r.bodyY;
         r.headH = 0;
         r.rowsY = r.bodyY;
-        r.opRows = Math.max(minOp, Math.min(rowsFor(opW, r.rightW, m), 3));
+        int opRows = rowsFor(opW, r.rightW, m);
+        int maxOpRows = (r.bodyH + m) / (r.btnH + m);
+        r.opRows = Math.min(Math.max(minOp, opRows), maxOpRows);
         r.opsH = r.opRows == 0 ? 0 : r.opRows * r.btnH + (r.opRows - 1) * m;
         r.opsY = r.bodyY + r.bodyH - r.opsH;
-        flow(r, HOT_OP, opW, r.rightX, r.opsY, r.rightW, r.btnH);
+        flow(r, HOT_OP, opW, r.rightX, r.opsY, r.rightW, r.btnH, r.opRows);
         r.rowsH = Math.max(0, r.opsY - (r.opRows > 0 ? m : 0) - r.rowsY);
         r.rowH = Math.max(touch, th * 2 + pad * 3);
         r.visibleRows = r.rowsH <= 0 ? 0 : Math.max(0, (r.rowsH + m) / (r.rowH + m));

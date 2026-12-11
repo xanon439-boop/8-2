@@ -7,6 +7,7 @@ public final class ModalGuard399s9 {
     private static int activeViewId = -1;
     private static SliderMenu activePanel;
     private static int activeHeaderHeight;
+    private static final java.util.HashSet<Integer> SUPPRESSED_POINTERS = new java.util.HashSet<>();
     private static int outsidePointer = -1;
     private static int downX, downY;
     private static boolean outsideMoved;
@@ -16,6 +17,7 @@ public final class ModalGuard399s9 {
 
     public static void activate(MenuManager mm, SliderMenu panel, int headerHeight) {
         if (activePanel != null && activePanel != panel) {
+            interruptGestures();
             activePanel.setVisible(false);
         }
         try {
@@ -78,15 +80,25 @@ public final class ModalGuard399s9 {
     }
 
     public static int routeTouch(int action, int x, int y, int pointer) {
+        Integer pointerId = Integer.valueOf(pointer);
+        if (SUPPRESSED_POINTERS.contains(pointerId)) {
+            if (action == 0 || action == 2) {
+                SUPPRESSED_POINTERS.remove(pointerId);
+            }
+            if (action != 0) {
+                return 1;
+            }
+        }
+
         MenuManager mm = CFG.menuManager;
         if (!isAnyOpen(mm)) {
-            clearOutsideTouch();
-            return 0;
+            clearActive();
+            return consumeInterruptedTouch(action, pointerId);
         }
         if ((mm.getDialogMenu() != null && mm.getDialogMenu().getVisible())
                 || (mm.getKeyboard() != null && mm.getKeyboard().getVisible())) {
-            clearOutsideTouch();
-            return 0;
+            interruptGestures();
+            return consumeInterruptedTouch(action, pointerId);
         }
 
         int px = activePanel.getPosX();
@@ -95,8 +107,34 @@ public final class ModalGuard399s9 {
         int ph = activePanel.getHeight() + activeHeaderHeight;
         boolean inside = x >= px && x < px + pw && y >= py && y < py + ph;
 
+        int dragOwner = detailDragPointer();
+        if (dragOwner >= 0 && pointer != dragOwner) {
+            if (action == 0) {
+                SUPPRESSED_POINTERS.add(pointerId);
+            }
+            return 1;
+        }
+
+        boolean canStartDetailDrag = action == 0 && inside && outsidePointer < 0;
+        if (activePanel instanceof PartyPanel399s9) {
+            PartyPanel399s9 panel = (PartyPanel399s9) activePanel;
+            if ((dragOwner >= 0 || canStartDetailDrag)
+                    && panel.handleDetailTouch(action, x, y, pointer)) {
+                return 1;
+            }
+        } else if (activePanel instanceof SpiritPanel399s9) {
+            SpiritPanel399s9 panel = (SpiritPanel399s9) activePanel;
+            if ((dragOwner >= 0 || canStartDetailDrag)
+                    && panel.handleDetailTouch(action, x, y, pointer)) {
+                return 1;
+            }
+        }
+
         if (outsidePointer >= 0) {
             if (pointer != outsidePointer) {
+                if (action == 0) {
+                    SUPPRESSED_POINTERS.add(pointerId);
+                }
                 return 1;
             }
             if (action == 1 || action == 2) {
@@ -130,12 +168,51 @@ public final class ModalGuard399s9 {
         return 1;
     }
 
+    private static int detailDragPointer() {
+        if (activePanel instanceof PartyPanel399s9) {
+            return ((PartyPanel399s9) activePanel).detailDragPointer();
+        }
+        if (activePanel instanceof SpiritPanel399s9) {
+            return ((SpiritPanel399s9) activePanel).detailDragPointer();
+        }
+        return -1;
+    }
+
+    private static void resetDetailDrag() {
+        if (activePanel instanceof PartyPanel399s9) {
+            ((PartyPanel399s9) activePanel).resetDetailDrag();
+        } else if (activePanel instanceof SpiritPanel399s9) {
+            ((SpiritPanel399s9) activePanel).resetDetailDrag();
+        }
+    }
+
+    private static int consumeInterruptedTouch(int action, Integer pointerId) {
+        // This event may have detected the interruption of its own gesture.
+        if (action == 0 || action == 2) {
+            boolean suppressed = SUPPRESSED_POINTERS.remove(pointerId);
+            return suppressed && action == 2 ? 1 : 0;
+        }
+        return SUPPRESSED_POINTERS.contains(pointerId) ? 1 : 0;
+    }
+
+    private static void interruptGestures() {
+        if (outsidePointer >= 0) {
+            SUPPRESSED_POINTERS.add(Integer.valueOf(outsidePointer));
+        }
+        int dragOwner = detailDragPointer();
+        if (dragOwner >= 0) {
+            SUPPRESSED_POINTERS.add(Integer.valueOf(dragOwner));
+        }
+        resetDetailDrag();
+        clearOutsideTouch();
+    }
+
     private static void clearActive() {
+        interruptGestures();
         activeOwner = null;
         activeViewId = -1;
         activePanel = null;
         activeHeaderHeight = 0;
-        clearOutsideTouch();
     }
 
     private static void clearOutsideTouch() {
