@@ -113,7 +113,9 @@ public final class CountryPanelChrome399s9 {
     }
 
     public static String spiritHeaderText(int count, boolean scrollable) {
-        return scrollable ? ("民族精神 " + count + " · 点击展开 >") : ("民族精神 " + count);
+        if (count <= 0) return "民族精神 · 暂无";
+        if (scrollable) return "民族精神 " + count + " · 点击展开 >";
+        return "民族精神 " + count;
     }
 
     public static void drawStatsChrome(SliderMenu menu, SpriteBatch batch, int ox, int oy) {

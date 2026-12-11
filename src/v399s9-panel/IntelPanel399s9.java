@@ -1,0 +1,242 @@
+package age.of.civilizations2.jakowski.lukasz;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import java.util.Collections;
+import java.util.List;
+import java.util.WeakHashMap;
+
+public final class IntelPanel399s9 extends SliderMenu {
+    private static final WeakHashMap<MenuManager, IntelPanel399s9> PANELS =
+            new WeakHashMap<MenuManager, IntelPanel399s9>();
+    private static final String[] METRICS = {"可用人力", "民工和军工", "现役陆军人数", "可用船坞"};
+    private static final Color DIM = new Color(0f, 0f, 0f, 0.46f);
+    private static final Color STEEL = new Color(0.09f, 0.11f, 0.13f, 1f);
+    private static final Color PLATE = new Color(0.15f, 0.18f, 0.20f, 1f);
+    private static final Color BRASS = new Color(0.73f, 0.59f, 0.35f, 1f);
+    private static final Color IVORY = new Color(0.98f, 0.93f, 0.81f, 1f);
+    private static final Color GREEN = new Color(0.49f, 0.79f, 0.55f, 1f);
+    private static final Color AMBER = new Color(0.94f, 0.71f, 0.32f, 1f);
+    private static final Color MUTED = new Color(0.68f, 0.71f, 0.73f, 1f);
+    private static final Color COPPER = new Color(0.38f, 0.16f, 0.12f, 1f);
+    private static final Color COPPER_HOVER = new Color(0.51f, 0.24f, 0.17f, 1f);
+
+    private final HeaderTitle header;
+    private final CloseBtn close;
+    private final String[] values = new String[METRICS.length];
+    private final int pad;
+    private final int footerY;
+    private final int footerH;
+    private String footer;
+
+    public static void open(SliderMenu source) {
+        MenuManager manager = CFG.menuManager;
+        if (CFG.game == null || manager == null || !DiplomaticIntel.sourceVisible(source)) {
+            return;
+        }
+        int viewer = DiplomaticIntel.viewer();
+        int target = CFG.getActiveCivInfo();
+        if (!FrontlineRules.valid(target) || CFG.game.getCiv(target) == null) {
+            return;
+        }
+
+        IntelPanel399s9 panel = PANELS.get(manager);
+        if (panel == null) {
+            panel = new IntelPanel399s9();
+            PANELS.put(manager, panel);
+        }
+        List<?> active = manager.getActiveMenu();
+        if (active == null || !active.contains(panel)) {
+            manager.pbufAddPanel(manager.getViewID(), panel);
+        }
+        panel.bind(viewer, target);
+        active = manager.getActiveMenu();
+        int index = active == null ? -1 : active.indexOf(panel);
+        if (index >= 0) {
+            manager.setOrderOfMenu(index);
+        }
+        panel.setVisible(true);
+    }
+
+    private IntelPanel399s9() {
+        pad = Math.max(1, CFG.PADDING);
+        int modalW = Math.min(CFG.GAME_WIDTH - pad * 4,
+                Math.max(Touch399s6b.dp(360), CFG.GAME_WIDTH * 54 / 100));
+        int headerH = Math.max(CFG.TEXT_HEIGHT + CFG.PADDING * 3, Touch399s6b.dp(34));
+        int modalH = Math.min(CFG.GAME_HEIGHT - headerH - pad * 4,
+                Math.max(Touch399s6b.dp(220), CFG.GAME_HEIGHT * 58 / 100));
+        int x = (CFG.GAME_WIDTH - modalW) / 2;
+        int y = (CFG.GAME_HEIGHT - modalH + headerH) / 2;
+
+        header = new HeaderTitle(headerH);
+        int closeW = Math.min(modalW - pad * 2, Touch399s6b.dp(124));
+        int closeH = Math.max(CFG.TEXT_HEIGHT + pad * 2, Touch399s6b.dp(32));
+        close = new CloseBtn((modalW - closeW) / 2, modalH - pad - closeH, closeW, closeH);
+        footerH = Math.max(CFG.TEXT_HEIGHT + pad * 2, Touch399s6b.dp(32));
+        footerY = close.getPosY() - pad - footerH;
+        initMenu(header, x, y, modalW, modalH,
+                Collections.<MenuElement>singletonList(close), false, true);
+    }
+
+    private void bind(int viewer, int target) {
+        long[] snapshot = DiplomaticIntel.snapshot(viewer, target);
+        boolean exact = DiplomaticIntel.exact(viewer, target);
+        int observedTurn = DiplomaticIntel.observedTurn(target);
+        int currentTurn = Game_Calendar.currentTurn();
+        int evalTurn = exact || observedTurn < 0 ? currentTurn : observedTurn;
+        boolean hasData = false;
+        for (int i = 0; i < values.length; i++) {
+            long value = snapshot == null || i >= snapshot.length ? -1 : snapshot[i];
+            if (value < 0) {
+                values[i] = "未知";
+            } else {
+                hasData = true;
+                values[i] = (exact ? "" : "约 ")
+                        + DiplomaticIntel.metric(value, exact, viewer, target, evalTurn, i, false);
+            }
+        }
+
+        header.civ = CFG.game.getCiv(target);
+        if (!hasData) {
+            header.status = "暂无可靠情报";
+            header.statusColor = MUTED;
+            footer = "尚未采集到可靠情报，请等待回合推进或提升情报覆盖。";
+        } else if (exact) {
+            header.status = "实际数据";
+            header.statusColor = GREEN;
+            footer = "本国实时统计数据 · 工厂按控制地原有厂数统计，含闲置与受损工厂。";
+        } else {
+            header.status = "误差 +-20% · 第" + evalTurn + "回合";
+            header.statusColor = AMBER;
+            footer = "估算误差 +-20% · 工厂按控制地原有厂数统计（含闲置与受损）"
+                    + (observedTurn < 0 ? " · 待更新" : (" · 第 " + observedTurn + " 回合"
+                    + (observedTurn < currentTurn ? " · 旧情报" : "")));
+        }
+    }
+
+    @Override
+    protected void draw(SpriteBatch batch, int ox, int oy, boolean active) {
+        float packed = batch.getPackedColor();
+        try {
+            int x = getPosX() + ox;
+            int y = getPosY() + oy;
+            int w = getWidth();
+            AdaptiveUi$Theme.rect(batch, 0, 0, CFG.GAME_WIDTH, CFG.GAME_HEIGHT, DIM);
+            plate(batch, x, y, w, getHeight(), STEEL, BRASS);
+            header.draw(batch, ox, getPosX(), y, w, active);
+
+            int gridW = w - pad * 3;
+            int gridH = footerY - pad * 3;
+            int leftW = gridW / 2;
+            int topH = gridH / 2;
+            for (int i = 0; i < METRICS.length; i++) {
+                boolean left = i % 2 == 0;
+                boolean top = i < 2;
+                int cardX = x + pad + (left ? 0 : leftW + pad);
+                int cardY = y + pad + (top ? 0 : topH + pad);
+                int cardW = left ? leftW : gridW - leftW;
+                int cardH = top ? topH : gridH - topH;
+                plate(batch, cardX, cardY, cardW, cardH, PLATE, BRASS);
+                AdaptiveUi$Theme.rect(batch, cardX, cardY, cardW, Math.max(1, pad / 3), BRASS);
+                int labelH = cardH / 3;
+                String label = UiLayout.fit(METRICS[i], cardW - pad * 2, 0.8f);
+                UiLayout.label(batch, label, cardX + pad, cardY + pad, BRASS, 0.8f);
+                bounded(batch, values[i], cardX + pad, cardY + labelH,
+                        cardW - pad * 2, cardH - labelH - pad, IVORY, true);
+            }
+
+            int bannerW = w - pad * 2;
+            plate(batch, x + pad, y + footerY, bannerW, footerH, PLATE, BRASS);
+            bounded(batch, footer, x + pad * 2, y + footerY, bannerW - pad * 2, footerH, MUTED, true);
+            close.setIsInView(true);
+            close.draw(batch, x, y, active, false);
+        } finally {
+            batch.setPackedColor(packed);
+        }
+    }
+
+    private static void plate(SpriteBatch batch, int x, int y, int w, int h, Color fill, Color edge) {
+        AdaptiveUi$Theme.rect(batch, x, y, w, h, edge);
+        AdaptiveUi$Theme.rect(batch, x + 1, y + 1, w - 2, h - 2, fill);
+    }
+
+    private static void bounded(SpriteBatch batch, String text, int x, int y, int w, int h,
+            Color color, boolean center) {
+        GameUiPolish399s9.drawBoundedText(batch, GameUiPolish399s9.normalizeGlyphs(text),
+                x, y, w, h, color, center);
+    }
+
+    @Override
+    protected void actionElement(int index) {
+        actionClose();
+    }
+
+    @Override
+    protected void actionClose() {
+        setVisible(false);
+    }
+
+    @Override
+    public void onBackPressed() {
+        setVisible(false);
+    }
+
+    private static final class HeaderTitle extends SliderMenuTitle {
+        private Civilization civ;
+        private String status;
+        private Color statusColor;
+
+        private HeaderTitle(int height) {
+            super("", height, false, false);
+        }
+
+        @Override
+        protected void draw(SpriteBatch batch, int ox, int x, int y, int w, boolean active) {
+            if (civ == null) {
+                return;
+            }
+            x += ox;
+            int h = getHeight();
+            int top = y - h;
+            int inset = Math.max(2, CFG.PADDING);
+            plate(batch, x, top, w, h, PLATE, BRASS);
+            int titleX = x + inset;
+            if (civ.getFlag() != null) {
+                int flagH = Math.min(Touch399s6b.dp(20), h - inset * 2);
+                int flagW = flagH * 3 / 2;
+                batch.setColor(Color.WHITE);
+                civ.getFlag().draw(batch, titleX, top + (h - flagH) / 2 - civ.getFlag().getHeight(),
+                        flagW, flagH);
+                titleX += flagW + inset;
+            }
+
+            String statusText = GameUiPolish399s9.normalizeGlyphs(status);
+            int pillW = Math.min(w * 46 / 100, CFG.frontTextWidth(statusText) + inset * 2);
+            int pillX = x + w - inset - pillW;
+            plate(batch, pillX, top + inset, pillW, h - inset * 2, STEEL, statusColor);
+            bounded(batch, status, pillX + inset, top, pillW - inset * 2, h, statusColor, true);
+            bounded(batch, civ.getCivName() + " · 国力情报评估",
+                    titleX, top, pillX - titleX - inset, h, IVORY, false);
+        }
+    }
+
+    private static final class CloseBtn extends MenuElement {
+        private CloseBtn(int x, int y, int w, int h) {
+            setPosX(x);
+            setPosY(y);
+            setWidth(w);
+            setHeight(h);
+            setVisible(true);
+            setClickable(true);
+            setIsInView(true);
+        }
+
+        @Override
+        protected void draw(SpriteBatch batch, int ox, int oy, boolean active, boolean scrollable) {
+            int x = ox + getPosX();
+            int y = oy + getPosY();
+            plate(batch, x, y, getWidth(), getHeight(), getIsHovered() ? COPPER_HOVER : COPPER, BRASS);
+            bounded(batch, "关闭", x, y, getWidth(), getHeight(), IVORY, true);
+        }
+    }
+}

@@ -28,6 +28,14 @@ public final class CountryPanelTabs399s9 {
         return "Menu_InGame_CivInfo".equals(simpleName) || "Menu_InGame_CivInfo_Stats".equals(simpleName);
     }
 
+    public static int civInfoTopGap() {
+        return Math.max(3, Touch399s6b.dp(3));
+    }
+
+    public static int adaptiveTargetY(int baseY, int shift, String simpleName) {
+        return shouldAdaptiveShift(simpleName) ? baseY + shift + civInfoTopGap() : baseY + shift;
+    }
+
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static void buildTabHover(MenuElement element, int slot) {
         try {
@@ -104,11 +112,49 @@ public final class CountryPanelTabs399s9 {
             SliderMenu opinions = menuAt(menus, mm.INGAME_CIV_INFO_OPINIONS);
             int tabX = stats.getPosX();
             int tabW = stats.getWidth();
+            int limit = CountryPanelLive399s9.minimapLimit();
+            int stripH = Math.max(0, CountrySpirits.stripHeight());
+            int wantPolH = CountryPanelLive399s9.fixedPoliticsHeight();
+            int totalAvail = Math.max(0, limit - stats.getPosY());
+            int minTabH = Math.max(CFG.TEXT_HEIGHT + CFG.PADDING * 2, Touch399s6b.dp(24));
+            int minBodyH = Math.max(CFG.TEXT_HEIGHT * 3 + CFG.PADDING * 5, Touch399s6b.dp(68));
+            int minLowerReserve = minTabH + minBodyH + 8;
+            int maxForReserve = totalAvail - minLowerReserve;
+            int hardMaxStats = Math.max(0, totalAvail - minTabH - 6);
+            int minPolFloor = stripH + Touch399s6b.dp(88);
+            int maxStatsH = maxForReserve >= minPolFloor
+                    ? maxForReserve
+                    : Math.min(hardMaxStats, Math.max(minPolFloor, maxForReserve));
+            int wantStatsH = Math.min(maxStatsH, wantPolH + stripH);
+            if (wantStatsH <= 0) {
+                if (stats.getVisible()) stats.setVisible(false);
+                tabBar.actionClose();
+                closeInactive(diplomacy, null);
+                closeInactive(decisions, null);
+                closeInactive(actions, null);
+                closeInactive(opinions, null);
+                mm.INGAME_CIV_INFO_ACTIONS_VISIBLE = false;
+                return;
+            }
+            if (!stats.getVisible()) stats.setVisible(true);
+            if (stats.getHeight() != wantStatsH) {
+                stats.setHeight(wantStatsH);
+                stats.updateMenuElements_IsInView();
+            }
             int tabY = stats.getPosY() + stats.getHeight() + 2;
             int tabH = Math.max(CFG.TEXT_HEIGHT + CFG.PADDING * 3, Touch399s6b.dp(30));
-            int limit = CountryPanelLive399s9.minimapLimit();
             if (limit - (tabY + tabH + 2) < CFG.BUTTON_HEIGHT + CFG.PADDING) {
-                tabH = Math.max(CFG.TEXT_HEIGHT + CFG.PADDING * 2, Touch399s6b.dp(24));
+                tabH = minTabH;
+            }
+            tabH = Math.min(tabH, Math.max(0, limit - tabY - 2));
+            if (tabH < minTabH || tabY + tabH > limit) {
+                tabBar.actionClose();
+                closeInactive(diplomacy, null);
+                closeInactive(decisions, null);
+                closeInactive(actions, null);
+                closeInactive(opinions, null);
+                mm.INGAME_CIV_INFO_ACTIONS_VISIBLE = false;
+                return;
             }
             if (tabBar.getPosX() != tabX) tabBar.setPosX(tabX);
             if (tabBar.getPosY() != tabY) tabBar.setPosY(tabY);

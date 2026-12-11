@@ -1,25 +1,26 @@
-v399s9 方案 C（HOI4 顶部页签式国家面板）构建与双路独立验证记录
-================================================================
+v399s9 方案 B（全游戏弹窗与看板重构）+ 方案 C 构建与独立审查验证记录
+======================================================================
 构建命令：python -B scripts/build_v399s9.py --base release/v399s6a/classes.dex --android-jar android.jar --tools aoc2-toolchain --jdk zulu17 --output release/v399s9/classes.dex
 工具链：Zulu JDK 17 + D8 8.5.35 (min-api 19) + smali/baksmali 3.0.4 + android.jar
 
 1. DEX 输出
    - 文件：release/v399s9/classes.dex
-   - 大小：13007088 字节
-   - SHA-256：f9dc921c0643bb6d2f52dd47479ba92b26ce229d507c23dad503b8e9f45d1aa6
+   - 大小：13023708 字节
+   - SHA-256：0d2f7eb35935c415f88ebca8a87fda544b58028f6f8baf31126d91876d9f0b09
    - prune_dead：删除 161 冗余类，无悬空引用
    - prune_dead_methods：删除 290 死方法，无悬空引用
 
 2. 字节码链接与字段兼容性检查
-   - tools/resolve.py（42 个新增与挂钩类）：checked 11117 missing 0
-   - 70 处 smali 挂钩与清零断言：全部精确命中预期次数
+   - tools/resolve.py（59 个新增、内部与挂钩类）：checked 15298 missing 0
+   - 83 处 smali 挂钩与清零断言：全部精确命中预期次数
    - v399s9 合成 Lambda 类数量：0
    - 与 v399s8 全量已有类字段对比：漂移数为 0（100% 存档兼容）
 
-3. GPT-6.2-Sol 独立审查与老代码冲突清零闭环记录
-   - Review A（Java 状态机与渲染逻辑）：修复退场动画期点击页签拦截、超矮屏 bodyH 越界与极窄屏政党卡列宽 → 原会话复验 PASS。
-   - Review B（Smali 钩子与寄存器安全）：修复 setVisible_InGame_CivInfo_Stats_Opinions 钩子时序（前移至 rebuild 前）→ 原会话复验 PASS。
-   - Review C（老代码冲突专项审计）：揪出并全部根治 6 处老代码冲突（AdaptiveUi 每帧抢夺/二次下移下半区、CountrySpirits 读取隐藏 Diplomacy Y、重排/惯性滚动回弹与不可滚短面板下移、页签旧悬停提示错位、DiploActions/Decisions 冗余旧边线）→ 新增 SliderMenu.setMenuPosYNow399s9 精确钳位同步并清理溢边绘制 → 原审查会话复验 PASS。
+3. GPT-6.2-Sol 两轮独立审查闭环记录
+   - Review Pass A（PartyPanel399s9 & IntelPanel399s9）：
+     捕获并修复 4 项问题（饼图纹理 Y 坐标改为 `-(y + size)`、PartyPanel399s9 复用缓存实例并原地 rebind 杜绝重复注册、HeaderTitle 统一遵循 `y - getHeight()` 契约、补齐 IntelPanel399s9 `getActiveMenu()` 判空与党色/份额边界保护）→ 原审查会话复验 PASS。
+   - Review Pass B（核心面板、全局字形规范化与 Smali 挂钩）：
+     捕获并修复 2 项 Major 问题（`fixedPoliticsHeight()` 屏幕/字体变化缓存失效重算、`CountryPanelTabs399s9.syncLowerPanel` 极矮屏以小地图上沿作为硬上限并在零剩余空间时隐藏统计卡与下方栏）→ 原审查会话复验 PASS。
 
 4. 尚未完成的验证
-   - Android 真机实测渲染、页签触控、切国与退场动画（待用户在手机上用 MT 管理器装入验证）
+   - Android 真机实测渲染、新政党/国力看板触控滚动与通用弹窗视觉效果（待用户在手机上用 MT 管理器装入验证）

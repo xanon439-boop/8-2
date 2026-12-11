@@ -30,6 +30,8 @@ public final class CountryPanelLive399s9 {
     private static final String[] PERCENT = new String[101];
     private static final String LAND_MANAGEMENT = "领土管理";
     private static int lastCiv = -1, lastRoster = -1;
+    private static int basePoliticsHeight = -1;
+    private static int basePoliticsOrig = -1, basePoliticsGameH = -1, basePoliticsTextH = -1, basePoliticsPad = -1;
     private static int[] sourceShares, displayedShares;
 
     static {
@@ -111,9 +113,23 @@ public final class CountryPanelLive399s9 {
     }
 
     public static int politicsHeight(int originalHeight) {
+        basePoliticsOrig = originalHeight;
+        basePoliticsGameH = CFG.GAME_HEIGHT;
+        basePoliticsTextH = CFG.TEXT_HEIGHT;
+        basePoliticsPad = CFG.PADDING;
         int want = Math.max(CFG.TEXT_HEIGHT * 5 + CFG.PADDING * 8, Touch399s6b.dp(150));
         int cap = Math.max(originalHeight, CFG.GAME_HEIGHT * 29 / 100);
-        return Math.max(originalHeight, Math.min(want, cap));
+        basePoliticsHeight = Math.max(originalHeight, Math.min(want, cap));
+        return basePoliticsHeight;
+    }
+
+    public static int fixedPoliticsHeight() {
+        if (basePoliticsHeight > 0 && basePoliticsGameH == CFG.GAME_HEIGHT
+                && basePoliticsTextH == CFG.TEXT_HEIGHT && basePoliticsPad == CFG.PADDING) {
+            return basePoliticsHeight;
+        }
+        return politicsHeight(basePoliticsOrig > 0 ? basePoliticsOrig
+                : Math.max(CFG.TEXT_HEIGHT * 5 + CFG.PADDING * 8, Touch399s6b.dp(140)));
     }
 
     /** Content layer for the existing drawStatsChrome/beginClip entry point. */
@@ -236,6 +252,8 @@ public final class CountryPanelLive399s9 {
         int cursorY = pad + cardH + pad;
         if (diploBtn != null) {
             diploBtn.setPosY(cursorY);
+            diploBtn.setHeight(Math.min(diploBtn.getHeight(),
+                    Math.max(CFG.TEXT_HEIGHT + CFG.PADDING * 3, Touch399s6b.dp(32))));
             cursorY += diploBtn.getHeight() + pad;
         }
 

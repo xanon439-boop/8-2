@@ -16,6 +16,8 @@ SOURCES = tuple("src/v399s9-panel/" + name for name in (
     "CountryPanelLive399s9.java",
     "CountryPanelTabs399s9.java",
     "GameUiPolish399s9.java",
+    "PartyPanel399s9.java",
+    "IntelPanel399s9.java",
 ))
 
 PACKAGE = "age/of/civilizations2/jakowski/lukasz"
@@ -26,6 +28,8 @@ CHROME = P + "CountryPanelChrome399s9;->"
 LIVE = P + "CountryPanelLive399s9;->"
 TABS = P + "CountryPanelTabs399s9;->"
 POLISH = P + "GameUiPolish399s9;->"
+PARTY_PANEL = P + "PartyPanel399s9;->"
+INTEL_PANEL = P + "IntelPanel399s9;->"
 LIST = "Ljava/util/ArrayList;"
 DRAW = f"draw({BATCH}IIZ)V"
 DRAW_REGISTERS = "{p0, p1, p2, p3, p4}"
@@ -140,6 +144,14 @@ def adaptive_ui_civinfo_isolation(source):
         "    invoke-virtual {v2, v3}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z\n"
     )
     shift = f"    invoke-static {{v2}}, {TABS}shouldAdaptiveShift(Ljava/lang/String;)Z\n"
+    target_y = (
+        "    invoke-virtual {v1}, Ljava/lang/Object;->getClass()Ljava/lang/Class;\n\n"
+        "    move-result-object v3\n\n"
+        "    invoke-virtual {v3}, Ljava/lang/Class;->getSimpleName()Ljava/lang/String;\n\n"
+        "    move-result-object v3\n\n"
+        f"    invoke-static {{v2, v10, v3}}, {TABS}adaptiveTargetY(IILjava/lang/String;)I\n\n"
+        "    move-result v2\n"
+    )
     exit_anchor = "    if-nez v1, :cond_10e\n\n    .line 59\n    .line 60\n"
     ret = "    return-void\n"
     sync = (
@@ -149,6 +161,7 @@ def adaptive_ui_civinfo_isolation(source):
 
     def change(body):
         body = once(body, old, shift)
+        body = once(body, "    add-int/2addr v2, v10\n", target_y)
         return once(body, exit_anchor + ret, exit_anchor + sync + ret)
 
     return method(source, f"drawTop({MENU}{BATCH}II)V", change)
@@ -510,10 +523,13 @@ def spirit_strip_layout(source):
         "sub-int/2addr v0, v1",
         "return v0",
     ]))
-    return method(source, "maxRows()I", lambda body: replace_body(body, 1, [
+    source = method(source, "maxRows()I", lambda body: replace_body(body, 1, [
         "const/4 v0, 0x1",
         "return v0",
     ]))
+    return method(source, "box(II)I", lambda body: once(
+        body, f"    sget p1, {P}CFG;->TEXT_HEIGHT:I\n\n    add-int/2addr p0, p1\n\n", "",
+    ))
 
 
 def diplo_tab_bg(source, opinions_selected):
@@ -583,9 +599,39 @@ def resource_bar_polish(source):
     return method(source, f"draw({MENU}{BATCH}III)V", change)
 
 
-def ui_layout_text(source):
+def normalize_before(body, anchor, register, prefix=""):
+    normalize = (
+        f"    invoke-static {{{register}}}, {POLISH}normalizeGlyphs(Ljava/lang/String;)Ljava/lang/String;\n\n"
+        f"    move-result-object {register}\n\n"
+    )
+    return once(body, prefix + anchor, prefix + normalize + anchor)
+
+
+def ui_layout_hooks(source):
+    source = method(source, "fit(Ljava/lang/String;IF)Ljava/lang/String;", lambda body: normalize_before(
+        body, f"    invoke-static {{p0}}, {P}CFG;->frontTextWidth(Ljava/lang/String;)I\n",
+        "p0", prefix="    :cond_5\n",
+    ))
+    source = method(source, f"label({BATCH}Ljava/lang/String;II{COLOR}F)V",
+                    lambda body: normalize_before(
+                        body, f"    sget-object v0, {P}CFG;->fontMain:Lcom/badlogic/gdx/graphics/g2d/BitmapFont;\n",
+                        "p1",
+                    ))
     return method(source, "text" + INTEL_ARGS, lambda body: replace_body(body, 8, [
         f"invoke-static/range {{p0 .. p7}}, {POLISH}drawBoundedText{INTEL_ARGS}",
+        "return-void",
+    ]))
+
+
+def top_hud_button(source, extra):
+    source = method(source, "getWidth()I", lambda body: replace_body(body, 3, [
+        f"const/4 v0, {extra:#x}",
+        f"invoke-static {{p0, v0}}, {POLISH}topHudButtonWidth({P}Text;I)I",
+        "move-result v0",
+        "return v0",
+    ]))
+    return method(source, f"draw({BATCH}IIZZ)V", lambda body: replace_body(body, 6, [
+        f"invoke-static {DRAW_REGISTERS}, {POLISH}drawTopHudButton({P}Text;{BATCH}IIZ)V",
         "return-void",
     ]))
 
@@ -640,6 +686,24 @@ def spirits_anchor_tabbar(source):
                   lambda body: once(body, field + "DIPLOMACY:I\n", field + "DIPLO_ACTIONS:I\n"))
 
 
+def skip_modern_spirit_empty_label(source):
+    header = (
+        f"    invoke-direct/range {{v1 .. v6}}, "
+        f"{P}CountrySpirits$View;->drawHeader({BATCH}III{P}SpiritLayout400s7$Layout;)V\n"
+    )
+    block = re.escape(header) + SMALI_INSTRUCTIONS + r"(?=    :cond_bd\n)"
+
+    def change(body):
+        once_pattern(body, block, "CountrySpirits$View.draw modern empty branch")
+        old = re.search(block, body).group()
+        once_pattern(old, r"Ljava/util/List;->isEmpty\(\)Z", "CountrySpirits$View.draw empty check")
+        once_pattern(old, r'"(?:\\u6682\\u65e0|暂无)"', "CountrySpirits$View.draw empty label")
+        once_pattern(body, r"(?m)^    :goto_f7$", "CountrySpirits$View.draw modern exit")
+        return once(body, old, header + "\n    goto :goto_f7\n\n")
+
+    return method(source, DRAW, change)
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "SliderMenu", slider_menu_scroll_helper)
@@ -663,6 +727,11 @@ def apply(tree, sources=None):
     edit(root, "Dept314", dept314_alert_labels)
     edit(root, "PartyChart", lambda text: public_in_package(text, ("displayShares", "texture", "familyName")))
     edit(root, "PartyChart", party_chart_focus_tap)
+    edit(root, "PartyChart", lambda text: method(text, f"details({P}Game;I)V",
+                                                lambda body: replace_body(body, 2, [
+        f"invoke-static {{p0, p1}}, {PARTY_PANEL}open({P}Game;I)V",
+        "return-void",
+    ])))
     edit(root, "FocusTrees$Panel", focus_panel_fog)
     edit(root, "FocusTrees$Panel$9", focus_panel_start_guard)
     edit(root, "Focus398f", focus398f_fog)
@@ -674,13 +743,52 @@ def apply(tree, sources=None):
     for section in ("Decisions", "Actions", "Opinions"):
         edit(root, f"Menu_InGame_CivInfo_Stats_{section}", minimap_clearance)
     edit(root, "IntelMetricLayout", intel_label)
+    edit(root, "DiplomaticIntel", lambda text: public_in_package(
+        text, ("sourceVisible", "viewer", "snapshot", "exact", "observedTurn", "metric"),
+    ))
+    edit(root, "DiplomaticIntel", lambda text: method(text, f"details({MENU})V",
+                                                     lambda body: replace_body(body, 1, [
+        f"invoke-static {{p0}}, {INTEL_PANEL}open({MENU})V",
+        "return-void",
+    ])))
     edit(root, "DiplomaticIntel$IntelCard", intel_value)
     edit(root, "Button_Diplo_Actions", lambda text: diplo_tab_bg(text, opinions_selected=False))
     edit(root, "Button_Diplo_Opinions", lambda text: diplo_tab_bg(text, opinions_selected=True))
     edit(root, "Button_Diplomacy_Action", action_button_style)
     edit(root, "Button_Diplomacy_Opinion", opinion_row_style)
     edit(root, "ProvinceResources279", resource_bar_polish)
-    edit(root, "UiLayout", ui_layout_text)
+    edit(root, "CFG", lambda text: method(text, "frontTextWidth(Ljava/lang/String;)I",
+                                        lambda body: normalize_before(
+        body, f"    invoke-static {{}}, {P}TextMetrics;->layout()Lcom/badlogic/gdx/graphics/g2d/GlyphLayout;\n",
+        "p0",
+    )))
+    edit(root, "UiLayout", ui_layout_hooks)
+    edit(root, "ResourceUi", lambda text: method(text, "display(Ljava/lang/String;)Ljava/lang/String;",
+                                               lambda body: normalize_before(body, "    return-object p0\n", "p0")))
+    for slot, extra in ((5, 0), (6, 1)):
+        edit(root, f"Menu_InGame${slot}", lambda text, extra=extra: top_hud_button(text, extra))
+    edit(root, "CampaignWindow$Header", lambda text: method(text, "draw" + SLOT_ARGS,
+                                                           lambda body: replace_body(body, 7, [
+        f"invoke-static/range {{p0 .. p6}}, {POLISH}drawModalHeader({P}SliderMenuTitle;{BATCH}IIIIZ)V",
+        "return-void",
+    ])))
+    edit(root, "CampaignWindow$PageButton", lambda text: method(text, BUTTON_BG,
+                                                               lambda body: replace_body(body, 12, [
+        "move-object v0, p0",
+        "move-object v1, p1",
+        "move v2, p2",
+        "move v3, p3",
+        "move v4, p4",
+        f"iget-boolean v5, p0, {P}CampaignWindow$PageButton;->selected:Z",
+        f"iget-boolean v6, p0, {P}CampaignWindow$PageButton;->caution:Z",
+        f"invoke-static/range {{v0 .. v6}}, {POLISH}drawPageButtonBG({P}MenuElement;{BATCH}IIZZZ)V",
+        "return-void",
+    ])))
+    edit(root, "AdaptiveUi$Theme", lambda text: method(text, f"card({P}MenuElement;{BATCH}IIZ)V",
+                                                      lambda body: replace_body(body, 5, [
+        f"invoke-static {DRAW_REGISTERS}, {POLISH}drawModalRowBG({P}MenuElement;{BATCH}IIZ)V",
+        "return-void",
+    ])))
     if sources is not None:
         font(root, sources)
 
@@ -691,4 +799,5 @@ def apply_post_overlay(smali):
     edit(root, "SpiritTile400s7", spirit_slot)
     edit(root, "CountrySpirits$View", spirit_rule)
     edit(root, "CountrySpirits$View", spirit_header_hint)
+    edit(root, "CountrySpirits$View", skip_modern_spirit_empty_label)
     edit(root, "SpiritLayout400s7", spirit_strip_layout)
