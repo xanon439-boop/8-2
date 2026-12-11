@@ -1009,6 +1009,181 @@ def skip_modern_spirit_empty_label(source):
     return method(source, DRAW, change)
 
 
+def hoi4_phase_three(root):
+    register_line = r"(?m)^    \.registers (\d+)\n"
+
+    def at_entry(body, minimum, hook, *, exact=False):
+        once_pattern(body, register_line, "Phase 3 method registers")
+        match = re.search(register_line, body)
+        registers = int(match[1])
+        if registers < minimum or (exact and registers != minimum):
+            raise ValueError(f"Unexpected Phase 3 register count: {registers}")
+        return once(body, match[0], match[0] + "\n" + hook)
+
+    title = P + "SliderMenuTitle;"
+    title_hook = (
+        f"    invoke-static/range {{p0 .. p6}}, {POLISH}drawInGameTitleChrome({title}{BATCH}IIIIZ)Z\n\n"
+        "    move-result v0\n\n"
+        "    if-eqz v0, :cond_399s9_title\n\n"
+        f"    invoke-virtual/range {{p0 .. p6}}, {title}->drawText2{SLOT_ARGS}\n\n"
+        "    return-void\n\n"
+        "    :cond_399s9_title\n"
+    )
+    edit(root, "SliderMenuTitle", lambda text: method(
+        text, "draw" + SLOT_ARGS, lambda body: at_entry(body, 16, title_hook, exact=True),
+    ))
+
+    for family, hook in (
+        ("Game", "drawGameButtonBG"),
+        ("FlagActionSliderStyle", "drawFlagActionButtonBG"),
+        ("Build_Destroy", "drawBuildRowBG"),
+        ("Options_NS", "drawOptionsButtonBG"),
+        ("View", "drawViewTabBG"),
+        ("RTO2", "drawNextTurnButtonBG"),
+    ):
+        button_hook = (
+            f"    invoke-static/range {{p0 .. p4}}, {POLISH}{hook}({P}MenuElement;{BATCH}IIZ)Z\n\n"
+            "    move-result v0\n\n"
+            "    if-eqz v0, :cond_399s9_btn\n\n"
+            "    return-void\n\n"
+            "    :cond_399s9_btn\n"
+        )
+        edit(root, "Button_" + family, lambda text, button_hook=button_hook: method(
+            text, BUTTON_BG, lambda body: at_entry(body, 6, button_hook),
+        ))
+
+    sliders = ("Slider", "Slider_Recruit", "Slider_RecruitInstantly", "Slider_Regroup", "Slider_Disband")
+    bar = f"    invoke-virtual/range {{v3 .. v8}}, {P}Image;->draw2({BATCH}IIII)V\n"
+    bar_hook = f"\n    invoke-static/range {{p0 .. p3}}, {POLISH}drawSliderBarChrome({MENU}{BATCH}II)V\n"
+    for slider in sliders:
+        edit(root, "Menu_InGame_" + slider, lambda text: method(
+            text, DRAW, lambda body: once(body, bar, bar + bar_hook),
+        ))
+
+    excluded = set(sliders) | {
+        "FlagAction", "FlagAction_Bot", "FlagAction_Bot_Left", "FlagAction_Stats", "FlagAction_Budget",
+        "MapModes", "Options", "ProvinceInfo", "WarDetails", "Wars", "RTO2",
+    }
+    draw_method = re.compile(rf"(?m)^\.method (?:[^\n]+ )?{re.escape(DRAW)}$")
+    menu_draw = rf"    invoke-\S+ [^\n]+, {re.escape(MENU)}->(?:draw|drawMenu|drawMenuElements)\("
+    draw2 = rf"    invoke-virtual/range \{{[vp]\d+ \.\. [vp]\d+\}}, {re.escape(f'{P}Image;->draw2({BATCH}IIIIZZ)V')}\n"
+    setup = rf"(?:(?!    :|    (?:goto|if-|return|packed-switch|sparse-switch|throw)|[^\n]*->draw2\(|{menu_draw})[^\n]*\n)*"
+    edge = rf"    sget [vp]\d+, {re.escape(P)}Images;->new_game_top_edge"
+    plates = re.compile(rf"(?m)^{edge}(?::I\n{setup}{draw2}{setup}{draw2}|_line:I\n(?:{setup}{draw2}){{1,2}})")
+    overlay = f"\n    invoke-static/range {{p0 .. p3}}, {POLISH}drawLegacyPanelChrome({MENU}{BATCH}II)V\n"
+
+    def overlay_plates(body):
+        registers = re.search(register_line, body)
+        if registers is None or int(registers[1]) < 5:
+            return body
+        first_param = int(registers[1]) - 5
+        # Also recognize absolute v-register aliases for the two object arguments.
+        objects = rf"(?:p[01]|v{first_param}|v{first_param + 1})"
+        writes_object = re.compile(
+            rf"(?m)^    (?:const|move|sget|iget|aget|new-instance|new-array|array-length|"
+            rf"instance-of|cmp|neg-|not-|add-|sub-|rsub-|mul-|div-|rem-|and-|or-|xor-|"
+            rf"shl-|shr-|ushr-|\w+-to-)[\w/-]* {objects}(?:,|\s*$)"
+        )
+        coordinates = rf"(?:p[23]|v{first_param + 2}|v{first_param + 3})"
+        writes_non_int = re.compile(
+            rf"(?m)^    (?:\S+-(?:object|wide|long|double|float)[\w/-]*|"
+            rf"const-(?:string|class)[\w/-]*|new-instance|new-array) {coordinates}(?:,|\s*$)"
+        )
+        instructions = []
+        labels = {}
+        label_offsets = {}
+        for line in re.finditer(r"(?m)^    (?P<text>[^\s.\#][^\n]*)\n?", body):
+            text = line["text"]
+            if text.startswith(":"):
+                label = text.split()[0]
+                labels[label] = len(instructions)
+                label_offsets[label] = line.start()
+            else:
+                instructions.append((line.start(), line.end(), text))
+
+        successors = [[] for _ in instructions]
+        predecessors = [[] for _ in instructions]
+        terminals = set()
+        fg_nodes = set()
+        for index, (_, _, text) in enumerate(instructions):
+            opcode = text.split()[0]
+            if opcode in ("packed-switch", "sparse-switch"):
+                return body
+            if re.match(menu_draw, "    " + text):
+                fg_nodes.add(index)
+            if opcode.startswith("return") or opcode == "throw":
+                terminals.add(index)
+                continue
+            if opcode.startswith(("goto", "if-")):
+                target = re.search(r"(:[^\s,#]+)\s*(?:#.*)?$", text)
+                destination = labels.get(target[1], len(instructions)) if target else len(instructions)
+                if destination == len(instructions):
+                    return body
+                successors[index].append(destination)
+            if not opcode.startswith("goto") and index + 1 < len(instructions):
+                successors[index].append(index + 1)
+            for destination in successors[index]:
+                predecessors[destination].append(index)
+
+        catch_range = re.compile(r"\{(:[^\s.]+)\s*\.\.\s*(:[^\s}]+)\}\s*(:[^\s]+)")
+        protected_spans = []
+        for directive in re.finditer(r"(?m)^    \.catch(?:all)?\b[^\n]*", body):
+            match = catch_range.search(directive[0])
+            if match is None or any(label not in labels for label in match.groups()):
+                return body
+            start, end, handler = (labels[label] for label in match.groups())
+            if not 0 <= start < end <= len(instructions) or handler >= len(instructions):
+                return body
+            protected_spans.append((label_offsets[match[1]], label_offsets[match[2]]))
+            for index in range(start, end):
+                successors[index].append(handler)
+                predecessors[handler].append(index)
+
+        def reachable(starts, edges, stop=()):
+            queue = list(starts)
+            seen = set(queue)
+            for index in queue:
+                if index in stop:
+                    continue
+                for destination in edges[index]:
+                    if destination not in seen:
+                        seen.add(destination)
+                        queue.append(destination)
+            return seen
+
+        after_fg = reachable({target for index in fg_nodes for target in successors[index]}, successors)
+        reaches_fg = reachable(fg_nodes, predecessors)
+        following_instruction = {end: index + 1 for index, (_, end, _) in enumerate(instructions)}
+        insertions = []
+        for plate in plates.finditer(body):
+            if writes_object.search(body, 0, plate.end()) or writes_non_int.search(body, 0, plate.end()):
+                break
+            if any(start <= plate.end() <= end for start, end in protected_spans):
+                continue
+            index = following_instruction.get(plate.end())
+            if (index in reaches_fg and index not in after_fg
+                    and not terminals.intersection(reachable((index,), successors, fg_nodes))):
+                insertions.append(plate.end())
+        for offset in reversed(insertions):
+            body = body[:offset] + overlay + body[offset:]
+        return body
+
+    patched_count = 0
+    for smali in sorted(root.glob("Menu_InGame_*.smali")):
+        panel = smali.stem[len("Menu_InGame_"):]
+        if "$" in panel or panel.startswith("CivInfo") or panel in excluded:
+            continue
+        source = smali.read_text(encoding="utf-8")
+        if not draw_method.search(source):
+            continue
+        changed = method(source, DRAW, overlay_plates)
+        if changed != source:
+            edit(root, smali.stem, lambda _, changed=changed: changed)
+            patched_count += 1
+    if patched_count < 105:
+        raise ValueError(f"Phase 3 panel sweep patched {patched_count} panels, expected at least 105")
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "SliderMenu", slider_menu_scroll_helper)
@@ -1107,6 +1282,7 @@ def apply(tree, sources=None):
     ])))
     if sources is not None:
         font(root, sources)
+    hoi4_phase_three(root)
 
 
 def apply_post_overlay(smali):

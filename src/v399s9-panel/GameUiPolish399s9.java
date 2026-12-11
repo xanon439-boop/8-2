@@ -21,6 +21,12 @@ public final class GameUiPolish399s9 {
     private static final Color COPPER_FILL = new Color(0.25f, 0.13f, 0.12f, 1f);
     private static final Color COPPER_HOVER = new Color(0.33f, 0.18f, 0.15f, 1f);
     private static final Color COPPER_EDGE = new Color(0.68f, 0.32f, 0.27f, 1f);
+    private static final Color HEADER_BG = new Color(0.10f, 0.14f, 0.17f, 0.96f);
+    private static final Color ACCEPT_FILL = new Color(0.14f, 0.25f, 0.17f, 0.96f);
+    private static final Color ACCEPT_FILL_LIT = new Color(0.20f, 0.34f, 0.23f, 0.96f);
+    private static final Color DECLINE_FILL = new Color(0.29f, 0.12f, 0.12f, 0.96f);
+    private static final Color NEXT_TURN_FILL = new Color(0.16f, 0.24f, 0.17f, 0.96f);
+    private static final Color NEXT_TURN_FILL_LIT = new Color(0.23f, 0.34f, 0.24f, 0.96f);
 
     private GameUiPolish399s9() {}
 
@@ -539,6 +545,191 @@ public final class GameUiPolish399s9 {
                 batch.setPackedColor(packed);
             }
         } catch (Throwable ignored) {}
+    }
+
+    private static boolean isInGameChromeActive() {
+        return CFG.menuManager != null && CFG.menuManager.getInGameView();
+    }
+
+    public static boolean drawInGameTitleChrome(SliderMenuTitle title, SpriteBatch batch,
+                                                 int tx, int posX, int posY, int width, boolean active) {
+        if (!isInGameChromeActive() || title == null || batch == null || !batch.isDrawing()) return false;
+        int h = title.getHeight();
+        if (width <= 0 || h <= 0) return false;
+        int x = posX + tx;
+        int y = posY - h;
+        float saved = batch.getPackedColor();
+        try {
+            rect(batch, x, y, width, h, DARK_BRASS);
+            rect(batch, x + 1, y + 1, width - 2, h - 2, HEADER_BG);
+            rect(batch, x, y + h - 1, width, 1, BRASS);
+            rect(batch, x, y, width, Math.min(2, h), active ? GOLD : BRASS);
+        } finally {
+            batch.setPackedColor(saved);
+        }
+        return true;
+    }
+
+    public static boolean drawGameButtonBG(MenuElement btn, SpriteBatch batch, int tx, int ty,
+                                           boolean active) {
+        if (!isInGameChromeActive() || btn == null || batch == null || !batch.isDrawing()) return false;
+        int x = btn.getPosX() + tx;
+        int y = btn.getPosY() + ty;
+        int w = btn.getWidth();
+        int h = btn.getHeight();
+        if (w <= 0 || h <= 0) return true;
+        float saved = batch.getPackedColor();
+        try {
+            boolean clickable = btn.getClickable();
+            boolean lit = clickable && (active || btn.getIsHovered());
+            Color edge;
+            Color fill;
+            Color accent;
+            int accentHeight = 1;
+            if (btn instanceof Button_Game_Accept) {
+                edge = lit ? GOLD : BRASS;
+                fill = lit ? ACCEPT_FILL_LIT : ACCEPT_FILL;
+                accent = GOLD;
+                accentHeight = 2;
+            } else if (btn instanceof Button_Game_Decline) {
+                edge = COPPER_EDGE;
+                fill = lit ? COPPER_HOVER : DECLINE_FILL;
+                accent = lit ? LOCKED_TEXT : LOCKED_STRIPE;
+            } else {
+                edge = lit ? BRASS : DARK_BRASS;
+                fill = clickable ? (lit ? STEEL_LIT : STEEL) : LOCKED_FILL;
+                accent = lit ? GOLD : BRASS;
+            }
+            rect(batch, x, y, w, h, edge);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, fill);
+            rect(batch, x, y, w, Math.min(accentHeight, h), accent);
+        } finally {
+            batch.setPackedColor(saved);
+        }
+        return true;
+    }
+
+    public static boolean drawFlagActionButtonBG(MenuElement btn, SpriteBatch batch, int tx, int ty,
+                                                 boolean active) {
+        if (!isInGameChromeActive() || btn == null || batch == null || !batch.isDrawing()) return false;
+        int x = btn.getPosX() + tx;
+        int y = btn.getPosY() + ty;
+        int w = btn.getWidth();
+        int h = btn.getHeight();
+        if (w <= 0 || h <= 0) return true;
+        float saved = batch.getPackedColor();
+        try {
+            boolean lit = active || btn.getIsHovered();
+            Color fill = btn.getClickable() ? (lit ? STEEL_LIT : STEEL) : LOCKED_FILL;
+            rect(batch, x, y, w, h, DARK_BRASS);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, fill);
+            rect(batch, x, y + h - 1, w, 1, LOCKED_EDGE);
+            rect(batch, x, y, Math.min(2, w), h, lit ? GOLD : BRASS);
+        } finally {
+            batch.setPackedColor(saved);
+        }
+        return true;
+    }
+
+    public static boolean drawBuildRowBG(MenuElement btn, SpriteBatch batch, int tx, int ty,
+                                         boolean active) {
+        if (!isInGameChromeActive() || btn == null || batch == null || !batch.isDrawing()) return false;
+        int x = btn.getPosX() + tx;
+        int y = btn.getPosY() + ty;
+        int w = btn.getWidth();
+        int h = btn.getHeight();
+        if (w <= 0 || h <= 0) return true;
+        float saved = batch.getPackedColor();
+        try {
+            boolean lit = active || btn.getIsHovered();
+            rect(batch, x, y, w, h, lit ? BRASS : DARK_BRASS);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, HEADER_BG);
+            if (btn.getClickable() || active) {
+                rect(batch, x, y, Math.min(2, w), h, GOLD);
+            }
+        } finally {
+            batch.setPackedColor(saved);
+        }
+        return true;
+    }
+
+    public static boolean drawOptionsButtonBG(MenuElement btn, SpriteBatch batch, int tx, int ty,
+                                              boolean active) {
+        if (!isInGameChromeActive() || btn == null || batch == null || !batch.isDrawing()) return false;
+        int x = btn.getPosX() + tx;
+        int y = btn.getPosY() + ty;
+        int w = btn.getWidth();
+        int h = btn.getHeight();
+        if (w <= 0 || h <= 0) return true;
+        float saved = batch.getPackedColor();
+        try {
+            boolean lit = active || btn.getIsHovered();
+            rect(batch, x, y, w, h, DARK_BRASS);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, lit ? STEEL_LIT : STEEL);
+            rect(batch, x, y, w, 1, lit ? GOLD : BRASS);
+        } finally {
+            batch.setPackedColor(saved);
+        }
+        return true;
+    }
+
+    public static boolean drawViewTabBG(MenuElement btn, SpriteBatch batch, int tx, int ty,
+                                        boolean active) {
+        if (!isInGameChromeActive() || btn == null || batch == null || !batch.isDrawing()) return false;
+        int x = btn.getPosX() + tx;
+        int y = btn.getPosY() + ty;
+        int w = btn.getWidth();
+        int h = btn.getHeight();
+        if (w <= 0 || h <= 0) return true;
+        float saved = batch.getPackedColor();
+        try {
+            boolean lit = active || btn.getIsHovered();
+            rect(batch, x, y, w, h, BRASS);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, lit ? STEEL_HOVER : STEEL);
+            if (active) rect(batch, x, y, w, Math.min(2, h), GOLD);
+        } finally {
+            batch.setPackedColor(saved);
+        }
+        return true;
+    }
+
+    public static boolean drawNextTurnButtonBG(MenuElement btn, SpriteBatch batch, int tx, int ty,
+                                               boolean active) {
+        if (!isInGameChromeActive() || btn == null || batch == null || !batch.isDrawing()) return false;
+        int x = btn.getPosX() + tx;
+        int y = btn.getPosY() + ty;
+        int w = btn.getWidth();
+        int h = btn.getHeight();
+        if (w <= 0 || h <= 0) return true;
+        float saved = batch.getPackedColor();
+        try {
+            boolean lit = active || btn.getIsHovered();
+            rect(batch, x, y, w, h, BRASS);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, lit ? NEXT_TURN_FILL_LIT : NEXT_TURN_FILL);
+            rect(batch, x, y, w, Math.min(2, h), GOLD);
+        } finally {
+            batch.setPackedColor(saved);
+        }
+        return true;
+    }
+
+    public static void drawSliderBarChrome(SliderMenu menu, SpriteBatch batch, int ox, int oy) {
+        if (menu == null || batch == null || !batch.isDrawing()) return;
+        int w = menu.getWidth();
+        int h = menu.getHeight();
+        if (w <= 0 || h <= 0) return;
+        float pct = Math.max(0f, Math.min(100f, CFG.fMOVE_MENU_PERCENTAGE));
+        int dy = (int) (h * (100f - pct) / 100f);
+        int x = menu.getPosX() + ox;
+        int y = menu.getPosY() + dy + oy;
+        float saved = batch.getPackedColor();
+        try {
+            rect(batch, x, y, w, h, BRASS);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
+            rect(batch, x, y, w, Math.min(2, h), GOLD);
+        } finally {
+            batch.setPackedColor(saved);
+        }
     }
 
     private static void drawFittedLabel(SpriteBatch batch, String text, int x, int y, int w,
