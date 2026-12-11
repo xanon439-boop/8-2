@@ -39,6 +39,8 @@ public final class PartyPanel399s9 extends SliderMenu {
     private String standing;
     private String schedule;
     private String stability;
+    private int detailCivId, detailIndex = -1, detailWidth, detailTextHeight;
+    private List<String> driftLines, historyLines;
 
     public static void open(Game game, int civId) {
         MenuManager manager = CFG.menuManager;
@@ -65,12 +67,22 @@ public final class PartyPanel399s9 extends SliderMenu {
         if (index >= 0) {
             manager.setOrderOfMenu(index);
         }
+        ModalGuard399s9.activate(manager, panel, panel.header.getHeight());
+    }
+
+    static void hideIfOpen() {
+        for (PartyPanel399s9 panel : PANELS.values()) {
+            if (panel.getVisible()) {
+                panel.actionClose();
+            }
+        }
     }
 
     private PartyPanel399s9() {
     }
 
     private void bind(Game game, int civId, PartyPolitics$State state) {
+        detailIndex = -1;
         this.state = state;
         this.civId = civId;
         civilization = game.getCiv(civId);
@@ -96,7 +108,7 @@ public final class PartyPanel399s9 extends SliderMenu {
         for (int i = 0; i < state.parties.length; i++) {
             elements.add(new PartyRow(this, i, pad + i * (rowHeight + pad), rowHeight));
         }
-        int buttonHeight = Touch399s6b.dp(30);
+        int buttonHeight = Touch399s6b.dp(36);
         int buttonY = contentHeight - pad - buttonHeight;
         int leftWidth = rightX - 3 * pad;
         if (own) {
@@ -132,6 +144,7 @@ public final class PartyPanel399s9 extends SliderMenu {
     @Override
     protected void actionClose() {
         setVisible(false);
+        ModalGuard399s9.deactivate(this);
     }
 
     @Override
@@ -155,7 +168,7 @@ public final class PartyPanel399s9 extends SliderMenu {
     @Override
     protected void draw(SpriteBatch batch, int ox, int oy, boolean active) {
         updateMenuElements_IsInView();
-        float packed = batch.getPackedColor();
+        float saved = batch.getPackedColor();
         try {
             int x = ox + getPosX();
             int y = oy + getPosY();
@@ -167,7 +180,7 @@ public final class PartyPanel399s9 extends SliderMenu {
             AdaptiveUi$Theme.rect(batch, x + 1, y, width - 2, height - 1, BLACK);
             header.draw(batch, 0, x, y, width, active);
             AdaptiveUi$Theme.rect(batch, x + rightX - pad, y + pad, 1, height - 2 * pad, BRASS);
-            drawLeft(batch, x + pad, y + pad, y + height - 2 * pad - Touch399s6b.dp(30));
+            drawLeft(batch, x + pad, y + pad, y + height - 2 * pad - Touch399s6b.dp(36));
 
             int clipX = x + rightX;
             int clipY = y + pad;
@@ -204,7 +217,7 @@ public final class PartyPanel399s9 extends SliderMenu {
                 elements.get(i).draw(batch, ox + getMenuPosX(), oy + getMenuPosY(), active, false);
             }
         } finally {
-            batch.setPackedColor(packed);
+            batch.setPackedColor(saved);
         }
     }
 
@@ -248,9 +261,9 @@ public final class PartyPanel399s9 extends SliderMenu {
         if (own) {
             int lastY = bottom - pad;
             int driftBottom = y + Math.max(0, (lastY - y) / (2 * line)) * line;
-            y = drawWrapped(batch, PartyDrift.details(civilization, civId, state, selected),
-                    textX, y, textWidth, line, driftBottom);
-            drawWrapped(batch, PartyHistory.detail(state, selected, turn),
+            updateDetailLines(textWidth);
+            y = drawWrapped(batch, driftLines, textX, y, textWidth, line, driftBottom);
+            drawWrapped(batch, historyLines,
                     textX, y, textWidth, line, lastY);
         } else {
             label(batch, "他国政党支持度为估计值", textX, y, textWidth, line, MUTED);
@@ -277,13 +290,26 @@ public final class PartyPanel399s9 extends SliderMenu {
         }
     }
 
-    private static int drawWrapped(SpriteBatch batch, String text, int x, int y,
-                                   int width, int lineHeight, int bottom) {
+    private void updateDetailLines(int width) {
+        if (detailCivId == civId && detailIndex == selected && detailWidth == width
+                && detailTextHeight == CFG.TEXT_HEIGHT) {
+            return;
+        }
+        driftLines = wrapDetail(PartyDrift.details(civilization, civId, state, selected), width);
+        historyLines = wrapDetail(PartyHistory.detail(state, selected, turn), width);
+        detailCivId = civId;
+        detailIndex = selected;
+        detailWidth = width;
+        detailTextHeight = CFG.TEXT_HEIGHT;
+    }
+
+    private static List<String> wrapDetail(String text, int width) {
+        List<String> lines = new ArrayList<>();
         if (text == null || width <= 0) {
-            return y;
+            return lines;
         }
         String remaining = GameUiPolish399s9.normalizeGlyphs(text).trim();
-        while (!remaining.isEmpty() && y + lineHeight <= bottom) {
+        while (!remaining.isEmpty()) {
             int newline = remaining.indexOf('\n');
             int limit = newline < 0 ? remaining.length() : newline;
             int end = 0;
@@ -302,8 +328,19 @@ public final class PartyPanel399s9 extends SliderMenu {
                     end = space;
                 }
             }
-            label(batch, remaining.substring(0, end), x, y, width, lineHeight, MUTED);
+            lines.add(remaining.substring(0, end));
             remaining = remaining.substring(end == limit && newline >= 0 ? end + 1 : end).trim();
+        }
+        return lines;
+    }
+
+    private static int drawWrapped(SpriteBatch batch, List<String> lines, int x, int y,
+                                   int width, int lineHeight, int bottom) {
+        for (int i = 0; i < lines.size() && y + lineHeight <= bottom; i++) {
+            String line = lines.get(i);
+            if (!line.isEmpty()) {
+                GameUiPolish399s9.drawBoundedText(batch, line, x, y, width, lineHeight, MUTED, false);
+            }
             y += lineHeight;
         }
         return y;
@@ -321,28 +358,33 @@ public final class PartyPanel399s9 extends SliderMenu {
 
         @Override
         protected void draw(SpriteBatch batch, int ox, int x, int y, int w, boolean active) {
-            if (civilization == null) {
-                return;
+            float saved = batch.getPackedColor();
+            try {
+                if (civilization == null) {
+                    return;
+                }
+                int top = y - getHeight();
+                x += ox;
+                int pad = Touch399s6b.dp(8);
+                int flagWidth = Touch399s6b.dp(30);
+                int flagHeight = Touch399s6b.dp(20);
+                int badgeWidth = Touch399s6b.dp(52);
+                AdaptiveUi$Theme.rect(batch, x + 1, top + 1, w - 2, getHeight() - 2, STEEL);
+                if (civilization.getFlag() != null) {
+                    batch.setColor(Color.WHITE);
+                    civilization.getFlag().draw(batch, x + pad,
+                            top + (getHeight() - flagHeight) / 2 - civilization.getFlag().getHeight(),
+                            flagWidth, flagHeight);
+                }
+                label(batch, getText(), x + flagWidth + 2 * pad, top,
+                        w - flagWidth - badgeWidth - 4 * pad, getHeight(), GOLD);
+                int badgeX = x + w - pad - badgeWidth;
+                AdaptiveUi$Theme.rect(batch, badgeX, top + pad / 2, badgeWidth, getHeight() - pad, BLACK);
+                GameUiPolish399s9.drawBoundedText(batch, own ? "本国" : "他国", badgeX, top,
+                        badgeWidth, getHeight(), own ? GOLD : MUTED, true);
+            } finally {
+                batch.setPackedColor(saved);
             }
-            int top = y - getHeight();
-            x += ox;
-            int pad = Touch399s6b.dp(8);
-            int flagWidth = Touch399s6b.dp(30);
-            int flagHeight = Touch399s6b.dp(20);
-            int badgeWidth = Touch399s6b.dp(52);
-            AdaptiveUi$Theme.rect(batch, x + 1, top + 1, w - 2, getHeight() - 2, STEEL);
-            if (civilization.getFlag() != null) {
-                batch.setColor(Color.WHITE);
-                civilization.getFlag().draw(batch, x + pad,
-                        top + (getHeight() - flagHeight) / 2 - civilization.getFlag().getHeight(),
-                        flagWidth, flagHeight);
-            }
-            label(batch, getText(), x + flagWidth + 2 * pad, top,
-                    w - flagWidth - badgeWidth - 4 * pad, getHeight(), GOLD);
-            int badgeX = x + w - pad - badgeWidth;
-            AdaptiveUi$Theme.rect(batch, badgeX, top + pad / 2, badgeWidth, getHeight() - pad, BLACK);
-            GameUiPolish399s9.drawBoundedText(batch, own ? "本国" : "他国", badgeX, top,
-                    badgeWidth, getHeight(), own ? GOLD : MUTED, true);
         }
     }
 
@@ -373,13 +415,18 @@ public final class PartyPanel399s9 extends SliderMenu {
 
         @Override
         protected void draw(SpriteBatch batch, int ox, int oy, boolean active, boolean scrollable) {
-            int x = ox + getPosX();
-            int y = oy + getPosY();
-            boolean hovered = active && getIsHovered();
-            Color fill = primary ? (hovered ? BRASS : STEEL) : (hovered ? COPPER_HOVER : COPPER);
-            AdaptiveUi$Theme.rect(batch, x, y, getWidth(), getHeight(), primary ? GOLD : BRASS);
-            AdaptiveUi$Theme.rect(batch, x + 1, y + 1, getWidth() - 2, getHeight() - 2, fill);
-            GameUiPolish399s9.drawBoundedText(batch, text, x, y, getWidth(), getHeight(), GOLD, true);
+            float saved = batch.getPackedColor();
+            try {
+                int x = ox + getPosX();
+                int y = oy + getPosY();
+                boolean hovered = active && getIsHovered();
+                Color fill = primary ? (hovered ? BRASS : STEEL) : (hovered ? COPPER_HOVER : COPPER);
+                AdaptiveUi$Theme.rect(batch, x, y, getWidth(), getHeight(), primary ? GOLD : BRASS);
+                AdaptiveUi$Theme.rect(batch, x + 1, y + 1, getWidth() - 2, getHeight() - 2, fill);
+                GameUiPolish399s9.drawBoundedText(batch, text, x, y, getWidth(), getHeight(), GOLD, true);
+            } finally {
+                batch.setPackedColor(saved);
+            }
         }
     }
 
@@ -408,49 +455,54 @@ public final class PartyPanel399s9 extends SliderMenu {
 
         @Override
         protected void draw(SpriteBatch batch, int ox, int oy, boolean active, boolean scrollable) {
-            int x = ox + getPosX();
-            int y = oy + getPosY();
-            int w = getWidth();
-            int h = getHeight();
-            int pad = owner.pad;
-            int share = owner.shares == null || index < 0 || index >= owner.shares.length
-                    ? 0 : owner.shares[index];
-            int stripe = 4;
-            int textX = x + stripe + pad;
-            int textWidth = w - stripe - 2 * pad;
-            int line = h / 3;
-            boolean selected = owner.selected == index;
-            AdaptiveUi$Theme.rect(batch, x, y, w, h, selected ? GOLD : BRASS);
-            AdaptiveUi$Theme.rect(batch, x + 1, y + 1, w - 2, h - 2,
-                    active && getIsHovered() ? HOVER : STEEL);
-            AdaptiveUi$Theme.rect(batch, x + 1, y + 1, stripe, h - 2, color);
+            float saved = batch.getPackedColor();
+            try {
+                int x = ox + getPosX();
+                int y = oy + getPosY();
+                int w = getWidth();
+                int h = getHeight();
+                int pad = owner.pad;
+                int share = owner.shares == null || index < 0 || index >= owner.shares.length
+                        ? 0 : owner.shares[index];
+                int stripe = 4;
+                int textX = x + stripe + pad;
+                int textWidth = w - stripe - 2 * pad;
+                int line = h / 3;
+                boolean selected = owner.selected == index;
+                AdaptiveUi$Theme.rect(batch, x, y, w, h, selected ? GOLD : BRASS);
+                AdaptiveUi$Theme.rect(batch, x + 1, y + 1, w - 2, h - 2,
+                        active && getIsHovered() ? HOVER : STEEL);
+                AdaptiveUi$Theme.rect(batch, x + 1, y + 1, stripe, h - 2, color);
 
-            String status = PartyPolitics.banned(owner.state, index) ? "取缔"
-                    : index == owner.ruling ? "执政" : index == owner.leading ? "领先" : "";
-            int badgeWidth = status.isEmpty() ? 0 : Touch399s6b.dp(32);
-            int shareWidth = Touch399s6b.dp(44);
-            int badgeX = x + w - pad - badgeWidth;
-            int shareX = badgeX - shareWidth;
-            label(batch, PartyPolitics.displayName(owner.state, index) + " · "
-                    + PartyChart.familyName(owner.civilization, owner.state, index),
-                    textX, y + 1, shareX - textX - pad / 2, line, Color.WHITE);
-            GameUiPolish399s9.drawBoundedText(batch, share + "%", shareX, y + 1,
-                    shareWidth, line, GOLD, true);
-            if (badgeWidth > 0) {
-                AdaptiveUi$Theme.rect(batch, badgeX, y + 2, badgeWidth, line - 2, BLACK);
-                GameUiPolish399s9.drawBoundedText(batch, status, badgeX, y + 1,
-                        badgeWidth, line, GOLD, true);
-            }
+                String status = PartyPolitics.banned(owner.state, index) ? "取缔"
+                        : index == owner.ruling ? "执政" : index == owner.leading ? "领先" : "";
+                int badgeWidth = status.isEmpty() ? 0 : Touch399s6b.dp(32);
+                int shareWidth = Touch399s6b.dp(44);
+                int badgeX = x + w - pad - badgeWidth;
+                int shareX = badgeX - shareWidth;
+                label(batch, PartyPolitics.displayName(owner.state, index) + " · "
+                        + PartyChart.familyName(owner.civilization, owner.state, index),
+                        textX, y + 1, shareX - textX - pad / 2, line, Color.WHITE);
+                GameUiPolish399s9.drawBoundedText(batch, share + "%", shareX, y + 1,
+                        shareWidth, line, GOLD, true);
+                if (badgeWidth > 0) {
+                    AdaptiveUi$Theme.rect(batch, badgeX, y + 2, badgeWidth, line - 2, BLACK);
+                    GameUiPolish399s9.drawBoundedText(batch, status, badgeX, y + 1,
+                            badgeWidth, line, GOLD, true);
+                }
 
-            String subtitle = join(owner.leaderName(index), PartyHistory.badge(owner.state, index, owner.turn));
-            subtitle = join(subtitle, PartyHistory.lastReason(owner.state, index, owner.turn));
-            label(batch, subtitle, textX, y + line + 1, textWidth, line, MUTED);
-            int barHeight = Math.max(2, Touch399s6b.dp(4));
-            int barY = y + h - pad / 2 - barHeight;
-            AdaptiveUi$Theme.rect(batch, textX, barY, textWidth, barHeight, BLACK);
-            int fill = textWidth * Math.max(0, Math.min(100, share)) / 100;
-            if (fill > 0) {
-                AdaptiveUi$Theme.rect(batch, textX, barY, fill, barHeight, color);
+                String subtitle = join(owner.leaderName(index), PartyHistory.badge(owner.state, index, owner.turn));
+                subtitle = join(subtitle, PartyHistory.lastReason(owner.state, index, owner.turn));
+                label(batch, subtitle, textX, y + line + 1, textWidth, line, MUTED);
+                int barHeight = Math.max(2, Touch399s6b.dp(4));
+                int barY = y + h - pad / 2 - barHeight;
+                AdaptiveUi$Theme.rect(batch, textX, barY, textWidth, barHeight, BLACK);
+                int fill = textWidth * Math.max(0, Math.min(100, share)) / 100;
+                if (fill > 0) {
+                    AdaptiveUi$Theme.rect(batch, textX, barY, fill, barHeight, color);
+                }
+            } finally {
+                batch.setPackedColor(saved);
             }
         }
 

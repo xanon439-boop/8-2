@@ -35,7 +35,21 @@ final class SpiritIcons400s7 {
                 if (Gdx.files == null) return null;
                 FileHandle file = Gdx.files.internal(path);
                 if (file == null || !file.exists()) return null;
-                return new Image(new Texture(file));
+                String canonicalPath = canonicalAssetPath(file.path());
+                synchronized (CACHE) {
+                    OwnedIcon cached = OWNED.get(canonicalPath);
+                    if (cached != null) return cached.image;
+
+                    Texture texture = new Texture(file);
+                    try {
+                        OwnedIcon icon = new OwnedIcon(texture, new Image(texture));
+                        OWNED.put(canonicalPath, icon);
+                        return icon.image;
+                    } catch (Throwable ignored) {
+                        dispose(texture);
+                        return null;
+                    }
+                }
             } catch (Throwable ignored) {
                 return null;
             }
@@ -58,10 +72,45 @@ final class SpiritIcons400s7 {
     private static final HashMap<String, Object> CACHE = new HashMap<String, Object>();
     private static final HashMap<String, Object> BADGES = new HashMap<String, Object>();
 
+    private static final HashMap<String, OwnedIcon> OWNED = new HashMap<String, OwnedIcon>();
+
+    private static final class OwnedIcon {
+        final Texture texture;
+        final Image image;
+
+        OwnedIcon(Texture texture, Image image) {
+            this.texture = texture;
+            this.image = image;
+        }
+    }
+
+    private static String canonicalAssetPath(String path) {
+        StringBuilder canonical = new StringBuilder(path.length());
+        for (String segment : path.split("/")) {
+            if (segment.isEmpty() || ".".equals(segment)) continue;
+            if ("..".equals(segment)) {
+                canonical.setLength(Math.max(0, canonical.lastIndexOf("/")));
+                continue;
+            }
+            if (canonical.length() > 0) canonical.append('/');
+            canonical.append(segment);
+        }
+        return canonical.toString();
+    }
+
+    private static void dispose(Texture texture) {
+        try {
+            texture.dispose();
+        } catch (Throwable ignored) {
+        }
+    }
+
     static void clear() {
         synchronized (CACHE) {
             CACHE.clear();
             BADGES.clear();
+            for (OwnedIcon icon : OWNED.values()) dispose(icon.texture);
+            OWNED.clear();
         }
     }
 
@@ -98,12 +147,10 @@ final class SpiritIcons400s7 {
         synchronized (CACHE) {
             Object hit = CACHE.get(key);
             if (hit != null) return hit == MISS ? null : hit;
-        }
-        Object found = lookup(b);
-        synchronized (CACHE) {
+            Object found = lookup(b);
             CACHE.put(key, found == null ? MISS : found);
+            return found;
         }
-        return found;
     }
 
     private static Object lookup(CivBonus_GameData b) {
@@ -191,11 +238,9 @@ final class SpiritIcons400s7 {
         Object icon;
         synchronized (CACHE) {
             icon = BADGES.get(name);
-        }
-        if (icon == null) {
-            Object found = loader.ui(name);
-            icon = found == null ? MISS : found;
-            synchronized (CACHE) {
+            if (icon == null) {
+                Object found = loader.ui(name);
+                icon = found == null ? MISS : found;
                 BADGES.put(name, icon);
             }
         }

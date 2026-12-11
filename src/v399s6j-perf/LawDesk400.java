@@ -181,10 +181,11 @@ final class LawDesk400 {
         if (CFG.game == null || Law400.me() <= 0) return false;
         if (cat == Law400.PARTY && Law400.partyState(Law400.me()) == null) return false;
         if (!LawLayout400.usable(params())) return false;
-        DipDesk400.exclusive();
-        ArmyDesk400.exclusive();
-        Board400.exclusive();
         if (TradeDesk400.open) TradeDesk400.close();
+        DipDesk400.close();
+        ArmyDesk400.close();
+        Board400.close();
+        ModalGuard399s9.closeAll();
         // 关闭贸易面板可能经返回入口重入本面板：关完之后再读 open 状态、本国和屏幕。
         int self = Law400.me();
         if (self <= 0 || CFG.game == null) return false;

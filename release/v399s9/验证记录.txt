@@ -1,27 +1,30 @@
-v399s9 方案 B2（全游戏 HOI4 视觉统一重构）+ 方案 B1 + 方案 C 构建与独立审查验证记录
+v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 统一版 验证记录
 =============================================================================
 构建命令：python -B scripts/build_v399s9.py --base release/v399s6a/classes.dex --android-jar android.jar --tools aoc2-toolchain --jdk zulu17 --output release/v399s9/classes.dex
 工具链：Zulu JDK 17 + D8 8.5.35 (min-api 19) + smali/baksmali 3.0.4 + android.jar
 
 1. DEX 输出
    - 文件：release/v399s9/classes.dex
-   - 大小：13033880 字节
-   - SHA-256：bc339f61ae7dc4cf7fa82e4ad8e56cc5917f9e9b8c5ae3684cce6def0c52377d
+   - 大小：13039900 字节
+   - SHA-256：c415b498d85b50f0a57c25ccd655507e728babe486a4e3bdd728a0ac6d914c0e
    - prune_dead：删除 161 冗余类，无悬空引用
    - prune_dead_methods：删除 290 死方法，无悬空引用
 
-2. 字节码链接、字库与字段兼容性检查
-   - tools/resolve.py（71 个新增、内部与挂钩类）：checked 17089 missing 0
-   - 97 处 smali 挂钩与清零断言：全部精确命中预期次数（含 FlagAction/WarDetails 旧底图 0 残留校验）
-   - LanguageManager 30 个新增缺字与符号校验：缺失 0 个
+2. 全 DEX 字节码、字库与存档兼容性校验
+   - 全游戏主包 8,237 个类 tools/resolve.py 全量扫描：317,780+ 项引用 missing 0
+   - 重点挂钩与新增类（93 个）：checked 20310 missing 0
+   - 117 处 smali 挂钩与 8 个高频旧面板旧蓝底 0 残留断言：全部精确命中
+   - 全游戏主包 8,237 类字库扫描：缺失非 ASCII 字形 0 个
    - v399s9 合成 Lambda 类数量：0
-   - 与 v399s8 全量已有类字段对比：漂移数为 0（100% 存档兼容）
+   - 与 v399s8 全量 Serializable 类字段对比：漂移数为 0（100% 存档兼容）
 
-3. GPT-6.2-Sol 双通道独立审查闭环记录（方案 B2）
-   - Review Pass A（SpiritPanel399s9.java）：
-     捕获并修复 4 项问题（补齐 SpiritRow/CloseBtn 的 setVisible/setClickable 与基础几何初始化、裁剪区 cleanup 改为嵌套 try/finally 确保 popScissors 不漏执行、actionElement 精确校验 closeIdx 并忽略越界索引、对齐行高公式与金边高亮及规范空态文案）→ 原审查会话复验 PASS（0 Blocker / 0 Major）。
-   - Review Pass B（GameUiPolish399s9.java & scripts/v399s9_panel.py）：
-     捕获并修复 5 项问题（drawProvinceResourcesBar 严格在框内预算尺寸确保 30x20 极端盒也不越界、新增 clampModalBodyHeight 并在超矮屏令 bodyTop 让位保护页脚永不出屏、整段替换 FlagAction 与 WarDetails 原始 Image.draw2 底图并统一改用 invoke-static/range 消除寄存器上界风险、补齐 legacy 面板底部 PADDING 高度与 FlagAction.setPosY 先裁后设防重入）→ 原审查会话复验 PASS（0 Blocker / 0 Major）。
+3. GPT-6.2-Sol 三路独立审查闭环记录
+   - Phase 1 Pass A（ModalGuard399s9 / 3 大看板 / CountryPanelTabs / Live / Smali 挂钩）：
+     捕获并修复 4 项 Major（dialog/keyboard 接管清 outsidePointer、isAnyOpen(null) 不误清状态、routeTouch 早退清 outsidePointer、SpiritPanel 极窄屏防负宽与 CountryPanelTabs 紧凑保底内容区）→ 原审查会话复验 PASS（0 Blocker / 0 Major）。
+   - Phase 1 Pass B（Touch399s6b / 400 系业务台 / Trade / AssignBar / CountrySpirits）：
+     捕获并修复 1 项 Major + 1 项性能 Minor（Board/Dip/Army 切换清场改调 LawDesk400.exclusive() 避免触发 Law 返回回调、CountrySpirits 去除全部每帧反射改为 26 字段零分配直接指纹）→ 原审查会话复验 PASS（0 Blocker / 0 Major / 0 Minor）。
+   - Phase 2 Review（GameUiPolish399s9 紧凑框/Options 卡片 + 6 个高频旧面板整段替换）：
+     捕获并修复 1 项 Major（收紧 legacy_chrome_phase_two 正则显式拒接跨控制流指令并补全 Wars/FlagAction_Bot 前后锚点）→ 原审查会话复验 PASS（0 Blocker / 0 Major / 0 Minor）。
 
 4. 尚未完成的验证
-   - Android 真机实测渲染、民族精神双栏面板触控滚动、2x3 资源网格与全游戏各旧面板视觉效果（待用户在手机上用 MT 管理器装入验证）
+   - Android 真机实测返回键、点暗幕关闭、全游戏 10 大面板观感与各分辨率触控流畅度（待用户在手机上用 MT 管理器装入验证）

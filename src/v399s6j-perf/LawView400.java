@@ -54,13 +54,17 @@ final class LawView400 {
     }
 
     static void draw(SpriteBatch b) {
-        DipLayout400.Layout l = LawDesk400.layout();
-        rect(b, 0, 0, CFG.GAME_WIDTH, CFG.GAME_HEIGHT, SHADE);
-        drawHeader(b, l);
-        drawCategories(b, l);
-        drawTable(b, l);
-        drawFooter(b, l);
-        b.setColor(Color.WHITE);
+        float saved = b.getPackedColor();
+        try {
+            DipLayout400.Layout l = LawDesk400.layout();
+            rect(b, 0, 0, CFG.GAME_WIDTH, CFG.GAME_HEIGHT, SHADE);
+            drawHeader(b, l);
+            drawCategories(b, l);
+            drawTable(b, l);
+            drawFooter(b, l);
+        } finally {
+            b.setPackedColor(saved);
+        }
     }
 
     private static DipLayout400.Hot find(DipLayout400.Layout l, int id) {

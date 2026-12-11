@@ -53,13 +53,17 @@ final class ArmyView400 {
     }
 
     static void draw(SpriteBatch b) {
-        ArmyLayout400.Layout l = ArmyDesk400.layout();
-        rect(b, 0, 0, CFG.GAME_WIDTH, CFG.GAME_HEIGHT, SHADE);
-        drawHeader(b, l);
-        drawEntries(b, l);
-        drawTable(b, l);
-        drawFooter(b, l);
-        b.setColor(Color.WHITE);
+        float saved = b.getPackedColor();
+        try {
+            ArmyLayout400.Layout l = ArmyDesk400.layout();
+            rect(b, 0, 0, CFG.GAME_WIDTH, CFG.GAME_HEIGHT, SHADE);
+            drawHeader(b, l);
+            drawEntries(b, l);
+            drawTable(b, l);
+            drawFooter(b, l);
+        } finally {
+            b.setPackedColor(saved);
+        }
     }
 
     private static DipLayout400.Hot find(ArmyLayout400.Layout l, int id) {

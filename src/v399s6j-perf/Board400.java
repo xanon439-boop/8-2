@@ -24,7 +24,6 @@ final class Board400 {
     // 所以看板打开期间回合、本国、页签不变时，数据只会被时间推进改变，3 秒一次足够；回合变了仍在下一帧重建（见 ensureFresh）。
     private static final long REFRESH_MS = 1000L;
     /** 移动超过这个距离（dp）算拖动滚动，不再算点按。 */
-    private static final int DRAG_DP = 10;
 
     private static final Color SHADE = new Color(0.03f, 0.04f, 0.035f, 0.985f);
     private static final Color EDGE = new Color(0.72f, 0.60f, 0.36f, 1f);
@@ -58,6 +57,7 @@ final class Board400 {
     private static BoardLayout400.Params key;
     private static boolean owned;
     private static boolean dragged;
+    private static boolean bodyGesture;
     private static int downX;
     private static int downY;
     private static int baseScroll;
@@ -138,10 +138,11 @@ final class Board400 {
             log(ex);
             return false;
         }
-        DipDesk400.exclusive();
+        TradeDesk400.close();
+        DipDesk400.close();
         LawDesk400.exclusive();
-        ArmyDesk400.exclusive();
-        if (TradeDesk400.open) TradeDesk400.close();
+        ArmyDesk400.close();
+        ModalGuard399s9.closeAll();
         int now = self();
         if (now <= 0 || CFG.game == null) return false;
         if (now != early) {
@@ -217,6 +218,7 @@ final class Board400 {
         pressed = null;
         owned = false;
         dragged = false;
+        bodyGesture = false;
     }
 
     private static void log(Throwable ex) {
@@ -298,6 +300,7 @@ final class Board400 {
         pressed = l.hit(x, y);
         owned = true;
         dragged = false;
+        bodyGesture = l.inBody(x, y);
         downX = x;
         downY = y;
         baseScroll = scroll;
@@ -310,16 +313,13 @@ final class Board400 {
         if (!open) return capturedPointers.get(Math.max(0, pointer));
         if (!stillValid() || pointer > 0 || !owned) return true;
         BoardLayout400.Layout l = layout();
-        long dx = x - downX;
-        long dy = y - downY;
-        long slop = BoardLayout400.dp(params().density, DRAG_DP);
-        if (!dragged && dx * dx + dy * dy > slop * slop && l.inBody(downX, downY)) {
+        boolean moved = !dragged && beyondSlop(x, y);
+        if (moved && bodyGesture) {
             dragged = true;
-            pressed = null;
             downY = y;
             baseScroll = scroll;
         }
-        if (!dragged && pressed != null && !pressed.contains(x, y)) {
+        if (pressed != null && (moved || !pressed.contains(x, y))) {
             pressed = null;
             redraw();
         }
@@ -330,6 +330,13 @@ final class Board400 {
         return true;
     }
 
+    private static boolean beyondSlop(int x, int y) {
+        long dx = (long) x - downX;
+        long dy = (long) y - downY;
+        long slop = Touch399s6b.slop(FieldTouch.slop());
+        return dx * dx + dy * dy > slop * slop;
+    }
+
     static boolean up(int x, int y, int pointer, int button) {
         if (!open && AssignBar400.up(x, y, pointer, button)) return true;
         boolean mine = capturedPointers.get(Math.max(0, pointer));
@@ -337,7 +344,7 @@ final class Board400 {
         if (!open) return mine;
         if (!stillValid() || pointer > 0 || button != 0) return true;
         BoardLayout400.Hot was = pressed;
-        boolean drag = dragged;
+        boolean drag = dragged || (owned && beyondSlop(x, y));
         resetTouch();
         redraw();
         if (drag || was == null) return true;
@@ -425,27 +432,31 @@ final class Board400 {
     // ------------------------------------------------------------------ 绘制
 
     static void draw(SpriteBatch b) {
-        if (!open) {
-            AssignBar400.draw(b);
-            return;
-        }
-        if (!stillValid()) return;
-        ensureFresh();
-        if (!BoardLayout400.usable(params())) {
-            clearView();
-            try {
-                FieldTouch.note("屏幕空间不足，看板已关闭");
-            } catch (RuntimeException ex) {
-                log(ex);
+        float saved = b.getPackedColor();
+        try {
+            if (!open) {
+                AssignBar400.draw(b);
+                return;
             }
-            return;
+            if (!stillValid()) return;
+            ensureFresh();
+            if (!BoardLayout400.usable(params())) {
+                clearView();
+                try {
+                    FieldTouch.note("屏幕空间不足，看板已关闭");
+                } catch (RuntimeException ex) {
+                    log(ex);
+                }
+                return;
+            }
+            BoardLayout400.Layout l = layout();
+            rect(b, 0, 0, CFG.GAME_WIDTH, CFG.GAME_HEIGHT, SHADE);
+            drawHeader(b, l);
+            drawCards(b, l);
+            drawFooter(b, l);
+        } finally {
+            b.setPackedColor(saved);
         }
-        BoardLayout400.Layout l = layout();
-        rect(b, 0, 0, CFG.GAME_WIDTH, CFG.GAME_HEIGHT, SHADE);
-        drawHeader(b, l);
-        drawCards(b, l);
-        drawFooter(b, l);
-        b.setColor(Color.WHITE);
     }
 
     private static void rect(SpriteBatch b, int x, int y, int w, int h, Color c) {

@@ -71,6 +71,8 @@ final class Touch399s6b {
     /** 返回 0 交给原有逻辑，1 吞掉，2 放行给地图。 */
     static int gate(int action, int x, int y, int pointer) {
         if (replaying) return 2;
+        int modalGate = ModalGuard399s9.routeTouch(action, x, y, pointer);
+        if (modalGate != 0) return modalGate;
         MenuManager manager = CFG.menuManager;
         if (manager == null || pointer < 0 || pointer >= 32) return 0;
         boolean modes = manager == HudInput399s.modeOwner && HudInput399s.mapModes(manager);
@@ -172,6 +174,7 @@ final class Touch399s6b {
 
     static Army army = new Army();
     private static boolean armyOutside, armySwallow, armyClose, backCaptured;
+    private static boolean escCaptured, backDown, escDown;
     private static int armyX, armyY;
 
     static boolean armyDown(int x, int y, int pointer) {
@@ -233,18 +236,31 @@ final class Touch399s6b {
 
     static boolean keyDown(int keycode) {
         if (keycode != KEY_BACK && keycode != KEY_ESCAPE) return false;
-        backCaptured = !overlay() && army.open() && army.visible();
-        return backCaptured;
+        boolean back = keycode == KEY_BACK;
+        if (back ? backDown : escDown) return back ? backCaptured : escCaptured;
+        boolean captured = !overlay() && army.open() && army.visible();
+        if (back) {
+            backDown = true;
+            backCaptured = captured;
+        } else {
+            escDown = true;
+            escCaptured = captured;
+        }
+        return captured;
     }
 
     static boolean keyUp(int keycode) {
         if (keycode != KEY_BACK && keycode != KEY_ESCAPE) return false;
-        boolean captured = backCaptured;
-        backCaptured = false;
+        boolean captured;
+        if (keycode == KEY_BACK) {
+            captured = backCaptured;
+            backDown = backCaptured = false;
+        } else {
+            captured = escCaptured;
+            escDown = escCaptured = false;
+        }
         if (!captured) return false;
-        // 按下到抬起之间上层弹出物出现：把抬起交给原逻辑，先关上层。
-        if (overlay()) return false;
-        if (army.open()) army.close();
+        if (!overlay() && army.open()) army.close();
         return true;
     }
 
@@ -314,10 +330,19 @@ final class Touch399s6b {
         int rh = Math.max(1, Math.round(h * ratio));
         Pixmap source = frame.read(screenX, screenY + Math.round(y * ratio), rw, rh);
         if (source == null) return null;
-        Pixmap scaled = new Pixmap(w, h, source.getFormat());
-        scaled.drawPixmap(source, 0, 0, source.getWidth(), source.getHeight(), 0, 0, w, h);
-        source.dispose();
-        return scaled;
+        Pixmap scaled = null;
+        try {
+            try {
+                scaled = new Pixmap(w, h, source.getFormat());
+                scaled.drawPixmap(source, 0, 0, source.getWidth(), source.getHeight(), 0, 0, w, h);
+            } finally {
+                source.dispose();
+            }
+            return scaled;
+        } catch (RuntimeException | Error ex) {
+            if (scaled != null) scaled.dispose();
+            throw ex;
+        }
     }
 
     // ------------------------------------------------------------------ 取消与复位
@@ -332,6 +357,7 @@ final class Touch399s6b {
         mode = NONE;
         primaryDown = replayNeeded = false;
         armyOutside = armySwallow = armyClose = false;
+        backDown = escDown = backCaptured = escCaptured = false;
     }
 
     // ------------------------------------------------------------------ 贸易面板
@@ -393,7 +419,12 @@ final class Touch399s6b {
     /** 非下令阶段提醒块只供查看：整块压暗。 */
     static void dimAlert(Alert352 alert, SpriteBatch batch, int translateX, int translateY) {
         if (alert == null || !alert.getVisible() || Alert352.orders()) return;
-        IndustryUi$StockCard.rect(batch, alert.getPosX() + translateX, alert.getPosY() + translateY,
-                alert.getWidth(), alert.getHeight(), DISABLED);
+        float saved = batch.getPackedColor();
+        try {
+            IndustryUi$StockCard.rect(batch, alert.getPosX() + translateX, alert.getPosY() + translateY,
+                    alert.getWidth(), alert.getHeight(), DISABLED);
+        } finally {
+            batch.setPackedColor(saved);
+        }
     }
 }

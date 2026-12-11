@@ -362,7 +362,8 @@ final class Dip400 {
                             String[] parties, int pick) {
         if (pick < 0 || pick >= idx.size()) return;
         int i = ((Integer) idx.get(pick)).intValue();
-        if (!ctx.valid(me, t) || st == null || st.parties == null || i >= st.parties.length || parties[i] == null
+        if (!ctx.valid(me, t) || st == null || i < 0 || st.parties == null || i >= st.parties.length
+                || parties == null || i >= parties.length || parties[i] == null
                 || !parties[i].equals(st.parties[i]) || st != party(t)) {
             FieldTouch.note("外交目标或回合已变，请重新选择");
             return;

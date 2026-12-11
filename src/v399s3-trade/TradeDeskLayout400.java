@@ -338,16 +338,26 @@ final class TradeDeskLayout400 {
         Layout r = new Layout();
         r.compact = true;
         int fullTouch = dp(p.density, 48);
+        int minTouch = dp(p.density, 36);
         int margin = dp(p.density, 4);
-        r.x0 = Math.max(0, p.left) + margin;
-        r.x1 = Math.max(r.x0 + 1, p.width - Math.max(0, p.right) - margin);
-        r.y0 = Math.max(0, p.top) + margin;
-        r.y1 = Math.max(r.y0 + 1, p.height - Math.max(0, p.bottom) - margin);
+        int safeLeft = Math.max(0, p.left);
+        int safeTop = Math.max(0, p.top);
+        int safeWidth = Math.max(0, p.width - safeLeft - Math.max(0, p.right));
+        int safeHeight = Math.max(0, p.height - safeTop - Math.max(0, p.bottom));
+        int insetX = Math.min(margin, Math.max(0, (safeWidth - minTouch * 4) / 2));
+        int insetY = Math.min(margin, Math.max(0, (safeHeight - minTouch * 3) / 2));
+        r.x0 = safeLeft + insetX;
+        r.x1 = safeLeft + safeWidth - insetX;
+        r.y0 = safeTop + insetY;
+        r.y1 = safeTop + safeHeight - insetY;
         int w = r.x1 - r.x0;
         int h = r.y1 - r.y0;
         int gap = Math.min(margin, Math.min(w / 20, h / 16));
-        int chrome = Math.max(1, Math.min(fullTouch, (h - gap * 2) / 3));
-        int edge = Math.max(1, Math.min(fullTouch, (w - gap * 3) / 4));
+        if (w >= minTouch * 4) gap = Math.min(gap, (w - minTouch * 4) / 3);
+        if (h >= minTouch * 3) gap = Math.min(gap, (h - minTouch * 3) / 2);
+        int chromeSpace = h - gap * 2;
+        int chrome = Math.min(fullTouch, Math.max(chromeSpace / 3, (chromeSpace - minTouch) / 2));
+        int edge = Math.min(fullTouch, (w - gap * 3) / 4);
         r.dp8 = dp(p.density, 8);
         r.dp48 = fullTouch;
         r.headerH = chrome;
@@ -401,7 +411,8 @@ final class TradeDeskLayout400 {
     }
 
     private static void compactSellers(Layout r, Params p, int width, int gap, int touch, boolean orders) {
-        int heading = r.bodyH >= touch * 2 + gap ? touch : 0;
+        int minTouch = dp(p.density, 36);
+        int heading = r.bodyH >= minTouch * 2 ? Math.min(touch, r.bodyH - minTouch) : 0;
         r.tableX = r.x0;
         r.tableY = r.bodyY;
         r.tableW = width;
@@ -414,19 +425,23 @@ final class TradeDeskLayout400 {
         r.rowStep = Math.max(1, r.rowH + gap);
         r.visibleRows = r.rowH == 0 ? 0 : (r.listH + gap) / r.rowStep;
         r.firstRow = Math.max(0, Math.min(p.scroll, p.rowCount - r.visibleRows));
-        int button = Math.min(touch, (width - gap * 3) / 4);
-        r.sbW = Math.min(dp(p.density, 8), button);
+        int scrollbarHitWidth = Math.min(width, dp(p.density, 24));
+        r.sbW = Math.min(dp(p.density, 8), scrollbarHitWidth);
         r.sbH = r.listH;
         r.sbY = r.listY;
         r.sbX = r.x1 - r.sbW;
-        r.sbTouchX = r.x1 - (width >= touch * 5 ? touch : r.sbW);
+        r.sbTouchX = r.x1 - scrollbarHitWidth;
         if (p.rowCount > r.visibleRows && r.visibleRows > 0) {
             r.thumbH = Math.min(r.sbH, Math.max(dp(p.density, 24), r.sbH * r.visibleRows / p.rowCount));
             r.thumbY = r.sbY + (r.sbH - r.thumbH) * r.firstRow / (p.rowCount - r.visibleRows);
         }
-        int right = r.thumbH > 0 ? r.sbTouchX - gap : r.x1;
+        int right = r.thumbH > 0 ? r.sbTouchX : r.x1;
+        int actionWidth = right - r.x0;
+        int actionGap = Math.min(gap, Math.max(0, actionWidth - minTouch * 2));
+        int preferredButton = Math.max(minTouch, (width - gap * 3) / 4);
+        int button = Math.min(Math.min(touch, preferredButton), (actionWidth - actionGap) / 2);
         r.plusX = right - button;
-        r.minusX = r.plusX - gap - button;
+        r.minusX = r.plusX - actionGap - button;
         r.nameX = r.x0 + gap;
         r.nameW = Math.max(0, (orders ? r.minusX : right) - gap - r.nameX);
         r.rowW = right - r.x0;

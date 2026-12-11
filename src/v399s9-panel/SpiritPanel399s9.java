@@ -30,6 +30,11 @@ public final class SpiritPanel399s9 extends SliderMenu {
     private CloseBtn close;
     private int pad, leftW, rightX, rightW, rowH, gap, selected;
     private int closeIdx = -1;
+    private static int lastCivId = -1;
+    private int civId;
+    private int detailCivId, detailIndex = -1, detailWidth, detailTextHeight;
+    private List<String> detailLines;
+    private List<Color> detailColors;
 
     public static void open(int civId, int initialIndex) {
         if (CFG.game == null || CFG.menuManager == null) return;
@@ -48,26 +53,52 @@ public final class SpiritPanel399s9 extends SliderMenu {
         }
         List<?> active = manager.getActiveMenu();
         if (active == null || !active.contains(panel)) manager.pbufAddPanel(manager.getViewID(), panel);
+        lastCivId = civId;
+        AdaptiveUi$SpiritPanel.iCivID = civId;
+        panel.civId = civId;
         panel.bind(civ, spirits, initialIndex);
         active = manager.getActiveMenu();
         int idx = active == null ? -1 : active.indexOf(panel);
         if (idx >= 0) manager.setOrderOfMenu(idx);
         panel.setVisible(true);
+        ModalGuard399s9.activate(manager, panel, panel.header.getHeight());
+    }
+
+    public static void openDetail(int idx) {
+        open(lastCivId > 0 ? lastCivId : CFG.getActiveCivInfo(), idx);
+    }
+
+    static void hideIfOpen() {
+        for (SpiritPanel399s9 panel : PANELS.values()) {
+            if (panel.getVisible()) {
+                panel.actionClose();
+            }
+        }
     }
 
     private void bind(Civilization civ, List<CivBonus_GameData> list, int initialIndex) {
+        detailIndex = -1;
         pad = Math.max(6, Touch399s6b.dp(7));
         int modalW = Math.min(CFG.GAME_WIDTH - pad * 4,
                 Math.max(Touch399s6b.dp(460), CFG.GAME_WIDTH * 68 / 100));
         int headerH = Math.max(CFG.TEXT_HEIGHT + CFG.PADDING * 3, Touch399s6b.dp(34));
-        int modalH = Math.min(CFG.GAME_HEIGHT - headerH - pad * 4,
-                Math.max(Touch399s6b.dp(240), CFG.GAME_HEIGHT * 72 / 100));
+        int closeH = Touch399s6b.dp(36);
+        int safeTop = Math.max(pad, AdaptiveUi.bottom + pad);
+        int desiredBodyH = Math.max(Touch399s6b.dp(240), CFG.GAME_HEIGHT * 72 / 100);
+        int remaining = CFG.GAME_HEIGHT - safeTop - headerH - pad * 2;
+        int maxBodyH = Math.max(Touch399s6b.dp(120), remaining);
+        int modalH = Math.min(desiredBodyH, maxBodyH);
+        // The nominal body floor can exceed the available space on short screens.
+        modalH = Math.max(closeH + pad, Math.min(modalH, remaining));
         int modalX = Math.max(pad, (CFG.GAME_WIDTH - modalW) / 2);
-        int modalY = GameUiPolish399s9.clampModalBodyTop(
-                (CFG.GAME_HEIGHT - modalH + headerH) / 2, headerH, 0, modalH, 0, pad);
-        leftW = Math.max(Touch399s6b.dp(168), modalW * 42 / 100);
+        int modalY = safeTop + headerH + Math.max(0, (remaining - modalH) / 2);
+        modalY = Math.max(0, Math.min(modalY, CFG.GAME_HEIGHT - modalH));
+        int innerW = Math.max(1, modalW - pad * 3);
+        int desiredLeft = Math.max(Touch399s6b.dp(72), modalW * 40 / 100);
+        int minRight = Math.min(innerW / 2, Touch399s6b.dp(96));
+        leftW = Math.max(1, Math.min(desiredLeft, innerW - minRight));
         rightX = pad + leftW + pad;
-        rightW = modalW - rightX - pad;
+        rightW = Math.max(1, innerW - leftW);
         rowH = Math.max(Touch399s6b.dp(44), (int) (CFG.TEXT_HEIGHT * 2.15f) + Touch399s6b.dp(12));
         gap = Math.max(2, pad / 2);
         spirits = list;
@@ -76,9 +107,10 @@ public final class SpiritPanel399s9 extends SliderMenu {
         for (int i = 0; i < list.size(); i++) {
             elements.add(new SpiritRow(i, pad + i * (rowH + gap), leftW, rowH));
         }
-        int closeW = Math.min(rightW, Touch399s6b.dp(120));
-        int closeH = Touch399s6b.dp(30);
-        close = new CloseBtn(modalW - pad - closeW, modalH - pad - closeH, closeW, closeH);
+        int closeW = Math.max(Math.min(modalW - pad * 2, Touch399s6b.dp(88)),
+                Math.min(rightW, modalW - pad * 2));
+        int closeX = Math.max(pad, modalW - pad - closeW);
+        close = new CloseBtn(closeX, modalH - pad - closeH, closeW, closeH);
         closeIdx = elements.size();
         elements.add(close);
         header = new HeaderTitle(civ, headerH, list.size());
@@ -131,24 +163,29 @@ public final class SpiritPanel399s9 extends SliderMenu {
 
         @Override
         public void draw(SpriteBatch batch, int ox, int x, int y, int w, boolean active) {
-            x += ox;
-            int h = getHeight(), top = y - h;
-            frame(batch, x, top, w, h, STEEL);
-            Image flag = civ.getFlag();
-            int flagW = 0;
-            if (flag != null) {
-                int fh = Math.min(flag.getHeight(), h - pad);
-                flagW = flag.getWidth() * fh / Math.max(1, flag.getHeight());
-                batch.setColor(Color.WHITE);
-                flag.draw(batch, x + pad, top + (h - fh) / 2 - flag.getHeight(), flagW, fh);
+            float saved = batch.getPackedColor();
+            try {
+                x += ox;
+                int h = getHeight(), top = y - h;
+                frame(batch, x, top, w, h, STEEL);
+                Image flag = civ.getFlag();
+                int flagW = 0;
+                if (flag != null) {
+                    int fh = Math.min(flag.getHeight(), h - pad);
+                    flagW = flag.getWidth() * fh / Math.max(1, flag.getHeight());
+                    batch.setColor(Color.WHITE);
+                    flag.draw(batch, x + pad, top + (h - fh) / 2 - flag.getHeight(), flagW, fh);
+                }
+                int pillW = CFG.frontTextWidth(count) + pad * 2;
+                int pillX = x + w - pad - pillW;
+                int titleX = x + pad * 2 + flagW;
+                text(batch, civ.getCivName() + " · 民族精神图鉴", titleX, top, pillX - titleX - pad,
+                        h, GOLD, false);
+                frame(batch, pillX, top + pad, pillW, h - 2 * pad, DARK);
+                text(batch, count, pillX, top + pad, pillW, h - 2 * pad, PAPER, true);
+            } finally {
+                batch.setPackedColor(saved);
             }
-            int pillW = CFG.frontTextWidth(count) + pad * 2;
-            int pillX = x + w - pad - pillW;
-            int titleX = x + pad * 2 + flagW;
-            text(batch, civ.getCivName() + " · 民族精神图鉴", titleX, top, pillX - titleX - pad,
-                    h, GOLD, false);
-            frame(batch, pillX, top + pad, pillW, h - 2 * pad, DARK);
-            text(batch, count, pillX, top + pad, pillW, h - 2 * pad, PAPER, true);
         }
     }
 
@@ -157,7 +194,7 @@ public final class SpiritPanel399s9 extends SliderMenu {
         private final int index;
         SpiritRow(int index, int y, int w, int h) {
             this.index = index;
-            this.setPosX(0);
+            this.setPosX(pad);
             this.setPosY(y);
             this.setWidth(w);
             this.setHeight(h);
@@ -176,15 +213,20 @@ public final class SpiritPanel399s9 extends SliderMenu {
         }
 
         void drawRow(SpriteBatch batch, int x, int y) {
-            CivBonus_GameData bonus = spirits.get(index);
-            boolean active = selected == index;
-            rect(batch, x, y, leftW, rowH, active ? BORDER_GOLD : DARK_BRASS);
-            rect(batch, x + 1, y + 1, leftW - 2, rowH - 2, active ? SELECTED : STEEL);
-            int size = rowH - pad * 2;
-            icon(batch, bonus, x + pad, y + pad, size, active);
-            int tx = x + size + pad * 2, tw = x + leftW - pad - tx;
-            text(batch, SpiritMenu382.caption(bonus), tx, y, tw, rowH / 2, GOLD, false);
-            text(batch, duration(bonus), tx, y + rowH / 2, tw, rowH / 2, PAPER, false);
+            float saved = batch.getPackedColor();
+            try {
+                CivBonus_GameData bonus = spirits.get(index);
+                boolean active = selected == index;
+                rect(batch, x, y, leftW, rowH, active ? BORDER_GOLD : DARK_BRASS);
+                rect(batch, x + 1, y + 1, leftW - 2, rowH - 2, active ? SELECTED : STEEL);
+                int size = rowH - pad * 2;
+                icon(batch, bonus, x + pad, y + pad, size, active);
+                int tx = x + size + pad * 2, tw = x + leftW - pad - tx;
+                text(batch, SpiritMenu382.caption(bonus), tx, y, tw, rowH / 2, GOLD, false);
+                text(batch, duration(bonus), tx, y + rowH / 2, tw, rowH / 2, PAPER, false);
+            } finally {
+                batch.setPackedColor(saved);
+            }
         }
     }
 
@@ -209,8 +251,13 @@ public final class SpiritPanel399s9 extends SliderMenu {
         @Override public int getHeight() { return h; }
 
         void drawButton(SpriteBatch batch, int x, int y) {
-            frame(batch, x, y, w, h, COPPER);
-            text(batch, "关闭", x, y, w, h, GOLD, true);
+            float saved = batch.getPackedColor();
+            try {
+                frame(batch, x, y, w, h, COPPER);
+                text(batch, "关闭", x, y, w, h, GOLD, true);
+            } finally {
+                batch.setPackedColor(saved);
+            }
         }
     }
 
@@ -236,18 +283,42 @@ public final class SpiritPanel399s9 extends SliderMenu {
         frame(batch, tx, y + pad + lineH, pillW, lineH, STEEL);
         text(batch, duration, tx, y + pad + lineH, pillW, lineH, PAPER, true);
         int lineY = y + Math.max(size, lineH * 2) + pad * 2, width = rightW - pad * 2;
+        updateDetailLines(bonus, width);
+        for (int i = 0; i < detailLines.size() && lineY + lineH <= y + h - pad; i++) {
+            GameUiPolish399s9.drawBoundedText(batch, detailLines.get(i), x + pad, lineY,
+                    width, lineH, detailColors.get(i), false);
+            lineY += lineH;
+        }
+    }
+
+    private void updateDetailLines(CivBonus_GameData bonus, int width) {
+        if (detailCivId == civId && detailIndex == selected && detailWidth == width
+                && detailTextHeight == CFG.TEXT_HEIGHT) {
+            return;
+        }
+        detailLines = new ArrayList<String>();
+        detailColors = new ArrayList<Color>();
+        if (width > 0) {
+            wrapDetail(bonus, width);
+        }
+        detailCivId = civId;
+        detailIndex = selected;
+        detailWidth = width;
+        detailTextHeight = CFG.TEXT_HEIGHT;
+    }
+
+    private void wrapDetail(CivBonus_GameData bonus, int width) {
         for (String raw : SpiritRules.detail(bonus).split("\n")) {
             String line = GameUiPolish399s9.normalizeGlyphs(raw.trim());
             Color color = line.startsWith("+") ? GREEN : line.startsWith("-") ? RED : PAPER;
             while (!line.isEmpty()) {
-                if (lineY + lineH > y + h - pad) return;
                 int end = line.length();
                 while (end > 1 && CFG.frontTextWidth(line.substring(0, end)) > width) end--;
                 int space = line.lastIndexOf(' ', end);
                 if (end < line.length() && space > 0) end = space;
-                text(batch, line.substring(0, end), x + pad, lineY, width, lineH, color, false);
+                detailLines.add(line.substring(0, end));
+                detailColors.add(color);
                 line = line.substring(end).trim();
-                lineY += lineH;
             }
         }
     }
@@ -298,6 +369,12 @@ public final class SpiritPanel399s9 extends SliderMenu {
         if (iID == closeIdx && closeIdx >= 0) actionClose();
         else if (iID >= 0 && iID < spirits.size()) selected = iID;
     }
-    @Override public void actionClose() { setVisible(false); }
-    @Override public void onBackPressed() { setVisible(false); }
+    @Override public void actionClose() {
+        setVisible(false);
+        ModalGuard399s9.deactivate(this);
+    }
+
+    @Override public void onBackPressed() {
+        actionClose();
+    }
 }

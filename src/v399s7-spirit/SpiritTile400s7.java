@@ -111,12 +111,16 @@ final class SpiritTile400s7 {
         return Math.min(w, h);
     }
 
-    /** 右下角小字剩余回合（字号 0.6~0.75 倍）。 */
+    /** 右下角小字剩余回合，必要时缩小以适应方块宽度。 */
     private static void turns(SpriteBatch batch, int x, int y, int w, int h, int line, int turns) {
         String text = String.valueOf(turns);
-        // 字号随方块缩小，但不小于正文的 0.6 倍。
+        int maxBadgeWidth = w - 2 * Math.max(2, line);
+        int textRoom = maxBadgeWidth - 4;
+        if (textRoom <= 0) return;
         float scale = Math.max(0.6f, Math.min(0.75f, Math.min(w, h) * 0.28f / Math.max(1, CFG.TEXT_HEIGHT)));
-        int tw = Math.round(CFG.frontTextWidth(text) * scale);
+        float textWidth = Math.max(1f, CFG.frontTextWidth(text));
+        scale = Math.min(scale, textRoom / textWidth);
+        int tw = Math.min(textRoom, (int) Math.ceil(textWidth * scale));
         int th = Math.round(CFG.TEXT_HEIGHT * scale);
         int bw = tw + 4;
         int bh = th + 2;

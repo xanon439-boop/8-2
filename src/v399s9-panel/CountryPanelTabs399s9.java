@@ -3,7 +3,9 @@ package age.of.civilizations2.jakowski.lukasz;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class CountryPanelTabs399s9 {
     private static final String[] OWN_LABELS = {"国情与外交", "国家管理"};
@@ -16,6 +18,8 @@ public final class CountryPanelTabs399s9 {
     private static final Color IDLE_HOVER = new Color(0.13f, 0.15f, 0.17f, 1f);
     private static final Color SELECTED = new Color(0.19f, 0.23f, 0.27f, 1f);
     private static final Color SELECTED_HOVER = new Color(0.22f, 0.26f, 0.30f, 1f);
+
+    private static final Map<Long, MenuElement_Hover_v2[]> TAB_HOVERS = new HashMap<>();
 
     private static int ownTab = 0;
     private static int foreignTab = 0;
@@ -36,20 +40,35 @@ public final class CountryPanelTabs399s9 {
         return shouldAdaptiveShift(simpleName) ? baseY + shift + civInfoTopGap() : baseY + shift;
     }
 
-    @SuppressWarnings({"rawtypes", "unchecked"})
     public static void buildTabHover(MenuElement element, int slot) {
         try {
-            String[] labels = CountryPanelChrome399s9.isPlayerCiv(CFG.getActiveCivInfo())
-                    ? OWN_LABELS : FOREIGN_LABELS;
+            int civId = CFG.getActiveCivInfo();
+            buildTabHover(element, slot, civId, CountryPanelChrome399s9.isPlayerCiv(civId));
+        } catch (Throwable ignored) {}
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static void buildTabHover(MenuElement element, int slot, int civId, boolean own) {
+        try {
+            String[] labels = own ? OWN_LABELS : FOREIGN_LABELS;
             if (slot < 0 || slot >= labels.length) {
                 element.menuElementHover = null;
                 return;
             }
-            List line = new ArrayList();
-            line.add(new MenuElement_Hover_v2_Element_Type_Text(labels[slot]));
-            List rows = new ArrayList();
-            rows.add(new MenuElement_Hover_v2_Element2(line));
-            element.menuElementHover = new MenuElement_Hover_v2(rows);
+            long key = ((long) civId << 1) | (own ? 1L : 0L);
+            MenuElement_Hover_v2[] hovers = TAB_HOVERS.get(key);
+            if (hovers == null) {
+                hovers = new MenuElement_Hover_v2[labels.length];
+                TAB_HOVERS.put(key, hovers);
+            }
+            if (hovers[slot] == null) {
+                List line = new ArrayList();
+                line.add(new MenuElement_Hover_v2_Element_Type_Text(labels[slot]));
+                List rows = new ArrayList();
+                rows.add(new MenuElement_Hover_v2_Element2(line));
+                hovers[slot] = new MenuElement_Hover_v2(rows);
+            }
+            element.menuElementHover = hovers[slot];
         } catch (Throwable ignored) {}
     }
 
@@ -110,21 +129,32 @@ public final class CountryPanelTabs399s9 {
             SliderMenu decisions = menuAt(menus, mm.INGAME_CIV_INFO_DECISIONS);
             SliderMenu actions = menuAt(menus, mm.INGAME_CIV_INFO_ACTIONS);
             SliderMenu opinions = menuAt(menus, mm.INGAME_CIV_INFO_OPINIONS);
+            int activeCiv = CFG.getActiveCivInfo();
+            boolean own = CountryPanelChrome399s9.isPlayerCiv(activeCiv);
+
+            if (!own && foreignTab == 2 && lastOpinionsCiv != activeCiv) {
+                rebuildOpinions(mm, activeCiv);
+                opinions = menuAt(inGameMenus(mm), mm.INGAME_CIV_INFO_OPINIONS);
+            }
+
+            SliderMenu activeBody = own ? (ownTab == 1 ? decisions : diplomacy)
+                    : (foreignTab == 0 ? diplomacy : (foreignTab == 1 ? actions : opinions));
             int tabX = stats.getPosX();
             int tabW = stats.getWidth();
             int limit = CountryPanelLive399s9.minimapLimit();
             int stripH = Math.max(0, CountrySpirits.stripHeight());
             int wantPolH = CountryPanelLive399s9.fixedPoliticsHeight();
             int totalAvail = Math.max(0, limit - stats.getPosY());
-            int minTabH = Math.max(CFG.TEXT_HEIGHT + CFG.PADDING * 2, Touch399s6b.dp(24));
-            int minBodyH = Math.max(CFG.TEXT_HEIGHT * 3 + CFG.PADDING * 5, Touch399s6b.dp(68));
-            int minLowerReserve = minTabH + minBodyH + 8;
-            int maxForReserve = totalAvail - minLowerReserve;
-            int hardMaxStats = Math.max(0, totalAvail - minTabH - 6);
+            int preferredTabH = Math.max(Touch399s6b.dp(32), CFG.TEXT_HEIGHT + CFG.PADDING * 2);
+            int compactTabFloor = Math.max(Touch399s6b.dp(24), CFG.TEXT_HEIGHT + CFG.PADDING);
+            int minBodyH = activeBody == null ? 0 : Math.max(5, activeBody.getMinHeight());
             int minPolFloor = stripH + Touch399s6b.dp(88);
-            int maxStatsH = maxForReserve >= minPolFloor
-                    ? maxForReserve
-                    : Math.min(hardMaxStats, Math.max(minPolFloor, maxForReserve));
+            int lowerAvail = totalAvail - minPolFloor - 4;
+            boolean showLower = activeBody != null && lowerAvail >= compactTabFloor + minBodyH;
+            int tabReserve = lowerAvail >= preferredTabH + minBodyH ? preferredTabH : compactTabFloor;
+            int bodyReserve = Math.min(Math.max(minBodyH, Touch399s6b.dp(64)),
+                    Math.max(minBodyH, lowerAvail - tabReserve));
+            int maxStatsH = showLower ? totalAvail - tabReserve - bodyReserve - 4 : totalAvail;
             int wantStatsH = Math.min(maxStatsH, wantPolH + stripH);
             if (wantStatsH <= 0) {
                 if (stats.getVisible()) stats.setVisible(false);
@@ -142,12 +172,10 @@ public final class CountryPanelTabs399s9 {
                 stats.updateMenuElements_IsInView();
             }
             int tabY = stats.getPosY() + stats.getHeight() + 2;
-            int tabH = Math.max(CFG.TEXT_HEIGHT + CFG.PADDING * 3, Touch399s6b.dp(30));
-            if (limit - (tabY + tabH + 2) < CFG.BUTTON_HEIGHT + CFG.PADDING) {
-                tabH = minTabH;
-            }
-            tabH = Math.min(tabH, Math.max(0, limit - tabY - 2));
-            if (tabH < minTabH || tabY + tabH > limit) {
+            int avail = limit - tabY - 2;
+            int tabH = avail >= preferredTabH + minBodyH ? preferredTabH
+                    : Math.max(compactTabFloor, avail - minBodyH);
+            if (!showLower || avail < compactTabFloor + minBodyH) {
                 tabBar.actionClose();
                 closeInactive(diplomacy, null);
                 closeInactive(decisions, null);
@@ -156,24 +184,8 @@ public final class CountryPanelTabs399s9 {
                 mm.INGAME_CIV_INFO_ACTIONS_VISIBLE = false;
                 return;
             }
-            if (tabBar.getPosX() != tabX) tabBar.setPosX(tabX);
-            if (tabBar.getPosY() != tabY) tabBar.setPosY(tabY);
-            if (tabBar.getWidth() != tabW) tabBar.setWidth(tabW);
-            if (tabBar.getHeight() != tabH) tabBar.setHeight(tabH);
-            if (!tabBar.getVisible()) tabBar.setVisible(true);
-
-            int activeCiv = CFG.getActiveCivInfo();
-            boolean own = CountryPanelChrome399s9.isPlayerCiv(activeCiv);
-            layoutTabs(tabBar, own ? 2 : 3, tabW, tabH);
             int bodyY = tabY + tabH + 2;
 
-            if (!own && foreignTab == 2 && lastOpinionsCiv != activeCiv) {
-                rebuildOpinions(mm, activeCiv);
-                opinions = menuAt(inGameMenus(mm), mm.INGAME_CIV_INFO_OPINIONS);
-            }
-
-            SliderMenu activeBody = own ? (ownTab == 1 ? decisions : diplomacy)
-                    : (foreignTab == 0 ? diplomacy : (foreignTab == 1 ? actions : opinions));
             if (diplomacy != null && diplomacy != activeBody && diplomacy.getPosY() < bodyY) {
                 diplomacy.setPosY(bodyY);
             }
@@ -187,7 +199,18 @@ public final class CountryPanelTabs399s9 {
                     if (e != null) e.setVisible(true);
                 }
             }
-            placeBody(activeBody, tabX, bodyY, tabW, limit);
+            if (!placeBody(activeBody, tabX, bodyY, tabW, limit, minBodyH)) {
+                tabBar.actionClose();
+                mm.INGAME_CIV_INFO_ACTIONS_VISIBLE = false;
+                return;
+            }
+            if (tabBar.getPosX() != tabX) tabBar.setPosX(tabX);
+            if (tabBar.getPosY() != tabY) tabBar.setPosY(tabY);
+            if (tabBar.getWidth() != tabW) tabBar.setWidth(tabW);
+            if (tabBar.getHeight() != tabH) tabBar.setHeight(tabH);
+            if (!tabBar.getVisible()) tabBar.setVisible(true);
+
+            layoutTabs(tabBar, activeCiv, own, tabW, tabH);
             mm.INGAME_CIV_INFO_ACTIONS_VISIBLE = !own && foreignTab != 2;
         } catch (Throwable ignored) {
         } finally {
@@ -250,13 +273,14 @@ public final class CountryPanelTabs399s9 {
         }
     }
 
-    private static void layoutTabs(SliderMenu tabBar, int count, int width, int height) {
+    private static void layoutTabs(SliderMenu tabBar, int civId, boolean own, int width, int height) {
+        int count = own ? OWN_LABELS.length : FOREIGN_LABELS.length;
         int slotW = width / count;
         for (int i = 0; i < tabBar.getMenuElementsSize(); i++) {
             MenuElement e = tabBar.getMenuElement(i);
             if (e == null) continue;
             e.setVisible(i < count);
-            buildTabHover(e, i);
+            buildTabHover(e, i, civId, own);
             if (i >= count) continue;
             int x = i * slotW;
             e.setPosX(x);
@@ -272,13 +296,11 @@ public final class CountryPanelTabs399s9 {
         if (menu != null && menu != active) menu.actionClose();
     }
 
-    private static void placeBody(SliderMenu menu, int x, int bodyY, int width, int limit) {
-        if (menu == null) return;
+    private static boolean placeBody(SliderMenu menu, int x, int bodyY, int width, int limit, int bodyReserve) {
         int avail = limit - bodyY;
-        int minH = menu.getMinHeight();
-        if (avail <= 4 || avail < minH) {
+        if (avail < bodyReserve) {
             menu.actionClose();
-            return;
+            return false;
         }
         int contentH = menu.iMaxSliderPositionY > 0 ? menu.iMaxSliderPositionY : menu.getHeight();
         if (menu instanceof Menu_InGame_CivInfo_Stats_Diplomacy) {
@@ -289,9 +311,9 @@ public final class CountryPanelTabs399s9 {
                 }
             }
         }
-        int targetH = Math.min(avail, Math.max(minH, contentH));
+        int targetH = Math.min(avail, Math.max(bodyReserve, contentH));
         if (menu.getVisible() && menu.getPosX() == x && menu.getPosY() == bodyY
-                && menu.getWidth() == width && menu.getHeight() == targetH) return;
+                && menu.getWidth() == width && menu.getHeight() == targetH) return true;
 
         int scrollOffset = menu.getMenuPosY() - menu.getPosY();
         menu.setPosX(x);
@@ -299,9 +321,9 @@ public final class CountryPanelTabs399s9 {
         // setPosY can clamp on short screens and can also reset the height.
         menu.setPosY(bodyY);
         int actualAvail = limit - menu.getPosY();
-        if (menu.getPosY() < bodyY || actualAvail <= 4 || actualAvail < minH) {
+        if (menu.getPosY() < bodyY || actualAvail < bodyReserve) {
             menu.actionClose();
-            return;
+            return false;
         }
         targetH = Math.min(actualAvail, targetH);
         menu.setHeight(targetH);
@@ -309,6 +331,7 @@ public final class CountryPanelTabs399s9 {
         int finalScrollRange = Math.max(0, menu.iMaxSliderPositionY - menu.getHeight());
         int clampedOffset = Math.max(-finalScrollRange, Math.min(0, scrollOffset));
         menu.setMenuPosYNow399s9(menu.getPosY() + clampedOffset);
+        return true;
     }
 
     private static void drawTab(SpriteBatch batch, String label, int x, int y, int w, int h,

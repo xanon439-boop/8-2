@@ -19,6 +19,7 @@ SOURCES = tuple("src/v399s9-panel/" + name for name in (
     "PartyPanel399s9.java",
     "IntelPanel399s9.java",
     "SpiritPanel399s9.java",
+    "ModalGuard399s9.java",
 ))
 
 PACKAGE = "age/of/civilizations2/jakowski/lukasz"
@@ -30,6 +31,7 @@ LIVE = P + "CountryPanelLive399s9;->"
 TABS = P + "CountryPanelTabs399s9;->"
 POLISH = P + "GameUiPolish399s9;->"
 SPIRIT_PANEL = P + "SpiritPanel399s9;->"
+MODAL_GUARD = P + "ModalGuard399s9;->"
 PARTY_PANEL = P + "PartyPanel399s9;->"
 INTEL_PANEL = P + "IntelPanel399s9;->"
 LIST = "Ljava/util/ArrayList;"
@@ -667,11 +669,77 @@ def spirit_panel_hooks(source):
         f"invoke-static {{p1, v0}}, {SPIRIT_PANEL}open(II)V",
         "return-void",
     ]))
-    return method(source, "showNationalSpiritDetail(I)V", lambda body: replace_body(body, 3, [
-        f"sget v0, {P}AdaptiveUi$SpiritPanel;->iCivID:I",
-        f"invoke-static {{v0, p1}}, {SPIRIT_PANEL}open(II)V",
+    return method(source, "showNationalSpiritDetail(I)V", lambda body: replace_body(body, 2, [
+        f"invoke-static {{p1}}, {SPIRIT_PANEL}openDetail(I)V",
         "return-void",
     ]))
+
+
+def modal_guard_hooks(source, owner):
+    close = f"    invoke-static {{}}, {MODAL_GUARD}closeAll()V\n\n"
+    line_directives = r"(?:\n|    \.line \d+\n)*"
+
+    def insert(body, before, following, hook):
+        pattern = re.escape(before) + line_directives + re.escape(following)
+        once_pattern(body, pattern, following.strip())
+        anchor = re.search(pattern, body).group()
+        offset = len(anchor) - len(following)
+        return once(body, anchor, anchor[:offset] + hook + anchor[offset:])
+
+    def entry(body, following, hook):
+        pattern = r"(?m)^    \.registers (\d+)\n" + line_directives
+        if following:
+            pattern += re.escape(following)
+        once_pattern(body, pattern, "modal guard method entry")
+        anchor = re.search(pattern, body).group()
+        offset = len(anchor) - len(following)
+        return once(body, anchor, anchor[:offset] + hook + anchor[offset:])
+
+    if owner == "MenuManager":
+        def back(body):
+            # p0 is v6, and v0 is dead at the original :cond_33 target.
+            once_pattern(body, r"(?m)^    \.registers 7$", "MenuManager.onBackPressed registers")
+            return insert(body, "    :cond_33\n", f"    iget-object v2, p0, {MANAGER}->orderOfMenu:", (
+                f"    invoke-static {{p0}}, {MODAL_GUARD}handleBack({MANAGER})Z\n\n"
+                "    move-result v0\n\n"
+                "    if-eqz v0, :cond_399s9_back\n\n"
+                "    return-void\n\n"
+                "    :cond_399s9_back\n"
+            ))
+
+        source = method(source, "onBackPressed()V", back)
+        reset = f"    invoke-virtual {{p0}}, {MANAGER}->resetHoverActive()V\n"
+        for name in ("setViewID", "setViewIDWithoutAnimation"):
+            source = method(source, f"{name}({P}Menu;)V",
+                            lambda body: once(body, reset, reset + "\n" + close))
+        return method(source, "setVisible_InGame_CivInfo(Z)V", lambda body: entry(
+            body, f"    iget-object v0, p0, {MANAGER}->menus:",
+            "    if-nez p1, :cond_399s9_civvis\n\n" + close + "    :cond_399s9_civvis\n",
+        ))
+
+    if owner == "Hoi4Hud":
+        return method(source, "panelBlocking()Z", lambda body: insert(
+            body, "    :cond_6\n", f"    sget-object v2, {P}DivisionUi;->PANELS:",
+            f"    invoke-static {{v0}}, {MODAL_GUARD}isAnyOpen({MANAGER})Z\n\n"
+            "    move-result v2\n\n"
+            "    if-eqz v2, :cond_399s9_hudblk\n\n"
+            "    return v1\n\n"
+            "    :cond_399s9_hudblk\n",
+        ))
+
+    if owner == "HudInput399s":
+        return method(source, f"captureResult(Z{MANAGER})Z", lambda body: entry(
+            body, f"    invoke-static {{}}, {P}Touch399s6b;->passing()Z\n",
+            f"    invoke-static {{p1}}, {MODAL_GUARD}isAnyOpen({MANAGER})Z\n\n"
+            "    move-result v0\n\n"
+            "    if-eqz v0, :cond_399s9_cap\n\n"
+            "    const/4 v0, 0x1\n\n"
+            "    return v0\n\n"
+            "    :cond_399s9_cap\n",
+        ))
+
+    return method(source, f"show(Ljava/lang/String;Ljava/util/List;{P}OrderMenu$Pick;Ljava/lang/Runnable;)V",
+                  lambda body: entry(body, "", close))
 
 
 def spirit_view_action(source):
@@ -761,6 +829,78 @@ def war_details_chrome(source):
         f"    invoke-static/range {{v1 .. v4}}, {POLISH}drawLegacyPanelChrome({MENU}{BATCH}II)V\n\n"
     )
     return replace_legacy_plate(source, "new_game_top_edge", draw, following, chrome)
+
+
+def legacy_chrome_phase_two(root):
+    gap = r"(?:\n|    \.line \d+\n)*"
+    draw_args = re.escape(f"{P}Image;->draw2({BATCH}")
+    any_draw = rf"    invoke-virtual/range \{{v\d+ \.\. v\d+\}}, {draw_args}I{{3,4}}Z{{0,2}}\)V\n"
+    between_draws = rf"(?:(?!    :|    (?:goto|if-|return|packed-switch|sparse-switch|throw)|{any_draw})[^\n]*\n)*"
+
+    def plate(register, edge, following, *, registers=None, count=2, before=""):
+        start = (r"    sget v\d+" if register is None else f"    sget {register}")
+        start += re.escape(f", {P}Images;->new_game_top_edge{edge}:I\n")
+        draw = any_draw if registers is None else re.escape(
+            f"    invoke-virtual/range {{{registers}}}, {P}Image;->draw2({BATCH}IIIIZZ)V\n"
+        )
+        return before + "(" + start + (between_draws + draw) * count + ")" + gap + f"(?={following})"
+
+    def chrome(hook, first, arguments, move_suffix=""):
+        moves = "".join(
+            f"    move{kind}{move_suffix} v{register}, {argument}\n\n"
+            for register, (kind, argument) in enumerate(zip(("-object", "-object", "", ""), arguments), first)
+        )
+        return moves + f"    invoke-static/range {{v{first} .. v{first + 3}}}, {POLISH}{hook}({MENU}{BATCH}II)V\n"
+
+    panel_args = ("p0", "p1", "p2", "p3")
+    normal = chrome("drawLegacyPanelChrome", 1, panel_args)
+    tight = chrome("drawLegacyPanelChromeTight", 1, panel_args)
+    tight_high = chrome("drawLegacyPanelChromeTight", 0, panel_args, "/from16")
+    options = chrome("drawOptionsCardChrome", 1, ("v0", "v9", "v10", "v11"))
+    new_color_v0 = re.escape(f"    new-instance v0, {COLOR}\n")
+    new_color_v1 = re.escape(f"    new-instance v1, {COLOR}\n")
+    super_draw = f"    invoke-super {DRAW_REGISTERS}, {MENU}->"
+    budget_color = re.escape(f"    invoke-virtual {{v8, v12}}, {BATCH}->setColor({COLOR})V\n")
+    budget = plate(None, "", new_color_v0, before=budget_color + gap)
+
+    def change(body, registers, replacements):
+        once_pattern(body, rf"(?m)^    \.registers {registers}$", "legacy chrome registers")
+        for pattern, call, *expected in replacements:
+            matches = list(re.finditer(pattern, body))
+            count = expected[0] if expected else 1
+            if len(matches) != count:
+                raise ValueError(f"Expected {count} legacy chrome draw block(s), found {len(matches)}")
+            offset = matches[0].start()
+            anchor = body[offset:matches[-1].end()]
+            replacement = anchor
+            for match in reversed(matches):
+                start, end = match.span(1)
+                replacement = replacement[:start - offset] + call + replacement[end - offset:]
+            body = body[:offset] + replacement + body[matches[-1].end():]
+        return body
+
+    for panel, registers, replacements in (
+        ("Wars", 15, ((plate("v1", "", new_color_v1, registers="v2 .. v9",
+                             before=re.escape(f"    invoke-virtual {{p1, v0}}, {BATCH}->setColor({COLOR})V\n") + gap),
+                       normal),)),
+        ("MapModes", 14, (
+            (plate("v0", "", re.escape(super_draw + f"drawMenu({BATCH}IIZ)V\n")), tight),
+            (plate("v0", "", re.escape(super_draw + DRAW), before=re.escape("    :cond_cb\n") + gap), tight),
+        )),
+        ("FlagAction_Bot", 15, (
+            (plate("v0", "", r"(?:    goto(?:/16|/32)? :[^\n]+\n" + gap + r")?    :cond_88\n",
+                   registers="v1 .. v8"), tight),
+            (plate("v1", "_line", new_color_v1, registers="v2 .. v9", count=1,
+                   before=re.escape("    :cond_88\n") + gap), tight),
+        )),
+        ("FlagAction_Stats", 18, ((plate("v0", "_line", new_color_v0, registers="v0 .. v7"), tight_high),)),
+        ("FlagAction_Budget", 23, ((budget, tight_high, 2),)),
+        ("Options", 22, ((plate("v1", "", re.escape("    move/from16 v1, p4\n"), registers="v1 .. v8",
+                                before=re.escape("    :goto_175\n") + gap), options),)),
+    ):
+        edit(root, "Menu_InGame_" + panel, lambda text: method(
+            text, DRAW, lambda body: change(body, registers, replacements),
+        ))
 
 
 def normalize_before(body, anchor, register, prefix=""):
@@ -889,6 +1029,8 @@ def apply(tree, sources=None):
         edit(root, f"{owner}${number}", lambda text, owner=owner: hide_redundant_title(text, owner))
     edit(root, "MenuManager", civ_info_tabs_sync)
     edit(root, "MenuManager", spirit_panel_hooks)
+    for owner in ("MenuManager", "Hoi4Hud", "HudInput399s", "OrderMenu"):
+        edit(root, owner, lambda text, owner=owner: modal_guard_hooks(text, owner))
     edit(root, "Dept314", dept314_alert_labels)
     edit(root, "PartyChart", lambda text: public_in_package(text, ("displayShares", "texture", "familyName")))
     edit(root, "PartyChart", party_chart_focus_tap)
@@ -929,6 +1071,7 @@ def apply(tree, sources=None):
     edit(root, "Menu_InGame_ProvinceInfo", province_bar_chrome)
     edit(root, "Menu_InGame_FlagAction", flag_action_chrome)
     edit(root, "Menu_InGame_WarDetails", war_details_chrome)
+    legacy_chrome_phase_two(root)
     edit(root, "CFG", lambda text: method(text, "frontTextWidth(Ljava/lang/String;)I",
                                         lambda body: normalize_before(
         body, f"    invoke-static {{}}, {P}TextMetrics;->layout()Lcom/badlogic/gdx/graphics/g2d/GlyphLayout;\n",

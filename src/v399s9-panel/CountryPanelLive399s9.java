@@ -182,8 +182,10 @@ public final class CountryPanelLive399s9 {
             try {
                 drawPortrait(batch, px, uy, pw, upperH);
                 if (deputy != null && showDeputy) {
-                    int bw = Math.min(pw / 2, Math.max(CFG.TEXT_HEIGHT + 6, Touch399s6b.dp(20)));
-                    place(deputy, (px + pw - bw) - menuX, (uy + upperH - bw) - menuY, bw, bw);
+                    int target = Math.max(Touch399s6b.dp(32), Math.min(pw / 2, CFG.TEXT_HEIGHT + 6));
+                    int bw = Math.min(pw, target);
+                    int bh = Math.min(upperH, target);
+                    place(deputy, (px + pw - bw) - menuX, (uy + upperH - bh) - menuY, bw, bh);
                     deputy.draw(batch, menuX, menuY, active, false);
                 }
                 if (focus != null) CountryPanelChrome399s9.drawFocusBadge(focus, batch, mx + pad, fy, civId);

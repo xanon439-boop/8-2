@@ -484,6 +484,63 @@ public final class GameUiPolish399s9 {
         } catch (Throwable ignored) {}
     }
 
+    public static void drawLegacyPanelChromeTight(SliderMenu menu, SpriteBatch batch, int ox, int oy) {
+        try {
+            if (menu == null || batch == null || !batch.isDrawing()) return;
+            int x = menu.getPosX() + ox;
+            int y = menu.getPosY() + oy;
+            int w = menu.getWidth();
+            int h = menu.getHeight();
+            if (w <= 0 || h <= 0) return;
+            float packed = batch.getPackedColor();
+            try {
+                rect(batch, x, y, w, h, BRASS);
+                rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
+                rect(batch, x, y, w, Math.min(2, h), GOLD);
+            } finally {
+                batch.setPackedColor(packed);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    public static void drawOptionsCardChrome(SliderMenu menu, SpriteBatch batch, int ox, int oy) {
+        try {
+            if (menu == null || batch == null || !batch.isDrawing()) return;
+            int minX = Integer.MAX_VALUE;
+            int minY = Integer.MAX_VALUE;
+            int maxX = Integer.MIN_VALUE;
+            int maxY = Integer.MIN_VALUE;
+            boolean foundVisible = false;
+            int count = menu.getMenuElementsSize();
+            for (int i = 0; i < count; i++) {
+                MenuElement element = menu.getMenuElement(i);
+                if (element == null || !element.getVisible()) continue;
+                int elementX = element.getPosX();
+                int elementY = element.getPosY();
+                minX = Math.min(minX, elementX);
+                minY = Math.min(minY, elementY);
+                maxX = Math.max(maxX, elementX + element.getWidth());
+                maxY = Math.max(maxY, elementY + element.getHeight());
+                foundVisible = true;
+            }
+            if (!foundVisible) return;
+
+            int pad = Math.max(2, CFG.PADDING);
+            int x = menu.getPosX() + minX + ox - pad;
+            int y = menu.getPosY() + minY + oy - pad;
+            int w = (maxX - minX) + pad * 2;
+            int h = (maxY - minY) + pad * 2;
+            float packed = batch.getPackedColor();
+            try {
+                rect(batch, x, y, w, h, BRASS);
+                rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
+                rect(batch, x, y, w, Math.min(2, h), GOLD);
+            } finally {
+                batch.setPackedColor(packed);
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private static void drawFittedLabel(SpriteBatch batch, String text, int x, int y, int w,
                                          Color color, boolean center, float scale) {
         String fitted = UiLayout.fit(text, w, scale);

@@ -21,12 +21,13 @@ public final class IntelPanel399s9 extends SliderMenu {
     private static final Color COPPER = new Color(0.38f, 0.16f, 0.12f, 1f);
     private static final Color COPPER_HOVER = new Color(0.51f, 0.24f, 0.17f, 1f);
 
-    private final HeaderTitle header;
-    private final CloseBtn close;
+    private HeaderTitle header;
+    private CloseBtn close;
+    private int lastW, lastH, lastTextH;
     private final String[] values = new String[METRICS.length];
-    private final int pad;
-    private final int footerY;
-    private final int footerH;
+    private int pad;
+    private int footerY;
+    private int footerH;
     private String footer;
 
     public static void open(SliderMenu source) {
@@ -45,6 +46,10 @@ public final class IntelPanel399s9 extends SliderMenu {
             panel = new IntelPanel399s9();
             PANELS.put(manager, panel);
         }
+        if (panel.header == null || panel.lastW != CFG.GAME_WIDTH
+                || panel.lastH != CFG.GAME_HEIGHT || panel.lastTextH != CFG.TEXT_HEIGHT) {
+            panel.rebuild();
+        }
         List<?> active = manager.getActiveMenu();
         if (active == null || !active.contains(panel)) {
             manager.pbufAddPanel(manager.getViewID(), panel);
@@ -56,9 +61,24 @@ public final class IntelPanel399s9 extends SliderMenu {
             manager.setOrderOfMenu(index);
         }
         panel.setVisible(true);
+        ModalGuard399s9.activate(manager, panel, panel.header.getHeight());
+    }
+
+    static void hideIfOpen() {
+        for (IntelPanel399s9 panel : PANELS.values()) {
+            if (panel.getVisible()) {
+                panel.actionClose();
+            }
+        }
     }
 
     private IntelPanel399s9() {
+    }
+
+    private void rebuild() {
+        lastW = CFG.GAME_WIDTH;
+        lastH = CFG.GAME_HEIGHT;
+        lastTextH = CFG.TEXT_HEIGHT;
         pad = Math.max(1, CFG.PADDING);
         int modalW = Math.min(CFG.GAME_WIDTH - pad * 4,
                 Math.max(Touch399s6b.dp(360), CFG.GAME_WIDTH * 54 / 100));
@@ -70,7 +90,7 @@ public final class IntelPanel399s9 extends SliderMenu {
 
         header = new HeaderTitle(headerH);
         int closeW = Math.min(modalW - pad * 2, Touch399s6b.dp(124));
-        int closeH = Math.max(CFG.TEXT_HEIGHT + pad * 2, Touch399s6b.dp(32));
+        int closeH = Math.max(CFG.TEXT_HEIGHT + pad * 2, Touch399s6b.dp(36));
         close = new CloseBtn((modalW - closeW) / 2, modalH - pad - closeH, closeW, closeH);
         footerH = Math.max(CFG.TEXT_HEIGHT + pad * 2, Touch399s6b.dp(32));
         footerY = close.getPosY() - pad - footerH;
@@ -116,7 +136,7 @@ public final class IntelPanel399s9 extends SliderMenu {
 
     @Override
     protected void draw(SpriteBatch batch, int ox, int oy, boolean active) {
-        float packed = batch.getPackedColor();
+        float saved = batch.getPackedColor();
         try {
             int x = getPosX() + ox;
             int y = getPosY() + oy;
@@ -151,7 +171,7 @@ public final class IntelPanel399s9 extends SliderMenu {
             close.setIsInView(true);
             close.draw(batch, x, y, active, false);
         } finally {
-            batch.setPackedColor(packed);
+            batch.setPackedColor(saved);
         }
     }
 
@@ -174,11 +194,12 @@ public final class IntelPanel399s9 extends SliderMenu {
     @Override
     protected void actionClose() {
         setVisible(false);
+        ModalGuard399s9.deactivate(this);
     }
 
     @Override
     public void onBackPressed() {
-        setVisible(false);
+        actionClose();
     }
 
     private static final class HeaderTitle extends SliderMenuTitle {
@@ -192,31 +213,36 @@ public final class IntelPanel399s9 extends SliderMenu {
 
         @Override
         protected void draw(SpriteBatch batch, int ox, int x, int y, int w, boolean active) {
-            if (civ == null) {
-                return;
-            }
-            x += ox;
-            int h = getHeight();
-            int top = y - h;
-            int inset = Math.max(2, CFG.PADDING);
-            plate(batch, x, top, w, h, PLATE, BRASS);
-            int titleX = x + inset;
-            if (civ.getFlag() != null) {
-                int flagH = Math.min(Touch399s6b.dp(20), h - inset * 2);
-                int flagW = flagH * 3 / 2;
-                batch.setColor(Color.WHITE);
-                civ.getFlag().draw(batch, titleX, top + (h - flagH) / 2 - civ.getFlag().getHeight(),
-                        flagW, flagH);
-                titleX += flagW + inset;
-            }
+            float saved = batch.getPackedColor();
+            try {
+                if (civ == null) {
+                    return;
+                }
+                x += ox;
+                int h = getHeight();
+                int top = y - h;
+                int inset = Math.max(2, CFG.PADDING);
+                plate(batch, x, top, w, h, PLATE, BRASS);
+                int titleX = x + inset;
+                if (civ.getFlag() != null) {
+                    int flagH = Math.min(Touch399s6b.dp(20), h - inset * 2);
+                    int flagW = flagH * 3 / 2;
+                    batch.setColor(Color.WHITE);
+                    civ.getFlag().draw(batch, titleX, top + (h - flagH) / 2 - civ.getFlag().getHeight(),
+                            flagW, flagH);
+                    titleX += flagW + inset;
+                }
 
-            String statusText = GameUiPolish399s9.normalizeGlyphs(status);
-            int pillW = Math.min(w * 46 / 100, CFG.frontTextWidth(statusText) + inset * 2);
-            int pillX = x + w - inset - pillW;
-            plate(batch, pillX, top + inset, pillW, h - inset * 2, STEEL, statusColor);
-            bounded(batch, status, pillX + inset, top, pillW - inset * 2, h, statusColor, true);
-            bounded(batch, civ.getCivName() + " · 国力情报评估",
-                    titleX, top, pillX - titleX - inset, h, IVORY, false);
+                String statusText = GameUiPolish399s9.normalizeGlyphs(status);
+                int pillW = Math.min(w * 46 / 100, CFG.frontTextWidth(statusText) + inset * 2);
+                int pillX = x + w - inset - pillW;
+                plate(batch, pillX, top + inset, pillW, h - inset * 2, STEEL, statusColor);
+                bounded(batch, status, pillX + inset, top, pillW - inset * 2, h, statusColor, true);
+                bounded(batch, civ.getCivName() + " · 国力情报评估",
+                        titleX, top, pillX - titleX - inset, h, IVORY, false);
+            } finally {
+                batch.setPackedColor(saved);
+            }
         }
     }
 
@@ -233,10 +259,15 @@ public final class IntelPanel399s9 extends SliderMenu {
 
         @Override
         protected void draw(SpriteBatch batch, int ox, int oy, boolean active, boolean scrollable) {
-            int x = ox + getPosX();
-            int y = oy + getPosY();
-            plate(batch, x, y, getWidth(), getHeight(), getIsHovered() ? COPPER_HOVER : COPPER, BRASS);
-            bounded(batch, "关闭", x, y, getWidth(), getHeight(), IVORY, true);
+            float saved = batch.getPackedColor();
+            try {
+                int x = ox + getPosX();
+                int y = oy + getPosY();
+                plate(batch, x, y, getWidth(), getHeight(), getIsHovered() ? COPPER_HOVER : COPPER, BRASS);
+                bounded(batch, "关闭", x, y, getWidth(), getHeight(), IVORY, true);
+            } finally {
+                batch.setPackedColor(saved);
+            }
         }
     }
 }

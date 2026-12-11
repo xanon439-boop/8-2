@@ -49,7 +49,7 @@ final class AssignBar400 {
 
     /**
      * 纯函数布局计算：单列放不下 6 个按钮时改为两列（每列 3 个），置于右侧安全区，
-     * 避开顶部与底部保留区，确保按钮 >= 48dp、间距 >= 8dp。返回 COUNT 个 [x, y, w, h] 矩形。
+     * 优先避开顶部与底部保留区，空间不足时缩小按钮和间距。返回 COUNT 个 [x, y, w, h] 矩形。
      */
     static int[][] layout(
             int gw, int gh, float density,
@@ -71,45 +71,46 @@ final class AssignBar400 {
         int h = Math.max(touch, th + pad * 2);
         int w = Math.max(touch, Math.max(0, maxTextW) + pad * 2);
 
-        int topLimit = ts + tr + gap;
-        int botLimit = gh - bs - br - gap;
-        int availH = botLimit - topLimit;
+        int availW = gw - ls - rs;
+        int safeH = gh - ts - bs;
+        if (availW <= 0 || safeH <= 0) return null;
 
-        int singleH = COUNT * h + (COUNT - 1) * gap;
+        int topLimit = ts + tr;
+        int availH = safeH - tr - br;
         int cols = 1;
         int rows = COUNT;
-        if (availH < singleH) {
-            int twoColW = 2 * w + gap;
-            int availW = (gw - rs - gap) - (ls + gap);
-            if (twoColW <= availW) {
-                cols = 2;
-                rows = (COUNT + 1) / 2;
-            }
+        int twoRows = (COUNT + 1) / 2;
+        int minTouch = dp(density, 36);
+        if (availH < COUNT * h + (COUNT + 1) * gap
+                && availW >= 2 && (availW >= 2 * minTouch || safeH < COUNT)) {
+            cols = 2;
+            rows = twoRows;
         }
-
-        int totalW = cols * w + (cols - 1) * gap;
-        int totalH = rows * h + (rows - 1) * gap;
-
-        int x0 = gw - rs - gap - totalW;
-        if (x0 < ls + gap) {
-            x0 = Math.max(ls, gw - rs - totalW);
+        if (availH < rows * minTouch) {
+            topLimit = ts;
+            availH = safeH;
         }
-
-        int y0;
-        if (availH >= totalH) {
-            y0 = topLimit + (availH - totalH) / 2;
-        } else {
-            int safeTop = ts + gap;
-            int safeBot = gh - bs - gap;
-            y0 = Math.max(safeTop, Math.min(topLimit, safeBot - totalH));
+        if (availH < rows && cols == 1 && availW >= 2) {
+            cols = 2;
+            rows = twoRows;
         }
+        if (availH < rows) return null;
+
+        int gapX = Math.min(gap, Math.max(0, (availW - cols * minTouch) / (cols + 1)));
+        int gapY = Math.min(gap, Math.max(0, (availH - rows * minTouch) / (rows + 1)));
+        w = Math.min(w, (availW - (cols + 1) * gapX) / cols);
+        h = Math.min(h, (availH - (rows + 1) * gapY) / rows);
+        int totalW = cols * w + (cols - 1) * gapX;
+        int totalH = rows * h + (rows - 1) * gapY;
+        int x0 = gw - rs - gapX - totalW;
+        int y0 = topLimit + (availH - totalH) / 2;
 
         int[][] out = new int[COUNT][4];
         for (int i = 0; i < COUNT; i++) {
             int col = cols == 1 ? 0 : (i / rows);
             int row = cols == 1 ? i : (i % rows);
-            out[i][0] = x0 + col * (w + gap);
-            out[i][1] = y0 + row * (h + gap);
+            out[i][0] = x0 + col * (w + gapX);
+            out[i][1] = y0 + row * (h + gapY);
             out[i][2] = w;
             out[i][3] = h;
         }
@@ -340,13 +341,12 @@ final class AssignBar400 {
                 onLeave();
                 return false;
             }
+            if (pointer != 0 || button != 0) return false;
             int idx = hit(x, y);
             if (idx < 0) return false;
-            if (pointer == 0 && button == 0) {
-                pressedIdx = idx;
-                capturedPointer = pointer;
-                AssignTools400.redraw();
-            }
+            pressedIdx = idx;
+            capturedPointer = pointer;
+            AssignTools400.redraw();
             return true;
         } catch (RuntimeException ex) {
             AssignTools400.log(ex);
@@ -408,6 +408,7 @@ final class AssignBar400 {
     // ------------------------------------------------------------------ 绘制
 
     static void draw(SpriteBatch b) {
+        float saved = b.getPackedColor();
         try {
             if (!inAssignView()) {
                 onLeave();
@@ -427,11 +428,14 @@ final class AssignBar400 {
                 Color edge = active ? GOLD : EDGE;
                 Color fill = down ? BTN_DOWN : active ? TAB_ON : BTN;
                 frame(b, rx, ry, rw, rh, edge, fill);
-                UiLayout.text(b, LABELS[i], rx + 2, ry + (rh - th) / 2, rw - 4, th, active ? GOLD : TEXT, true);
+                if (rw > 4 && rh >= th) {
+                    UiLayout.text(b, LABELS[i], rx + 2, ry + (rh - th) / 2, rw - 4, th, active ? GOLD : TEXT, true);
+                }
             }
-            b.setColor(Color.WHITE);
         } catch (RuntimeException ex) {
             AssignTools400.log(ex);
+        } finally {
+            b.setPackedColor(saved);
         }
     }
 

@@ -12,8 +12,7 @@ import java.util.Objects;
  * v399s7：国家总览里的“民族精神栏”改成钢铁雄心4 风格（整类覆盖 v399s6l 的 CountrySpirits 与 CountrySpirits$View）。
  *
  * 外部入口保持不变：anchor(SliderMenu, int, int)、belowStrip(int)、listHeight(int)、sync(boolean)、stripHeight()；
- * 类与内部类 View 的字段集合与 v399s6l 完全相同（View 不新增、不删除任何字段，也不可序列化——它是 SliderMenu，不是存档对象），
- * 新状态全部放在 SpiritLayout400s7 的静态变量里。
+ * View 是 SliderMenu，不是存档对象。布局状态由 SpiritLayout400s7 管理，悬停缓存状态由 View 管理。
  *
  * 新版式：栏头在图标上方（金色“民族精神  n” + 1px 分隔线），下面是边长 T 的方块（T = 52 dp，限制 48~64 dp），
  * 从左到右排列、换行；栏头画在 View 之外（View 本身只是方块区），所以滚动只在方块区内，不会盖住栏头。
@@ -27,6 +26,38 @@ final class CountrySpirits {
     private static final Color TRACK = ShellSkin327.panel(new Color(0.19f, 0.24f, 0.23f, 1f));
     private static final Color THUMB = ShellSkin327.gold(new Color(0.57f, 0.51f, 0.36f, 1f));
     private static View current;
+
+    private static long hoverFingerprint(CivBonus_GameData bonus) {
+        long hash = 1;
+        hash = 31 * hash + Objects.hashCode(bonus.sTag);
+        hash = 31 * hash + Objects.hashCode(bonus.sName);
+        hash = 31 * hash + Objects.hashCode(bonus.sIconName);
+        hash = 31 * hash + Objects.hashCode(bonus.sDescription);
+        hash = 31 * hash + Objects.hashCode(bonus.systemSpiritSource);
+        hash = 31 * hash + bonus.iTurnsLeft;
+        hash = 31 * hash + bonus.iEndYear;
+        hash = 31 * hash + (bonus.systemSpiritInactive ? 1 : 0);
+        hash = 31 * hash + Float.floatToIntBits(bonus.fModifier_PopGrowth);
+        hash = 31 * hash + Float.floatToIntBits(bonus.fModifier_EconomyGrowth);
+        hash = 31 * hash + Float.floatToIntBits(bonus.fModifier_IncomeTaxation);
+        hash = 31 * hash + Float.floatToIntBits(bonus.fModifier_IncomeProduction);
+        hash = 31 * hash + Float.floatToIntBits(bonus.fModifier_Research);
+        hash = 31 * hash + Float.floatToIntBits(bonus.fModifier_MilitaryUpkeep);
+        hash = 31 * hash + Float.floatToIntBits(bonus.fModifier_AttackBonus);
+        hash = 31 * hash + Float.floatToIntBits(bonus.fModifier_DefenseBonus);
+        hash = 31 * hash + Float.floatToIntBits(bonus.fModifier_MovementPoints);
+        hash = 31 * hash + Float.floatToIntBits(bonus.systemConsumerGoods);
+        hash = 31 * hash + Float.floatToIntBits(bonus.systemFactorySpeed);
+        hash = 31 * hash + Float.floatToIntBits(bonus.systemMilitaryOutput);
+        hash = 31 * hash + Float.floatToIntBits(bonus.systemSupplyUse);
+        hash = 31 * hash + Float.floatToIntBits(bonus.systemTrainingSpeed);
+        hash = 31 * hash + Float.floatToIntBits(bonus.systemWarSupport);
+        hash = 31 * hash + Float.floatToIntBits(bonus.systemStability);
+        hash = 31 * hash + Float.floatToIntBits(bonus.systemExportShare);
+        hash = 31 * hash + Float.floatToIntBits(bonus.systemCapitulationLimit);
+        // Zero marks a tile whose cached hover has not been sampled.
+        return hash == 0 ? 1 : hash;
+    }
 
     private CountrySpirits() {}
 
@@ -106,6 +137,8 @@ final class CountrySpirits {
         private final List<String> names = new ArrayList<String>();
         SliderMenu parent;
         SliderMenu root;
+        private final List<String> tags = new ArrayList<String>();
+        private long[] hoverFingerprints;
         private int titleWidth;
 
         View() {
@@ -132,7 +165,8 @@ final class CountrySpirits {
                 CivBonus_GameData bonus = civ.getBonus(i);
                 if (!isSpirit(bonus)) continue;
                 if (matched >= bonuses.size() || bonuses.get(matched) != bonus
-                        || !Objects.equals(names.get(matched), bonus.sIconName)) {
+                        || !Objects.equals(names.get(matched), bonus.sIconName)
+                        || !Objects.equals(tags.get(matched), bonus.sTag)) {
                     return false;
                 }
                 matched++;
@@ -161,6 +195,8 @@ final class CountrySpirits {
                 columnCount = l.cols;
                 bonuses.clear();
                 names.clear();
+                tags.clear();
+                hoverFingerprints = new long[count];
                 controls.clear();
                 SpiritLayout400s7.clearCells();
                 int size = civ.getBonusesSize();
@@ -184,6 +220,7 @@ final class CountrySpirits {
                     }
                     bonuses.add(bonus);
                     names.add(bonus.sIconName);
+                    tags.add(bonus.sTag);
                 }
                 contentHeight = l.contentHeight;
                 stopScrolling();
@@ -202,11 +239,24 @@ final class CountrySpirits {
                     }
                     updateMenuElements_IsInView();
                 }
-                if (hoverTurn != Game_Calendar.TURN_ID) {
-                    int size = getMenuElementsSize();
-                    for (int i = 0; i < size; i++) getMenuElement(i).menuElementHover = null;
-                    hoverTurn = Game_Calendar.TURN_ID;
+                boolean turnChanged = hoverTurn != Game_Calendar.TURN_ID;
+                for (int i = 0; i < bonuses.size(); i++) {
+                    MenuElement tile = getMenuElement(i);
+                    if (tile.menuElementHover == null || turnChanged) {
+                        tile.menuElementHover = null;
+                        hoverFingerprints[i] = 0;
+                        continue;
+                    }
+                    long fingerprint = hoverFingerprint(bonuses.get(i));
+                    long previous = hoverFingerprints[i];
+                    if (previous != 0 && previous != fingerprint) {
+                        tile.menuElementHover = null;
+                        hoverFingerprints[i] = 0;
+                    } else {
+                        hoverFingerprints[i] = fingerprint;
+                    }
                 }
+                hoverTurn = Game_Calendar.TURN_ID;
             }
             anchored = true;
         }
