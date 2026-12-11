@@ -3,7 +3,6 @@ package age.of.civilizations2.jakowski.lukasz;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import java.util.BitSet;
-import java.util.ConcurrentModificationException;
 import java.util.List;
 
 /**
@@ -20,8 +19,6 @@ final class Board400 {
     static final int KEY_ESCAPE = 111;
     private static final long NOTICE_MS = 3500L;
     // v399s6j：重取数据的最小间隔 1000→3000ms，实际取 Perf400s6j.BOARD_REFRESH_MS；这个旧常量声明原样保留（不改已有字段），不再被使用。
-    // 看板上的操作（点卡片/行）都会先关闭看板再打开原窗口，切页签走 accept 立即重建，
-    // 所以看板打开期间回合、本国、页签不变时，数据只会被时间推进改变，3 秒一次足够；回合变了仍在下一帧重建（见 ensureFresh）。
     private static final long REFRESH_MS = 1000L;
     /** 移动超过这个距离（dp）算拖动滚动，不再算点按。 */
 
@@ -58,6 +55,14 @@ final class Board400 {
     private static long builtAt;
     private static BoardLayout400.Layout cached;
     private static BoardLayout400.Params key;
+    private static boolean bodyStale;
+    private static long retryAt;
+    private static BoardData400.Page pressData;
+    private static int pressPage;
+    private static int pressTurn;
+    private static int pressCalendarTurn;
+    private static int pressAction;
+    private static BoardLayout400.Params pressScreenKey;
     private static boolean owned;
     private static boolean dragged;
     private static boolean bodyGesture;
@@ -132,12 +137,19 @@ final class Board400 {
      */
     static boolean show(int which) {
         if (CFG.game == null || ArmyDesk.panel != null) return false;
+        Game game = CFG.game;
         int early = self();
-        if (early <= 0 || !BoardLayout400.usable(params())) return false;
+        if (early <= 0) return false;
         BoardData400.Page first;
+        BoardLayout400.Params nextKey = params();
+        nextKey.page = which;
+        nextKey.scroll = 0;
+        BoardLayout400.Layout nextLayout;
         try {
+            if (!BoardLayout400.usable(nextKey, MEASURE)) return false;
             first = BoardData400.build(which, early);
-        } catch (RuntimeException ex) {
+            nextLayout = BoardLayout400.compute(nextKey, first.cards, MEASURE);
+        } catch (RuntimeException | LinkageError ex) {
             log(ex);
             return false;
         }
@@ -148,23 +160,21 @@ final class Board400 {
         ModalGuard399s9.closeAll();
         int now = self();
         if (now <= 0 || CFG.game == null) return false;
-        if (now != early) {
+        if (CFG.game != game || now != early || first.turn != Game_Calendar.TURN_ID) {
             try {
                 first = BoardData400.build(which, now);
-            } catch (RuntimeException ex) {
+                nextLayout = BoardLayout400.compute(nextKey, first.cards, MEASURE);
+            } catch (RuntimeException | LinkageError ex) {
                 log(ex);
                 return false;
             }
         }
         open = true;
-        page = which;
         me = now;
-        turn = Game_Calendar.TURN_ID;
         gameRef = CFG.game;
-        scroll = 0;
         notice = null;
         resetTouch();
-        accept(first);
+        commit(first, nextLayout, nextKey);
         cancelMapGestures();
         redraw();
         return true;
@@ -199,6 +209,8 @@ final class Board400 {
         cached = null;
         key = null;
         gameRef = null;
+        bodyStale = false;
+        retryAt = 0L;
         notice = null;
         scroll = 0;
         resetTouch();
@@ -219,6 +231,8 @@ final class Board400 {
 
     private static void resetTouch() {
         pressed = null;
+        pressData = null;
+        pressScreenKey = null;
         owned = false;
         dragged = false;
         bodyGesture = false;
@@ -244,12 +258,35 @@ final class Board400 {
 
     // ------------------------------------------------------------------ 数据
 
-    private static void accept(BoardData400.Page p) {
-        data = p;
+    private static void commit(BoardData400.Page nextData, BoardLayout400.Layout nextLayout,
+                               BoardLayout400.Params nextKey) {
+        nextKey.scroll = nextLayout.scroll;
+        data = nextData;
+        page = nextData.page;
+        turn = nextData.turn;
         builtAt = System.currentTimeMillis();
         builds++;
-        cached = null;
-        key = null;
+        scroll = nextKey.scroll;
+        cached = nextLayout;
+        key = nextKey;
+        bodyStale = false;
+        retryAt = 0L;
+    }
+
+    private static void rebuild(int which, int civ, int oldScroll) {
+        BoardData400.Page nextData = BoardData400.build(which, civ);
+        BoardLayout400.Params nextKey = params();
+        nextKey.page = which;
+        nextKey.scroll = oldScroll;
+        // compute clamps scroll before registering body hits.
+        BoardLayout400.Layout nextLayout = BoardLayout400.compute(nextKey, nextData.cards, MEASURE);
+        commit(nextData, nextLayout, nextKey);
+    }
+
+    private static void refreshFailed(Throwable ex) {
+        bodyStale = true;
+        retryAt = System.currentTimeMillis() + Perf400s6j.BOARD_REFRESH_MS;
+        log(ex);
     }
 
     /** 面板还对应当前这局、这个国家；换局、换国直接关，换回合重取一次数。 */
@@ -265,15 +302,13 @@ final class Board400 {
     private static void ensureFresh() {
         if (owned) return;
         long now = System.currentTimeMillis();
-        if (data != null && turn == Game_Calendar.TURN_ID && now - builtAt < Perf400s6j.BOARD_REFRESH_MS) return;
+        if (now < retryAt) return;
+        if (!bodyStale && data != null && turn == Game_Calendar.TURN_ID
+                && now - builtAt < Perf400s6j.BOARD_REFRESH_MS) return;
         try {
-            turn = Game_Calendar.TURN_ID;
-            accept(BoardData400.build(page, me));
-        } catch (ConcurrentModificationException ex) {
-            builtAt = now;
-        } catch (RuntimeException ex) {
-            builtAt = now;
-            log(ex);
+            rebuild(page, me, scroll);
+        } catch (RuntimeException | LinkageError ex) {
+            refreshFailed(ex);
         }
     }
 
@@ -301,6 +336,12 @@ final class Board400 {
         if (pointer > 0 || button != 0) return true;
         BoardLayout400.Layout l = layout();
         pressed = l.hit(x, y);
+        pressData = data;
+        pressPage = page;
+        pressTurn = turn;
+        pressCalendarTurn = Game_Calendar.TURN_ID;
+        pressAction = resolvedAction(pressed);
+        pressScreenKey = key;
         owned = true;
         dragged = false;
         bodyGesture = l.inBody(x, y);
@@ -346,14 +387,29 @@ final class Board400 {
         capturedPointers.clear(Math.max(0, pointer));
         if (!open) return mine;
         if (!stillValid() || pointer > 0 || button != 0) return true;
+        if (!owned) return true;
         BoardLayout400.Hot was = pressed;
-        boolean drag = dragged || (owned && beyondSlop(x, y));
+        boolean drag = dragged || beyondSlop(x, y);
+        boolean staleChrome = bodyStale && was != null && (was.id == BoardLayout400.HOT_CLOSE
+                || was.id == BoardLayout400.HOT_TAB || was.id == BoardLayout400.HOT_QUICK);
+        int currentTurn = Game_Calendar.TURN_ID;
+        boolean changedTurn = currentTurn != pressCalendarTurn || (!staleChrome && currentTurn != pressTurn);
+        boolean stale = pressData != data || pressPage != page;
+        BoardLayout400.Params wasKey = pressScreenKey;
+        int action = pressAction;
         resetTouch();
         redraw();
-        if (drag || was == null) return true;
+        if (changedTurn) {
+            ensureFresh();
+            notice("回合已更新，请重新点击");
+            return true;
+        }
+        if (stale || drag || was == null) return true;
         BoardLayout400.Hot now = layout().hit(x, y);
-        if (now == null || now.id != was.id || now.arg != was.arg || now.arg2 != was.arg2) return true;
-        press(now);
+        if (wasKey == null || !wasKey.sameScreen(key) || wasKey.scroll != key.scroll
+                || now == null || now.id != was.id || now.arg != was.arg || now.arg2 != was.arg2
+                || action != resolvedAction(now)) return true;
+        press(now, action);
         return true;
     }
 
@@ -388,7 +444,43 @@ final class Board400 {
         return open || mine;
     }
 
-    private static void press(BoardLayout400.Hot h) {
+    private static int resolvedAction(BoardLayout400.Hot h) {
+        if (h == null) return -1;
+        if (h.id == BoardLayout400.HOT_QUICK) return h.arg;
+        if (bodyStale || (h.id != BoardLayout400.HOT_CARD && h.id != BoardLayout400.HOT_LINE)) return -1;
+        BoardData400.Page p = data;
+        if (p == null || h.arg < 0 || h.arg >= p.cards.size()) return -1;
+        BoardLayout400.Card card = p.cards.get(h.arg);
+        if (h.id == BoardLayout400.HOT_CARD) return card.action;
+        return h.arg2 >= 0 && h.arg2 < card.lines.size() ? card.lines.get(h.arg2).action : -1;
+    }
+
+    private static void runInPlace(int action) {
+        int oldScroll = scroll;
+        int sessionTurn = turn;
+        int sessionPage = page;
+        int sessionMe = me;
+        Game sessionGame = (Game) gameRef;
+        String ruleMsg;
+        try {
+            ruleMsg = BoardData400.runInPlace(sessionMe, action);
+        } catch (RuntimeException | LinkageError ex) {
+            log(ex);
+            ruleMsg = "操作结果未确认";
+        }
+        if (!open || gameRef != sessionGame || CFG.game != sessionGame || me != sessionMe
+                || self() != sessionMe || ArmyDesk.panel != null || page != sessionPage || turn != sessionTurn) return;
+        try {
+            rebuild(sessionPage, sessionMe, oldScroll);
+        } catch (RuntimeException | LinkageError ex) {
+            refreshFailed(ex);
+            notice(ruleMsg + " · 数据暂未刷新");
+            return;
+        }
+        notice(ruleMsg);
+    }
+
+    private static void press(BoardLayout400.Hot h, int action) {
         if (h.id == BoardLayout400.HOT_CLOSE) {
             close();
             return;
@@ -396,29 +488,24 @@ final class Board400 {
         if (h.id == BoardLayout400.HOT_TAB) {
             if (h.arg == page) return;
             try {
-                BoardData400.Page p = BoardData400.build(h.arg, me);
-                page = h.arg;
-                scroll = 0;
-                accept(p);
-            } catch (RuntimeException ex) {
+                rebuild(h.arg, me, 0);
+            } catch (RuntimeException | LinkageError ex) {
                 log(ex);
                 notice("这一页暂时无法读取");
             }
             return;
         }
         BoardData400.Page p = data;
-        if (p == null || h.arg < 0 || h.arg >= p.cards.size()) return;
-        BoardLayout400.Card card = p.cards.get(h.arg);
-        int action;
-        if (h.id == BoardLayout400.HOT_CARD) action = card.action;
-        else if (h.arg2 >= 0 && h.arg2 < card.lines.size()) action = card.lines.get(h.arg2).action;
-        else return;
-        if (action < 0) return;
+        if (p == null || action < 0) return;
+        if (BoardData400.inPlace(action)) {
+            runInPlace(action);
+            return;
+        }
         clearView();
         String why;
         try {
             why = BoardData400.run(p, action);
-        } catch (RuntimeException ex) {
+        } catch (RuntimeException | LinkageError ex) {
             log(ex);
             why = "暂时无法打开该页面";
         }
@@ -443,7 +530,7 @@ final class Board400 {
             }
             if (!stillValid()) return;
             ensureFresh();
-            if (!BoardLayout400.usable(params())) {
+            if (!BoardLayout400.usable(params(), MEASURE)) {
                 clearView();
                 try {
                     FieldTouch.note("屏幕空间不足，看板已关闭");
@@ -631,13 +718,20 @@ final class Board400 {
 
     private static void drawFooter(SpriteBatch b, BoardLayout400.Layout l) {
         rect(b, l.x0, l.footY, l.x1 - l.x0, l.footH, HEAD);
+        for (BoardLayout400.Hot h : l.hots) {
+            if (h.id != BoardLayout400.HOT_QUICK) continue;
+            frame(b, h.x, h.y, h.w, h.h, BRASS, isDown(h) ? BTN_DOWN : BTN);
+            text(b, BoardLayout400.QUICK_LABELS[h.arg2], h.x + l.pad * 2,
+                    h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - l.pad * 4, TEXT, true);
+        }
         String s = notice;
         if (s != null && System.currentTimeMillis() - noticeAt > NOTICE_MS) {
             notice = null;
             s = null;
         }
         if (s == null) s = "上下拖动查看全部卡片；点卡片右上角或带“›”的行打开详细界面。";
-        text(b, BoardLayout400.fit(s, l.x1 - l.x0 - l.pad * 4, MEASURE), l.x0 + l.pad * 2,
-                l.footY + (l.footH - CFG.TEXT_HEIGHT) / 2, l.x1 - l.x0 - l.pad * 4, notice != null ? GOLD : DIM, false);
+        int textW = l.noticeW - l.pad * 4;
+        text(b, BoardLayout400.fit(s, textW, MEASURE), l.noticeX + l.pad * 2,
+                l.footY + (l.footH - CFG.TEXT_HEIGHT) / 2, textW, notice != null ? GOLD : DIM, false);
     }
 }

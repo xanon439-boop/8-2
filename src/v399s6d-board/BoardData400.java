@@ -6,8 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * v400：看板三页（政治、建设、海军）的取数与按钮动作。只读游戏状态，不改任何规则数值、不新增存档字段；
- * 卡片上的按钮都是打开原有的详细窗口（国策树、顾问、决议、法案、建造、生产、舰队等），由原窗口按原规则执行。
+ * v400：看板三页（政治、建设、海军）的取数与按钮动作。详情交给原窗口，快捷操作调用原有规则。
  * 每张卡片单独取数，一张出错只把那张换成“暂时无法读取”，不影响其他卡片。
  */
 final class BoardData400 {
@@ -29,6 +28,20 @@ final class BoardData400 {
     static final int ACT_RESERVE_LAUNCH = 21;
     static final int ACT_RESERVE_MERGE = 22;
     static final int ACT_FLEET_UI = 23;
+    static final int ACT_AUTO_CIV = 31;
+    static final int ACT_AUTO_MIL = 32;
+    static final int ACT_AUTO_DOCK = 33;
+    static final int ACT_REF_QUEUE = 34;
+    static final int ACT_REF_CANCEL = 35;
+    static final int ACT_AUTO_RESEARCH = 36;
+    static final int ACT_PARTY = 41;
+    static final int ACT_SPIRITS = 42;
+    static final int ACT_INTEL = 43;
+    static final int ACT_LAW_ALL = 44;
+    static final int ACT_LAW_TRADE = 45;
+    static final int ACT_TECH = 46;
+    static final int ACT_DIP = 47;
+    static final int ACT_ARMY = 48;
     /** 第 i 支舰队的“指挥”是 ACT_FLEET + i。 */
     static final int ACT_FLEET = 100;
 
@@ -120,21 +133,31 @@ final class BoardData400 {
         } catch (RuntimeException ex) {
             p.cards.add(broken("决议"));
         }
+        p.cards.add(research(me));
     }
 
     private static BoardLayout400.Card government(int me, String pp) {
-        BoardLayout400.Card c = new BoardLayout400.Card("政府");
+        BoardLayout400.Card c = new BoardLayout400.Card("政府").button("国力情报 ›", ACT_INTEL);
+        String name = "查看政党";
+        String share = "";
         PartyPolitics$State st = Law400.partyState(me);
         if (st != null) {
             int ruling = PartyPolitics.incumbent(st);
             if (ruling >= 0) {
-                String name = PartyPolitics.displayName(st, ruling);
-                String share = ruling < st.shares.length ? PartyPolitics.percent(st.shares[ruling]) : "";
-                c.add("执政党", name).tone(GOLD).detail(share.isEmpty() ? null : "支持率 " + share);
-            } else {
-                c.add("执政党", "无").tone(DIM);
+                name = PartyPolitics.displayName(st, ruling);
+                if (st.shares != null && ruling < st.shares.length) share = PartyPolitics.percent(st.shares[ruling]);
             }
         }
+        c.add("执政党", name).tone(GOLD).action(ACT_PARTY).detail(share.isEmpty() ? null : "支持率 " + share);
+        int count = 0;
+        Civilization country = civ(me);
+        if (country != null) {
+            for (int i = 0; i < country.getBonusesSize(); i++) {
+                CivBonus_GameData b = country.getBonus(i);
+                if (b != null && b.BONUS_TYPE == CivBonus_Type.BONUS) count++;
+            }
+        }
+        c.add("民族精神", count > 0 ? count + " 项" : "暂无").action(ACT_SPIRITS);
         int gain = 0;
         try {
             gain = PoliticalPower.gainPerTurn(me);
@@ -186,7 +209,7 @@ final class BoardData400 {
     }
 
     private static BoardLayout400.Card laws(int me) {
-        BoardLayout400.Card c = new BoardLayout400.Card("法案");
+        BoardLayout400.Card c = new BoardLayout400.Card("法案").button("法案总台 ›", ACT_LAW_ALL);
         Civilization civ = civ(me);
         int eco = EconomyRules.law(civ);
         String ecoName = eco >= 0 && eco < EconomyRules.NAMES.length ? EconomyRules.NAMES[eco] : "?";
@@ -218,7 +241,8 @@ final class BoardData400 {
         } catch (RuntimeException ex) {
             trade = "";
         }
-        c.add("贸易法 · 占领法", "").action(ACT_OCC).detail(join(trade, occ).isEmpty() ? "在法律面板里查看" : join(trade, occ));
+        c.add("贸易法", trade).tone(GOLD).action(ACT_LAW_TRADE);
+        c.add("占领法", occ).tone(GOLD).action(ACT_OCC);
         return c;
     }
 
@@ -267,6 +291,23 @@ final class BoardData400 {
         return c;
     }
 
+    private static BoardLayout400.Card research(int me) {
+        BoardLayout400.Card c = new BoardLayout400.Card("科研快捷").button("科技树 ›", ACT_TECH);
+        try {
+            String[] summary = Research310.summary(me);
+            if (summary != null) {
+                for (String line : summary) {
+                    if (line != null && !line.isEmpty()) c.add("", "").detail(line);
+                }
+            }
+        } catch (RuntimeException ex) {
+            c.add("暂时无法读取", "").tone(DIM);
+        }
+        c.add("一键安排空闲科研", "自动填槽").tone(GOOD).action(ACT_AUTO_RESEARCH)
+                .detail("点按自动填满全部空闲科研槽位");
+        return c;
+    }
+
     // ------------------------------------------------------------------ 建设
 
     private static void industry(Page p) {
@@ -278,6 +319,11 @@ final class BoardData400 {
             p.cards.add(civilian(me, labor));
         } catch (RuntimeException ex) {
             p.cards.add(broken("民用工厂（民工）"));
+        }
+        try {
+            p.cards.add(autoConstruction(me));
+        } catch (RuntimeException ex) {
+            p.cards.add(broken("自动施工总控"));
         }
         try {
             p.cards.add(military(me));
@@ -314,6 +360,25 @@ final class BoardData400 {
         return c;
     }
 
+    private static BoardLayout400.Line toggle(BoardLayout400.Card c, String label, boolean enabled, int action) {
+        return c.add(label, enabled ? "开" : "关").tone(enabled ? GOOD : DIM).action(action);
+    }
+
+    private static BoardLayout400.Card autoConstruction(int me) {
+        BoardLayout400.Card c = new BoardLayout400.Card("自动施工总控").button("建造 ›", ACT_BUILD);
+        toggle(c, "自动建民用工厂", IndustryRules.autoEnabled(me, false), ACT_AUTO_CIV)
+                .detail("点按原地切换，下次结算自动排单");
+        toggle(c, "自动建军用工厂", IndustryRules.autoEnabled(me, true), ACT_AUTO_MIL);
+        toggle(c, "自动扩建船坞", NavalRules.autoDockyardEnabled(me), ACT_AUTO_DOCK);
+        try {
+            String status = IndustryRules.autoStatus(me);
+            if (status != null && !status.isEmpty()) c.add("", "").detail(status);
+        } catch (RuntimeException ex) {
+            // 状态说明读不到时仍可切换。
+        }
+        return c;
+    }
+
     private static BoardLayout400.Card military(int me) {
         BoardLayout400.Card c = new BoardLayout400.Card("军工与船坞").button("生产 ›", ACT_PRODUCTION);
         double ready = IndustryRules.factories(me, true);
@@ -333,6 +398,17 @@ final class BoardData400 {
         c.add("燃油", IndustryRules.fmt(IndustryRules.stock(me)));
         c.add("上回合产量", IndustryRules.fmt(IndustryRules.country(me).lastOutput));
         c.add("占领区产能", "40%").tone(DIM);
+        try {
+            int built = Res340.built(me);
+            int queued = Res340.queued(me);
+            int cap = Res340.cap(me);
+            c.add("新建合成炼油厂", "已建 " + built + " · 在建 " + queued + " / 上限 " + cap)
+                    .tone(built + queued < cap ? GOOD : DIM).action(ACT_REF_QUEUE)
+                    .detail("提供合成石油与橡胶，点按原地排队 +1 座");
+            if (queued > 0) c.add("取消 1 座在建炼油厂", "在建 " + queued + " 座").tone(BAD).action(ACT_REF_CANCEL);
+        } catch (RuntimeException ex) {
+            // 炼油厂数据读不到时仍显示库存。
+        }
         return c;
     }
 
@@ -383,10 +459,11 @@ final class BoardData400 {
         sum.add("预备舰", reserve + " 艘").tone(reserve > 0 ? GOLD : DIM);
         try {
             int used = NavalRules.usedDockyards(s);
-            sum.add("船坞", used + " / " + s.dockyards + " 座").action(ACT_SHIPS).detail("点这一行打开造舰。");
+            sum.add("造舰", used + " / " + s.dockyards + " 座").action(ACT_SHIPS).detail("点按打开造舰与船坞分配");
         } catch (RuntimeException ex) {
             // 船坞读不到时不显示
         }
+        toggle(sum, "自动扩建船坞", NavalRules.autoDockyardEnabled(me), ACT_AUTO_DOCK);
         if (reserve > 0) {
             sum.add("预备舰出航", reserve + " 艘").action(ACT_RESERVE_LAUNCH).detail("编成新舰队出港。");
             if (!p.fleets.isEmpty()) {
@@ -396,7 +473,7 @@ final class BoardData400 {
         p.cards.add(sum);
         BoardLayout400.Card list = new BoardLayout400.Card("舰队 · " + p.fleets.size() + " 支");
         if (p.fleets.isEmpty()) {
-            list.add("暂无在役舰队", "").tone(DIM).detail(reserve > 0 ? "可以让预备舰出航编成舰队。" : "点上方“船坞”一行安排造舰。");
+            list.add("暂无在役舰队", "").tone(DIM).detail(reserve > 0 ? "可以让预备舰出航编成舰队。" : "点上方“造舰”一行安排造舰。");
         }
         for (int i = 0; i < p.fleets.size(); i++) {
             Naval338$Item it = p.fleets.get(i);
@@ -437,11 +514,67 @@ final class BoardData400 {
 
     // ------------------------------------------------------------------ 动作
 
+    static boolean inPlace(int action) {
+        switch (action) {
+            case ACT_AUTO_CIV:
+            case ACT_AUTO_MIL:
+            case ACT_AUTO_DOCK:
+            case ACT_REF_QUEUE:
+            case ACT_REF_CANCEL:
+            case ACT_AUTO_RESEARCH:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    static String runInPlace(int me, int action) {
+        switch (action) {
+            case ACT_AUTO_CIV:
+                String msg = IndustryRules.toggleAuto(me, false);
+                if (msg != null && !msg.isEmpty()) return msg;
+                return IndustryRules.autoEnabled(me, false) ? "已开启自动建民用工厂" : "已关闭自动建民用工厂";
+            case ACT_AUTO_MIL:
+                return IndustryRules.toggleAuto(me, true);
+            case ACT_AUTO_DOCK:
+                return NavalRules.toggleAutoDockyard(me);
+            case ACT_REF_QUEUE:
+                return Res340.queue(me) ? "已排队新建 1 座合成炼油厂" : "当前无法新建合成炼油厂（可能已达上限或条件不足）";
+            case ACT_REF_CANCEL:
+                return Res340.cancel(me) ? "已取消 1 座在建合成炼油厂" : "当前没有可取消的在建炼油厂";
+            case ACT_AUTO_RESEARCH:
+                int n = Research310.autoFill(me);
+                return n > 0 ? "已自动安排 " + n + " 项空闲科研" : "本次未安排科研（无空闲槽位或暂无可研项目）";
+            default:
+                throw new IllegalArgumentException(String.valueOf(action));
+        }
+    }
+
     /** 执行按钮动作（面板已先关闭）；返回失败原因，null 表示已交给原窗口。 */
     static String run(Page p, int action) {
         Game g = CFG.game;
         int me = p.civ;
         switch (action) {
+            case ACT_PARTY:
+                if (PartyPolitics.state(me) == null) return "本国暂无政党数据";
+                PartyPanel399s9.open(g, me);
+                return null;
+            case ACT_SPIRITS:
+                SpiritPanel399s9.open(me, 0);
+                return null;
+            case ACT_INTEL:
+                return IntelPanel399s9.openForCiv(me) ? null : "当前无法打开国力情报";
+            case ACT_LAW_ALL:
+                return LawDesk400.openLaws() ? null : "当前无法打开法律面板";
+            case ACT_LAW_TRADE:
+                return LawDesk400.openTradeLaw() ? null : "当前无法打开贸易法";
+            case ACT_TECH:
+                TechView.open();
+                return null;
+            case ACT_DIP:
+                return DipDesk400.openTab(me) ? null : "当前无法打开外交面板";
+            case ACT_ARMY:
+                return ArmyDesk400.openPool() ? null : "当前无法打开陆军调拨面板";
             case ACT_FOCUS:
                 FocusTrees.open();
                 return null;

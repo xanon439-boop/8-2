@@ -64,6 +64,38 @@ public final class IntelPanel399s9 extends SliderMenu {
         ModalGuard399s9.activate(manager, panel, panel.header.getHeight());
     }
 
+    public static boolean openForCiv(int target) {
+        MenuManager manager = CFG.menuManager;
+        if (CFG.game == null || manager == null || !FrontlineRules.valid(target)
+                || CFG.game.getCiv(target) == null) {
+            return false;
+        }
+        int viewer = DiplomaticIntel.viewer();
+
+        IntelPanel399s9 panel = PANELS.get(manager);
+        if (panel == null) {
+            panel = new IntelPanel399s9();
+            PANELS.put(manager, panel);
+        }
+        if (panel.header == null || panel.lastW != CFG.GAME_WIDTH
+                || panel.lastH != CFG.GAME_HEIGHT || panel.lastTextH != CFG.TEXT_HEIGHT) {
+            panel.rebuild();
+        }
+        List<?> active = manager.getActiveMenu();
+        if (active == null || !active.contains(panel)) {
+            manager.pbufAddPanel(manager.getViewID(), panel);
+        }
+        panel.bind(viewer, target);
+        active = manager.getActiveMenu();
+        int index = active == null ? -1 : active.indexOf(panel);
+        if (index >= 0) {
+            manager.setOrderOfMenu(index);
+        }
+        panel.setVisible(true);
+        ModalGuard399s9.activate(manager, panel, panel.header.getHeight());
+        return true;
+    }
+
     static void hideIfOpen() {
         for (IntelPanel399s9 panel : PANELS.values()) {
             if (panel.getVisible()) {

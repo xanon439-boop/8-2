@@ -118,6 +118,29 @@ final class LawDesk400 {
         }
     }
 
+    static boolean openLaws() {
+        try {
+            clearPending();
+            int cat = Law400.partyState(Law400.me()) != null ? Law400.PARTY : Law400.TRADE;
+            return show(cat, null, true);
+        } catch (RuntimeException | LinkageError | StackOverflowError ex) {
+            log(ex);
+            clearView();
+            return false;
+        }
+    }
+
+    static boolean openTradeLaw() {
+        try {
+            clearPending();
+            return show(Law400.TRADE, null, true);
+        } catch (RuntimeException | LinkageError | StackOverflowError ex) {
+            log(ex);
+            clearView();
+            return false;
+        }
+    }
+
     /** PartyDecisions.openParty(名称) 的入口：打开政党类别并把该党滚进视野；没有政党数据或党名未知返回 false。 */
     static boolean openParty(String name) {
         try {
@@ -177,7 +200,15 @@ final class LawDesk400 {
         pendingGame = null;
     }
 
+    private static boolean show(int cat, Runnable onBack, boolean resetBack) {
+        return show(cat, onBack, null, resetBack);
+    }
+
     private static boolean show(int cat, Runnable returnTo, String focusKey) {
+        return show(cat, returnTo, focusKey, false);
+    }
+
+    private static boolean show(int cat, Runnable returnTo, String focusKey, boolean resetBack) {
         if (CFG.game == null || Law400.me() <= 0) return false;
         if (cat == Law400.PARTY && Law400.partyState(Law400.me()) == null) return false;
         if (!LawLayout400.usable(params())) return false;
@@ -196,7 +227,7 @@ final class LawDesk400 {
         turn = Game_Calendar.TURN_ID;
         gameRef = CFG.game;
         open = true;
-        if (fresh) back = returnTo;
+        if (fresh || resetBack) back = returnTo;
         category = cat;
         rowScroll = 0;
         screen = p.copy();
@@ -543,7 +574,8 @@ final class LawDesk400 {
     // ------------------------------------------------------------------ 绘制
 
     static void draw(SpriteBatch b) {
-        if (!open) return;
+        if (!open || b == null) return;
+        float saved = b.getPackedColor();
         try {
             if (!stillValid() || !updateScreen()) return;
             LawView400.draw(b);
@@ -551,6 +583,8 @@ final class LawDesk400 {
             log(ex);
             clearView();
             FieldTouch.note("法律与政党面板暂时无法绘制");
+        } finally {
+            b.setPackedColor(saved);
         }
     }
 

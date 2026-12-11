@@ -16,6 +16,10 @@ final class BoardLayout400 {
     static final int HOT_TAB = 2;
     static final int HOT_CARD = 3;
     static final int HOT_LINE = 4;
+    static final int HOT_QUICK = 5;
+    static final String[] QUICK_LABELS = {"生产", "贸易", "外交", "陆军", "科研", "国策"};
+    private static final int[] QUICK_ACTIONS = {BoardData400.ACT_PRODUCTION, BoardData400.ACT_TRADE,
+            BoardData400.ACT_DIP, BoardData400.ACT_ARMY, BoardData400.ACT_TECH, BoardData400.ACT_FOCUS};
 
     static final int TONE_TEXT = 0;
     static final int TONE_DIM = 1;
@@ -212,6 +216,9 @@ final class BoardLayout400 {
         int bodyH;
         int footY;
         int footH;
+        int quickCount;
+        int noticeX;
+        int noticeW;
         int columns;
         int columnW;
         int contentH;
@@ -239,17 +246,38 @@ final class BoardLayout400 {
 
     /** 屏幕能不能放下面板：正文至少一列卡片宽、能露出三行可点行的高度。 */
     static boolean usable(Params p) {
-        Layout l = frame(p);
+        return usable(p, estimate(p));
+    }
+
+    static boolean usable(Params p, Measure m) {
+        Layout l = frame(p, m);
         int pad = Math.max(2, p.padding);
         int th = Math.max(8, p.textHeight);
         int minStatsW = Math.max(dp(p.density, 40), th * 2 + pad * 2);
         int minStatsTextW = Math.max(dp(p.density, 32), th * 2);
-        return l.bodyW >= dp(p.density, CARD_MIN_DP) && l.bodyH >= l.touch * 3 + l.gap * 2
+        return l.bodyW >= dp(p.density, CARD_MIN_DP) && l.bodyH >= minBodyHeight(l)
                 && l.statsW >= minStatsW && l.statsW - l.pad * 2 >= minStatsTextW;
+    }
+
+    private static Measure estimate(Params p) {
+        final int glyphWidth = Math.max(dp(p.density, 24), Math.max(8, p.textHeight) * 2);
+        return new Measure() {
+            public int width(String s) {
+                return s.length() * glyphWidth;
+            }
+        };
+    }
+
+    private static int minBodyHeight(Layout l) {
+        return (l.th + l.pad) * 3;
     }
 
     /** 只算顶栏、正文、底栏的框架（不排卡片）。 */
     static Layout frame(Params p) {
+        return frame(p, estimate(p));
+    }
+
+    private static Layout frame(Params p, Measure m) {
         Layout l = new Layout();
         l.pad = Math.max(2, Math.max(p.padding, dp(p.density, 4)));
         l.gap = dp(p.density, GAP_DP);
@@ -271,18 +299,45 @@ final class BoardLayout400 {
         for (int i = 0; i < TABS.length; i++) {
             l.hots.add(new Hot(HOT_TAB, i, 0, l.tabX + i * (l.tabW + l.gap), l.y0, l.tabW, l.tabH));
         }
-        l.footH = l.th + l.pad * 2;
-        l.footY = l.y1 - l.footH;
         l.bodyX = l.x0;
         l.bodyY = l.y0 + l.headerH + l.gap;
         l.bodyW = l.x1 - l.x0;
-        l.bodyH = Math.max(0, l.footY - l.gap - l.bodyY);
+        sizeFooter(p, l, m);
         return l;
+    }
+
+    private static void sizeFooter(Params p, Layout l, Measure m) {
+        int footInset = Math.max(2, l.pad);
+        int quickBtnH = Math.max(l.touch, l.th + l.pad * 2);
+        int quickFootH = quickBtnH + footInset * 2;
+        int[] widths = new int[QUICK_LABELS.length];
+        if (l.y1 - quickFootH - l.gap - l.bodyY >= minBodyHeight(l)) {
+            int available = l.bodyW - footInset * 2 - dp(p.density, 160) - l.pad * 4;
+            int used = 0;
+            for (int i = 0; i < widths.length; i++) {
+                widths[i] = Math.max(l.touch, m.width(QUICK_LABELS[i]) + l.pad * 4);
+                used += widths[i] + l.gap;
+                if (used > available) break;
+                if ((i + 1) % 2 == 0) l.quickCount = i + 1;
+            }
+        }
+        l.footH = l.quickCount > 0 ? quickFootH : Math.max(dp(p.density, 28), l.th + l.pad * 2);
+        l.footY = l.y1 - l.footH;
+        l.bodyH = Math.max(0, l.footY - l.gap - l.bodyY);
+        int inset = l.quickCount > 0 ? footInset : 0;
+        int qx = l.x0 + inset;
+        int qy = l.footY + inset;
+        for (int i = 0; i < l.quickCount; i++) {
+            l.hots.add(new Hot(HOT_QUICK, QUICK_ACTIONS[i], i, qx, qy, widths[i], quickBtnH));
+            qx += widths[i] + l.gap;
+        }
+        l.noticeX = qx;
+        l.noticeW = l.x1 - inset - l.noticeX;
     }
 
     /** 完整版式：排卡片、折说明、生成命中区；滚动量夹在 [0, maxScroll]。 */
     static Layout compute(Params p, List<Card> cards, Measure m) {
-        Layout l = frame(p);
+        Layout l = frame(p, m);
         int minW = dp(p.density, CARD_MIN_DP);
         int prefer = dp(p.density, CARD_PREFER_DP);
         int cols = Math.max(1, Math.min(MAX_COLUMNS, (l.bodyW + l.gap) / (prefer + l.gap)));
