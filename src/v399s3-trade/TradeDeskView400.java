@@ -79,9 +79,14 @@ final class TradeDeskView400 {
     private static void button(SpriteBatch b, TradeDeskLayout400.Hot h, String label, boolean enabled, boolean on) {
         if (h == null) return;
         boolean close = h.id == TradeDeskLayout400.HOT_CLOSE;
-        Color fill = close ? (down(h) ? CLOSE_DOWN : CLOSE)
-                : !enabled ? BTN_OFF : down(h) ? BTN_DOWN : on ? BTN_ON : BTN;
-        frame(b, h.x, h.y, h.w, h.h, close ? CLOSE_EDGE : enabled ? EDGE : RECESS, fill);
+        boolean pressed = down(h);
+        boolean textured = close ? GameUiPolish399s9.drawHoi4CloseButton(b, h.x, h.y, h.w, h.h, pressed)
+                : !on && GameUiPolish399s9.drawHoi4SteelButton(b, h.x, h.y, h.w, h.h, pressed, false, enabled);
+        if (!textured) {
+            Color fill = close ? (pressed ? CLOSE_DOWN : CLOSE)
+                    : !enabled ? BTN_OFF : pressed ? BTN_DOWN : on ? BTN_ON : BTN;
+            frame(b, h.x, h.y, h.w, h.h, close ? CLOSE_EDGE : enabled ? EDGE : RECESS, fill);
+        }
         if (label != null) {
             text(b, label, h.x + 2, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - 4, enabled ? TEXT : DIM, true);
         }
@@ -317,6 +322,18 @@ final class TradeDeskView400 {
     private static void drawHeader(SpriteBatch b, TradeDeskLayout400.Layout l, TradeDeskData400$Snap snap, int tab) {
         int th = CFG.TEXT_HEIGHT;
         int pad = Math.max(2, CFG.PADDING);
+        int topY = l.bodyY;
+        int topBottom = 0;
+        for (TradeDeskLayout400.Hot h : l.hots) {
+            if (h.id == TradeDeskLayout400.HOT_TAB || h.id == TradeDeskLayout400.HOT_CLOSE) {
+                topY = Math.min(topY, h.y);
+                topBottom = Math.max(topBottom, h.y + h.h);
+            }
+        }
+        int topH = Math.min(topBottom, l.bodyY) - topY;
+        if (topH > 0 && !GameUiPolish399s9.drawDeskHeaderPlate(b, l.x0, topY, l.x1 - l.x0, topH)) {
+            rect(b, l.x0, topY, l.x1 - l.x0, topH, HEAD);
+        }
         for (int i = 0; i < TradeDeskLayout400.TABS; i++) {
             TradeDeskLayout400.Hot h = hot(l, TradeDeskLayout400.HOT_TAB, i);
             if (h == null) continue;
@@ -352,7 +369,9 @@ final class TradeDeskView400 {
         int pad = Math.max(2, CFG.PADDING);
         List<?> rows = TradeDesk400.sellers;
         // 表头：同时是两个排序按钮
-        rect(b, l.tableX, l.tableY, l.tableW, l.tableHeadH, HEAD);
+        if (!GameUiPolish399s9.drawDeskCardHeaderPlate(b, l.tableX, l.tableY, l.tableW, l.tableHeadH)) {
+            rect(b, l.tableX, l.tableY, l.tableW, l.tableHeadH, HEAD);
+        }
         int hy = l.tableY + (l.tableHeadH - th) / 2;
         int first = l.firstRow;
         int last = Math.min(rows.size(), first + l.visibleRows);
@@ -426,8 +445,10 @@ final class TradeDeskView400 {
         int cw = l.cardW - l.dp8 * 2;
         int gridY = l.statsY + th;
         int bannerY = l.cardY + 1;
-        rect(b, l.cardX + 1, bannerY, l.cardW - 2, gridY - bannerY, HEAD);
-        rect(b, l.cardX + 1, gridY - 1, l.cardW - 2, 1, BRASS);
+        if (!GameUiPolish399s9.drawDeskCardHeaderPlate(b, l.cardX + 1, bannerY, l.cardW - 2, gridY - bannerY)) {
+            rect(b, l.cardX + 1, bannerY, l.cardW - 2, gridY - bannerY, HEAD);
+            rect(b, l.cardX + 1, gridY - 1, l.cardW - 2, 1, BRASS);
+        }
         TradePanels399s$Figures f = snap.figures[tab];
         String title = "本国概况 · " + CampaignTrade.NAMES[tab] + (f == null ? "" : " · " + accountPeriod(f));
         text(b, title, cx, l.statsY - 1, cw, GOLD, false);

@@ -17,7 +17,11 @@ public final class CountryPanelAssets399s9 {
         POLITICS_FRAME("politics_frame.png"),
         FOCUS_STRIP("focus_strip.png"),
         SPIRIT_SLOT("spirit_slot.png"),
-        SECTION_RULE("section_rule.png");
+        SECTION_RULE("section_rule.png"),
+        DESK_HEADER_PLATE("desk_header_plate.png"),
+        DESK_CARD_HEADER("desk_card_header.png"),
+        HOI4_BTN_STEEL("hoi4_btn_steel.png"),
+        HOI4_BTN_CLOSE("hoi4_btn_close.png");
 
         public final String file;
 

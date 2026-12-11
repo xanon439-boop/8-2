@@ -1,6 +1,8 @@
 package age.of.civilizations2.jakowski.lukasz;
 
+import age.of.civilizations2.jakowski.lukasz.CountryPanelAssets399s9.Asset;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 
 public final class GameUiPolish399s9 {
@@ -29,6 +31,76 @@ public final class GameUiPolish399s9 {
     private static final Color NEXT_TURN_FILL_LIT = new Color(0.23f, 0.34f, 0.24f, 0.96f);
 
     private GameUiPolish399s9() {}
+
+    public static boolean drawDeskHeaderPlate(SpriteBatch batch, int x, int y, int w, int h) {
+        return drawNinePatchAsset(batch, Asset.DESK_HEADER_PLATE, x, y, w, h, 16, 12, 1f, 1f, 1f, 1f);
+    }
+
+    public static boolean drawDeskCardHeaderPlate(SpriteBatch batch, int x, int y, int w, int h) {
+        return drawNinePatchAsset(batch, Asset.DESK_CARD_HEADER, x, y, w, h, 8, 6, 1f, 1f, 1f, 1f);
+    }
+
+    public static boolean drawHoi4SteelButton(SpriteBatch batch, int x, int y, int w, int h,
+                                             boolean pressed, boolean active, boolean enabled) {
+        if (!enabled) {
+            return drawNinePatchAsset(batch, Asset.HOI4_BTN_STEEL, x, y, w, h, 16, 12, 0.56f, 0.58f, 0.62f, 0.88f);
+        }
+        if (pressed) {
+            return drawNinePatchAsset(batch, Asset.HOI4_BTN_STEEL, x, y, w, h, 16, 12, 0.74f, 0.78f, 0.84f, 1f);
+        }
+        if (active) {
+            return drawNinePatchAsset(batch, Asset.HOI4_BTN_STEEL, x, y, w, h, 16, 12, 1f, 0.96f, 0.86f, 1f);
+        }
+        return drawNinePatchAsset(batch, Asset.HOI4_BTN_STEEL, x, y, w, h, 16, 12, 0.92f, 0.94f, 0.98f, 1f);
+    }
+
+    public static boolean drawHoi4CloseButton(SpriteBatch batch, int x, int y, int w, int h, boolean pressed) {
+        if (pressed) {
+            return drawNinePatchAsset(batch, Asset.HOI4_BTN_CLOSE, x, y, w, h, 16, 12, 0.76f, 0.72f, 0.74f, 1f);
+        }
+        return drawNinePatchAsset(batch, Asset.HOI4_BTN_CLOSE, x, y, w, h, 16, 12, 1f, 1f, 1f, 1f);
+    }
+
+    private static boolean drawNinePatchAsset(SpriteBatch batch, Asset asset, int x, int y, int w, int h,
+                                              int srcEdge, int dstEdge, float r, float g, float b, float a) {
+        try {
+            if (batch == null || !batch.isDrawing() || asset == null || srcEdge <= 0 || dstEdge <= 0
+                    || w <= dstEdge * 2 || h <= dstEdge * 2) {
+                return false;
+            }
+            Texture tex = CountryPanelAssets399s9.get(asset);
+            if (tex == null || tex.getWidth() <= srcEdge * 2 || tex.getHeight() <= srcEdge * 2) {
+                return false;
+            }
+
+            int[] srcX = {0, srcEdge, tex.getWidth() - srcEdge, tex.getWidth()};
+            int[] srcY = {0, srcEdge, tex.getHeight() - srcEdge, tex.getHeight()};
+            int[] dstX = {x, x + dstEdge, x + w - dstEdge, x + w};
+            int[] dstY = {y, y + dstEdge, y + h - dstEdge, y + h};
+            float saved = batch.getPackedColor();
+            try {
+                batch.setColor(r, g, b, a);
+                for (int row = 0; row < 3; row++) {
+                    int sy = srcY[row];
+                    int syEnd = srcY[row + 1];
+                    int dyEnd = dstY[row + 1];
+                    int dh = dyEnd - dstY[row];
+                    for (int col = 0; col < 3; col++) {
+                        int sx = srcX[col];
+                        int sxEnd = srcX[col + 1];
+                        int dx = dstX[col];
+                        int dw = dstX[col + 1] - dx;
+                        batch.draw(tex, dx, (float) -dyEnd, dw, dh, sx, sy, sxEnd - sx, syEnd - sy, false, false);
+                    }
+                }
+                return true;
+            } finally {
+                batch.setPackedColor(saved);
+            }
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
 
     public static String normalizeGlyphs(String text) {
         if (text == null || text.isEmpty()) return text;

@@ -17,9 +17,9 @@ final class BoardLayout400 {
     static final int HOT_CARD = 3;
     static final int HOT_LINE = 4;
     static final int HOT_QUICK = 5;
-    static final String[] QUICK_LABELS = {"生产", "贸易", "外交", "陆军", "科研", "国策"};
-    private static final int[] QUICK_ACTIONS = {BoardData400.ACT_PRODUCTION, BoardData400.ACT_TRADE,
-            BoardData400.ACT_DIP, BoardData400.ACT_ARMY, BoardData400.ACT_TECH, BoardData400.ACT_FOCUS};
+    static final String[] QUICK_LABELS = {"国策", "科研", "外交", "贸易", "生产", "陆军"};
+    private static final int[] QUICK_ACTIONS = {BoardData400.ACT_FOCUS, BoardData400.ACT_TECH,
+            BoardData400.ACT_DIP, BoardData400.ACT_TRADE, BoardData400.ACT_PRODUCTION, BoardData400.ACT_ARMY};
 
     static final int TONE_TEXT = 0;
     static final int TONE_DIM = 1;

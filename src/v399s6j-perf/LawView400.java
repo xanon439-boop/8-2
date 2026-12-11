@@ -22,7 +22,6 @@ final class LawView400 {
     private static final Color BTN = new Color(0.204f, 0.255f, 0.306f, 1.0f);
     private static final Color BTN_DOWN = new Color(0.275f, 0.337f, 0.396f, 1.0f);
     private static final Color BTN_OFF = new Color(0.125f, 0.161f, 0.196f, 1.0f);
-    private static final Color BTN_SURE = new Color(0.420f, 0.318f, 0.125f, 1.0f);
     private static final Color EDGE = new Color(0.337f, 0.396f, 0.455f, 1.0f);
     private static final Color BRASS = new Color(0.722f, 0.604f, 0.384f, 1.0f);
     private static final Color GOLD = new Color(0.902f, 0.773f, 0.471f, 1.0f);
@@ -79,14 +78,18 @@ final class LawView400 {
     }
 
     private static void drawHeader(SpriteBatch b, DipLayout400.Layout l) {
+        if (!GameUiPolish399s9.drawDeskHeaderPlate(b, 0, l.y0, CFG.GAME_WIDTH, l.headerH)) {
+            rect(b, l.titleX, l.y0 + l.headerH - 1, l.titleW, 1, BRASS);
+        }
         int ty = l.y0 + (l.headerH - CFG.TEXT_HEIGHT) / 2;
         String title = "法律与政党 · " + Law400.CATEGORY_NAMES[LawDesk400.category];
         text(b, DipView400.fit(title, l.titleW), l.titleX, ty, l.titleW, GOLD, false);
         text(b, DipView400.fit(LawData400.points(LawDesk400.me), l.statsW), l.statsX, ty, l.statsW, TEXT, false);
-        rect(b, l.titleX, l.y0 + l.headerH - 1, l.titleW, 1, BRASS);
         DipLayout400.Hot close = find(l, LawLayout400.HOT_CLOSE);
         if (close != null) {
-            frame(b, close.x, close.y, close.w, close.h, CLOSE_EDGE, down(close) ? CLOSE_DOWN : CLOSE);
+            if (!GameUiPolish399s9.drawHoi4CloseButton(b, close.x, close.y, close.w, close.h, down(close))) {
+                frame(b, close.x, close.y, close.w, close.h, CLOSE_EDGE, down(close) ? CLOSE_DOWN : CLOSE);
+            }
             text(b, "关闭", close.x + 2, close.y + (close.h - CFG.TEXT_HEIGHT) / 2, close.w - 4, TEXT, true);
         }
     }
@@ -252,8 +255,10 @@ final class LawView400 {
             int y = LawLayout400.rowTop(l, index);
             int h = LawLayout400.rowHeight(l, index);
             if (y < 0) continue;
-            frame(b, l.rightX, y, l.rightW, h, it.head ? BRASS : EDGE,
-                    !it.head && it.tone == LawData400.TONE_DIM ? ROW_OFF : ROW);
+            if (!it.head || !GameUiPolish399s9.drawDeskCardHeaderPlate(b, l.rightX, y, l.rightW, h)) {
+                frame(b, l.rightX, y, l.rightW, h, it.head ? BRASS : EDGE,
+                        !it.head && it.tone == LawData400.TONE_DIM ? ROW_OFF : ROW);
+            }
             int y1 = y + pad;
             int y2 = y + pad * 2 + CFG.TEXT_HEIGHT;
             text(b, DipView400.fit(it.name, c.aW), c.tx, y1, c.aW, it.head ? GOLD : TEXT, false);
@@ -290,8 +295,10 @@ final class LawView400 {
     private static void drawButton(SpriteBatch b, DipLayout400.Layout l, DipLayout400.Hot h, LawData400.Item it,
                                    LawData400.Btn btn) {
         boolean sure = LawDesk400.confirming(it.key, btn);
-        Color fill = !btn.enabled ? BTN_OFF : down(h) ? BTN_DOWN : sure ? BTN_SURE : BTN;
-        frame(b, h.x, h.y, h.w, h.h, !btn.enabled ? EDGE : sure ? GOLD : BRASS, fill);
+        if (sure || !GameUiPolish399s9.drawHoi4SteelButton(b, h.x, h.y, h.w, h.h, down(h), false, btn.enabled)) {
+            Color fill = !btn.enabled ? BTN_OFF : sure ? (down(h) ? CLOSE_DOWN : CLOSE) : (down(h) ? BTN_DOWN : BTN);
+            frame(b, h.x, h.y, h.w, h.h, !btn.enabled ? EDGE : sure ? GOLD : BRASS, fill);
+        }
         Color c = btn.enabled ? TEXT : DIM;
         if (sure) {
             int line1 = h.y + l.pad;

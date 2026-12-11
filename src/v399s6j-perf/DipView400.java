@@ -20,7 +20,6 @@ final class DipView400 {
     private static final Color BTN = new Color(0.204f, 0.255f, 0.306f, 1.0f);
     private static final Color BTN_DOWN = new Color(0.275f, 0.337f, 0.396f, 1.0f);
     private static final Color BTN_OFF = new Color(0.125f, 0.161f, 0.196f, 1.0f);
-    private static final Color BTN_SURE = new Color(0.420f, 0.318f, 0.125f, 1.0f);
     private static final Color EDGE = new Color(0.337f, 0.396f, 0.455f, 1.0f);
     private static final Color BRASS = new Color(0.722f, 0.604f, 0.384f, 1.0f);
     private static final Color GOLD = new Color(0.902f, 0.773f, 0.471f, 1.0f);
@@ -149,20 +148,27 @@ final class DipView400 {
     }
 
     private static void drawHeader(SpriteBatch b, DipLayout400.Layout l) {
+        if (!GameUiPolish399s9.drawDeskHeaderPlate(b, 0, l.y0, CFG.GAME_WIDTH, l.headerH)) {
+            rect(b, l.titleX, l.y0 + l.headerH - 1, l.titleW, 1, BRASS);
+        }
         int ty = l.y0 + (l.headerH - CFG.TEXT_HEIGHT) / 2;
         String title = "外交" + (DipDesk400.target > 0 ? " · " + Dip345.name(DipDesk400.target) : "");
         text(b, fit(title, l.titleW), l.titleX, ty, l.titleW, GOLD, false);
         // v399s6j：头部点数串走 DipDesk400 的缓存，不再每帧扫描全世界师团。
         text(b, fit(Perf400s6j.stats(), l.statsW), l.statsX, ty, l.statsW, TEXT, false);
-        rect(b, l.titleX, l.y0 + l.headerH - 1, l.titleW, 1, BRASS);
         DipLayout400.Hot close = find(l, DipLayout400.HOT_CLOSE);
         if (close != null) {
-            frame(b, close.x, close.y, close.w, close.h, CLOSE_EDGE, down(close) ? CLOSE_DOWN : CLOSE);
+            if (!GameUiPolish399s9.drawHoi4CloseButton(b, close.x, close.y, close.w, close.h, down(close))) {
+                frame(b, close.x, close.y, close.w, close.h, CLOSE_EDGE, down(close) ? CLOSE_DOWN : CLOSE);
+            }
             text(b, "关闭", close.x + 2, close.y + (close.h - CFG.TEXT_HEIGHT) / 2, close.w - 4, TEXT, true);
         }
         DipLayout400.Hot overview = find(l, DipLayout400.HOT_OVERVIEW);
         if (overview != null) {
-            frame(b, overview.x, overview.y, overview.w, overview.h, EDGE, down(overview) ? BTN_DOWN : BTN);
+            if (!GameUiPolish399s9.drawHoi4SteelButton(b, overview.x, overview.y, overview.w, overview.h,
+                    down(overview), false, true)) {
+                frame(b, overview.x, overview.y, overview.w, overview.h, EDGE, down(overview) ? BTN_DOWN : BTN);
+            }
             text(b, "总览 ›", overview.x + 2, overview.y + (overview.h - CFG.TEXT_HEIGHT) / 2, overview.w - 4, TEXT, true);
         }
     }
@@ -269,8 +275,10 @@ final class DipView400 {
             int index = l.rowFirst + k;
             DipData400.Item it = rows.get(index);
             int y = l.rowY(k);
-            frame(b, l.rightX, y, l.rightW, l.rowH, it.head ? BRASS : EDGE,
-                    !it.head && it.tone == DipData400.TONE_DIM ? ROW_OFF : ROW);
+            if (!it.head || !GameUiPolish399s9.drawDeskCardHeaderPlate(b, l.rightX, y, l.rightW, l.rowH)) {
+                frame(b, l.rightX, y, l.rightW, l.rowH, it.head ? BRASS : EDGE,
+                        !it.head && it.tone == DipData400.TONE_DIM ? ROW_OFF : ROW);
+            }
             int y1 = y + pad;
             int y2 = y1 + CFG.TEXT_HEIGHT + l.lineGap;
             int y3 = y2 + CFG.TEXT_HEIGHT + l.lineGap;
@@ -299,8 +307,10 @@ final class DipView400 {
     private static void drawButton(SpriteBatch b, DipLayout400.Layout l, DipLayout400.Hot h, DipData400.Item it,
                                    DipData400.Btn btn) {
         boolean sure = DipDesk400.confirming(it.key, btn);
-        Color fill = !btn.enabled ? BTN_OFF : down(h) ? BTN_DOWN : sure ? BTN_SURE : BTN;
-        frame(b, h.x, h.y, h.w, h.h, !btn.enabled ? EDGE : sure ? GOLD : BRASS, fill);
+        if (sure || !GameUiPolish399s9.drawHoi4SteelButton(b, h.x, h.y, h.w, h.h, down(h), false, btn.enabled)) {
+            Color fill = !btn.enabled ? BTN_OFF : sure ? (down(h) ? CLOSE_DOWN : CLOSE) : (down(h) ? BTN_DOWN : BTN);
+            frame(b, h.x, h.y, h.w, h.h, !btn.enabled ? EDGE : sure ? GOLD : BRASS, fill);
+        }
         Color c = btn.enabled ? TEXT : DIM;
         if (sure) {
             int line1 = h.y + l.pad;

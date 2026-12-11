@@ -54,8 +54,10 @@ final class Touch399s6b {
 
     /** 部门页签条的总宽：八个页签各不小于 48 dp，最宽留出十分之一给标题。 */
     static int strip(int total, int original, int pad) {
-        int need = 8 * touch() + 7 * pad;
-        return Math.max(original, Math.min(need, total * 9 / 10));
+        if (total <= 0) return 0;
+        int need = 10 * touch() + 9 * pad;
+        int cap = (int) (total * 9L / 10L);
+        return Math.min(cap, Math.max(original, need));
     }
 
     // ------------------------------------------------------------------ 地图模式条

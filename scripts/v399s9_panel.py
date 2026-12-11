@@ -1335,6 +1335,195 @@ def hoi4_phase_three(root):
         )
 
 
+def patch_hoi4_command_bar(root):
+    def change(source, old, new, count=1):
+        old_count = source.count(old)
+        new_count = source.count(new)
+        if old_count == 0 and new_count == count:
+            return source
+        if old_count != count or new_count:
+            raise RuntimeError(f"Batch 7D expected {count} occurrence(s) of {old.splitlines()[0].strip()}")
+        return source.replace(old, new)
+
+    def block(*lines):
+        return "\n\n".join("    " + line for line in lines) + "\n"
+
+    def labels(body):
+        updated = replace_body(body, 10, [
+            rf'const-string v{i}, "{label}"'
+            for i, label in enumerate((
+                r"\u653f\u6cbb", r"\u51b3\u8bae", r"\u56fd\u7b56", r"\u79d1\u7814",
+                r"\u5916\u4ea4", r"\u8d38\u6613", r"\u5efa\u8bbe", r"\u751f\u4ea7",
+                r"\u9646\u519b", r"\u6d77\u519b",
+            ))
+        ] + [
+            "filled-new-array/range {v0 .. v9}, [Ljava/lang/String;",
+            "move-result-object v0",
+            "return-object v0",
+        ])
+        if body == updated:
+            return body
+        once_pattern(body, r"(?m)^    filled-new-array/range \{v0 \.\. v7\}, \[Ljava/lang/String;$",
+                     "Ops330.labels eight-tab array")
+        return updated
+
+    def actions(body):
+        def payload(values):
+            return "    .array-data 4\n" + "".join(
+                f"        {value:#x}\n" for value in values
+            ) + "    .end array-data\n"
+
+        body = change(body, "    const/16 v0, 0x8\n", "    const/16 v0, 0xa\n")
+        return change(body, payload((10, 12, 16, 11, 13, 1, 17, 2)),
+                      payload((10, 18, 16, 11, 12, 17, 13, 1, 19, 2)))
+
+    def icon(body):
+        checks = ""
+        for label, field, branch in (
+            (r"\u51b3\u8bae", "diplo_message", ":cond_v399s9_decisions"),
+            (r"\u9646\u519b", "diplo_army", ":cond_v399s9_army"),
+        ):
+            checks += block(
+                rf'const-string v0, "{label}"',
+                "invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z",
+                "move-result v0",
+                f"if-eqz v0, {branch}",
+                f"sget v0, {P}Images;->{field}:I",
+                "return v0",
+                branch,
+            ) + "\n"
+        prefix = "    .registers 2\n\n"
+        if body.count(prefix + checks) == 1:
+            return body
+        if any(branch in body for branch in (":cond_v399s9_decisions", ":cond_v399s9_army")):
+            raise RuntimeError("Batch 7D found an incomplete Ops330.icon patch")
+        return once(body, prefix, prefix + checks)
+
+    def open_department(body):
+        trade = block(f"invoke-static {{}}, {P}CommandHud326;->trade()V", "goto :goto_43")
+        switch = block("const/4 v1, 0x0", "packed-switch p0, :pswitch_data_44")
+        match = re.search(re.escape(trade) + r"\n    :cond_18\n\n?"
+                          + r"(?=    (?:const/4 v1, 0x0|const/16 v1, 0x12)\n)", body)
+        if not match or not body.index("    :try_start_0\n") < match.start() < body.index("    :try_end_3d\n"):
+            raise RuntimeError("Batch 7D could not locate the trade branch inside Dept314.open's try block")
+        dispatch = block(
+            "const/16 v1, 0x12",
+            "if-ne p0, v1, :cond_v399s9_12",
+            f"invoke-static {{}}, {P}DecisionDesk;->open()V",
+            "goto :goto_43",
+            ":cond_v399s9_12",
+            "const/16 v1, 0x13",
+            "if-ne p0, v1, :cond_v399s9_13",
+            f"invoke-static {{}}, {P}ArmyDesk400;->openPool()Z",
+            "move-result v1",
+            "if-eqz v1, :cond_v399s9_13_fb",
+            "goto :goto_43",
+            ":cond_v399s9_13_fb",
+            "const/4 v1, 0x0",
+            "goto :pswitch_1d",
+            ":cond_v399s9_13",
+        )
+        anchor = match.group()
+        return change(body, anchor + switch, anchor + dispatch + "\n" + switch)
+
+    def instructions(body, replacements):
+        for old, new in replacements:
+            body = change(body, f"    {old}\n", f"    {new}\n")
+        return body
+
+    def tab(body):
+        panel = f"    instance-of v0, p0, {P}IndustryUi$Panel;\n"
+        once_pattern(body, re.escape(panel), "Dept397y.tab industry panel")
+        start = body.index(panel)
+        end = body.index(f"    instance-of v0, p0, {P}OrderMenu;\n", start)
+        industry = instructions(body[start:end], (
+            ("const/4 v2, 0x5", "const/4 v2, 0x7"),
+            ("const/4 v1, 0x4", "const/4 v1, 0x6"),
+        ))
+        industry = change(industry, "    const/4 v1, 0x5\n", "    const/4 v1, 0x7\n", count=2)
+        return body[:start] + industry + body[end:]
+
+    def switch_to(body):
+        production = block("const/4 v0, 0x1", "if-ne p1, p0, :cond_be")
+        navy = block("if-ne p1, p0, :cond_c5", f"invoke-static {{}}, {P}Naval338;->open()V")
+        body = change(body, block("const/4 p0, 0x5") + "\n" + production,
+                      block("const/4 p0, 0x7") + "\n" + production)
+        return change(body, block("const/4 p0, 0x7") + "\n" + navy,
+                      block("const/16 p0, 0x9") + "\n" + navy)
+
+    def diplomacy_map_label(body):
+        lookup = block(
+            "const/16 v0, 0x8",
+            f"invoke-virtual {{p0, v0}}, {MENU}->getMenuElement(I){P}MenuElement;",
+            "move-result-object v0",
+            f"sget-object v1, {P}CFG;->langManager:{P}LanguageManager;",
+            'const-string v2, "Diplomacy"',
+            f"invoke-virtual {{v1, v2}}, {P}LanguageManager;->get(Ljava/lang/String;)Ljava/lang/String;",
+            "move-result-object v1",
+        ) + "\n"
+        rename = block(
+            r'const-string v2, "\u5916\u4ea4"',
+            "invoke-virtual {v2, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z",
+            "move-result v2",
+            "if-eqz v2, :cond_v399s9_diplomap",
+            r'const-string v1, "\u5916\u4ea4\u56fe"',
+            ":cond_v399s9_diplomap",
+        ) + "\n"
+        set_text = block(f"invoke-virtual {{v0, v1}}, {P}MenuElement;->setText(Ljava/lang/String;)V")
+        return change(body, lookup + set_text, lookup + rename + set_text)
+
+    mark = block(f"invoke-static {{v0}}, {P}Dept397y;->mark(I)V")
+    patches = {
+        "Ops330": (("labels()[Ljava/lang/String;", labels), ("actions()[I", actions),
+                   ("icon(Ljava/lang/String;)I", icon)),
+        "Dept314": (("open(I)V", open_department),),
+        "Dept397y": (
+            ("at(II)I", lambda body: instructions(body, (
+                ("mul-int/lit8 p1, p1, 0x8", "mul-int/lit8 p1, p1, 0xa"),
+                ("div-int/lit8 v0, v0, 0x8", "div-int/lit8 v0, v0, 0xa"),
+            ))),
+            (f"title({BATCH}Ljava/lang/String;IIIILcom/badlogic/gdx/graphics/Color;Z)V",
+             lambda body: instructions(body, (
+                 ("const/16 v13, 0x8", "const/16 v13, 0xa"),
+                 ("mul-int/lit8 v2, v2, 0x8", "mul-int/lit8 v2, v2, 0xa"),
+                 ("mul-int/lit8 v3, v15, 0x7", "mul-int/lit8 v3, v15, 0x9"),
+             ))),
+            (f"tab({MENU})I", tab),
+            (f"switchTo({MENU}I)V", switch_to),
+        ),
+        "Menu_InGame": (("updateLanguage()V", diplomacy_map_label),),
+    }
+
+    updated = {}
+    for owner, methods in patches.items():
+        try:
+            source = (root / f"{owner}.smali").read_text(encoding="utf-8")
+            result = source
+            for signature, transform in methods:
+                result = method(result, signature, transform)
+            if result != source:
+                updated[owner] = result
+        except (OSError, ValueError, RuntimeError) as exc:
+            raise RuntimeError(f"Batch 7D {owner}.smali: {exc}") from exc
+
+    # const/4 has a signed four-bit literal. Navy's index 9 requires const/16.
+    for owner, old, new in (
+        ("Vol340", "const/4 v0, 0x1", "const/4 v0, 0x4"),
+        ("FleetDesk", "const/4 v0, 0x7", "const/16 v0, 0x9"),
+        ("Naval338", "const/4 v0, 0x7", "const/16 v0, 0x9"),
+    ):
+        try:
+            source = (root / f"{owner}.smali").read_text(encoding="utf-8")
+            result = change(source, block(old) + "\n" + mark, block(new) + "\n" + mark)
+            if result != source:
+                updated[owner] = result
+        except (OSError, RuntimeError) as exc:
+            raise RuntimeError(f"Batch 7D {owner}.smali: {exc}") from exc
+
+    for owner, result in updated.items():
+        edit(root, owner, lambda _, result=result: result)
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "SliderMenu", slider_menu_scroll_helper)
@@ -1434,6 +1623,7 @@ def apply(tree, sources=None):
     if sources is not None:
         font(root, sources)
     hoi4_phase_three(root)
+    patch_hoi4_command_bar(root)
 
 
 def apply_post_overlay(smali):

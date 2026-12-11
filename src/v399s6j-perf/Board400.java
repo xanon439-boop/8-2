@@ -587,16 +587,22 @@ final class Board400 {
     }
 
     private static void drawHeader(SpriteBatch b, BoardLayout400.Layout l) {
-        rect(b, l.x0, l.y0, l.x1 - l.x0, l.headerH, HEAD);
+        int headerW = l.x1 - l.x0;
+        boolean textured = GameUiPolish399s9.drawDeskHeaderPlate(b, l.x0, l.y0, headerW, l.headerH);
+        if (!textured) rect(b, l.x0, l.y0, headerW, l.headerH, HEAD);
         for (BoardLayout400.Hot h : l.hots) {
             if (h.id == BoardLayout400.HOT_TAB) {
                 boolean on = h.arg == page;
-                frame(b, h.x, h.y, h.w, h.h, EDGE, on ? TAB_ON : isDown(h) ? BTN_DOWN : BTN);
+                if (!GameUiPolish399s9.drawHoi4SteelButton(b, h.x, h.y, h.w, h.h, isDown(h), on, true)) {
+                    frame(b, h.x, h.y, h.w, h.h, EDGE, on ? TAB_ON : isDown(h) ? BTN_DOWN : BTN);
+                }
                 if (on) rect(b, h.x + 1, h.y + 1, h.w - 2, l.tabAccentH, GOLD);
                 text(b, BoardLayout400.TABS[h.arg], h.x + 2, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - 4,
                         on ? GOLD : TEXT, true);
             } else if (h.id == BoardLayout400.HOT_CLOSE) {
-                frame(b, h.x, h.y, h.w, h.h, CLOSE_EDGE, isDown(h) ? CLOSE_DOWN : CLOSE);
+                if (!GameUiPolish399s9.drawHoi4CloseButton(b, h.x, h.y, h.w, h.h, isDown(h))) {
+                    frame(b, h.x, h.y, h.w, h.h, CLOSE_EDGE, isDown(h) ? CLOSE_DOWN : CLOSE);
+                }
                 text(b, "关闭", h.x + 2, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - 4, TEXT, true);
             }
         }
@@ -605,7 +611,7 @@ final class Board400 {
         int statsTextW = l.statsW - l.pad * 2;
         text(b, BoardLayout400.fit(stats, statsTextW, MEASURE), l.statsX + l.pad,
                 l.y0 + (l.headerH - CFG.TEXT_HEIGHT) / 2, statsTextW, TEXT, false);
-        rect(b, l.x0, l.y0 + l.headerH - 1, l.x1 - l.x0, 1, BRASS);
+        if (!textured) rect(b, l.x0, l.y0 + l.headerH - 1, headerW, 1, BRASS);
     }
 
     /** 卡片按正文可见范围裁切：框和底色按交集画，文字只画完整露出的行。 */
@@ -620,7 +626,11 @@ final class Board400 {
             int cy = l.bodyY + pc.y - l.scroll;
             if (cy >= bottom || cy + pc.h <= top) continue;
             clipFrame(b, pc.x, cy, pc.w, pc.h, top, bottom, EDGE, CARD);
-            clipRect(b, pc.x + 1, cy + 1, pc.w - 2, pc.headH - 1, top, bottom, HEAD);
+            if (cy < top || cy + pc.headH > bottom
+                    || !GameUiPolish399s9.drawDeskCardHeaderPlate(b, pc.x + 1, cy, pc.w - 2, pc.headH)) {
+                clipRect(b, pc.x + 1, cy + 1, pc.w - 2, pc.headH - 1, top, bottom, HEAD);
+                clipRect(b, pc.x + 1, cy + pc.headH - 1, pc.w - 2, 1, top, bottom, BRASS);
+            }
             if (inside(cy, CFG.TEXT_HEIGHT, (pc.headH - CFG.TEXT_HEIGHT) / 2, top, bottom)) {
                 int titleW = (pc.buttonW > 0 ? pc.buttonX - l.pad : pc.x + pc.w - l.pad * 2) - (pc.x + l.pad * 2);
                 text(b, pc.title, pc.x + l.pad * 2, cy + (pc.headH - CFG.TEXT_HEIGHT) / 2, titleW, GOLD, false);
@@ -628,8 +638,15 @@ final class Board400 {
             if (pc.buttonW > 0) {
                 BoardLayout400.Hot h = find(l, BoardLayout400.HOT_CARD, i, -1);
                 if (h != null) {
-                    clipFrame(b, pc.buttonX + 1, cy + 1, pc.buttonW - 2, pc.headH - 2,
-                            top, bottom, BRASS, isDown(h) ? BTN_DOWN : BTN);
+                    int bx = pc.buttonX + 1;
+                    int by = cy + 1;
+                    int bw = pc.buttonW - 2;
+                    int bh = pc.headH - 2;
+                    boolean down = isDown(h);
+                    if (by < top || by + bh > bottom
+                            || !GameUiPolish399s9.drawHoi4SteelButton(b, bx, by, bw, bh, down, false, true)) {
+                        clipFrame(b, bx, by, bw, bh, top, bottom, BRASS, down ? BTN_DOWN : BTN);
+                    }
                     int textY = (pc.headH - CFG.TEXT_HEIGHT) / 2;
                     if (inside(cy, CFG.TEXT_HEIGHT, textY, top, bottom)) {
                         text(b, pc.button, pc.buttonX + 2, cy + textY, pc.buttonW - 4, GOLD, true);
@@ -720,7 +737,9 @@ final class Board400 {
         rect(b, l.x0, l.footY, l.x1 - l.x0, l.footH, HEAD);
         for (BoardLayout400.Hot h : l.hots) {
             if (h.id != BoardLayout400.HOT_QUICK) continue;
-            frame(b, h.x, h.y, h.w, h.h, BRASS, isDown(h) ? BTN_DOWN : BTN);
+            if (!GameUiPolish399s9.drawHoi4SteelButton(b, h.x, h.y, h.w, h.h, isDown(h), false, true)) {
+                frame(b, h.x, h.y, h.w, h.h, BRASS, isDown(h) ? BTN_DOWN : BTN);
+            }
             text(b, BoardLayout400.QUICK_LABELS[h.arg2], h.x + l.pad * 2,
                     h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - l.pad * 4, TEXT, true);
         }
