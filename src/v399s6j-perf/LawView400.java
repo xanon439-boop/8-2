@@ -12,21 +12,27 @@ import java.util.List;
  * 因此窄屏上不会再把原因截成几个字或静默丢掉效果；只有超过选项表高度的极端长文字才会以省略号收尾。
  */
 final class LawView400 {
-    private static final Color SHADE = new Color(0.03f, 0.04f, 0.035f, 0.985f);
-    private static final Color EDGE = new Color(0.72f, 0.60f, 0.36f, 1f);
-    private static final Color HEAD = new Color(0.20f, 0.18f, 0.11f, 0.98f);
-    private static final Color ROW = new Color(0.13f, 0.14f, 0.12f, 0.98f);
-    private static final Color ROW_SEL = new Color(0.20f, 0.27f, 0.15f, 0.98f);
-    private static final Color BTN = new Color(0.22f, 0.20f, 0.15f, 1f);
-    private static final Color BTN_SURE = new Color(0.46f, 0.34f, 0.10f, 1f);
-    private static final Color BTN_DOWN = new Color(0.36f, 0.30f, 0.14f, 1f);
-    private static final Color BTN_OFF = new Color(0.12f, 0.12f, 0.11f, 1f);
-    private static final Color TEXT = new Color(0.92f, 0.90f, 0.84f, 1f);
-    private static final Color DIM = new Color(0.62f, 0.60f, 0.54f, 1f);
-    private static final Color GOLD = new Color(0.95f, 0.80f, 0.42f, 1f);
-    private static final Color GOOD = new Color(0.50f, 0.76f, 0.36f, 1f);
-    private static final Color BAD = new Color(0.86f, 0.34f, 0.26f, 1f);
-    private static final Color TRACK = new Color(0.25f, 0.25f, 0.22f, 1f);
+    private static final Color SHADE = new Color(0.063f, 0.078f, 0.098f, 0.985f);
+    private static final Color HEAD = new Color(0.161f, 0.204f, 0.251f, 0.98f);
+    private static final Color CARD = new Color(0.106f, 0.141f, 0.180f, 0.98f);
+    private static final Color TRACK = new Color(0.067f, 0.094f, 0.125f, 1.0f);
+    private static final Color ROW = new Color(0.137f, 0.180f, 0.224f, 0.98f);
+    private static final Color ROW_OFF = new Color(0.102f, 0.133f, 0.169f, 0.98f);
+    private static final Color ROW_SEL = new Color(0.208f, 0.263f, 0.322f, 1.0f);
+    private static final Color BTN = new Color(0.204f, 0.255f, 0.306f, 1.0f);
+    private static final Color BTN_DOWN = new Color(0.275f, 0.337f, 0.396f, 1.0f);
+    private static final Color BTN_OFF = new Color(0.125f, 0.161f, 0.196f, 1.0f);
+    private static final Color BTN_SURE = new Color(0.420f, 0.318f, 0.125f, 1.0f);
+    private static final Color EDGE = new Color(0.337f, 0.396f, 0.455f, 1.0f);
+    private static final Color BRASS = new Color(0.722f, 0.604f, 0.384f, 1.0f);
+    private static final Color GOLD = new Color(0.902f, 0.773f, 0.471f, 1.0f);
+    private static final Color TEXT = new Color(0.945f, 0.933f, 0.902f, 1.0f);
+    private static final Color DIM = new Color(0.737f, 0.776f, 0.816f, 1.0f);
+    private static final Color GOOD = new Color(0.639f, 0.812f, 0.533f, 1.0f);
+    private static final Color BAD = new Color(0.961f, 0.541f, 0.506f, 1.0f);
+    private static final Color CLOSE = new Color(0.510f, 0.176f, 0.231f, 1.0f);
+    private static final Color CLOSE_DOWN = new Color(0.380f, 0.125f, 0.173f, 1.0f);
+    private static final Color CLOSE_EDGE = new Color(0.792f, 0.471f, 0.502f, 1.0f);
 
     private LawView400() {}
 
@@ -77,9 +83,10 @@ final class LawView400 {
         String title = "法律与政党 · " + Law400.CATEGORY_NAMES[LawDesk400.category];
         text(b, DipView400.fit(title, l.titleW), l.titleX, ty, l.titleW, GOLD, false);
         text(b, DipView400.fit(LawData400.points(LawDesk400.me), l.statsW), l.statsX, ty, l.statsW, TEXT, false);
+        rect(b, l.titleX, l.y0 + l.headerH - 1, l.titleW, 1, BRASS);
         DipLayout400.Hot close = find(l, LawLayout400.HOT_CLOSE);
         if (close != null) {
-            frame(b, close.x, close.y, close.w, close.h, EDGE, down(close) ? BTN_DOWN : BTN);
+            frame(b, close.x, close.y, close.w, close.h, CLOSE_EDGE, down(close) ? CLOSE_DOWN : CLOSE);
             text(b, "关闭", close.x + 2, close.y + (close.h - CFG.TEXT_HEIGHT) / 2, close.w - 4, TEXT, true);
         }
     }
@@ -91,7 +98,8 @@ final class LawView400 {
             if (h.id != LawLayout400.HOT_CATEGORY || h.arg >= list.size()) continue;
             LawData400.Cat c = list.get(h.arg);
             boolean sel = h.arg == LawDesk400.category;
-            frame(b, h.x, h.y, h.w, h.h, sel ? GOLD : TRACK, down(h) ? BTN_DOWN : sel ? ROW_SEL : ROW);
+            frame(b, h.x, h.y, h.w, h.h, sel ? BRASS : EDGE, down(h) ? BTN_DOWN : sel ? ROW_SEL : ROW);
+            if (sel) DipView400.activeAccent(b, h);
             int tx = h.x + pad * 2;
             int w = h.w - pad * 4;
             int y1 = h.y + pad;
@@ -232,6 +240,7 @@ final class LawView400 {
         DipView400.Cols c = LawDesk400.columns();
         int rightEdge = l.rightX + l.rightW - pad * 2;
         rect(b, l.rightX, l.headY, l.rightW, l.headH, HEAD);
+        rect(b, l.rightX, l.headY + l.headH - 1, l.rightW, 1, BRASS);
         int hy = l.headY + (l.headH - CFG.TEXT_HEIGHT) / 2;
         text(b, DipView400.fit("选项 · 状态", c.aW), c.tx, hy, c.aW, DIM, false);
         text(b, DipView400.fit("代价 · 冷却", c.bW), c.bx, hy, c.bW, DIM, false);
@@ -243,7 +252,8 @@ final class LawView400 {
             int y = LawLayout400.rowTop(l, index);
             int h = LawLayout400.rowHeight(l, index);
             if (y < 0) continue;
-            frame(b, l.rightX, y, l.rightW, h, it.head ? GOLD : TRACK, ROW);
+            frame(b, l.rightX, y, l.rightW, h, it.head ? BRASS : EDGE,
+                    !it.head && it.tone == LawData400.TONE_DIM ? ROW_OFF : ROW);
             int y1 = y + pad;
             int y2 = y + pad * 2 + CFG.TEXT_HEIGHT;
             text(b, DipView400.fit(it.name, c.aW), c.tx, y1, c.aW, it.head ? GOLD : TEXT, false);
@@ -281,7 +291,7 @@ final class LawView400 {
                                    LawData400.Btn btn) {
         boolean sure = LawDesk400.confirming(it.key, btn);
         Color fill = !btn.enabled ? BTN_OFF : down(h) ? BTN_DOWN : sure ? BTN_SURE : BTN;
-        frame(b, h.x, h.y, h.w, h.h, btn.enabled ? (sure ? GOLD : EDGE) : TRACK, fill);
+        frame(b, h.x, h.y, h.w, h.h, !btn.enabled ? EDGE : sure ? GOLD : BRASS, fill);
         Color c = btn.enabled ? TEXT : DIM;
         if (sure) {
             int line1 = h.y + l.pad;
@@ -324,7 +334,7 @@ final class LawView400 {
     }
 
     private static void drawFooter(SpriteBatch b, DipLayout400.Layout l) {
-        frame(b, l.noticeX, l.noticeY, l.noticeW, l.noticeH, TRACK, ROW);
+        frame(b, l.noticeX, l.noticeY, l.noticeW, l.noticeH, EDGE, CARD);
         int pad = l.pad;
         int w = l.noticeW - pad * 2;
         List<String> lines = DipView400.wrap(status(), w, DipLayout400.NOTICE_LINES);

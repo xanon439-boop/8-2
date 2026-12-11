@@ -25,21 +25,24 @@ final class Board400 {
     private static final long REFRESH_MS = 1000L;
     /** 移动超过这个距离（dp）算拖动滚动，不再算点按。 */
 
-    private static final Color SHADE = new Color(0.03f, 0.04f, 0.035f, 0.985f);
-    private static final Color EDGE = new Color(0.72f, 0.60f, 0.36f, 1f);
-    private static final Color HEAD = new Color(0.20f, 0.18f, 0.11f, 0.98f);
-    private static final Color CARD = new Color(0.11f, 0.12f, 0.10f, 0.98f);
-    private static final Color LINE = new Color(0.14f, 0.15f, 0.12f, 0.98f);
-    private static final Color BTN = new Color(0.22f, 0.20f, 0.15f, 1f);
-    private static final Color BTN_DOWN = new Color(0.36f, 0.30f, 0.14f, 1f);
-    private static final Color TAB_ON = new Color(0.30f, 0.25f, 0.12f, 1f);
-    private static final Color TEXT = new Color(0.92f, 0.90f, 0.84f, 1f);
-    private static final Color DIM = new Color(0.62f, 0.60f, 0.54f, 1f);
-    private static final Color GOLD = new Color(0.95f, 0.80f, 0.42f, 1f);
-    private static final Color GOOD = new Color(0.50f, 0.76f, 0.36f, 1f);
-    private static final Color BAD = new Color(0.86f, 0.34f, 0.26f, 1f);
-    private static final Color TRACK = new Color(0.25f, 0.25f, 0.22f, 1f);
-    private static final Color GREY = new Color(0.45f, 0.45f, 0.42f, 1f);
+    private static final Color SHADE = new Color(0.063f, 0.078f, 0.098f, 0.985f);
+    private static final Color EDGE = new Color(0.337f, 0.396f, 0.455f, 1.0f);
+    private static final Color HEAD = new Color(0.161f, 0.204f, 0.251f, 0.98f);
+    private static final Color CARD = new Color(0.106f, 0.141f, 0.180f, 0.98f);
+    private static final Color LINE = new Color(0.137f, 0.180f, 0.224f, 0.98f);
+    private static final Color BTN = new Color(0.204f, 0.255f, 0.306f, 1.0f);
+    private static final Color BTN_DOWN = new Color(0.275f, 0.337f, 0.396f, 1.0f);
+    private static final Color TAB_ON = new Color(0.208f, 0.263f, 0.322f, 1.0f);
+    private static final Color TEXT = new Color(0.945f, 0.933f, 0.902f, 1.0f);
+    private static final Color DIM = new Color(0.737f, 0.776f, 0.816f, 1.0f);
+    private static final Color GOLD = new Color(0.902f, 0.773f, 0.471f, 1.0f);
+    private static final Color GOOD = new Color(0.639f, 0.812f, 0.533f, 1.0f);
+    private static final Color BAD = new Color(0.961f, 0.541f, 0.506f, 1.0f);
+    private static final Color RECESS = new Color(0.067f, 0.094f, 0.125f, 1.0f);
+    private static final Color BRASS = new Color(0.722f, 0.604f, 0.384f, 1.0f);
+    private static final Color CLOSE = new Color(0.510f, 0.176f, 0.231f, 1.0f);
+    private static final Color CLOSE_DOWN = new Color(0.380f, 0.125f, 0.173f, 1.0f);
+    private static final Color CLOSE_EDGE = new Color(0.792f, 0.471f, 0.502f, 1.0f);
 
     static boolean open;
     static int page;
@@ -493,24 +496,29 @@ final class Board400 {
     }
 
     private static Color barTone(int t) {
-        return t == BoardLayout400.TONE_DIM ? GREY : tone(t);
+        return t == BoardLayout400.TONE_DIM ? EDGE : tone(t);
     }
 
     private static void drawHeader(SpriteBatch b, BoardLayout400.Layout l) {
+        rect(b, l.x0, l.y0, l.x1 - l.x0, l.headerH, HEAD);
         for (BoardLayout400.Hot h : l.hots) {
             if (h.id == BoardLayout400.HOT_TAB) {
                 boolean on = h.arg == page;
-                frame(b, h.x, h.y, h.w, h.h, on ? GOLD : EDGE, isDown(h) ? BTN_DOWN : on ? TAB_ON : BTN);
+                frame(b, h.x, h.y, h.w, h.h, EDGE, on ? TAB_ON : isDown(h) ? BTN_DOWN : BTN);
+                if (on) rect(b, h.x + 1, h.y + 1, h.w - 2, l.tabAccentH, GOLD);
                 text(b, BoardLayout400.TABS[h.arg], h.x + 2, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - 4,
                         on ? GOLD : TEXT, true);
             } else if (h.id == BoardLayout400.HOT_CLOSE) {
-                frame(b, h.x, h.y, h.w, h.h, EDGE, isDown(h) ? BTN_DOWN : BTN);
+                frame(b, h.x, h.y, h.w, h.h, CLOSE_EDGE, isDown(h) ? CLOSE_DOWN : CLOSE);
                 text(b, "关闭", h.x + 2, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - 4, TEXT, true);
             }
         }
         String stats = data == null ? "" : data.stats;
-        text(b, BoardLayout400.fit(stats, l.statsW, MEASURE), l.statsX, l.y0 + (l.headerH - CFG.TEXT_HEIGHT) / 2,
-                l.statsW, GOLD, false);
+        frame(b, l.statsX, l.y0 + 1, l.statsW, l.headerH - 2, EDGE, RECESS);
+        int statsTextW = l.statsW - l.pad * 2;
+        text(b, BoardLayout400.fit(stats, statsTextW, MEASURE), l.statsX + l.pad,
+                l.y0 + (l.headerH - CFG.TEXT_HEIGHT) / 2, statsTextW, TEXT, false);
+        rect(b, l.x0, l.y0 + l.headerH - 1, l.x1 - l.x0, 1, BRASS);
     }
 
     /** 卡片按正文可见范围裁切：框和底色按交集画，文字只画完整露出的行。 */
@@ -530,10 +538,16 @@ final class Board400 {
                 int titleW = (pc.buttonW > 0 ? pc.buttonX - l.pad : pc.x + pc.w - l.pad * 2) - (pc.x + l.pad * 2);
                 text(b, pc.title, pc.x + l.pad * 2, cy + (pc.headH - CFG.TEXT_HEIGHT) / 2, titleW, GOLD, false);
             }
-            if (pc.buttonW > 0 && cy >= top && cy + pc.headH <= bottom) {
+            if (pc.buttonW > 0) {
                 BoardLayout400.Hot h = find(l, BoardLayout400.HOT_CARD, i, -1);
-                frame(b, pc.buttonX, cy, pc.buttonW, pc.headH, EDGE, isDown(h) ? BTN_DOWN : BTN);
-                text(b, pc.button, pc.buttonX + 2, cy + (pc.headH - CFG.TEXT_HEIGHT) / 2, pc.buttonW - 4, TEXT, true);
+                if (h != null) {
+                    clipFrame(b, pc.buttonX + 1, cy + 1, pc.buttonW - 2, pc.headH - 2,
+                            top, bottom, BRASS, isDown(h) ? BTN_DOWN : BTN);
+                    int textY = (pc.headH - CFG.TEXT_HEIGHT) / 2;
+                    if (inside(cy, CFG.TEXT_HEIGHT, textY, top, bottom)) {
+                        text(b, pc.button, pc.buttonX + 2, cy + textY, pc.buttonW - 4, GOLD, true);
+                    }
+                }
             }
             for (int k = 0; k < pc.lines.size() && k < card.lines.size(); k++) {
                 drawLine(b, l, i, k, pc, card.lines.get(k), pc.lines.get(k), cy, top, bottom);
@@ -550,7 +564,7 @@ final class Board400 {
         int inner = pc.w - l.pad * 4;
         if (line.action >= 0) {
             BoardLayout400.Hot h = find(l, BoardLayout400.HOT_LINE, ci, li);
-            clipFrame(b, pc.x + l.pad, ly, pc.w - l.pad * 2, pl.h, top, bottom, TRACK, isDown(h) ? BTN_DOWN : LINE);
+            clipFrame(b, pc.x + l.pad, ly, pc.w - l.pad * 2, pl.h, top, bottom, EDGE, isDown(h) ? BTN_DOWN : LINE);
         }
         if (inside(ly, CFG.TEXT_HEIGHT, pl.textY, top, bottom)) {
             int arrow = line.action >= 0 ? CFG.frontTextWidth(" ›") : 0;
@@ -563,17 +577,21 @@ final class Board400 {
         }
         if (pl.barH > 0 && ly + pl.barY >= top && ly + pl.barY + pl.barH <= bottom) {
             int by = ly + pl.barY;
-            rect(b, x, by, inner, pl.barH, TRACK);
+            frame(b, x, by, inner, pl.barH, EDGE, RECESS);
+            int fillW = Math.max(0, inner - 2);
+            int fillH = pl.barH - 2;
             if (line.segs != null && line.segTones != null) {
-                int bx = x;
+                float total = 0f;
+                int filled = 0;
                 for (int s = 0; s < line.segs.length && s < line.segTones.length; s++) {
-                    int w = Math.round(Math.max(0f, line.segs[s]) * inner);
-                    w = Math.min(w, x + inner - bx);
-                    rect(b, bx, by, w, pl.barH, barTone(line.segTones[s]));
-                    bx += w;
+                    total = Math.min(1f, total + Math.max(0f, line.segs[s]));
+                    int next = Math.max(filled, Math.round(total * fillW));
+                    rect(b, x + 1 + filled, by + 1, next - filled, fillH, barTone(line.segTones[s]));
+                    filled = next;
                 }
             } else if (line.bar >= 0f) {
-                rect(b, x, by, Math.round(line.bar * inner), pl.barH, barTone(line.barTone));
+                int w = Math.round(Math.min(1f, line.bar) * fillW);
+                rect(b, x + 1, by + 1, w, fillH, barTone(line.barTone));
             }
         }
         for (int d = 0; d < pl.detail.size(); d++) {
@@ -605,7 +623,7 @@ final class Board400 {
     private static void scrollMark(SpriteBatch b, BoardLayout400.Layout l) {
         if (l.maxScroll <= 0 || l.bodyH <= 0) return;
         int x = l.bodyX + l.bodyW + Math.max(1, l.gap / 2) - 2;
-        rect(b, x, l.bodyY, 3, l.bodyH, TRACK);
+        rect(b, x, l.bodyY, 3, l.bodyH, RECESS);
         int th = Math.max(6, l.bodyH * l.bodyH / Math.max(1, l.contentH));
         int ty = l.bodyY + (l.bodyH - th) * l.scroll / Math.max(1, l.maxScroll);
         rect(b, x, ty, 3, th, GOLD);

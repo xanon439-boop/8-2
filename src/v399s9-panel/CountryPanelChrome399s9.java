@@ -315,9 +315,28 @@ public final class CountryPanelChrome399s9 {
     }
 
     private static void drawIdleFocus(SpriteBatch batch, int x, int y, int w, int h) {
-        int pad = Math.min(8, Math.min(w, h) / 5);
-        int arrow = Math.min(5, Math.min(w / 5, (h - 1) / 2));
-        drawText(batch, "未选择国策", x + pad, y + pad, w - 2 * pad - 2 * arrow, h - 2 * pad, GOLD);
+        int pad = Math.min(6, Math.min(w, h) / 5);
+        int size = Math.min(h - 2 * pad, w / 4);
+        int contentX = x + pad;
+        if (size > 2) {
+            int ix = x + pad, iy = y + (h - size) / 2;
+            frame(batch, ix, iy, size, size, DARK_BRASS, DARK);
+            drawFocusDiamond(batch, ix, iy, size);
+            contentX += size + pad;
+        }
+
+        int contentW = x + w - pad - contentX;
+        String cue = "选择 >";
+        int cueW = CFG.frontTextWidth(cue);
+        int titleMinW = CFG.frontTextWidth("未选择国策");
+        if (contentW >= titleMinW + pad + cueW) {
+            drawText(batch, "未选择国策", contentX, y + pad, contentW - pad - cueW, h - 2 * pad, GOLD);
+            drawText(batch, cue, x + w - pad - cueW, y + pad, cueW, h - 2 * pad, BRASS);
+            return;
+        }
+
+        int arrow = Math.min(contentW, Math.min(5, Math.min(w / 5, (h - 1) / 2)));
+        drawText(batch, "未选择国策", contentX, y + pad, contentW - 2 * arrow, h - 2 * pad, GOLD);
         int tip = x + w - pad - 1, center = y + h / 2;
         for (int i = 0; i < arrow; i++) {
             rect(batch, tip - i, center - i, 1, 1, GOLD);

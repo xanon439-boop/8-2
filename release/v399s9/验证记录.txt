@@ -5,26 +5,25 @@ v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 �
 
 1. DEX 输出
    - 文件：release/v399s9/classes.dex
-   - 大小：13051656 字节
-   - SHA-256：221a83fae10892b6bbee13bc941ad41fc4b6421047300bb55992c7d7f4dc3ccd
+   - 大小：13055548 字节
+   - SHA-256：41d0e5854383bcf207e1240002a2b0c57bf4bfb328d1e6a0b8095bad098c6e7a
    - prune_dead：删除 161 冗余类，无悬空引用
    - prune_dead_methods：删除 290 死方法，无悬空引用
 
 2. 全 DEX 字节码、字库与存档兼容性校验
-   - 全游戏主包 8,237 个类 tools/resolve.py 全量扫描：317,990+ 项引用 missing 0
-   - 重点挂钩与新增类（110 个）：checked 22677 missing 0
-   - 130 处核心 smali 挂钩 + 124 个阶段三/四原版弹窗 HOI4 覆盖（含 Menu_InGame_Build、全部 16 个 Menu_InGame_View_* 侧边栏、5 个行动滑块条、Menu_InGame_ProvinceAction 精确控宽条、150+ 局内标题栏、6 大共享按钮族）：全部精确命中
-   - 全量 1,120+ 改动/新增方法 Dalvik 寄存器数据流校验：undefined_reg_uses=0、live_after_mismatches=0（彻底杜绝 ART VerifyError）
+   - 全游戏主包 8,237 个类 tools/resolve.py 全量扫描：318,031 项引用 missing 0
+   - 重点挂钩与新增类（113 个）：checked 23094 missing 0
+   - 135 处核心 smali 挂钩 + 124 个阶段三/四原版弹窗 HOI4 覆盖 + 五大 400 系全屏台 HOI4 暗钢黄铜统一：全部精确命中
+   - 全量 1,225 改动/新增方法 Dalvik 寄存器数据流校验：undefined_reg_uses=0、live_after_mismatches=0（彻底杜绝 ART VerifyError）
    - 全游戏主包 8,237 类字库扫描：缺失非 ASCII 字形 0 个
    - v399s9 合成 Lambda 类数量：0
    - 与 v399s8 全量 Serializable 类字段对比：漂移数为 0（100% 存档兼容）
 
 3. GPT-6.2-Sol 独立审查闭环记录
-   - Phase 1 Pass A & Pass B + Phase 2 Review + Phase 3 Review：全部复验 PASS（0 Blocker / 0 Major）。
-   - Phase 4 三路独立审查闭环（1280×720 / 1600×720 / 2400×1080 / 800×480 多分辨率算术与 Dalvik 字节码复核）：
-     - 轨道 4-1A（CountryPanelTabs399s9 / CountryPanelLive399s9 / PartyPanel399s9 / IntelPanel399s9 / SpiritPanel399s9 / ModalGuard399s9）：采纳全部 GPT 建议，补齐合并最小高度保底、国策按钮防隐藏、800×480 横排紧凑头、36–40dp 翻页键、可视区裁剪热区、详情区直滑滚屏与双指跨关闭抑制，三轮复验 PASS（0 Blocker / 0 Major / 0 Minor）。
-     - 轨道 4-1B（LawLayout400 / ArmyLayout400 / BoardLayout400 / SpiritLayout400s7）：补齐法案零高表防护与按钮底边裁剪、精神单栏零宽防护，二轮复验 PASS（0 Blocker / 0 Major / 0 Minor）。
-     - 轨道 4-2（GameUiPolish399s9 / scripts/v399s9_panel.py）：补齐 View 页签空图/矮页签防遮顶栏、ProvinceAction 按 ProvinceBox389.right 精确控宽与接收者溯源、闭环 CFG + 宽寄存器双槽 + check-cast 校验及 17 个 Build/View 具名断言，三轮复验 PASS（0 Blocker / 0 Major / 0 Minor）。
+   - Phase 1 / Phase 2 / Phase 3 / Phase 4：全部独立审查复验 PASS（0 Blocker / 0 Major / 0 Minor）。
+   - Phase 5（实机截图专项精修：五大 400 系全屏台 + 国家面板空国策 + 主图底部集团军条）：
+     - 先与 GPT-6.2-Sol（codex_plan）共同制定暗钢黄铜设计规范与布局不变量；
+     - 落地后双路独立复验（轨道 5-1：Trade/Board 布局与渲染；轨道 5-2：Dip/Law/Army/CountryPanelChrome/Army379/Command376）补齐 Board 窄屏摘要底线、紧凑贸易 2dp 金条与 Command376.TAB/SUB 补丁，全部复验 PASS（0 Blocker / 0 Major / 0 Minor）。
 
 4. 尚未完成的验证
-   - Android 真机实测返回键、点暗幕关闭、详情区竖向滑动、全游戏面板观感与各分辨率触控流畅度（待用户在手机上用 MT 管理器装入验证）
+   - Android 真机实测贸易台、建设/政治/海军总览台、外交/法案/集团军台与主图底部集团军条视觉及各分辨率触控手感（待用户在手机上用 MT 管理器装入验证）

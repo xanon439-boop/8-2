@@ -1,5 +1,6 @@
 package age.of.civilizations2.jakowski.lukasz;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import java.util.ArrayList;
@@ -9,26 +10,37 @@ import java.util.List;
  * v400：外交整屏面板的绘制。所有矩形都来自 DipLayout400，与触控命中用的是同一份结果。
  */
 final class DipView400 {
-    private static final Color SHADE = new Color(0.03f, 0.04f, 0.035f, 0.985f);
-    private static final Color EDGE = new Color(0.72f, 0.60f, 0.36f, 1f);
-    private static final Color HEAD = new Color(0.20f, 0.18f, 0.11f, 0.98f);
-    private static final Color ROW = new Color(0.13f, 0.14f, 0.12f, 0.98f);
-    private static final Color ROW_SEL = new Color(0.20f, 0.27f, 0.15f, 0.98f);
-    private static final Color BTN = new Color(0.22f, 0.20f, 0.15f, 1f);
-    private static final Color BTN_SURE = new Color(0.46f, 0.34f, 0.10f, 1f);
-    private static final Color BTN_DOWN = new Color(0.36f, 0.30f, 0.14f, 1f);
-    private static final Color BTN_OFF = new Color(0.12f, 0.12f, 0.11f, 1f);
-    private static final Color TEXT = new Color(0.92f, 0.90f, 0.84f, 1f);
-    private static final Color DIM = new Color(0.62f, 0.60f, 0.54f, 1f);
-    private static final Color GOLD = new Color(0.95f, 0.80f, 0.42f, 1f);
-    private static final Color GOOD = new Color(0.50f, 0.76f, 0.36f, 1f);
-    private static final Color BAD = new Color(0.86f, 0.34f, 0.26f, 1f);
-    private static final Color TRACK = new Color(0.25f, 0.25f, 0.22f, 1f);
+    private static final Color SHADE = new Color(0.063f, 0.078f, 0.098f, 0.985f);
+    private static final Color HEAD = new Color(0.161f, 0.204f, 0.251f, 0.98f);
+    private static final Color CARD = new Color(0.106f, 0.141f, 0.180f, 0.98f);
+    private static final Color TRACK = new Color(0.067f, 0.094f, 0.125f, 1.0f);
+    private static final Color ROW = new Color(0.137f, 0.180f, 0.224f, 0.98f);
+    private static final Color ROW_OFF = new Color(0.102f, 0.133f, 0.169f, 0.98f);
+    private static final Color ROW_SEL = new Color(0.208f, 0.263f, 0.322f, 1.0f);
+    private static final Color BTN = new Color(0.204f, 0.255f, 0.306f, 1.0f);
+    private static final Color BTN_DOWN = new Color(0.275f, 0.337f, 0.396f, 1.0f);
+    private static final Color BTN_OFF = new Color(0.125f, 0.161f, 0.196f, 1.0f);
+    private static final Color BTN_SURE = new Color(0.420f, 0.318f, 0.125f, 1.0f);
+    private static final Color EDGE = new Color(0.337f, 0.396f, 0.455f, 1.0f);
+    private static final Color BRASS = new Color(0.722f, 0.604f, 0.384f, 1.0f);
+    private static final Color GOLD = new Color(0.902f, 0.773f, 0.471f, 1.0f);
+    private static final Color TEXT = new Color(0.945f, 0.933f, 0.902f, 1.0f);
+    private static final Color DIM = new Color(0.737f, 0.776f, 0.816f, 1.0f);
+    private static final Color GOOD = new Color(0.639f, 0.812f, 0.533f, 1.0f);
+    private static final Color BAD = new Color(0.961f, 0.541f, 0.506f, 1.0f);
+    private static final Color CLOSE = new Color(0.510f, 0.176f, 0.231f, 1.0f);
+    private static final Color CLOSE_DOWN = new Color(0.380f, 0.125f, 0.173f, 1.0f);
+    private static final Color CLOSE_EDGE = new Color(0.792f, 0.471f, 0.502f, 1.0f);
 
     private DipView400() {}
 
     private static void rect(SpriteBatch b, int x, int y, int w, int h, Color c) {
         if (w > 0 && h > 0) IndustryUi$StockCard.rect(b, x, y, w, h, c);
+    }
+
+    static void activeAccent(SpriteBatch b, DipLayout400.Hot h) {
+        int height = Math.min(h.h - 2, Math.max(1, Math.round(2f * Gdx.graphics.getDensity())));
+        rect(b, h.x + 1, h.y + h.h - 1 - height, h.w - 2, height, GOLD);
     }
 
     private static void frame(SpriteBatch b, int x, int y, int w, int h, Color edge, Color fill) {
@@ -142,9 +154,10 @@ final class DipView400 {
         text(b, fit(title, l.titleW), l.titleX, ty, l.titleW, GOLD, false);
         // v399s6j：头部点数串走 DipDesk400 的缓存，不再每帧扫描全世界师团。
         text(b, fit(Perf400s6j.stats(), l.statsW), l.statsX, ty, l.statsW, TEXT, false);
+        rect(b, l.titleX, l.y0 + l.headerH - 1, l.titleW, 1, BRASS);
         DipLayout400.Hot close = find(l, DipLayout400.HOT_CLOSE);
         if (close != null) {
-            frame(b, close.x, close.y, close.w, close.h, EDGE, down(close) ? BTN_DOWN : BTN);
+            frame(b, close.x, close.y, close.w, close.h, CLOSE_EDGE, down(close) ? CLOSE_DOWN : CLOSE);
             text(b, "关闭", close.x + 2, close.y + (close.h - CFG.TEXT_HEIGHT) / 2, close.w - 4, TEXT, true);
         }
         DipLayout400.Hot overview = find(l, DipLayout400.HOT_OVERVIEW);
@@ -166,7 +179,8 @@ final class DipView400 {
             if (h.id != DipLayout400.HOT_COUNTRY || h.arg >= list.size()) continue;
             DipData400.Country c = list.get(h.arg);
             boolean sel = c.civ == DipDesk400.target;
-            frame(b, h.x, h.y, h.w, h.h, sel ? GOLD : TRACK, down(h) ? BTN_DOWN : sel ? ROW_SEL : ROW);
+            frame(b, h.x, h.y, h.w, h.h, sel ? BRASS : EDGE, down(h) ? BTN_DOWN : sel ? ROW_SEL : ROW);
+            if (sel) activeAccent(b, h);
             int fh = Math.max(8, h.h - pad * 4);
             int fw = Math.max(l.flagW, fh * 3 / 2);
             flag(b, c.civ, h.x + pad * 2, h.y + (h.h - fh) / 2, fw, fh);
@@ -244,6 +258,7 @@ final class DipView400 {
         Cols c = Perf400s6j.dipColumns(l, rows);
         int rightEdge = l.rightX + l.rightW - pad * 2;
         rect(b, l.rightX, l.headY, l.rightW, l.headH, HEAD);
+        rect(b, l.rightX, l.headY + l.headH - 1, l.rightW, 1, BRASS);
         int hy = l.headY + (l.headH - CFG.TEXT_HEIGHT) / 2;
         text(b, fit("行动 · 状态", c.aW), c.tx, hy, c.aW, DIM, false);
         text(b, fit("代价 · 冷却", c.bW), c.bx, hy, c.bW, DIM, false);
@@ -254,7 +269,8 @@ final class DipView400 {
             int index = l.rowFirst + k;
             DipData400.Item it = rows.get(index);
             int y = l.rowY(k);
-            frame(b, l.rightX, y, l.rightW, l.rowH, it.head ? GOLD : TRACK, ROW);
+            frame(b, l.rightX, y, l.rightW, l.rowH, it.head ? BRASS : EDGE,
+                    !it.head && it.tone == DipData400.TONE_DIM ? ROW_OFF : ROW);
             int y1 = y + pad;
             int y2 = y1 + CFG.TEXT_HEIGHT + l.lineGap;
             int y3 = y2 + CFG.TEXT_HEIGHT + l.lineGap;
@@ -284,7 +300,7 @@ final class DipView400 {
                                    DipData400.Btn btn) {
         boolean sure = DipDesk400.confirming(it.key, btn);
         Color fill = !btn.enabled ? BTN_OFF : down(h) ? BTN_DOWN : sure ? BTN_SURE : BTN;
-        frame(b, h.x, h.y, h.w, h.h, btn.enabled ? (sure ? GOLD : EDGE) : TRACK, fill);
+        frame(b, h.x, h.y, h.w, h.h, !btn.enabled ? EDGE : sure ? GOLD : BRASS, fill);
         Color c = btn.enabled ? TEXT : DIM;
         if (sure) {
             int line1 = h.y + l.pad;
@@ -328,7 +344,7 @@ final class DipView400 {
     }
 
     private static void drawFooter(SpriteBatch b, DipLayout400.Layout l) {
-        frame(b, l.noticeX, l.noticeY, l.noticeW, l.noticeH, TRACK, ROW);
+        frame(b, l.noticeX, l.noticeY, l.noticeW, l.noticeH, EDGE, CARD);
         int pad = l.pad;
         int w = l.noticeW - pad * 2;
         List<String> lines = wrap(status(), w, DipLayout400.NOTICE_LINES);

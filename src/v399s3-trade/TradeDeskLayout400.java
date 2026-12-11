@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * v400：钢4式贸易整屏面板的布局。只做整数运算，不碰游戏对象，绘制、命中和滚动共用同一份结果。
- * 全部交互目标不小于 48 dp，相邻目标净距不小于 8 dp，并避开左右系统手势边缘和安全区。
+ * 全部交互目标不小于 48 dp，卖家行间距为 2 dp，并避开左右系统手势边缘和安全区。
  */
 final class TradeDeskLayout400 {
     static final int HOT_TAB = 1;
@@ -120,6 +120,7 @@ final class TradeDeskLayout400 {
 
     static final class Layout {
         boolean compact;
+        int dp2;
         int dp8;
         int dp48;
         // 可用内容区
@@ -295,6 +296,7 @@ final class TradeDeskLayout400 {
         int edge = dp(p.density, 16);
         int th = Math.max(8, p.textHeight);
         int pad = Math.max(2, p.padding);
+        r.dp2 = dp(p.density, 2);
         r.dp8 = m;
         r.dp48 = touch;
         r.x0 = Math.max(0, p.left) + edge;
@@ -358,6 +360,7 @@ final class TradeDeskLayout400 {
         int chromeSpace = h - gap * 2;
         int chrome = Math.min(fullTouch, Math.max(chromeSpace / 3, (chromeSpace - minTouch) / 2));
         int edge = Math.min(fullTouch, (w - gap * 3) / 4);
+        r.dp2 = dp(p.density, 2);
         r.dp8 = dp(p.density, 8);
         r.dp48 = fullTouch;
         r.headerH = chrome;
@@ -480,6 +483,10 @@ final class TradeDeskLayout400 {
         int cardWidth = Math.min(cardLimit, Math.min(dp(p.density, 280), Math.round(width * 0.36f)));
         boolean wide = cardWidth >= dp(p.density, 190);
         int controls = touch * 2 + m + th + pad;
+        int rowGap = dp(p.density, 2);
+        r.tableHeadH = Math.max(touch, th * 2 + pad * 2);
+        r.rowH = Math.max(touch, th * 2 + pad + dp(p.density, 6));
+        r.rowStep = r.rowH + rowGap;
         if (wide) {
             r.cardW = cardWidth;
             r.cardX = r.x1 - r.cardW;
@@ -495,7 +502,7 @@ final class TradeDeskLayout400 {
             r.cardW = width;
             r.cardX = r.x0;
             // 表格先保证表头加两行，其余给概况卡；高度不够时 usable() 会拒绝这种屏幕。
-            int tableMin = Math.max(touch, th * 2 + pad * 3) + m + touch * 2 + m;
+            int tableMin = r.tableHeadH + m + r.rowH + r.rowStep;
             r.cardH = Math.max(controls + m * 2, Math.min(want, r.bodyH - tableMin - m));
             r.cardY = r.bodyY + r.bodyH - r.cardH;
             r.tableX = r.x0;
@@ -505,13 +512,9 @@ final class TradeDeskLayout400 {
         }
 
         // 表格列：国旗+国名 | 影响力 | 可出口 | 已订 | − | +
-        r.tableHeadH = Math.max(touch, th * 2 + pad * 3);
         r.listY = r.tableY + r.tableHeadH + m;
         r.listH = Math.max(0, r.tableY + r.tableH - r.listY);
-        int body = Math.max(touch, th * 2 + pad * 3);
-        r.rowH = body;
-        r.rowStep = body + m;
-        r.visibleRows = Math.max(0, (r.listH + m) / r.rowStep);
+        r.visibleRows = Math.max(0, (r.listH + rowGap) / r.rowStep);
         int maxFirst = Math.max(0, p.rowCount - r.visibleRows);
         r.firstRow = Math.max(0, Math.min(p.scroll, maxFirst));
         r.sbW = dp(p.density, 12);

@@ -20,7 +20,7 @@ SOURCES = tuple("src/v399s9-panel/" + name for name in (
     "IntelPanel399s9.java",
     "SpiritPanel399s9.java",
     "ModalGuard399s9.java",
-))
+)) + ("src/v399s3-trade/TradeDeskView400.java",)
 
 PACKAGE = "age/of/civilizations2/jakowski/lukasz"
 BATCH = "Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;"
@@ -1009,7 +1009,65 @@ def skip_modern_spirit_empty_label(source):
     return method(source, DRAW, change)
 
 
+def army_band_palette(source):
+    constants = (
+        ("v1, 0x3d4ccccd", "v1, 0x3e189375", "0.05f", "0.149f"),
+        ("v2, 0x3f51eb85", "v2, 0x3f666666", "0.82f", "0.9f"),
+        ("v5, 0x3dcccccd", "v5, 0x3db020c5", "0.1f", "0.086f"),
+        ("v6, 0x3db851ec", "v6, 0x3df1a9fc", "0.09f", "0.118f"),
+    )
+    definitions = [
+        rf"    const {old}(?:[ \t]+# {re.escape(old_float)})?\n"
+        for old, _, old_float, _ in constants
+    ]
+    constructor = f"    invoke-direct {{v0, v5, v6, v1, v2}}, {COLOR}-><init>(FFFF)V\n"
+    store = f"    sput-object v0, {P}Army379;->BAND:{COLOR}\n"
+    block = r"(?m)^(?:(?:" + "|".join(definitions) + r")\n*){4}"
+    block += re.escape(constructor) + r"\n*" + re.escape(store)
+
+    def change(body):
+        once_pattern(body, block, "Army379.<clinit> BAND")
+        anchor = re.search(block, body).group()
+        updated = anchor
+        for definition, (_, new, _, new_float) in zip(definitions, constants):
+            once_pattern(anchor, definition, f"Army379.<clinit> BAND {new}")
+            line = re.search(definition, anchor).group()
+            updated = once(updated, line, f"    const {new}    # {new_float}\n")
+        return once(body, anchor, updated)
+
+    return method(source, "<clinit>()V", change)
+
+
 def hoi4_phase_three(root):
+    edit(root, "Army379", army_band_palette)
+
+    command = P + "Command376;->"
+    run = f"    sput-object v0, {command}RUN:{COLOR}\n\n"
+    hashmap = "    new-instance v0, Ljava/util/HashMap;\n"
+    anchor_pattern = re.escape(run) + r"(?:    \.line 35\n)?" + re.escape(hashmap)
+    color_set = f"    invoke-virtual {{v0, v1, v2, v3, v4}}, {COLOR}->set(FFFF){COLOR}\n\n"
+    palette = (
+        f"    sget-object v0, {command}TAB:{COLOR}\n\n"
+        "    const v1, 0x3dd91687    # 0.106f\n\n"
+        "    const v2, 0x3e10624e    # 0.141f\n\n"
+        "    const v3, 0x3e3851ec    # 0.180f\n\n"
+        "    const v4, 0x3f70a3d7    # 0.94f\n\n"
+        + color_set
+        + f"    sget-object v0, {command}SUB:{COLOR}\n\n"
+        "    const v1, 0x3f3cac08    # 0.737f\n\n"
+        "    const v2, 0x3f46a7f0    # 0.776f\n\n"
+        "    const v3, 0x3f50e560    # 0.816f\n\n"
+        "    const/high16 v4, 0x3f800000    # 1.0f\n\n"
+        + color_set
+    )
+
+    def command_palette(body):
+        once_pattern(body, anchor_pattern, "Command376.<clinit> RUN to HashMap")
+        anchor = re.search(anchor_pattern, body).group()
+        return once(body, anchor, run + palette + anchor[len(run):])
+
+    edit(root, "Command376", lambda text: method(text, "constructor <clinit>()V", command_palette))
+
     register_line = r"(?m)^    \.registers (\d+)\n"
 
     def at_entry(body, minimum, hook, *, exact=False):

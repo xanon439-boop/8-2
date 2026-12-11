@@ -8,7 +8,7 @@ import java.util.List;
  * 不读游戏状态，绘制和触控命中用同一份结果。
  *
  * 顶栏：左边三页的页签（政治、建设、海军），中间一行概况，右边“关闭”；
- * 正文：卡片按列排布（屏宽够就 2～3 列，每张卡片放进当前最短的一列），整体上下拖动滚动；
+ * 正文：卡片按列排布（两列时按顺序成对等高，三列时放进当前最短的一列），整体上下拖动滚动；
  * 底栏：提示或操作结果。可点的东西（页签、关闭、卡片标题右侧按钮、可点的行）都至少 48 dp 见方，间距 8 dp，全部留在安全区内。
  */
 final class BoardLayout400 {
@@ -200,6 +200,7 @@ final class BoardLayout400 {
         int touch;
         int th;
         int headerH;
+        int tabAccentH;
         int tabX;
         int tabW;
         int tabH;
@@ -239,7 +240,12 @@ final class BoardLayout400 {
     /** 屏幕能不能放下面板：正文至少一列卡片宽、能露出三行可点行的高度。 */
     static boolean usable(Params p) {
         Layout l = frame(p);
-        return l.bodyW >= dp(p.density, CARD_MIN_DP) && l.bodyH >= l.touch * 3 + l.gap * 2 && l.statsW > 0;
+        int pad = Math.max(2, p.padding);
+        int th = Math.max(8, p.textHeight);
+        int minStatsW = Math.max(dp(p.density, 40), th * 2 + pad * 2);
+        int minStatsTextW = Math.max(dp(p.density, 32), th * 2);
+        return l.bodyW >= dp(p.density, CARD_MIN_DP) && l.bodyH >= l.touch * 3 + l.gap * 2
+                && l.statsW >= minStatsW && l.statsW - l.pad * 2 >= minStatsTextW;
     }
 
     /** 只算顶栏、正文、底栏的框架（不排卡片）。 */
@@ -255,6 +261,7 @@ final class BoardLayout400 {
         l.y1 = p.height - Math.max(0, p.bottom) - l.gap;
         l.headerH = Math.max(l.touch, l.th + l.pad * 2);
         l.tabH = l.headerH;
+        l.tabAccentH = dp(p.density, 2);
         int closeW = Math.max(l.touch * 3 / 2, l.th * 3);
         l.tabW = Math.max(l.touch * 3 / 2, l.th * 2 + l.pad * 4);
         l.tabX = l.x0;
@@ -282,16 +289,35 @@ final class BoardLayout400 {
         while (cols > 1 && (l.bodyW - l.gap * (cols - 1)) / cols < minW) cols--;
         l.columns = cols;
         l.columnW = (l.bodyW - l.gap * (cols - 1)) / cols;
-        int[] colH = new int[cols];
-        for (int i = 0; i < cards.size(); i++) {
-            int c = 0;
-            for (int k = 1; k < cols; k++) if (colH[k] < colH[c]) c = k;
-            PlacedCard pc = place(l, cards.get(i), l.bodyX + c * (l.columnW + l.gap), colH[c], l.columnW, m);
-            l.cards.add(pc);
-            colH[c] += pc.h + l.gap;
-        }
+        int barH = dp(p.density, 8);
         int content = 0;
-        for (int h : colH) content = Math.max(content, h);
+        if (cols == 2) {
+            int rightX = l.bodyX + l.columnW + l.gap;
+            int rowY = 0;
+            for (int i = 0; i < cards.size(); i += 2) {
+                PlacedCard left = place(l, cards.get(i), l.bodyX, rowY, l.columnW, barH, m);
+                l.cards.add(left);
+                if (i + 1 < cards.size()) {
+                    PlacedCard right = place(l, cards.get(i + 1), rightX, rowY, l.columnW, barH, m);
+                    int rowH = Math.max(left.h, right.h);
+                    left.h = rowH;
+                    right.h = rowH;
+                    l.cards.add(right);
+                }
+                rowY += left.h + l.gap;
+            }
+            content = rowY;
+        } else {
+            int[] colH = new int[cols];
+            for (int i = 0; i < cards.size(); i++) {
+                int c = 0;
+                for (int k = 1; k < cols; k++) if (colH[k] < colH[c]) c = k;
+                PlacedCard pc = place(l, cards.get(i), l.bodyX + c * (l.columnW + l.gap), colH[c], l.columnW, barH, m);
+                l.cards.add(pc);
+                colH[c] += pc.h + l.gap;
+            }
+            for (int h : colH) content = Math.max(content, h);
+        }
         l.contentH = Math.max(0, content - l.gap);
         l.maxScroll = Math.max(0, l.contentH - l.bodyH);
         l.scroll = Math.max(0, Math.min(p.scroll, l.maxScroll));
@@ -321,7 +347,7 @@ final class BoardLayout400 {
         }
     }
 
-    private static PlacedCard place(Layout l, Card card, int x, int y, int w, Measure m) {
+    private static PlacedCard place(Layout l, Card card, int x, int y, int w, int barH, Measure m) {
         PlacedCard pc = new PlacedCard();
         pc.x = x;
         pc.y = y;
@@ -350,7 +376,7 @@ final class BoardLayout400 {
             int h = textH;
             boolean hasBar = line.bar >= 0f || (line.segs != null && line.segs.length > 0);
             if (hasBar) {
-                pl.barH = Math.max(4, dp(1f, Math.max(4, l.pad)));
+                pl.barH = barH;
                 pl.barY = h;
                 h += pl.barH + l.pad;
             }

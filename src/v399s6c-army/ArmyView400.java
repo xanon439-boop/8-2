@@ -11,21 +11,27 @@ import java.util.List;
  * 师行高度不一：放不进列里的名称、模板与省份、状态整段移到该行下方的详情区，占整行宽度并折行，行被撑高。
  */
 final class ArmyView400 {
-    private static final Color SHADE = new Color(0.03f, 0.04f, 0.035f, 0.985f);
-    private static final Color EDGE = new Color(0.72f, 0.60f, 0.36f, 1f);
-    private static final Color HEAD = new Color(0.20f, 0.18f, 0.11f, 0.98f);
-    private static final Color ROW = new Color(0.13f, 0.14f, 0.12f, 0.98f);
-    private static final Color ROW_SEL = new Color(0.20f, 0.27f, 0.15f, 0.98f);
-    private static final Color BTN = new Color(0.22f, 0.20f, 0.15f, 1f);
-    private static final Color BTN_SURE = new Color(0.46f, 0.34f, 0.10f, 1f);
-    private static final Color BTN_DOWN = new Color(0.36f, 0.30f, 0.14f, 1f);
-    private static final Color BTN_OFF = new Color(0.12f, 0.12f, 0.11f, 1f);
-    private static final Color TEXT = new Color(0.92f, 0.90f, 0.84f, 1f);
-    private static final Color DIM = new Color(0.62f, 0.60f, 0.54f, 1f);
-    private static final Color GOLD = new Color(0.95f, 0.80f, 0.42f, 1f);
-    private static final Color GOOD = new Color(0.50f, 0.76f, 0.36f, 1f);
-    private static final Color BAD = new Color(0.86f, 0.34f, 0.26f, 1f);
-    private static final Color TRACK = new Color(0.25f, 0.25f, 0.22f, 1f);
+    private static final Color SHADE = new Color(0.063f, 0.078f, 0.098f, 0.985f);
+    private static final Color HEAD = new Color(0.161f, 0.204f, 0.251f, 0.98f);
+    private static final Color CARD = new Color(0.106f, 0.141f, 0.180f, 0.98f);
+    private static final Color TRACK = new Color(0.067f, 0.094f, 0.125f, 1.0f);
+    private static final Color ROW = new Color(0.137f, 0.180f, 0.224f, 0.98f);
+    private static final Color ROW_OFF = new Color(0.102f, 0.133f, 0.169f, 0.98f);
+    private static final Color ROW_SEL = new Color(0.208f, 0.263f, 0.322f, 1.0f);
+    private static final Color BTN = new Color(0.204f, 0.255f, 0.306f, 1.0f);
+    private static final Color BTN_DOWN = new Color(0.275f, 0.337f, 0.396f, 1.0f);
+    private static final Color BTN_OFF = new Color(0.125f, 0.161f, 0.196f, 1.0f);
+    private static final Color BTN_SURE = new Color(0.420f, 0.318f, 0.125f, 1.0f);
+    private static final Color EDGE = new Color(0.337f, 0.396f, 0.455f, 1.0f);
+    private static final Color BRASS = new Color(0.722f, 0.604f, 0.384f, 1.0f);
+    private static final Color GOLD = new Color(0.902f, 0.773f, 0.471f, 1.0f);
+    private static final Color TEXT = new Color(0.945f, 0.933f, 0.902f, 1.0f);
+    private static final Color DIM = new Color(0.737f, 0.776f, 0.816f, 1.0f);
+    private static final Color GOOD = new Color(0.639f, 0.812f, 0.533f, 1.0f);
+    private static final Color BAD = new Color(0.961f, 0.541f, 0.506f, 1.0f);
+    private static final Color CLOSE = new Color(0.510f, 0.176f, 0.231f, 1.0f);
+    private static final Color CLOSE_DOWN = new Color(0.380f, 0.125f, 0.173f, 1.0f);
+    private static final Color CLOSE_EDGE = new Color(0.792f, 0.471f, 0.502f, 1.0f);
 
     private ArmyView400() {}
 
@@ -93,9 +99,10 @@ final class ArmyView400 {
         text(b, DipView400.fit(ArmyDesk400.TITLE, l.titleW), l.titleX, ty, l.titleW, GOLD, false);
         String stats = statsFit(ArmyDesk400.stats(), l.statsW);
         if (!stats.isEmpty()) text(b, stats, l.statsX, sy, l.statsW, TEXT, false);
+        rect(b, l.titleX, l.y0 + l.headerH - 1, l.titleW, 1, BRASS);
         DipLayout400.Hot close = find(l, ArmyLayout400.HOT_CLOSE);
         if (close != null) {
-            frame(b, close.x, close.y, close.w, close.h, EDGE, down(close) ? BTN_DOWN : BTN);
+            frame(b, close.x, close.y, close.w, close.h, CLOSE_EDGE, down(close) ? CLOSE_DOWN : CLOSE);
             text(b, "关闭", close.x + 2, close.y + (close.h - CFG.TEXT_HEIGHT) / 2, close.w - 4, TEXT, true);
         }
     }
@@ -105,9 +112,10 @@ final class ArmyView400 {
         boolean sel = (pick && e.slot == ArmyDesk400.selected) || (e.kind == ArmyData400.ENTRY_NEW && ArmyDesk400.focusNew);
         boolean target = e.kind == ArmyData400.ENTRY_ARMY && e.slot == ArmyDesk400.target
                 && ArmyDesk400.selected != e.slot;
-        Color edge = sel ? GOLD : target ? GOOD : TRACK;
+        Color edge = sel ? BRASS : target ? GOOD : EDGE;
         Color fill = e.kind == ArmyData400.ENTRY_GROUP ? HEAD : down(h) ? BTN_DOWN : sel ? ROW_SEL : ROW;
         frame(b, h.x, h.y, h.w, h.h, edge, fill);
+        if (sel) DipView400.activeAccent(b, h);
         int pad = l.pad;
         int tx = h.x + pad * 2;
         int w = h.w - pad * 4;
@@ -265,13 +273,13 @@ final class ArmyView400 {
             if (y < 0) continue;
             boolean on = ArmyDesk400.rowOn(r);
             DipLayout400.Hot hot = hotFor(l, index);
-            frame(b, l.rightX, y, l.rightW, h, on ? GOLD : TRACK, down(hot) ? BTN_DOWN : on ? ROW_SEL : ROW);
+            frame(b, l.rightX, y, l.rightW, h, on ? BRASS : EDGE, down(hot) ? BTN_DOWN : on ? ROW_SEL : r.usable ? ROW : ROW_OFF);
             int y1 = y + pad;
             int y2 = y + pad * 2 + CFG.TEXT_HEIGHT;
             if (r.kind != ArmyData400.ROW_NOTE) {
                 int bx = l.rightX + pad * 2;
                 int by = y + (l.rowH - l.boxW) / 2;
-                frame(b, bx, by, l.boxW, l.boxW, r.usable ? EDGE : TRACK, BTN_OFF);
+                frame(b, bx, by, l.boxW, l.boxW, EDGE, r.usable ? BTN_OFF : TRACK);
                 if (on) rect(b, bx + 4, by + 4, Math.max(1, l.boxW - 8), Math.max(1, l.boxW - 8), GOLD);
             }
             Color main = r.usable ? TEXT : DIM;
@@ -307,7 +315,7 @@ final class ArmyView400 {
     private static void drawButton(SpriteBatch b, ArmyLayout400.Layout l, DipLayout400.Hot h, ArmyData400.Op op) {
         boolean sure = ArmyDesk400.confirming(op);
         Color fill = !op.enabled ? BTN_OFF : down(h) ? BTN_DOWN : sure ? BTN_SURE : BTN;
-        frame(b, h.x, h.y, h.w, h.h, op.enabled ? (sure ? GOLD : EDGE) : TRACK, fill);
+        frame(b, h.x, h.y, h.w, h.h, !op.enabled ? EDGE : sure ? GOLD : BRASS, fill);
         Color c = op.enabled ? TEXT : DIM;
         if (sure) {
             int line1 = h.y + l.pad;
@@ -354,7 +362,7 @@ final class ArmyView400 {
     }
 
     private static void drawFooter(SpriteBatch b, ArmyLayout400.Layout l) {
-        frame(b, l.noticeX, l.noticeY, l.noticeW, l.noticeH, TRACK, ROW);
+        frame(b, l.noticeX, l.noticeY, l.noticeW, l.noticeH, EDGE, CARD);
         int pad = l.pad;
         int w = l.noticeW - pad * 2;
         List<String> lines = DipView400.wrap(status(), w, DipLayout400.NOTICE_LINES);
