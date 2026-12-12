@@ -153,6 +153,7 @@ public class EditorProbe {
 // Province_Core, Province_CoreType, Province_Cores_*_GameData come from the release.
 class Game {
     Province[] ps;
+    final Civilization[] civs={new Civilization(),new Civilization(),new Civilization(),new Civilization()};
     Game(int n,int owner){ps=new Province[n]; for(int i=0;i<n;i++) ps[i]=new Province(owner,i,n);}
     void initPlayers(){}
     Player getPlayer(int i){return new Player();}
@@ -162,22 +163,58 @@ class Game {
     int getProvincesSize(){return ps.length;}
     int getCivsSize(){return 4;}
     Province getProvince(int i){return ps[i];}
-    Civilization getCiv(int i){return new Civilization();}
+    Civilization getCiv(int i){return civs[i];}
     void setActiveProvinceID(int i){}
 }
-class Civilization { int getCapitalProvinceID(){return -1;} int getNumOfProvinces(){return CFG.game.ps.length;} int getProvinceID(int i){return i;} }
+class Civilization {
+    int units;
+    int getNumOfUnits(){return units;}
+    void setNumOfUnits(int n){units=Math.max(0,n);}
+    int getCapitalProvinceID(){return -1;}
+    int getNumOfProvinces(){return CFG.game.ps.length;}
+    int getProvinceID(int i){return i;}
+}
+// No renderer in this map fixture. Preserve the same row data without font layout or combat callbacks.
+class Province_Army {
+    int civ,men;
+    final Units_Equipment equipment;
+    Province_Army(int civ,int men,int province,Units_Equipment equipment){
+        this.civ=civ; this.men=Math.max(0,men); this.equipment=equipment;
+    }
+    int getCivID(){return civ;}
+    int getArmy(){return men;}
+    Units_Equipment getEquipment(){return equipment;}
+}
 class Province {
     int i,n,owner;
     Province_Core c = new Province_Core();
-    Province(int owner,int i,int n){this.owner=owner;this.i=i;this.n=n;}
+    final Save_Provinces_GameData saveProvinceData=new Save_Provinces_GameData();
+    Province(int owner,int i,int n){
+        this.owner=owner;this.i=i;this.n=n;
+        saveProvinceData.iTrueOwnerOfProvince=owner;
+        resetArmies(-1);
+    }
     boolean getSeaProvince(){return false;}
     int getWasteland(){return -1;}
     int getCivID(){return owner;}
     int getNeighboringProvincesSize(){return (i>0?1:0)+(i+1<n?1:0);}
     int getNeighboringProvinces(int j){return i>0&&j==0?i-1:i+1;}
-    void setCivID(int a,boolean b,boolean d){owner=a;}
-    void setCivID(int a,boolean b){owner=a;}
-    void resetArmies(int a){}
+    void setCivID(int a,boolean b,boolean d){
+        owner=a;
+        saveProvinceData.lArmies.get(0).civ=a;
+    }
+    void setCivID(int a,boolean b){setCivID(a,b,true);}
+    void resetArmies(int a){
+        for (Province_Army row:saveProvinceData.lArmies) {
+            Civilization civ=CFG.game.getCiv(row.getCivID());
+            civ.setNumOfUnits(civ.getNumOfUnits()-row.getArmy());
+        }
+        saveProvinceData.lArmies.clear();
+        saveProvinceData.lArmies.add(new Province_Army(owner,a,i,new Units_Equipment()));
+        saveProvinceData.iCivsSize=1;
+        saveProvinceData.iDefensivePosition=-1;
+    }
+    void updateDrawArmy(){}
     void uiEnsureCoreContainer(){}
     boolean getDrawProvince(){return true;}
     Province_Core getCore(){return c;}
@@ -197,7 +234,7 @@ class Game_Scenarios {
     void editScenario(int id){
         CFG.CREATE_SCENARIO_GAME_DATA_TAG="B";
         CFG.province_Cores_GameData=new Province_Cores_GameData();
-        for (Province p:CFG.game.ps) {p.owner=3; p.c=new Province_Core();}
+        for (Province p:CFG.game.ps) {p.setCivID(3,false,false); p.c=new Province_Core();}
     }
     void loadArmiesData(){}
 }

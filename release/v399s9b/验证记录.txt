@@ -1,0 +1,30 @@
+AoC2 v399s9b 发行校验
+基线 d1dd3e30ef83a1dace24bae763204d3fac7aea85
+输入 DEX  599f4a8aff41f3f9c36d431c9f9aaf88df1b14bc6a21d954e2c70b5d2aae9d20
+发行 DEX  3d77f141f870edb9c879670bae06f6f920f0c3e59930d161389e5ed19504ace4
+国策文件  77eb003407c5a2510df596c221a01d57ffc5be4276da296238e7452a6f2b60f2
+
+主 DEX 版本 035，共 13,087,940 字节。9570 个类，59737 个方法 ID，32022 个字段 ID，内部继承冲突 0、重复定义 0、被标记的可执行引用 0。Android ART 中加载 8252 个游戏类，失败 0。完整程序依赖系统与其他组件。扫描另有 23 个抽象实现待辨识项和 3 个游戏命名空间外部类型（6 处），逐条对比 v399s9a 无变化。明细在 results/links.tsv。
+从 v399s9a 干净重建发行件，另用缓存基线复建。两份 DEX 的类型列表、注解及关联偏移布局不同，文件哈希不同。两次的 9570 份反汇编路径及内容逐字节相同，见 results/repro.log。发行以干净重建版本为准。
+
+全部 11 组专项进程退出码 0，上版回归 33/33 通过。测试记录来自本次实际发行的 DEX 和由它转换的 game.jar。
+3d77f141f870edb9c879670bae06f6f920f0c3e59930d161389e5ed19504ace4  /tmp/s9b/release/classes.dex
+a08be004c03ba25dbaa7b0580a45c33033b7141aba0fcc7851468358d7e156be  /tmp/s9b/release/game.jar
+editor EXIT 0
+trade EXIT 0
+navy EXIT 0
+touch EXIT 0
+saves EXIT 0
+party EXIT 0
+studio EXIT 0
+diplomacy EXIT 0
+army EXIT 0
+partyKR EXIT 0
+focus EXIT 0
+
+KR 数据检查退出码 0。6596 个地块，186 个国家槽，113 个在用首都，1344 个师，860 个模板，460 个枢纽，519 条铁路，406 个资源省。108 份非空政党表中未解析键 0，比例错误 0。
+1865 节点中 134 项奖励、133 项说明变化。逐节点对照仅有 effects、statEffects、resultText 字段差异。扫描 DEX 字符串表未命中任一完整的国别国策 ID。未把 KR 的地块、政党或国策数据写进补丁代码。
+压力与边界覆盖包含 18000 次政党操作、1728 组选举日期、两组各 600 回合贸易、1500 回合和平紧张度、100 场结束战争的清理及跨版存读。异常输入日志中的预期拒绝与堆栈属于负向测试，全部进程以断言校验结果。
+
+边界
+ART 和 JVM 用场景样本、代用宿主或受控输入验证。KR 地图指纹由测试夹具提供。未在用户手机上安装整包，未验收系统窗口、完整语言包、国家注册表、字体、GPU 渲染、真机触控及独立制作台 APK 的交互。旧档缺失的原始贡献无法补算。

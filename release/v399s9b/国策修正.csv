@@ -1,0 +1,135 @@
+﻿ID,名称,来源标签,修正后分类,结果文字,常规奖励,数值效果
+GER_debt_restructuring,协商债务重组,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_nitrate_tobacco_monopoly,硝酸盐与烟草专卖,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_INDUSTRY,industry,工业建设按本国对应的政策效果结算。,"{""civilFactories"": 2}",research.boost_industry1 add 6
+GER_infrastructure_development,建设基础设施,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_INDUSTRY,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_automotive_industry,扶持德国汽车制造商,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_INDUSTRY,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_imperial_self_sufficiency,实现帝国自给自足,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_INDUSTRY FOCUS_FILTER_PRODUCTION,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_light_industry,支持帝国轻工业,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_INDUSTRY,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_heavy_industry,振兴重工业,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_INDUSTRY,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_price_control_secretariat,设立物价监督秘书处,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_INDUSTRY,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_affordable_commodities,开发平价商品,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_INDUSTRY,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_zentrum_unity,敦促中央党整饬党纪,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_zentrum_right,与普鲁士中央党谈判,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_querverbindung,跨派联络,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_spd_prussia,威廉大街六十三号的社民党,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_INDUSTRY,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_shuffle_prussian_ministries,改组普鲁士各部,FOCUS_FILTER_POLITICAL FOCUS_FILTER_WAR_SUPPORT FOCUS_FILTER_INTERNAL_AFFAIRS,war,国防动员按本国对应的政策效果结算。,"{""warSupport"": 2}",
+GER_ferment_dvlp_split,促使德意志祖国党分裂,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_thyssen_pact,施莱歇尔－蒂森协定,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_propaganda_machine,建立宣传机构,FOCUS_FILTER_POLITICAL FOCUS_FILTER_STABILITY FOCUS_FILTER_INTERNAL_AFFAIRS,stability,稳定局势按本国对应的政策效果结算。,"{""happiness"": 10}",
+GER_guarantee_of_liberties,口头保障民主自由,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_ruhrkampf,加紧镇压鲁尔斗争,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_you_are_going_to_france,将首领驱逐至法兰西公社,FOCUS_FILTER_STABILITY FOCUS_FILTER_INTERNAL_AFFAIRS,stability,稳定局势按本国对应的政策效果结算。,"{""happiness"": 10, ""tension"": 1}",
+GER_national_unity_front,建立民族团结阵线,FOCUS_FILTER_STABILITY FOCUS_FILTER_WAR_SUPPORT FOCUS_FILTER_INTERNAL_AFFAIRS,war,国防动员按本国对应的政策效果结算。,"{""happiness"": 5, ""warSupport"": 5}",
+GER_anti_socialist_laws,重启反社会主义法,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_POLITICAL FOCUS_FILTER_WAR_SUPPORT FOCUS_FILTER_PRODUCTION,production,生产动员按本国对应的政策效果结算。,"{""infantryGear"": 15}",
+GER_proclaim_new_conservatism,新德意志保守主义,FOCUS_FILTER_POLITICAL FOCUS_FILTER_STABILITY FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_INDUSTRY,industry,工业建设按本国对应的政策效果结算。,"{""happiness"": 5}",research.boost_industry1 add 6
+GER_reichstag_cooperation,扩大跨党派合作,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_POLITICAL,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_prussia_suffrage,确立普鲁士复数投票制,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_ARMY_BONUS FOCUS_FILTER_MANPOWER,army,陆军改革按本国对应的政策效果结算。,{},research.boost_plan1 add 6
+GER_people_conservatism,倡导大众保守主义,FOCUS_FILTER_STABILITY FOCUS_FILTER_INDUSTRY FOCUS_FILTER_INTERNAL_AFFAIRS,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_cartel_of_productive_estates,恢复生产阶层联盟,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_POLITICAL FOCUS_FILTER_PRODUCTION,production,生产动员按本国对应的政策效果结算。,"{""infantryGear"": 15}",
+GER_support_agrarian_organisations,德国农民统一阵线,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_PRODUCTION,production,生产动员按本国对应的政策效果结算。,"{""infantryGear"": 15}",
+GER_curtail_banking_system,限制银行体系,FOCUS_FILTER_INDUSTRY FOCUS_FILTER_INTERNAL_AFFAIRS,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_agricultural_cooperatives,扶持农业合作银行,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_PRODUCTION FOCUS_FILTER_MANPOWER,manpower,人力动员按本国对应的政策效果结算。,"{""manpowerPct"": 0.002}",
+GER_organic_statehood,有机国家,FOCUS_FILTER_POLITICAL FOCUS_FILTER_ARMY_BONUS FOCUS_FILTER_INTERNAL_AFFAIRS,army,陆军改革按本国对应的政策效果结算。,"{""pp"": 50}",research.boost_plan1 add 6
+GER_reform_catholicism,推行民族天主教主义,FOCUS_FILTER_INDUSTRY FOCUS_FILTER_INTERNAL_AFFAIRS,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_corporate_state_council,建立国务委员会,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_STABILITY,stability,稳定局势按本国对应的政策效果结算。,"{""happiness"": 2}",
+GER_abolish_universal_suffrage,废除普选权,FOCUS_FILTER_WAR_SUPPORT FOCUS_FILTER_MANPOWER FOCUS_FILTER_INTERNAL_AFFAIRS,manpower,人力动员按本国对应的政策效果结算。,"{""manpowerPct"": 0.002}",
+GER_national_social_principle,民族与社会原则,FOCUS_FILTER_POLITICAL FOCUS_FILTER_WAR_SUPPORT FOCUS_FILTER_INDUSTRY FOCUS_FILTER_INTERNAL_AFFAIRS,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_eastern_settlement,扩大东部移民垦殖,FOCUS_FILTER_INDUSTRY FOCUS_FILTER_POLITICAL FOCUS_FILTER_STABILITY FOCUS_FILTER_INTERNAL_AFFAIRS,industry,工业建设按本国对应的政策效果结算。,"{""happiness"": -5}",research.boost_industry1 add 6
+GER_league_for_national_economics,国民经济与劳工共同体联盟,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_PRODUCTION,production,生产动员按本国对应的政策效果结算。,"{""infantryGear"": 15}",
+GER_patriotic_workers_association,农业政治组织,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_PRODUCTION,production,生产动员按本国对应的政策效果结算。,"{""infantryGear"": 15}",
+GER_interfaction_committee,恢复跨党团委员会,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,委员会完成谈判后，由自由人民党的最后答复决定后续国策。,"{""pp"": 15}",
+GER_lvp_demands,自由人民党：支持进步资本主义,FOCUS_FILTER_POLITICAL FOCUS_FILTER_STABILITY FOCUS_FILTER_INTERNAL_AFFAIRS,stability,稳定局势按本国对应的政策效果结算。,"{""happiness"": 5}",
+GER_lvp_demands_2,自由人民党：反对私立教育,FOCUS_FILTER_POLITICAL FOCUS_FILTER_RESEARCH FOCUS_FILTER_INTERNAL_AFFAIRS,research,科研投入按本国对应的政策效果结算。,{},research.boost add 3
+GER_lvp_demands_3,自由人民党：加强对犹太人的保护,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_lvp_demands_4,自由人民党：废除财富税,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INDUSTRY FOCUS_FILTER_INTERNAL_AFFAIRS,industry,工业建设按本国对应的政策效果结算。,"{""pp"": -25}",research.boost_industry1 add 6
+GER_lvp_demands_5,自由人民党：放弃国有化计划,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_z_demands,中央党：加强天主教教育,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 50}",
+GER_z_demands_2,中央党：保护小企业,FOCUS_FILTER_INDUSTRY FOCUS_FILTER_INTERNAL_AFFAIRS,industry,工业建设按本国对应的政策效果结算。,"{""civilFactories"": 3}",research.boost_industry1 add 6
+GER_z_demands_3,中央党：建设天主教各邦设施,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INDUSTRY FOCUS_FILTER_INTERNAL_AFFAIRS,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_z_demands_4,中央党：移交内务部门,FOCUS_FILTER_POLITICAL FOCUS_FILTER_STABILITY FOCUS_FILTER_RESISTANCE FOCUS_FILTER_INTERNAL_AFFAIRS,stability,稳定局势按本国对应的政策效果结算。,"{""happiness"": 2}",
+GER_z_demands_5,中央党：反对扩大妇女权利,FOCUS_FILTER_POLITICAL FOCUS_FILTER_STABILITY FOCUS_FILTER_INTERNAL_AFFAIRS,stability,稳定局势按本国对应的政策效果结算。,"{""happiness"": -5}",
+GER_pp_demands,少数族裔集团：废除语言限制,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": -25}",
+GER_pp_demands_2,少数族裔集团：限制东部边疆协会,FOCUS_FILTER_POLITICAL FOCUS_FILTER_STABILITY FOCUS_FILTER_INTERNAL_AFFAIRS,stability,稳定局势按本国对应的政策效果结算。,"{""happiness"": -3}",
+GER_pp_demands_3,少数族裔集团：出售在波兰的资产,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_agr_demands_2,农民党：推动乡村发展,FOCUS_FILTER_INDUSTRY FOCUS_FILTER_INTERNAL_AFFAIRS,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_agr_demands_3,农民党：设立农业秘书处,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_INDUSTRY FOCUS_FILTER_MANPOWER,manpower,人力动员按本国对应的政策效果结算。,"{""manpowerPct"": 0.002}",
+GER_left_spd_demands,社民党左翼：释放政治犯,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 50}",
+GER_left_spd_demands_2,社民党左翼：征收大地产,FOCUS_FILTER_INDUSTRY FOCUS_FILTER_INTERNAL_AFFAIRS,industry,工业建设按本国对应的政策效果结算。,"{""civilFactories"": 2}",research.boost_industry1 add 6
+GER_left_spd_demands_3,社民党左翼：反对让步,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_left_spd_demands_5,社民党左翼：重申社会主义承诺,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": -50}",
+GER_to_the_welfare_state,奠定福利国家基础,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_PRODUCTION FOCUS_FILTER_INDUSTRY FOCUS_FILTER_POLITICAL,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_equality_of_sexes,实现两性社会经济平等,FOCUS_FILTER_POLITICAL FOCUS_FILTER_MANPOWER FOCUS_FILTER_INTERNAL_AFFAIRS,manpower,人力动员按本国对应的政策效果结算。,"{""manpowerPct"": 0.002}",
+GER_nationalise_rail,德意志国营铁路,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_PRODUCTION FOCUS_FILTER_INDUSTRY FOCUS_FILTER_GER_PREPAREDNESS,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_cartel_busting,拆分卡特尔,FOCUS_FILTER_POLITICAL FOCUS_FILTER_STABILITY FOCUS_FILTER_INTERNAL_AFFAIRS,stability,稳定局势按本国对应的政策效果结算。,"{""happiness"": 5}",
+GER_nationalise_coal,维塞尔计划,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_INDUSTRY,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_cartel_cooperation,与卡特尔合作,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_municipal_socialism,市政社会主义,FOCUS_FILTER_INDUSTRY FOCUS_FILTER_INTERNAL_AFFAIRS,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_social_housing,社会住宅计划,FOCUS_FILTER_MANPOWER FOCUS_FILTER_INDUSTRY FOCUS_FILTER_INTERNAL_AFFAIRS,manpower,人力动员按本国对应的政策效果结算。,"{""manpowerPct"": 0.002}",
+GER_service_law_democracy,公务员法民主化,FOCUS_FILTER_STABILITY FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_POLITICAL FOCUS_FILTER_RESISTANCE,stability,稳定局势按本国对应的政策效果结算。,"{""happiness"": 5}",
+GER_labour_court,劳动法院,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_INDUSTRY,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_prussia_equal_suffrage,争取普鲁士平等选举权,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_women_suffrage,妇女选举权,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_MANPOWER FOCUS_FILTER_PRODUCTION,manpower,人力动员按本国对应的政策效果结算。,"{""manpowerPct"": 0.002}",
+GER_proportional_representation,比例代表制,FOCUS_FILTER_STABILITY FOCUS_FILTER_INTERNAL_AFFAIRS,stability,稳定局势按本国对应的政策效果结算。,"{""happiness"": 2}",
+GER_direct_legislation,直接立法,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_federal_police,警务联邦化,FOCUS_FILTER_RESISTANCE FOCUS_FILTER_INTERNAL_AFFAIRS,stability,稳定局势按本国对应的政策效果结算。,"{""happiness"": 2}",
+GER_master_of_the_world,世界的主人,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_loan_to_america,普里特维茨计划,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_german_american_self_defence,德裔美国人自卫协会,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_support_colonies,扩大殖民地预算,FOCUS_FILTER_PRODUCTION FOCUS_FILTER_INTERNAL_AFFAIRS,production,生产动员按本国对应的政策效果结算。,"{""infantryGear"": 15}",
+GER_china_expeditionary_corps,第二次中国远征,FOCUS_FILTER_ARMY_XP FOCUS_FILTER_INTERNAL_AFFAIRS,army,陆军改革按本国对应的政策效果结算。,{},research.boost_plan1 add 6
+GER_gea_regiments,增编东亚各团,FOCUS_FILTER_ARMY_XP FOCUS_FILTER_INTERNAL_AFFAIRS,army,陆军改革按本国对应的政策效果结算。,{},research.boost_plan1 add 6
+GER_treaty_of_metz,要求续签梅斯条约,FOCUS_FILTER_WAR_SUPPORT FOCUS_FILTER_INTERNAL_AFFAIRS,war,国防动员按本国对应的政策效果结算。,"{""warSupport"": 2}",
+GER_leopold_legion,利奥波德亲王军团,FOCUS_FILTER_ARMY_XP FOCUS_FILTER_INTERNAL_AFFAIRS,army,陆军改革按本国对应的政策效果结算。,{},research.boost_plan1 add 6
+GER_buying_time_with_spies,以间谍行动争取时间,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_operation_eulen,夜枭行动,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""tension"": -2, ""pp"": 15}",
+GER_russo_german_consortium,俄德投资财团,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""tension"": -2, ""pp"": 15}",
+GER_operation_jacobus,雅各布斯行动,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_central_asia_missions,向中亚派遣军事代表团,FOCUS_FILTER_ARMY_XP FOCUS_FILTER_INTERNAL_AFFAIRS,army,陆军改革按本国对应的政策效果结算。,{},research.boost_plan1 add 6
+GER_leader_of_the_flock,引领诸国,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_european_brotherhood,欧洲兄弟情谊,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_mitteleuropa_cohesion_fund,中欧凝聚基金,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_INDUSTRY,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_new_members,设立扩员总署,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_regulation_system,统一规章制度,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_PRODUCTION FOCUS_FILTER_INDUSTRY,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_directive_system,引入委员会指令,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_PRODUCTION,production,生产动员按本国对应的政策效果结算。,"{""infantryGear"": 15}",
+GER_conference_parliamentarisation,推进大会的议会化,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_mitteleuropa_court,建立中欧法院体系,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_contributions_quota,按预算出资额分配席位,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_berlin_bureaucracy,将总部集中在柏林,FOCUS_FILTER_INTERNATIONAL_TRADE FOCUS_FILTER_INTERNAL_AFFAIRS,trade,贸易与运输按本国对应的政策效果结算。,"{""supply"": 15}",
+GER_qualified_majority_voting,特定多数表决原则,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_europamark,欧洲马克计划,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_PRODUCTION FOCUS_FILTER_INDUSTRY,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_single_market,迈向统一市场,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_PRODUCTION FOCUS_FILTER_INDUSTRY,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_enforcement_commission,执法总署,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_PRODUCTION,production,生产动员按本国对应的政策效果结算。,"{""infantryGear"": 15}",
+GER_conference_control,大会监督各机构,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_treaty_of_munchen,慕尼黑会议,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_PRODUCTION FOCUS_FILTER_INTERNATIONAL_TRADE,production,生产动员按本国对应的政策效果结算。,"{""infantryGear"": 15}",
+GER_officialise_cession_of_sovereignty,正式移交部分主权,FOCUS_FILTER_TFV_AUTONOMY FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_combat_defeatism,反对失败主义,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_ARMY_BONUS FOCUS_FILTER_WAR_SUPPORT FOCUS_FILTER_GER_PREPAREDNESS,army,陆军改革按本国对应的政策效果结算。,"{""warSupport"": 10}",research.boost_plan1 add 6
+GER_riefenstahl,借重里芬施塔尔的才华,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_ARMY_BONUS FOCUS_FILTER_WAR_SUPPORT FOCUS_FILTER_GER_PREPAREDNESS,army,陆军改革按本国对应的政策效果结算。,{},research.boost_plan1 add 6
+GER_notabitur,恢复战时紧急毕业制,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_ARMY_BONUS FOCUS_FILTER_MANPOWER FOCUS_FILTER_GER_PREPAREDNESS,army,陆军改革按本国对应的政策效果结算。,{},research.boost_plan1 add 6
+GER_anti_sedition_laws,颁布反煽动法,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_ARMY_BONUS FOCUS_FILTER_WAR_SUPPORT FOCUS_FILTER_STABILITY FOCUS_FILTER_GER_PREPAREDNESS,army,陆军改革按本国对应的政策效果结算。,{},research.boost_plan1 add 6
+GER_prevent_turnip_winter,避免再度出现芜菁之冬,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_ARMY_BONUS FOCUS_FILTER_MANPOWER FOCUS_FILTER_GER_PREPAREDNESS,army,陆军改革按本国对应的政策效果结算。,{},research.boost_plan1 add 6
+GER_dissolve_socialists,解散社会主义组织,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_POLITICAL FOCUS_FILTER_ARMY_BONUS FOCUS_FILTER_GER_PREPAREDNESS,army,陆军改革按本国对应的政策效果结算。,"{""pp"": 100}",research.boost_plan1 add 6
+GER_wartime_mobilisation,战时动员,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_PRODUCTION FOCUS_FILTER_ARMY_BONUS FOCUS_FILTER_GER_PREPAREDNESS,army,陆军改革按本国对应的政策效果结算。,{},research.boost_plan1 add 6
+GER_wartime_espionage,扩大战时谍报,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_enigma_machine,恩尼格玛密码机,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_RESEARCH,research,科研投入按本国对应的政策效果结算。,{},research.boost add 3
+GER_electronics_research,楚泽计算机公司,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_RESEARCH,research,科研投入按本国对应的政策效果结算。,{},research.boost add 6
+GER_national_union,建立民族人民联盟,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_ban_spd,取缔社会民主党,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_PRODUCTION,production,生产动员按本国对应的政策效果结算。,"{""infantryGear"": 15}",
+GER_bismarck_youth,成立俾斯麦青年团,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_MANPOWER,manpower,人力动员按本国对应的政策效果结算。,"{""manpowerPct"": 0.002}",
+GER_consolidated_democracy,保守民主,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_defang_german_liberalism,削弱德国自由派,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 100}",
+GER_revival_of_german_soul,复兴德意志精神,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_weltwolk,世界民族,FOCUS_FILTER_ANNEXATION FOCUS_FILTER_INTERNAL_AFFAIRS,war,国防动员按本国对应的政策效果结算。,"{""warSupport"": 2}",
+GER_schleicher_constitution,施莱歇尔宪法,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_MANPOWER FOCUS_FILTER_INDUSTRY,manpower,人力动员按本国对应的政策效果结算。,"{""manpowerPct"": 0.002}",
+GER_spiritual_reconstruction_forces,精神重建部队,FOCUS_FILTER_POLITICAL FOCUS_FILTER_STABILITY FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_WAR_SUPPORT,war,国防动员按本国对应的政策效果结算。,"{""warSupport"": 2}",
+GER_disband_bundesrat,解散联邦参议院,FOCUS_FILTER_INDUSTRY FOCUS_FILTER_INTERNAL_AFFAIRS,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_second_parliamentarisation,第二次议会化改革,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_christian_democracy,基督教民主,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 100}",
+GER_consolidate_thuringia,整合图林根,FOCUS_FILTER_INTERNAL_AFFAIRS FOCUS_FILTER_INDUSTRY,industry,工业建设按本国对应的政策效果结算。,{},research.boost_industry1 add 6
+GER_pan_european_optimism,泛欧乐观思潮,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_restore_civilian_administration,恢复文官行政,FOCUS_FILTER_TFV_AUTONOMY FOCUS_FILTER_RESISTANCE FOCUS_FILTER_INTERNAL_AFFAIRS,stability,稳定局势按本国对应的政策效果结算。,"{""happiness"": 2}",
+GER_overthrow_reichspakt_governments,确保东欧意识形态忠诚,FOCUS_FILTER_TFV_AUTONOMY FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_triumph_of_will,意志的胜利,FOCUS_FILTER_STABILITY FOCUS_FILTER_INTERNAL_AFFAIRS,stability,稳定局势按本国对应的政策效果结算。,"{""warSupport"": 10, ""happiness"": 2}",
+GER_national_monarchy,皇帝归来,FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+GER_new_germany,新德意志,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",
+JAP_destroy_degenerative_individualism,破除颓废的个人主义,FOCUS_FILTER_STABILITY FOCUS_FILTER_INTERNAL_AFFAIRS,stability,稳定局势按本国对应的政策效果结算。,"{""happiness"": 5}",
+JAP_renounce_imperialism,摒弃帝国主义,FOCUS_FILTER_POLITICAL FOCUS_FILTER_INTERNAL_AFFAIRS,political,政治协商按本国对应的政策效果结算。,"{""pp"": 15}",

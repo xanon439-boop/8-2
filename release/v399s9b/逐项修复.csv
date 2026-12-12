@@ -1,0 +1,42 @@
+﻿级别,编号,模块,输入类别,触发条件,旧版问题,定位到类及方法,根治措施及复测结果,自动回归,源码包日志
+P0,S1,存读档与和会,异常存档,存档日期、时钟速度或迁移锚点引用的速度非法,预检通过，世界已替换才抛异常，5 组异常输入命中,CampaignSaveRead399s.prepare / LegacyEconomyClock399s5.loaded,在替换世界前核验日期、运行速度和迁移时间记录。旧档和分片档的异常样本均被拒，原游戏可继续。,通过,results/saves.log
+P0,E01,剧本编辑与工作台,缺件剧本,主档和归属表齐全，缺 _W,读取荒地表抛 GdxRuntimeException,Game_Scenarios.loadProvincesData,按可选文件语义处理。缺 _W 表示无荒地，存在时完整校验省号及结构，越界时保留前一会话。,通过,results/editor.log
+P0,E02,剧本编辑与工作台,损坏剧本,正常加载后换成截断的 _C,读取失败后空指针或沿用上一份核心,Game_Scenarios.loadCoresData / loadCoresData_Editor,开局及编辑共用同源预读。缺 _C 表示无附加核心，截断文件被拒，前一份数据不变。,通过,results/editor.log
+P0,P01,政党与选举,异常剧本对象,开局政党对象存在但没有 parties 或 shares,复制数组时空指针，开局应用中断,PartyModels399s6.applyOpening / PartyPolitics$State.openingCopy,复制前校验开局政党字段，缺少 parties 或 shares 明确指出国家槽。整组未配置仍合法。,通过,results/party.log
+P1,S2,存读档与和会,正常操作,当回合增加或撤销宣称、非军事区后立即存读,新项丢失或已撤销项复活,SaveManager.saveBody399s / WarDiplomacyRules.syncPersistence,保存前同步宣称和非军事区。新增当回合存读仍在，撤销当回合存读不再出现。,通过,results/saves.log
+P1,S3,存读档与和会,正常操作,联军分两回合占 3 省与 2 省，中间存读,投降省份与 35 单位缴获由三号国改给二号国,WarDiplomacyRules.recordOccupation / restoreFromSave / capitulateCountry,存档保存各方占领贡献，读档恢复同份账本。交换攻守方，直玩和读档两条路径的领土及 35 单位缴获都归 3 号国。,通过,results/saves.log
+P1,S4,存读档与和会,异常存档,非观察者的玩家国家编号越界,加载成功却取到中立国,CampaignSaveRead399s.readLegacy / readSplit / Game.getCiv,按档内国家表核对玩家引用，越界档在加载前报错，保留观察者和特殊席位。,通过,results/saves.log
+P1,E03,剧本编辑与工作台,失败分支,编辑器选择校验失败的剧本,仍然清兵并进入文明编辑页,Menu_Editor_Scenarios.actionElement / Game_Scenarios.editScenario,只在校验通过后切页、重置编辑会话。失败和成功两条路径均已回归。,通过,results/editor.log
+P1,E04,剧本编辑与工作台,同名来源,内置与本地同名，只有一边存在 _Zetvl 或两份不同,核心和人口覆盖文件串用,Game_Scenarios.loadProvincesData / editScenario / CFG.eqFileRead,按主文件来源读取 _W、_C、_Zetvl。内置和本地同名且任一侧缺少覆盖文件时均不跨源。,通过,results/editor.log
+P1,E05,剧本编辑与工作台,旧格式,无有效覆盖的旧核心缺类型,切换按钮无反应，内部 ordinal 报错,CoreBatch400.loadCore / Province_Core.nextCoreType,读取时迁移旧版缺失的核心类型。旧属主与非属主样本都可切换类型，缺省规则见说明。,通过,results/editor.log
+P1,E06,剧本编辑与工作台,正常操作,KR 930 省选择文明 91 的 40%,文明 101 被改成 40%，或缺行时不写,Province_Cores_GameData.updatePercOfPopulation / Province_Cores_Provinces_GameData.updateCorePercOfPopulation,按省及文明定位。KR 930 省设文明 91 为 40%，文明 101 为 60%，缺文明或整行时能正确建行。,通过,results/editor.log
+P1,E07,剧本编辑与工作台,正常操作,只改变缺人口行的核心类型,原有 100% 份额变为约 2%,CoreBatch400.setType / Province_Cores_GameData.addCore,保存核心类型时独立处理人口权重。只改类型再重开，原占比保持。,通过,results/editor.log
+P1,E08,剧本编辑与工作台,正常操作,填充归属后撤销，再调整驻军后重做,原两笔驻军 111、22 消失，后加的 47 也被擦掉,AssignTools400.fill / undoStroke / redo / Province.resetArmies,填色操作同步记录驻军。撤销恢复 111 和 22，另加 47 后旧重做被拒，三笔都在。,通过,results/army.log
+P1,E09,剧本编辑与工作台,正常操作,700 与 300 两个人口组的省份总量设置为 2000,实际为 2300,IndustryUi$Panel$53.set / ScenarioStudioProvinceStats.apply,编辑框及交换文件统一按总人口等比分配，余数按小数部分分派。700+300 改为 2000 得 1400+600，改为 1001 得 701+300。,通过,results/studio.log
+P1,E10,剧本编辑与工作台,异常输入,导入负占比、150% 或重复省和文明记录,校验通过，编辑和重开可选中不同记录,ScenarioStudioData.validateCores,逐省核对省份及文明唯一性、有限数和占比范围。拒绝重复、负数、1.5、NaN 及无穷，原版 KR、0 及 1 通过。,通过,results/studio.log
+P1,E11,剧本编辑与工作台,正常编辑,只改 _PD 或 _W，使原首都 2142 无主或成为荒地,接收端没有识别失效首都,ScenarioStudioData.validate / validateCapitals,用合并后的归属及荒地表核对在用首都。KR 未改通过，单改 _PD 或 _W 令首都失效时提示国家槽 1 和省份 2142。,通过,results/studio.log
+P1,M1,贸易与燃油,正常操作,自动贸易开启后暂停全部进口,缺 16 仍买入 16，继续占 2 座民工,CampaignTrade$Market.contracts / TradeBudget399s.buy,试算和结算共用暂停状态。缺 16 时开自动再暂停，手动和自动进口量、进口占厂都为 0。,通过,results/trade.log
+P1,M2,贸易与燃油,正常操作,陆路生产缺 1 且目标库存 7,一批只到 1，买 8 却要两批两座民工,CampaignTrade$Market.contracts / fillStockpile,同一订单将付款批次剩余运量用于补库。陆运生产 1 和库存 7 共用 1 座民工，跨批及海运情形一并验证。,通过,results/trade.log
+P1,M3,贸易与燃油,正常操作,净缺 16、海损 25%、卖家和运力充足，按缺口下单,建议两批只到 12，三批发 21 可到 16,CampaignTrade$Desk.quantity / TradeLimit400s6f.gap,按预计到货量和剩余供给报价。缺 16，损失 25% 且供给充足时建议 3 批，发 21 到 16。仅有 4 可售且缺 8 时建议 1 批并显示 4/8。,通过,results/trade.log
+P1,D1,外交与志愿军,正常操作,二级迷雾下从外交总览派志愿军,未接触的对象可见且能收到部队,Vol340.diplomacy / pickTarget,玩家在候选、确认和落单时都核对接触状态。二级迷雾下不能向未接触国家派遣，AI 保留自己的视野规则。,通过,results/diplomacy.log
+P1,D2,外交与志愿军,正常操作,从总览或窄屏旧回调点召回,单击直接撤回，跳过主面板确认,Vol340$7.run / Vol340$8.choose,总览及旧回调统一进入召回确认。取消不减少驻外人数，重复点按不会重复执行。,通过,results/diplomacy.log
+P1,D3,外交与志愿军,正常操作,师尚余三回合返程时转派另一国,同一师跳过返程等待,Vol340.recall / transfer / send,候选和提交均剔除返程中的师。等待三回合后可以再派，其他合格师不受阻。,通过,results/diplomacy.log
+P1,D4,外交与志愿军,AI 回合,同回合旧派遣与新 AI 逻辑同时运行,受宣称威胁时旧路径仍能派兵,World340.tick / Vol340.advance / Ai355.tick,保留在途推进，消除旧 AI 重复派遣。三个紧张度档各测 30 回合，受威胁时不能绕过限制。,通过,results/diplomacy.log
+P1,D5,外交与志愿军,正常回合,宣称发起国失去全部省份,灭亡后仍从 58 推进至 60，威胁继续显示,WarDiplomacyRules.advanceTurn / claimThreatsOn,普通宣称区分灭亡、被占、交战与剧本授予。灭亡者不再从 58/60 推进或制造威胁，另测重读和复国。,通过,results/diplomacy.log
+P1,A1,陆军与指挥,正常操作,接收方从省份重组或解散在途及外方指挥志愿师,3000 人可转为本国兵，解散另一个师可得 900 装备,DivisionUi$Panel.units / DivisionModel.merge / disband,逐师验证归属、指挥和在途状态，接收国不能解散或合并外来志愿师。验证人数及装备未被转移。,通过,results/army.log
+P1,A2,陆军与指挥,正常操作,合并同省两军残部，另一军仅一师且正执行计划,越过调动锁，下一次同步其计划停用,Army400.doAssign / DivisionModel.merge,合并时检查两边的调动锁，执行计划时阻止，暂停后允许合法合并。,通过,results/army.log
+P1,F1,国策转换,转换工具与现有内容,带 AFFAIRS 的标签需要等效奖励,按航空发通用科研 4，德国多项内政显示航空科研,scripts/kr391_rules.py theme / rewards,按完整标签判断，AFFAIRS 不再匹配 AIR。修正 134 项奖励和其中 133 条说明，手写事件说明保留，74 条航空说明保留。,通过,results/focus.log
+P1,N1,海军,正常操作,整补返航中改派编队后点撤销，再恢复组织度,提示已恢复，但改走 1→0，旧的任务 3 也可被覆盖,NavalHome300.quickStart / slot0Action / FormationOrders.resume,命令撤销同时恢复舰队、编队和待出航状态。测试旧命令有无、即时和延迟混编、整补后恢复。,通过,results/navy.log
+P1,P02,政党与选举,异常输入,导入重复政党 ID 再封禁其中一项,支持率合计达 140%，错误长度也能导致空表,PartyModels399s6.applyOpening / PartyPolitics.ban / distribute,核验党 ID 唯一性、数组长度、千分比和执政党。非法档拒绝，合法支持及封禁等操作测试 18000 轮。,通过,results/party.log
+P1,P03,政党与选举,正常操作,和平时打开支持外国政党的选择列表,外国估算显示 52.6%，该菜单泄露精确 51.3%,DipData400.party / PartyChart.displayShares,对外支持列表与饼图共用情报估算，实值 51.3% 对外均为 52.6%，本国仍用精确值。,通过,results/party.log
+P2,S5,存读档与和会,长局累积,移除 100 场已记分的战争后存读,活动战争为 0，运行账本与持久表各剩 100 份,PeaceIdentity399.removeWar / WarDiplomacyRules.syncPersistence,移除已结束战争的活动账本。结束 100 场后活动战争、活动账本、存储战分三项均为 0，重读仍为 0。,通过,results/saves.log
+P2,E12,剧本编辑与工作台,正常操作,写入 53% 后回看滑块,存的是 0.53，读条显示 52%,Menu_CreateScenario_Cores_SetUp.actionElement,滑块回显按百分比四舍五入。已验证 1% 至 100% 的写入和读回，53% 回显为 53%。,通过,results/editor.log
+P2,M4,贸易与燃油,正常操作,禁运、断航或新下订单后没有市场预览,预计燃油增量与实际差 18，两方向均可复现,CampaignTrade.productionEstimate,燃油预估复用当前市场试算，断航、禁运及订单调整时无需先开贸易面板。,通过,results/trade.log
+P2,M5,贸易与燃油,正常操作,封闭经济原油值为 1,总产显示 2，国产可用却是 2.5,CampaignTrade$Result.addDeposits / TradePanels399s.figures,总产保留半单位精度。原油 1 对应总产 2.5，多种贸易法均正确显示，不改变法定取整规则。,通过,results/trade.log
+P2,D6,外交与志愿军,正常操作,已有宣称但当前政治路线禁战,按钮提示宣称可用，点击被拒,WarDiplomacyRules.declareWarButtonText / declareWithClaim,按钮与提交共用宣战限制。24.9% 未达 25% 时显示真实原因，失败不消耗宣称，满足条件后可执行。,通过,results/diplomacy.log
+P2,A3,陆军与指挥,正常操作,同军 25 师合并为 24 师后立即查询,名册和计划残留被删师，将领系数 1.134583，刷新后 1.17,DivisionModel.merge / ArmySlots.sync,合并完成立即同步名册及计划。25 师减到 24 师后立刻得到 1.17，保留原有超编线性衰减。,通过,results/army.log
+P2,T1,触控与列表,正常操作,按住列表行或关闭按钮滑远再回原位松手,误选或误关闭,ModalGuard399s9.dispatchMenuTouch / MenuManager.actionUp,超过拖动阈值后本手势不再触发点击。拉远再回原位不会误选或关闭。,通过,results/touch.log
+P2,T2,触控与列表,正常操作,拖动详情右栏标题或固定按钮,左栏被带动,SpiritPanel399s9.handleDetailTouch / ModalGuard399s9,按下时记录手势区域，右栏标题和固定按钮不再拖动左栏，合法滚动保留。,通过,results/touch.log
+P2,T3,触控与列表,正常操作,惯性滑动中返回后迅速重开民族精神,旧惯性继续带动新列表，5 次更新移动 222 像素,SpiritPanel399s9.open / bind,重新绑定列表时停止旧惯性，快速重开后无残余位移。,通过,results/touch.log
+P2,T4,触控与列表,正常操作,从国情直达长名单第 20 项详情,详情选中末项，左侧高亮在屏外,CountrySpirits$View.actionElement / SpiritPanel399s9.bind,布局后将选中项带入可见区域，从国情直达第 20 项能同时看到高亮和详情。,通过,results/touch.log
+P2,P04,政党与选举,正常操作,两个非执政党票数相同，列表与 ID 顺序相反,提示按列表顺序，实际按 ID 字典序,PartyElections.standing / PartyPolitics.winner / AuditRules.earlierParty,平票提示遵循实际规则。执政党优先，其余按党 ID 字典序，名单顺序反转时核对胜者。,通过,results/party.log

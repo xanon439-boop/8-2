@@ -1,0 +1,133 @@
+v399s9a → v399s9b  源文件、测试和数据（共 66 项）
+assets/map/Earth/scenarios/kaissreich/kaissreich_FOCUSES.json
+scripts/build_v399s9b.py
+scripts/kr391_rules.py
+scripts/s9b_army.py
+scripts/s9b_dip.py
+scripts/s9b_editor.py
+scripts/s9b_peace.py
+scripts/s9b_studio.py
+scripts/s9b_touch.py
+scripts/s9b_trade.py
+src/v399s9b/army/ArmyEdits399s9b.java
+src/v399s9b/army/AssignStroke399s9b.java
+src/v399s9b/dip/Diplomacy399s9b.java
+src/v399s9b/dip/PartyOpening399s9b.java
+src/v399s9b/dip/VolunteerRecall399s9b.java
+src/v399s9b/editor/ScenarioParts399b.java
+src/v399s9b/peace/CampaignChecks399s9b.java
+src/v399s9b/studio/ProvinceTotals399s9b.java
+src/v399s9b/studio/ScenarioStudioData.java
+src/v399s9b/touch/ModalGuard399s9.java
+src/v399s9b/trade/FormationUndo9b.java
+src/v399s9b/trade/TradeCargo9b.java
+src/v399s9b/trade/TradeForecast9b.java
+tests/v399s9-fixes/layout/ScrollProbe.java
+tests/v399s9-fixes/scenario/EditorProbe.java
+tests/v399s9b/army/ArmyProbe.java
+tests/v399s9b/army/AssignProbe.java
+tests/v399s9b/army/RuleHost.java
+tests/v399s9b/army/run.sh
+tests/v399s9b/dip/ClaimAudit.java
+tests/v399s9b/dip/TensionAudit.java
+tests/v399s9b/dip/VolAudit.java
+tests/v399s9b/dip/run.sh
+tests/v399s9b/econ/game/Activity.java
+tests/v399s9b/econ/game/CFG.java
+tests/v399s9b/econ/game/GameProbe.java
+tests/v399s9b/econ/game/TradeProbe.java
+tests/v399s9b/econ/run.sh
+tests/v399s9b/econ/src/Activity.java
+tests/v399s9b/econ/src/CFG.java
+tests/v399s9b/econ/src/Roll.java
+tests/v399s9b/econ/src/TradeFixture.java
+tests/v399s9b/econ/ui/Activity.java
+tests/v399s9b/econ/ui/DeskProbe.java
+tests/v399s9b/econ/ui/SpriteBatch.java
+tests/v399s9b/econ/ui/UIHost.java
+tests/v399s9b/editor/DeepProbe.java
+tests/v399s9b/editor/run.sh
+tests/v399s9b/focus/check.py
+tests/v399s9b/navy/run.sh
+tests/v399s9b/navy/src/Activity.java
+tests/v399s9b/navy/src/Host.java
+tests/v399s9b/navy/src/Probe.java
+tests/v399s9b/party/KrParty.java
+tests/v399s9b/party/PartyAudit.java
+tests/v399s9b/party/kr.sh
+tests/v399s9b/party/run.sh
+tests/v399s9b/persistence/LedgerProbe.java
+tests/v399s9b/persistence/SplitSaveProbe.java
+tests/v399s9b/persistence/run-art.sh
+tests/v399s9b/run-all.sh
+tests/v399s9b/studio/WorkbenchProbe.java
+tests/v399s9b/studio/run.sh
+tests/v399s9b/touch/ModalTouchProbe.java
+tests/v399s9b/touch/UnionFlagsToGenerate_Manager.java
+tests/v399s9b/touch/run.sh
+
+发行文件
+release/classes.dex
+release/v399s9b/ 内的主 DEX、补丁、分卷、源码与测试、清单和校验值。
+
+实际反汇编类差异（相对 v399s9a，+ 新增 15，M 修改 43，- 合并删除 2）
++ age/of/civilizations2/jakowski/lukasz/ArmyEdits399s9b.smali
+M age/of/civilizations2/jakowski/lukasz/AssignBar400.smali
++ age/of/civilizations2/jakowski/lukasz/AssignStroke399s9b$Garrison.smali
++ age/of/civilizations2/jakowski/lukasz/AssignStroke399s9b.smali
+M age/of/civilizations2/jakowski/lukasz/AssignTools400.smali
++ age/of/civilizations2/jakowski/lukasz/CampaignChecks399s9b.smali
+M age/of/civilizations2/jakowski/lukasz/CampaignSaveRead399s.smali
+M age/of/civilizations2/jakowski/lukasz/CampaignTrade$Desk.smali
+M age/of/civilizations2/jakowski/lukasz/CampaignTrade$Market$ManualOrder.smali
+M age/of/civilizations2/jakowski/lukasz/CampaignTrade$Market.smali
+M age/of/civilizations2/jakowski/lukasz/CampaignTrade.smali
+M age/of/civilizations2/jakowski/lukasz/CoreBatch400.smali
+- age/of/civilizations2/jakowski/lukasz/Dip345$3.smali
+M age/of/civilizations2/jakowski/lukasz/Dip345.smali
+M age/of/civilizations2/jakowski/lukasz/DipData400.smali
++ age/of/civilizations2/jakowski/lukasz/Diplomacy399s9b.smali
+M age/of/civilizations2/jakowski/lukasz/DivisionDisband275$Request.smali
+M age/of/civilizations2/jakowski/lukasz/DivisionModel.smali
+M age/of/civilizations2/jakowski/lukasz/DivisionRuntime.smali
++ age/of/civilizations2/jakowski/lukasz/FormationUndo9b.smali
+M age/of/civilizations2/jakowski/lukasz/Game.smali
+M age/of/civilizations2/jakowski/lukasz/Game_Scenarios.smali
+M age/of/civilizations2/jakowski/lukasz/IndustryUi$Panel$53.smali
+M age/of/civilizations2/jakowski/lukasz/Map_TouchManager$27.smali
+M age/of/civilizations2/jakowski/lukasz/Menu_CreateScenario_Assign.smali
+M age/of/civilizations2/jakowski/lukasz/Menu_CreateScenario_Cores_SetUp.smali
+M age/of/civilizations2/jakowski/lukasz/Menu_Editor_Scenarios.smali
+M age/of/civilizations2/jakowski/lukasz/ModalGuard399s9.smali
+M age/of/civilizations2/jakowski/lukasz/NavalHome300$Undo.smali
+M age/of/civilizations2/jakowski/lukasz/NavalHome300.smali
+M age/of/civilizations2/jakowski/lukasz/PartyElections.smali
+M age/of/civilizations2/jakowski/lukasz/PartyModels399s6.smali
++ age/of/civilizations2/jakowski/lukasz/PartyOpening399s9b.smali
+M age/of/civilizations2/jakowski/lukasz/PartyPanel399s9.smali
++ age/of/civilizations2/jakowski/lukasz/ProvinceTotals399s9b.smali
+M age/of/civilizations2/jakowski/lukasz/Save_GameData.smali
+M age/of/civilizations2/jakowski/lukasz/Save_GameData_2.smali
+M age/of/civilizations2/jakowski/lukasz/ScenarioMapFiles$FillData.smali
+M age/of/civilizations2/jakowski/lukasz/ScenarioMapFiles.smali
++ age/of/civilizations2/jakowski/lukasz/ScenarioParts399b.smali
+M age/of/civilizations2/jakowski/lukasz/ScenarioStudioData$StudioInput.smali
+M age/of/civilizations2/jakowski/lukasz/ScenarioStudioData$Validation.smali
+M age/of/civilizations2/jakowski/lukasz/ScenarioStudioData.smali
+M age/of/civilizations2/jakowski/lukasz/ScenarioStudioExport.smali
+M age/of/civilizations2/jakowski/lukasz/ScenarioStudioNative.smali
+M age/of/civilizations2/jakowski/lukasz/ScenarioStudioProvinceStats.smali
+M age/of/civilizations2/jakowski/lukasz/SpiritPanel399s9.smali
++ age/of/civilizations2/jakowski/lukasz/TradeCargo9b$Order.smali
++ age/of/civilizations2/jakowski/lukasz/TradeCargo9b$Pricing.smali
++ age/of/civilizations2/jakowski/lukasz/TradeCargo9b.smali
+M age/of/civilizations2/jakowski/lukasz/TradeDeskView400.smali
++ age/of/civilizations2/jakowski/lukasz/TradeForecast9b.smali
+M age/of/civilizations2/jakowski/lukasz/TradeInfluence399s$Clearing.smali
+M age/of/civilizations2/jakowski/lukasz/TradeInfluence399s$Probe.smali
+- age/of/civilizations2/jakowski/lukasz/Vol340$7.smali
+M age/of/civilizations2/jakowski/lukasz/Vol340.smali
++ age/of/civilizations2/jakowski/lukasz/VolunteerRecall399s9b$$ExternalSyntheticLambda0.smali
++ age/of/civilizations2/jakowski/lukasz/VolunteerRecall399s9b.smali
+M age/of/civilizations2/jakowski/lukasz/WarDiplomacyRules.smali
+M age/of/civilizations2/jakowski/lukasz/War_GameData.smali

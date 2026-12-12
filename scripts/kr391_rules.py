@@ -207,10 +207,18 @@ THEMES = {
     "manpower": ("manpowerPct", 0.002, "人力动员", "focuses/mil_1.png"),
     "war": ("warSupport", 2, "国防动员", "focuses/mil_1.png"),
 }
-FILTERS = (("NAVY", "navy"), ("AIR", "air"), ("ARMY", "army"), ("MANPOWER", "manpower"),
-           ("RESEARCH", "research"), ("INDUSTRY", "industry"), ("PRODUCTION", "production"),
-           ("TRADE", "trade"), ("WAR_SUPPORT", "war"), ("ANNEXATION", "war"),
-           ("STABILITY", "stability"), ("RESISTANCE", "stability"), ("POLITICAL", "political"))
+# 复合筛选沿用原优先级。按完整标签匹配，AFFAIRS、REPAIRS 等词不含航空语义。
+FILTERS = (
+    ({"NAVY", "NAVY_BONUS", "NAVY_XP"}, "navy"),
+    ({"AIR", "AIR_BONUS", "AIR_XP", "AIRFORCE", "AIRFORCE_BONUS", "AIRFORCE_XP"}, "air"),
+    ({"ARMY", "ARMY_BONUS", "ARMY_XP"}, "army"),
+    ({"MANPOWER"}, "manpower"), ({"RESEARCH"}, "research"),
+    ({"INDUSTRY"}, "industry"), ({"PRODUCTION"}, "production"),
+    ({"TRADE", "INTERNATIONAL_TRADE"}, "trade"),
+    ({"WAR_SUPPORT", "ANNEXATION"}, "war"),
+    ({"STABILITY", "RESISTANCE"}, "stability"),
+    ({"POLITICAL", "POLITICAL_CHARACTER", "INTERNAL_AFFAIRS", "FOREIGN_AFFAIRS", "DOMESTIC_AFFAIRS"}, "political"),
+)
 DEDICATED = {
     "GER_renew_rathenauplan":("civilFactories", 1, "拉特瑙复苏计划转为兴建一座民用工厂"),
     "GER_arbeitsschlacht":("happiness", 3, "就业工程改善国内稳定"),
@@ -257,9 +265,9 @@ def leaves(block):
 
 def theme(node, script):
     filters = all_(node, "search_filters")
-    tags = [str(v) for b in filters for k, _, v in b if k is None]
-    for token, category in FILTERS:
-        if any(token in name for name in tags):
+    tags = {str(v).removeprefix("FOCUS_FILTER_") for b in filters for k, _, v in b if k is None}
+    for keys, category in FILTERS:
+        if tags & keys:
             return category
     clue = " ".join((str(get(node, "icon", "")), get(node, "id"), script)).lower()
     if FILTER_RE.search(clue): return "navy"

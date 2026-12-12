@@ -17,7 +17,7 @@ class Game {Civilization getCiv(int index){return new Civilization();}}
 class Civilization {String getCivName(){return "Test";}}
 class FrontRoster {static int country(){return 1;}}
 class Game_Calendar {static int currentTurn(){return 1;}}
-class ModalGuard399s9 {static void deactivate(SliderMenu panel){}}
+// 保留发行 DEX 的 ModalGuard399s9，重绑列表时实际执行惯性清理和首行定位。
 class PartyDecisions {static String opened;static void openParty(String p){opened=p;}}
 class PartyPolitics {
     static class State {String[] parties; State(int n){parties=new String[n];for(int i=0;i<n;i++) parties[i]="test"+i;}}
