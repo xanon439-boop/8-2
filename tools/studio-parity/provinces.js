@@ -6,7 +6,8 @@ const studioProvinceBuffRules=[['0','沿用原规则'],['1','跟随地块'],['2'
 const studioProvinceBuffModes=[['0','沿用原规则'],['1','跟随地块'],['2','易主永久移除'],['3','仅原拥有者生效']];
 const studioProvinceMainHubMax=1;
 const studioProvinceStatsFields=new Map([
-    ['economy',['经济',100000,true]],['population',['所属国家人口',100000000,true]],
+    ['economy',['经济',100000,true]],['population',['全省总人口',100000000,true]],
+    ['populationScale',['省份出生人口倍率（%）',100000,false]],
     ['development',['发展度',100,false]],['happiness',['快乐度（%）',100,true]],
     ['fort',['要塞等级',20,true]],['port',['港口等级',20,true]],
     ['farm',['农场等级',20,true]],['workshop',['工坊等级',20,true]]
@@ -153,14 +154,47 @@ function studioProvinceArmies(ids,mode,country,amount,world){
     return new Map([['_A',Wire.pack(root)]]);
 }
 
+// 开局时旧版历史表按省覆盖核心集合。人口权重仍从 _C 读取，不能用其中一张表重建另一张。
+function studioProvinceHistory(){
+    if(!studioDoc('_Zetvl'))return {rows:[]};
+    const graph=studioGraph('_Zetvl');
+    return {graph,rows:of(graph.root,'provinceCores')};
+}
+
+function studioProvinceHistoryEdit(history,id,country,type){
+    if(id>=history.rows.length)return false;
+    const row=history.rows[id],civs=of(row,'lCivs'),types=of(row,'lCoreType'),since=of(row,'lSinceTurnID');
+    const index=civs.findIndex(node=>val(node,'value')===country);
+    if(index<0&&!type)return false;
+    if(civs.length!==types.length||civs.length!==since.length)
+        fail('核心历史并列记录数量不一致 · #'+id);
+    if(type){
+        if(index>=0&&types[index]?.name?.s===type)return false;
+        const kind=history.graph.enums.get(P+'Province_CoreType#'+type)||studioProvinceCoreEnum(history.graph,type);
+        if(index<0){
+            civs.push(boxed(country));types.push(kind);since.push(boxed(1));
+        }else types[index]=kind;
+    }else{
+        civs.splice(index,1);types.splice(index,1);since.splice(index,1);
+    }
+    replace(row,'lCivs',civs);
+    replace(row,'lCoreType',types);
+    replace(row,'lSinceTurnID',since);
+    int(row,'iCivsSize',civs.length);
+    int(row,'iCoreTypeSize',types.length);
+    return true;
+}
+
 function studioProvinceCores(ids,mode,country,type,percent){
     const graph=studioGraph('_C'),root=graph.root,rows=of(root,'lProvinces');
     const byId=new Map(rows.map(row=>[val(row,'iProvinceID'),row]));
     const ratio=Math.fround(percent/100);
     const kind=type&&((graph.enums.get(P+'Province_CoreType#'+type)||batchSchema.enums.get(P+'Province_CoreType#'+type))||
         studioProvinceCoreEnum(graph,type));
-    let changed=false;
+    const history=studioProvinceHistory();
+    let changed=false,historyChanged=false;
     for(const id of ids){
+        historyChanged=studioProvinceHistoryEdit(history,id,country,mode==='remove'?null:type)||historyChanged;
         let province=byId.get(id);
         const records=province?of(province,'lCores'):[];
         const matches=records.filter(row=>val(row,'iCivID')===country);
@@ -190,9 +224,13 @@ function studioProvinceCores(ids,mode,country,type,percent){
             changed=true;
         }
     }
-    if(!changed)return new Map();
-    replace(root,'lProvinces',rows);
-    return new Map([['_C',Wire.pack(root)]]);
+    const writes=new Map();
+    if(changed){
+        replace(root,'lProvinces',rows);
+        writes.set('_C',Wire.pack(root));
+    }
+    if(historyChanged)writes.set('_Zetvl',Wire.pack(history.graph.root));
+    return writes;
 }
 
 function studioProvinceCoreEnum(graph,type){
@@ -204,30 +242,25 @@ function studioProvinceCoreEnum(graph,type){
 function studioProvinceBatchCores(mode,country,type,percent){
     const world=studioProvinceWorld();
     const rows=of(studioGraph('_C').root,'lProvinces');
+    const history=studioProvinceHistory(),hasCore=new Set();
+    for(const row of rows){
+        const id=val(row,'iProvinceID');
+        if(mode==='add-all'&&id<history.rows.length)continue;
+        if(of(row,'lCores').some(core=>val(core,'iCivID')===country))hasCore.add(id);
+    }
+    history.rows.forEach((row,id)=>{
+        if(of(row,'lCivs').some(node=>val(node,'value')===country))hasCore.add(id);
+    });
     if(mode==='add-all'){
-        const hasCore=new Set();
-        for(const row of rows){
-            if(of(row,'lCores').some(core=>val(core,'iCivID')===country))hasCore.add(val(row,'iProvinceID'));
-        }
         const ids=[];
         for(let id=0;id<world.owners.length;id++){
             if(world.owners[id]===country&&geometry.get(id)?.sea!==true&&!hasCore.has(id))ids.push(id);
         }
-        if(!ids.length)return {count:0,writes:new Map()};
-        return {count:ids.length,writes:studioProvinceCores(ids,'set',country,type,percent)};
+        return {count:ids.length,writes:ids.length?studioProvinceCores(ids,'set',country,type,percent):new Map()};
     }
     if(mode==='clear-lost'){
-        const ids=[],seen=new Set();
-        for(const row of rows){
-            const id=val(row,'iProvinceID');
-            if(seen.has(id)||world.owners[id]===country)continue;
-            if(of(row,'lCores').some(core=>val(core,'iCivID')===country)){
-                seen.add(id);
-                ids.push(id);
-            }
-        }
-        if(!ids.length)return {count:0,writes:new Map()};
-        return {count:ids.length,writes:studioProvinceCores(ids,'remove',country,null,0)};
+        const ids=[...hasCore].filter(id=>world.owners[id]!==country);
+        return {count:ids.length,writes:ids.length?studioProvinceCores(ids,'remove',country,null,0):new Map()};
     }
     fail('未知的批量核心操作');
 }
@@ -787,11 +820,24 @@ function studioProvinceMapEditor(panel,world){
                     action.value==='remove'?0:num(amount.value,0,100,false));
             };
             inspect=ids=>{
-                const selected=new Set(ids);
-                return of(studioGraph('_C').root,'lProvinces').filter(row=>selected.has(val(row,'iProvinceID'))).flatMap(row=>
-                    of(row,'lCores').map(core=>'#'+val(row,'iProvinceID')+' · '+current.tags[val(core,'iCivID')-1]+' · '+
-                        (studioProvinceCoreTypes.find(([type])=>type===get(core,'Type')?.name?.s)?.[1]||'历史记录')+' '+Number(
-                            (primitive(get(core,'fPercPop'),'F')*100).toFixed(5))+'%'));
+                const records=new Map(of(studioGraph('_C').root,'lProvinces').map(row=>[val(row,'iProvinceID'),row]));
+                const history=studioProvinceHistory();
+                return ids.flatMap(id=>{
+                    const weights=new Map(),types=new Map(),prior=history.rows[id];
+                    for(const row of records.has(id)?of(records.get(id),'lCores'):[]){
+                        const civ=val(row,'iCivID');
+                        weights.set(civ,Number((primitive(get(row,'fPercPop'),'F')*100).toFixed(5))+'%');
+                        if(!prior)types.set(civ,get(row,'Type')?.name?.s);
+                    }
+                    if(prior){
+                        const values=of(prior,'lCoreType');
+                        of(prior,'lCivs').forEach((node,i)=>types.set(val(node,'value'),values[i]?.name?.s||'CoreArea'));
+                    }
+                    return [...new Set([...types.keys(),...weights.keys()])].map(civ=>
+                        '#'+id+' · '+(current.tags[civ-1]||'中立')+' · '+(types.has(civ)?
+                        studioProvinceCoreTypes.find(([type])=>type===types.get(civ))?.[1]||'历史记录':'仅人口记录')+
+                        ' '+(weights.get(civ)??'未设权重'));
+                });
             };
         }else if(mode==='resources'){
             const kind=select(detail,'资源',studioProvinceResources.map((label,id)=>[String(id),label]));
@@ -823,6 +869,7 @@ function studioProvinceMapEditor(panel,world){
             };
         }else {
             const kinds=[...studioProvinceStatsFields].map(([field,property])=>[field,property[0]]);
+            el('small',detail,'先应用国家倍率，再应用省份倍率。全省总人口优先，按原有族群比例分配。');
             const field=select(detail,'开局属性',kinds);
             const mode=select(detail,'属性处理',[['set','设置数值'],['clear','恢复系统默认']]);
             const amount=input(detail,'每省设定值',0,null,'number');

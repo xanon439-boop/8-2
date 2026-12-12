@@ -161,6 +161,134 @@ def check_definitions(report, rows, path, focus=False, local_atlas=True):
         report.check(False, path + "/" + key, "前置依赖不可达", "Warning/P1")
 
 
+def check_research_file(report, data, path):
+    """匹配 Research.install 读取的剧本项目范围。允许没有科研的剧本。"""
+    if not isinstance(data, dict):
+        report.check(False, path, "科研根节点必须是对象")
+        return
+
+    def project_id(value):
+        return isinstance(value, str) and re.fullmatch("[A-Za-z0-9_-]{1,48}", value) is not None
+
+    reactors = data.get("legacyReactorProjects", [])
+    prior_ids = data.get("legacyResearchPrerequisites", {})
+    report.check(isinstance(reactors, list) and all(project_id(k) for k in reactors),
+                 path + "/legacyReactorProjects", "旧科研编号数组不合法")
+    report.check(isinstance(prior_ids, dict) and all(project_id(k) and project_id(v) for k, v in prior_ids.items()),
+                 path + "/legacyResearchPrerequisites", "旧科研前置表的编号不合法")
+    rows = data.get("projects") if data else []
+    if not isinstance(rows, list) or len(rows) > 300:
+        report.check(False, path, "projects 必须是至多 300 项的数组")
+        return
+    report.counts["scenario_research"] = len(rows)
+    ship = {"ship_bb", "ship_cl", "ship_dd", "ship_ss"}
+    effects = ship | {"rifle", "support", "armor", "motor", "industry", "build", "dock", "fleet",
+                      "recovery", "field", "science", "shore", "reactor", "plan"}
+    bounds = {"turns": (1, 1000), "year": (-5000, 9999), "bonus": (1, 25), "col": (0, 30), "row": (0, 62)}
+    projects, occupied, labels = {}, set(), {}
+    for index, row in enumerate(rows):
+        site = path + "/projects/" + str(index)
+        if not isinstance(row, dict):
+            report.check(False, site, "项目必须为对象")
+            continue
+        key = row.get("id")
+        if not isinstance(key, str) or not re.fullmatch("[a-zA-Z0-9_-]{1,48}", key.strip()):
+            report.check(False, site + "/id", "无效科研标识")
+            continue
+        key = key.strip()
+        site += "/" + key
+        report.check(key not in projects, site, "重复科研标识")
+        for field in ("name", "category", "effect"):
+            report.check(isinstance(row.get(field), str) and bool(row[field].strip()), site + "/" + field, "需要非空文本")
+        group = row.get("categoryId", "")
+        if "categoryId" in row:
+            report.check(isinstance(group, str) and bool(re.fullmatch("[a-zA-Z0-9_-]+", group.strip())),
+                         site + "/categoryId", "无效科研分组标识")
+        label = str(row.get("category", "")).strip()
+        branch = str(group).strip() or ("label", label)
+        report.check(labels.setdefault(branch, label) == label, site, "同一科研分组有多个名称")
+        kind = str(row.get("effect", "")).strip()
+        report.check(kind in effects, site + "/effect", "未知科研效果 " + kind)
+        for field, (lo, hi) in bounds.items():
+            n = row.get(field)
+            report.check(type(n) in (int, float) and lo <= n <= hi and n == int(n),
+                         site + "/" + field, "需要 %d 至 %d 的整数" % (lo, hi))
+        coords = (row.get("row"), row.get("col"))
+        if not all(type(n) in (int, float) for n in coords):
+            continue
+        report.check((branch, coords) not in occupied, site, "同分组科研坐标重叠")
+        occupied.add((branch, coords))
+        projects[key] = (site, kind, coords, row.get("prereq", []))
+    for site, kind, coords, deps in projects.values():
+        if not isinstance(deps, list) or not all(isinstance(d, str) for d in deps):
+            report.check(False, site + "/prereq", "前置科研必须为标识数组")
+            continue
+        for dep in deps:
+            if dep not in projects:
+                report.check(False, site + "/prereq", "前置科研不存在 " + dep)
+                continue
+            _, other_kind, other_coords, _ = projects[dep]
+            prior = other_coords[0] < coords[0]
+            if kind in ship:
+                prior = other_kind == kind and other_coords < coords
+            report.check(prior, site + "/prereq", "前置科研位置或种类不符 " + dep)
+
+
+def check_focus_decisions(report, trees, rules, events, tags, path):
+    """只对原生事件产生的决定键应用下标规则。自定义决定由对应脚本管理。"""
+    native = {e.fields["sEventTag"]: e.fields for e in events if e.fields["sEventTag"]}
+    suffixes = {s.upper() for s in rules.get("ideologySuffixes", []) if isinstance(s, str)}
+    aliases = rules.get("canonicalTags", {})
+
+    def canonical(tag):
+        exact = tag.upper()
+        stem, _, suffix = exact.rpartition("_")
+        code = stem if stem and suffix and suffix in suffixes else exact
+        return aliases.get(exact, aliases.get(code, code)).upper()
+
+    countries = {canonical(t) for t in tags}
+    for alias, candidates in rules.get("countryAliases", {}).items():
+        if any(canonical(entry["tag"]) in countries for entry in candidates):
+            countries.add(alias)
+
+    def visit(value, site, owner):
+        if isinstance(value, dict):
+            for k, expr in value.items():
+                visit(expr, site + "/" + k, owner)
+        elif isinstance(value, list):
+            if value and value[0] in ("decision", "eventTaken"):
+                if len(value) not in (2, 3) or not all(isinstance(k, str) and k for k in value[1:]):
+                    report.check(False, site, "决定条件需要键名和可选的国家标签")
+                    return
+                key = value[1]
+                target = canonical(value[2]) if len(value) == 3 else owner
+                if len(value) == 3:
+                    report.check(target in countries, site, "条件引用的国家不存在 " + value[2])
+                if value[0] == "decision":
+                    event, _, index = key.rpartition("_")
+                    if event not in native:
+                        return
+                    report.check(index in {str(i) for i in range(len(items(native[event]["lDecisions"])))},
+                                 site, "原生事件不存在这个选项 " + key)
+                else:
+                    event = key
+                    if event not in native:
+                        report.check(False, site, "找不到事件 " + key)
+                        return
+                slot = native[event]["iCivID_Recipient"]
+                if target in countries and 0 < slot <= len(tags):
+                    recipient = canonical(tags[slot - 1])
+                    possible = {target} | {canonical(a["tag"]) for a in rules.get("countryAliases", {}).get(target, [])}
+                    report.check(recipient in possible, site, "事件接收国与选项条件不符 " + key)
+            else:
+                for expr in value:
+                    visit(expr, site, owner)
+
+    for tree, nodes in trees.items():
+        for node in nodes:
+            visit(node, path + "/" + tree + "/" + node["id"], canonical(tree))
+
+
 def check_focus_file(report, data, path, local_atlas=True):
     if not isinstance(data, dict) or not isinstance(data.get("trees"), dict):
         raise ValueError(path + " 的 trees 必须为国策树对象")
@@ -474,6 +602,9 @@ def check_scenario(report, objects, docs, tag, local_atlas=True):
         for row in rows:
             for trait in filter(None, row[8].split(",")):
                 report.check(trait in commanders["traits"], tag + "_COMMANDERS/" + row[0], "未定义特质 " + trait)
+    if tag + "_RESEARCH.json" in docs:
+        path = tag + "_RESEARCH.json"
+        check_research_file(report, docs[path], path)
     marker = docs.get(tag + "_CONTENT.json", {})
     if "focuses" in marker:
         report.check(type(marker["focuses"]) is bool, tag + "_CONTENT.json/focuses", "国策声明必须是布尔值")
@@ -484,6 +615,7 @@ def check_scenario(report, objects, docs, tag, local_atlas=True):
     if tag + "_FOCUSES.json" in docs:
         path = tag + "_FOCUSES.json"
         report.counts["scenario_focus_nodes"] = check_focus_file(report, docs[path], path, local_atlas)
+        check_focus_decisions(report, docs[path]["trees"], docs.get(tag + "_RULES.json", {}), definitions, tags, path)
 
 
 def check(report, archive, apk, *, local_assets=False):

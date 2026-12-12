@@ -282,18 +282,16 @@ function globalMapMoveScenarioMain(main,ctx,target,owner,wasteland) {
     }
     const navy=industry&&globalMapHas(industry,'persistedNaval')&&get(industry,'persistedNaval');
     if(navy)globalMapMigrateScenarioNaval(navy,ctx,id=>replacementPort(id,civ));
-    for(const key of ['initialClaimTargets','initialDmzProvinces']){
-      if(!globalMapHas(row,key)||!get(row,key))continue;
-      const old=of(row,key),values=old.map(node=>val(node,'value'));
+    // 宣称目标和进度以国家槽为键，只有非军事区使用省号。
+    if(globalMapHas(row,'initialDmzProvinces')&&get(row,'initialDmzProvinces')){
+      const values=of(row,'initialDmzProvinces').map(node=>val(node,'value'));
       if(values.some(id=>flooded.has(id)))
-        replace(row,key,[...new Set(values.map(id=>flooded.has(id)?target(id,'领土或非军事区'):id))].map(boxed));
+        replace(row,'initialDmzProvinces',[...new Set(values.map(id=>flooded.has(id)?target(id,'非军事区'):id))].map(boxed));
     }
-    for(const key of ['initialClaimProgress','initialDmzDuration']){
-      globalMapMigrationMap(row,key,ctx,target,'领土或非军事区',(old,next,destination)=>{
-        if(!sameBytes(Wire.pack(old),Wire.pack(next)))fail('目的地已经有不同的领土或非军事区记录 · #'+destination);
-        return old;
-      });
-    }
+    globalMapMigrationMap(row,'initialDmzDuration',ctx,target,'非军事区',(old,next,destination)=>{
+      if(!sameBytes(Wire.pack(old),Wire.pack(next)))fail('目的地已有不同的非军事区记录 · #'+destination);
+      return old;
+    });
   }
   return deposits;
 }
@@ -330,7 +328,7 @@ function globalMapMoveScenarioCores(root,ctx,target) {
 
 function globalMapMoveScenarioHistory(root,ctx,target) {
   const rows=of(root,'provinceCores');
-  if(rows.length!==ctx.after.ids.length)fail('旧版核心历史表与地图省份数量不符');
+  if(rows.length>ctx.after.ids.length)fail('旧版核心历史表超过地图省份数量');
   const count=['iCivsSize','iCoreTypeSize','iOwnership_CivsSize'];
   const empty=row=>!row||count.every(key=>!globalMapHas(row,key)||globalMapNumber(row,key)===0);
   const blank=rows.find(row=>row&&empty(row));
@@ -338,6 +336,7 @@ function globalMapMoveScenarioHistory(root,ctx,target) {
   for(const id of ctx.flooded) {
     if(empty(rows[id]))continue;
     const destination=target(id,'旧版核心历史'),prior=rows[destination];
+    if(destination>=rows.length)fail('目的地超出旧版历史表覆盖范围，请选择已有记录的省份或在游戏内编辑器保存完整历史表');
     if(!empty(prior)&&!sameBytes(Wire.pack(prior),Wire.pack(rows[id])))
       fail('目的地已有不同的旧版核心历史 · #'+destination);
     if(empty(prior))rows[destination]=rows[id];

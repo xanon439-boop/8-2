@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""签署可与 1.11 并装的完整编辑版 APK。"""
+"""签署可与 1.22 并装的创作版 APK。"""
 
 import argparse
 import hashlib
@@ -15,8 +15,8 @@ from build import BASE, BASE_SHA, edit
 
 HERE = Path(__file__).resolve().parent
 MANIFEST = HERE / "AndroidManifest.xml"
-PACKAGE = "studio.scenario.krstudio"
-LABEL = "剧本制作台·完整编辑版"
+PACKAGE = "studio.scenario.krstudio.creator"
+LABEL = "剧本制作台·创作版"
 MAP_HELP_URL = "http://www.ageofcivilizationsgame.com/map_editor.html"
 STANDALONE = HERE.parent / "studio-interop/standalone/package.py"
 SPEC = importlib.util.spec_from_file_location("studio_standalone_packager", STANDALONE)
@@ -337,7 +337,7 @@ def map_help_class():
 def check_manifest(tools, apk, env):
     aapt = standalone.executable(tools, "aapt2")
     badging = standalone.run(aapt, "dump", "badging", apk, env=env, capture=True)
-    for marker in (f"package: name='{PACKAGE}' versionCode='24' versionName='1.22'",
+    for marker in (f"package: name='{PACKAGE}' versionCode='25' versionName='1.23'",
                    f"launchable-activity: name='{standalone.ACTIVITY}'",
                    f"application: label='{LABEL}'", "targetSdkVersion:'34'"):
         if marker not in badging:

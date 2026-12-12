@@ -1,0 +1,10 @@
+const fs=require('fs'),cp=require('child_process'),path=require('path'),vm=require('vm');
+const repo=process.env.REPO||'/workspace/8-2-s9';
+const html=cp.execFileSync('unzip',['-p',process.env.STUDIO_APK,'assets/studio.html'],{encoding:'utf8',maxBuffer:12*1024**2});
+const text=Buffer.from(html.match(/id="page-events" type="application\/octet-stream">([^<]+)</)[1],'base64').toString().split('\n');
+const lines=[[1690,1744],[2245,2246],[2326,2326],[2363,2365],[2525,2526],[2859,2861],[2882,2883],[2970,2974],[2984,2988],[2990,2991],[3353,3353],[3587,3620],[3772,3777],[3921,3933],[3975,4067],[4142,4159],[4170,4173],[4199,4301],[4665,5034],[5651,5656],[5945,6326],[6517,6530],[6560,6588],[6796,6819],[6861,6867],[6636,6671],[7597,7855],[8069,8359],[8824,9534],[11795,11805],[11850,11877],[14570,14570],[14587,14605],[15693,16124],[6820,6859],[6674,6756]];
+text[1689]=text[1689].split('</script>')[0];const code=lines.map(([s,e])=>text.slice(s-1,e).join('\n')).join('\n');
+const stem=repo+'/assets/map/Earth/scenarios/kaissreich/kaissreich';
+const kr={};for (let key of ['','_PD','_D','_A','_C','_Zetvl','_W','_INFO.json','_HRE','_RAIL.json','_BOOKMARK.json'])kr[key]=new Uint8Array(fs.readFileSync(stem+key));
+const out=process.argv[2]||'out';fs.mkdirSync(out,{recursive:true});
+vm.runInNewContext(code+fs.readFileSync('tests.js','utf8'),{window:{},crypto:globalThis.crypto,atob,btoa,setTimeout,clearTimeout,setImmediate,console,Uint8Array,TextEncoder,TextDecoder,kr,save:(key,b)=>fs.writeFileSync(path.join(out,key),b),assert:require('node:assert')},{filename:'studio123.js'});

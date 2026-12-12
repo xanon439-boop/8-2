@@ -23,6 +23,8 @@ class CountryFilesTest(unittest.TestCase):
     def test_middle_slot_preserves_remaining_native_references(self):
         html = studio_source()
         wire = html[html.index("const Wire=(()=>{"):html.index("function fileModel(")]
+        wire += html[html.index("function mapEntries("):html.index("function applyBatch(")]
+        wire += html[html.index("function primitive("):html.index("\n",html.index("function primitive("))] + "\n"
         sample = re.search(r"schemaBytes=Uint8Array.from\(atob\('([^']+)'\)", html)[1]
         helpers = r"""
 const assert = require('node:assert/strict'), fs = require('node:fs');

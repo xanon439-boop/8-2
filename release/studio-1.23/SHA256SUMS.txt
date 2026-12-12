@@ -1,0 +1,2 @@
+b3d20d33847fa155fbf91b3a18d91bbe02752c33df7dd6b9aff5abf188eab47a  KR-Studio-1.23.apk
+16ee0c71af1de7ff448870479d3565d5eb711b4323f6ab4e6f8d9b67cf1bb36b  安装和草稿迁移.md

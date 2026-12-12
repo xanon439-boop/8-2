@@ -20,12 +20,26 @@ function studioUnrebasedEventSidecar(suffix) {
   return suffix?.startsWith('events/')&&!studioFlatEventFiles.has(suffix.slice(7));
 }
 function studioExchangeDocuments(copy, fallback) {
-  if(!copy?.workspaceTag)return fallback;
+  if(!copy?.workspaceTag) {
+    // 修改包以载入时的原稿为基线。上次导出只说明写出成功，并不表示游戏已合并。
+    const files=new Set(fallback), main=studioDoc('');
+    const required=new Set(main?.countrySlots?['',...(main.countryRequired||[])]:[]);
+    for(const suffix of ['_C','_Zetvl'])if(files.has(studioDoc(suffix))) {
+      required.add('_C');required.add('_Zetvl');
+    }
+    for(const suffix of required) {
+      if(suffix==='events/_E'||suffix==='_FOCUSES.json')continue;
+      const doc=studioDoc(suffix);
+      if(doc&&!doc.readOnly&&(suffix===''||!sameBytes(doc.bytes,doc.original)))files.add(doc);
+    }
+    return [...files];
+  }
   return [...provinceProject.docs.values()].filter(doc=>!doc.readOnly&&(
     copy.mode==='new-edited'||studioCopyPart(copy,doc)));
 }
 function studioExchangeOpeningChanged(copy,k,dirty) {
   if(copy?.mode==='new-edited')return true;
+  if(!copy?.workspaceTag&&studioDoc('')?.countryRequired?.includes(k==='F'?'_FOCUSES.json':'events/_E'))return true;
   if(!copy?.workspaceTag||dirty)return dirty;
   if(copy.firstParts?.includes(k==='F'?'_FOCUSES.json':'events/_E'))return true;
   const model=k==='E'?M:F, original=originals.get(model);
@@ -64,13 +78,20 @@ async function studioHandoffIntent(source) {
 }
 function studioCountryBatch(selected) {
   const main=studioDoc('');
+  const present=new Set(selected.map(row=>row.k==='F'?'_FOCUSES.json':row.k==='E'?'events/_E':studioSuffix(row.doc.name,row.doc.scenario)));
+  if(present.has('_C')!==present.has('_Zetvl')) {
+    const linked=['_C','_Zetvl'].every(s=>{
+      const doc=studioDoc(s);
+      return doc&&!sameBytes(doc.bytes,doc.original);
+    });
+    if(linked)throw Error('核心与历史覆盖均有修改，请一并勾选 _C 和 _Zetvl。');
+  }
   if (!main?.countrySlots) return null;
   const required=new Set(['',...(main.countryRequired||[])]);
-  const present=new Set(selected.map(row=>row.k==='F'?'_FOCUSES.json':row.k==='E'?'events/_E':studioSuffix(row.doc.name,row.doc.scenario)));
   if (![...present].some(s=>required.has(s))) return null;
   const missing=[...required].filter(s=>{
     const doc=studioDoc(s);
-    return doc && (s==='' || !sameBytes(doc.bytes,projectScope?.derivation?doc.original:doc.saved)) && !present.has(s);
+    return doc && (s==='' || !sameBytes(doc.bytes,doc.original)) && !present.has(s);
   });
   if (missing.length) throw Error('国家编号已变动，请一并勾选 '+missing.map(s=>studioName(s,projectScope.tag)).join('、'));
   return main.countrySlots;

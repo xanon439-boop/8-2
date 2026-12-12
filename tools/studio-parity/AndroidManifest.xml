@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="studio.scenario.krstudio"
-    android:versionCode="24"
-    android:versionName="1.22">
+    package="studio.scenario.krstudio.creator"
+    android:versionCode="25"
+    android:versionName="1.23">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
     <application
         android:allowBackup="false"
-        android:label="剧本制作台·完整编辑版"
+        android:label="剧本制作台·创作版"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity

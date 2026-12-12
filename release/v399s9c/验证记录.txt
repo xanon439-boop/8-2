@@ -1,0 +1,44 @@
+v399s9c  /  2026-12-12  /  78e953d → 本版
+
+20 组集成测试全部退出 0。单独执行的制作台跨版交接、签名与完整交付测试也通过。
+输入包含故意损坏的存档、非法事件、错误引用和非法科研工期。预期拒绝的日志保留原异常。
+旧版 11 MB 测试包在并发构建时曾超时，降低负载后按原 30 秒限制测试，整项 11.829 秒通过。
+Android ART 主游戏包 8260 个类，0 个验证失败。全部 9578 个类中新增 8 个，另有 69 个变更。
+无重复定义、无内部继承冲突，未标记无法解析的内部执行引用。平台依赖由 Android 运行时提供。
+手工测试范围以安装说明为准。没有实测用户手机，未用真实个人存档。
+
+b3c7f16f3c7f1ab5c21452ef5ea797a927e7fbf17583b53d8f9683ad642d3cde  /tmp/s9c/final/classes.dex
+4a7c71610d705e9f3c81bc7c91ca1ed9850f48c50587cd9f6903d4e223864fa4  /tmp/s9c/final/game.jar
+b3d20d33847fa155fbf91b3a18d91bbe02752c33df7dd6b9aff5abf188eab47a  /workspace/8-2-s9/release/studio-1.23/KR-Studio-1.23.apk
+industry EXIT 0
+load EXIT 0
+market EXIT 0
+peace EXIT 0
+politics EXIT 0
+parties EXIT 0
+army EXIT 0
+touch EXIT 0
+oldTouch EXIT 0
+editor EXIT 0
+oldEcon EXIT 0
+catalog EXIT 0
+oldSaves EXIT 0
+oldNavy EXIT 0
+oldArmy EXIT 0
+opening EXIT 0
+author EXIT 0
+manifest EXIT 0
+owner EXIT 0
+scenario EXIT 0
+
+Release SHA256 b3c7f16f3c7f1ab5c21452ef5ea797a927e7fbf17583b53d8f9683ad642d3cde Clean rebuild ee3a677374dd1ded2ab18daf01dbd138a65e0ed78198ab275c16a46c5ddb5e84
+PASS class comparison 9578 changed plus new 77 added 8
+DEX map section byte differences ['0x0', '0x3', '0x1001', '0x2004', '0x1003', '0x2006']
+PASS all class contents and paths match after baksmali. DEX headers, layout, signatures and checksums validated.
+Sorted class digest 55f8cad2363876751ed25ae09961daebedf6133bcdac32992c6d5c665a41697a
+country focus IDs: 1756 DEX focus ID hits 0 new event IDs 0
+New scenario-specific paths: []
+New Java platform names ['Ljava/math/MathContext;']
+
+{"active_capitals": 113, "country_slots": 186, "divisions": 1344, "events": 19, "hubs": 460, "provinces": 6596, "rails": 519, "resource_provinces": 406, "scenario_focus_nodes": 1865, "scenario_research": 72, "spirit_removals": 0, "templates": 860}
+未验证	完整 APK 的原生语言包、国家注册表、字体及安卓真机显示

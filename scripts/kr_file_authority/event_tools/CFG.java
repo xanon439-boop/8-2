@@ -4,6 +4,7 @@ package age.of.civilizations2.jakowski.lukasz;
 final class CFG {
     public static Game game;
     public static AoCMap map;
+    public static EventsManager eventsManager;
 
     private CFG() {}
 

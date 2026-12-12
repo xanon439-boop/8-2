@@ -1,12 +1,15 @@
 package age.of.civilizations2.jakowski.lukasz;
 
+import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -15,6 +18,7 @@ final class CompileEvents {
     private final Scenario_GameData scenario;
     private final List<Integer> owners;
     private final Map<String, Object> groups;
+    private final Set<String> writable = new HashSet<>();
 
     private CompileEvents(Scenario_GameData scenario, List<Integer> owners, Map<String, Object> groups) {
         this.scenario = scenario;
@@ -35,6 +39,9 @@ final class CompileEvents {
 
         CompileEvents compiler = new CompileEvents(scenario, provinces.lProvinceOwners,
                 fields(document.get("provinceGroups")));
+        CFG.eventsManager = new EventsManager();
+        CFG.eventsManager.eventsGD = events;
+        compiler.loadAttributes(source.resolve(tag + "_RESEARCH.json"));
         int initialSlots = scenario.lCivsTags.size();
         for (Object tagValue : rows(document.get("dormantCountries"))) {
             compiler.addDormantCountry((String) tagValue);
@@ -48,7 +55,9 @@ final class CompileEvents {
             }
             generated.add(event);
         }
-        events.lEvents.removeIf(event -> tags.contains(event.getEventTag()));
+        Path index = Path.of("events", tag + "_equivalent_index.tsv");
+        replaceGenerated(source.resolve(index), target.resolve(index), events, generated,
+                args.length == 3 && args[2].equals("--keep-untracked"));
         events.lEvents.addAll(generated);
         events.iEventsSize = events.lEvents.size();
         if (scenario.lCivsTags.size() == initialSlots) {
@@ -58,6 +67,77 @@ final class CompileEvents {
         }
         write(target.resolve(nativeFragment), events);
         System.out.println("剧本事件 " + events.iEventsSize);
+    }
+
+    private void loadAttributes(Path file) throws Exception {
+        for (EventData.Spec spec : EventData.SPECS) {
+            if (spec.writable) writable.add(spec.key);
+        }
+        if (Files.exists(file)) {
+            Map<String, Object> data = fields(FocusTrees.parseConfig(Files.readString(file)));
+            Research.install(rows(data.getOrDefault("projects", List.of())));
+            Research.specs();
+            for (EventData.Spec spec : CampaignStats.extra.values()) {
+                if (spec.writable && Research.key(spec.key)) writable.add(spec.key);
+            }
+        }
+    }
+
+    private static String digest(Event_GameData event) throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream stream = new ObjectOutputStream(bytes)) {
+            stream.writeObject(event);
+        }
+        StringBuilder hex = new StringBuilder();
+        for (byte b : MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray())) {
+            hex.append(Character.forDigit((b >>> 4) & 15, 16)).append(Character.forDigit(b & 15, 16));
+        }
+        return hex.toString();
+    }
+
+    // 清理上次生成且未被手工修改的事件。首次接管只允许内容完全一致的同名记录。
+    private static void replaceGenerated(Path index, Path next, Events_GameData events,
+                                         List<Event_GameData> generated, boolean keepUntracked) throws Exception {
+        boolean tracked = Files.exists(index);
+        Map<String, String> previous = new LinkedHashMap<>();
+        if (tracked) {
+            for (String line : Files.readAllLines(index)) {
+                String[] row = line.split("\t", -1);
+                if (row.length != 2 || row[0].isEmpty() || !row[1].matches("[0-9a-f]{64}")
+                        || previous.put(row[0], row[1]) != null) {
+                    throw new IllegalArgumentException("无效的等效事件清单 " + line);
+                }
+            }
+        }
+        Map<String, String> current = new LinkedHashMap<>();
+        StringBuilder output = new StringBuilder();
+        for (Event_GameData event : generated) {
+            String key = event.getEventTag();
+            if (key.isBlank() || key.matches("(?s).*[\\t\\r\\n].*")) {
+                throw new IllegalArgumentException("事件标识不合法 " + key);
+            }
+            String hash = digest(event);
+            current.put(key, hash);
+            output.append(key).append('\t').append(hash).append('\n');
+        }
+        Set<String> replaced = new HashSet<>();
+        for (Event_GameData event : events.lEvents) {
+            String key = event.getEventTag();
+            if (!previous.containsKey(key) && !current.containsKey(key)) {
+                if (!tracked && !keepUntracked) {
+                    throw new IllegalArgumentException("缺少生成清单，不能判断是否已改名或删除 " + key
+                            + "。先使用未修改的源文件编译一次，确认未匹配项全为手工事件时可用 --keep-untracked");
+                }
+                continue;
+            }
+            String expected = (tracked ? previous : current).get(key);
+            if (!digest(event).equals(expected) || !replaced.add(key)) {
+                throw new IllegalArgumentException("同名手工事件或事件已编辑，请先解决冲突 " + key);
+            }
+        }
+        events.lEvents.removeIf(event -> replaced.contains(event.getEventTag()));
+        Files.createDirectories(next.getParent());
+        Files.writeString(next, output);
     }
 
     @SuppressWarnings("unchecked")
@@ -166,7 +246,7 @@ final class CompileEvents {
             case "stat": {
                 EventData.Outcome outcome = new EventData.Outcome();
                 outcome.key = (String) row.get(1);
-                if (EventData.SPECS.stream().noneMatch(spec -> spec.writable && spec.key.equals(outcome.key))) {
+                if (!writable.contains(outcome.key)) {
                     throw new IllegalArgumentException("未知事件数值 " + row);
                 }
                 outcome.op = 1;

@@ -38,11 +38,14 @@ PROBE = r"""
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const file = process.argv[2] + '/kaissreich';
-const docs = new Map(['', '_INFO.json', '_Zetvl'].map(key => {
+const docs = new Map(['', '_INFO.json', '_Zetvl', '_PD'].map(key => {
   const bytes = fs.readFileSync(file + key);
   return [key, {bytes, original: bytes, saved: bytes}];
 }));
 const commits = [];
+const geometry = new Map();
+const studioEncoder = new TextEncoder(), studioDecoder = new TextDecoder();
+const num = (x,low,high,integer) => studioSettingsData.numeric(x,'开局值',low,high,integer);
 const studioDoc = suffix => docs.get(suffix);
 const studioGraph = suffix => Wire.parse(studioDoc(suffix).bytes);
 const ageNames = ['AgeofCivilizations','AgeofExpansion','AgeofDarkness','AgeofFeudalism','AgeofDiscovery',
@@ -213,25 +216,33 @@ async function probe() {
   assert.deepEqual(data.continents(studioGraph(''), 3), []);
   const provinceId = field(country, '出生人口省份 ID');
   const currentZ = studioGraph('_Zetvl');
-  const state = data.provinceMap(currentZ);
+  const countryScales = Wire.pack(get(currentZ.root,'initPopulations'));
   const beforeCores = Wire.pack(get(currentZ.root, 'provinceCores'));
-  provinceId.value = state.count;
+  const count = of(studioGraph('_PD').root, 'lProvinceOwners').length;
+  provinceId.value = count;
   await button(country, '应用该省倍率').onclick();
   assert.equal(commits.length, 4);
-  provinceId.value = state.count - 1;
-  field(country, '该省出生人口倍率（%）').value = 350;
-  await button(country, '应用该省倍率').onclick();
-  const update = studioGraph('_Zetvl');
-  const provinces = data.provinceMap(update);
-  const value = provinces.rows.find(row => row[0] === state.count - 1)[2];
-  assert.equal(data.numberAt(value, 'value', 'F'), 3.5);
-  assert.equal(data.numberAt(update.root, 'maxInitPop', 'F'),
-    Math.max(3.5, ...state.rows.map(row => data.numberAt(row[2], 'value', 'F'))));
-  assert.deepEqual(Wire.pack(get(update.root, 'provinceCores')), beforeCores);
-  assert.deepEqual(commits.at(-1), ['_Zetvl']);
-  await button(country, '恢复该省默认倍率').onclick();
-  assert(!data.provinceMap(studioGraph('_Zetvl')).rows.some(row => row[0] === state.count - 1));
-  assert.deepEqual(Wire.pack(get(studioGraph('_Zetvl').root, 'provinceCores')), beforeCores);
+  for (const id of [1, 930]) {
+    provinceId.value = id;
+    field(country, '该省出生人口倍率（%）').value = 350;
+    await button(country, '应用该省倍率').onclick();
+    assert.equal(studioProvinceStatsDocument(count).provinces[id].populationScale,350);
+    assert.deepEqual(commits.at(-1), ['_PROVINCES.json']);
+    field(country, '该省出生人口倍率（%）').value = '';
+    await button(country, '读取该省倍率').onclick();
+    assert.equal(field(country, '该省出生人口倍率（%）').value,'350');
+    await button(country, '恢复该省默认倍率').onclick();
+    assert.equal(studioProvinceStatsDocument(count).provinces[id],undefined);
+    assert.deepEqual(Wire.pack(get(studioGraph('_Zetvl').root,'initPopulations')),countryScales);
+  }
+  field(country, '国家倍率记录').value = '1';
+  field(country, '该国出生人口倍率（%）').value = '350';
+  await button(country, '应用国家倍率').onclick();
+  const updated = studioGraph('_Zetvl');
+  assert.equal(data.numberAt(data.countryScales(updated).rows.find(row=>row[0]===1)[2],'value','F'),3.5);
+  assert.deepEqual(Wire.pack(get(updated.root,'provinceCores')),beforeCores);
+  await button(country, '移除该条倍率').onclick();
+  assert(!data.countryScales(studioGraph('_Zetvl')).rows.some(row=>row[0]===1));
 
   // A legacy scenario with an absent country setup list obtains only the requested row.
   const legacy = studioGraph('');
@@ -253,7 +264,7 @@ class StudioSettingsTest(unittest.TestCase):
     def test_rendered_editors(self):
         with tempfile.TemporaryDirectory() as work:
             probe = Path(work) / "settings.cjs"
-            modules = (PRESETS, SOURCE, SCENARIO_RULES)
+            modules = (PRESETS, SOURCE, SCENARIO_RULES, SOURCE.with_name("provinces.js"))
             probe.write_text(helpers() + "\n".join(path.read_text(encoding="utf-8") for path in modules) + PROBE, encoding="utf-8")
             env = dict(os.environ)
             game_archive = env.get("STUDIO_GAME_ARCHIVE")

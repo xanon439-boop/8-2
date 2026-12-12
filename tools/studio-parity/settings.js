@@ -316,24 +316,23 @@ const studioSettingsData = (() => {
   function putStability(graph, index, value) {
     dataRow(graph, index, row => set(row, 'initialStability370', value == null ? null : boxed(graph, 'F', value)));
   }
-  function provinceMap(graph) {
-    require(graph?.root?.d.name === packageName + 'Save_Scenarios_Zetvl', '缺少省份出生人口分片');
-    const count = of(graph.root, 'provinceCores').length;
+  function countryScales(graph) {
+    require(graph?.root?.d.name === packageName + 'Save_Scenarios_Zetvl', '缺少国家出生人口分片');
     const map = get(graph.root, 'initPopulations');
-    if (!map) return {count, part: null, rows: []};
+    if (!map) return {part: null, rows: []};
     const part = map.parts.find(value => value.d.name === 'java.util.HashMap');
     const block = part?.ann[0];
     require(block?.b?.length === 8 && block.t === 119 && part.ann.length % 2 === 1
-      && view(block.b).getInt32(4) === (part.ann.length - 1) / 2, '省份出生人口表格式不完整');
+      && view(block.b).getInt32(4) === (part.ann.length - 1) / 2, '国家出生人口表格式不完整');
     const rows = [];
     for (let i = 1; i < part.ann.length; i += 2) {
       rows.push([numberAt(part.ann[i], 'value', 'I'), part.ann[i], part.ann[i + 1]]);
     }
-    return {count, part, rows};
+    return {part, rows};
   }
-  function putProvince(graph, id, value) {
-    const model = provinceMap(graph);
-    numeric(id, '省份 ID', 0, model.count - 1);
+  function putCountryScale(graph, id, value, count) {
+    const model = countryScales(graph);
+    numeric(id, '国家槽', 0, value === null ? intMax : count);
     if (!model.part) {
       const map = Wire.instantiate(descriptor(graph, 'java.util.HashMap', '0507dac1c31660d1',
         [['F', 'loadFactor'], ['I', 'threshold']], 3));
@@ -351,7 +350,7 @@ const studioSettingsData = (() => {
     }
     let capacity = 16;
     const factor = view(model.part.vals.loadFactor).getFloat32(0);
-    require(Number.isFinite(factor) && factor > 0, '省份表负载因子无效');
+    require(Number.isFinite(factor) && factor > 0, '国家倍率表负载因子无效');
     while (capacity * factor < model.rows.length) capacity *= 2;
     const block = new Uint8Array(8);
     view(block).setInt32(0, capacity);
@@ -366,7 +365,7 @@ const studioSettingsData = (() => {
   }
   return {intMax, standardMoney, starting, modifiers, rules, require, numeric, raw, numberAt, has,
     countries, metadata, textBytes, date, globalRules, moveGlobalRules, ruleValue, writeRules, continents, putContinent,
-    countryValue, countrySetupValue, putCountryValue, putPopulation, putStability, provinceMap, putProvince,
+    countryValue, countrySetupValue, putCountryValue, putPopulation, putStability, countryScales, putCountryScale,
     editableTag, packageName, descriptor, entry, addField, dataRow, boxed, arrayList, shallowCopy, view, patchMetadata, jsonSource};
 })();
 
@@ -720,10 +719,7 @@ function studioSettings(panel, section) {
   }
 
   const province = uiGroup(panel, '省份出生人口');
-  if (!studioDoc('_Zetvl')?.bytes) {
-    el('p', province, '当前剧本缺少省份出生人口分片。');
-    return;
-  }
+  el('p', province, '先应用国家倍率，再应用省份倍率。同省如设置全省总人口则以总人口为准，按原比例分配。省份倍率结果上限为一亿。');
   const id = control(province, '出生人口省份 ID', '', 'number');
   id.min = '0';
   id.step = '1';
@@ -731,26 +727,58 @@ function studioSettings(panel, section) {
   factor.min = '0';
   factor.step = 'any';
   function infoProvince() {
-    const graph = studioGraph('_Zetvl');
-    const state = model.provinceMap(graph);
-    const selected = model.numeric(id.value, '省份 ID', 0, state.count - 1);
-    return {graph, state, selected};
+    const count = of(fresh('_PD').root, 'lProvinceOwners').length;
+    const selected = model.numeric(id.value, '省份 ID', 0, count - 1);
+    studioProvinceLand([selected]);
+    return {count, selected};
   }
   action(province, '读取该省倍率', () => {
-    const {state, selected} = infoProvince();
-    const existing = state.rows.find(row => row[0] === selected);
-    factor.value = existing ? pretty(model.numberAt(existing[2], 'value', 'F') * 100) : 100;
-    return '已读取省份 #' + selected;
+    const {count, selected} = infoProvince();
+    const row = studioProvinceStatsDocument(count).provinces[selected];
+    factor.value = row?.populationScale ?? 100;
+    return '已读取省份 #' + selected + (row?.population != null ? '，本省设置了绝对总人口' : '');
   });
   const saveProvince = async reset => {
-    const {selected} = infoProvince();
-    const value = reset ? null : model.numeric(factor.value, '省份出生人口倍率', 0, 100000, false) / 100;
-    const graph = fresh('_Zetvl');
-    model.putProvince(graph, selected, value);
-    await studioSave('_Zetvl', Wire.pack(graph.root));
+    const {count, selected} = infoProvince();
+    const value = reset ? null : model.numeric(factor.value, '省份出生人口倍率', 0, 100000, false);
+    const writes = studioProvinceStatsEdit([selected], 'populationScale', value, reset ? 'clear' : 'set', count);
+    if (writes.size) await studioSaveMany(writes);
     if (reset) factor.value = 100;
     return '已应用省份 #' + selected + ' 的出生人口倍率';
   };
   action(province, '应用该省倍率', () => saveProvince(false));
   action(province, '恢复该省默认倍率', () => saveProvince(true));
+
+  if (studioDoc('_Zetvl')?.bytes) {
+    const list = uiGroup(panel, '国家出生人口倍率');
+    el('p', list, '旧版制作台曾把省号写入国家倍率表。请核对下列国家槽，若原意为修改省份，请先在上方另设省份倍率，再移除此处对应记录。');
+    const slots = choice(list, '国家倍率记录', []);
+    const amount = control(list, '该国出生人口倍率（%）', 100, 'number');
+    amount.step = 'any';
+    function refresh(id) {
+      const rows = model.countryScales(fresh('_Zetvl')).rows;
+      const values = new Map(rows.map(([key,,value]) => [key, pretty(model.numberAt(value, 'value', 'F') * 100)]));
+      const keys = [...new Set([...values.keys(), ...tags.map((_, i) => i + 1)])];
+      slots.replaceChildren();
+      for (const key of keys) {
+        const label = key === 0 ? '中立' : tags[key - 1] || '越界旧键，请核对后移除';
+        option(slots, key, '#' + key + ' ' + label + (values.has(key) ? ' · ' + values.get(key) + '%' : ''));
+      }
+      slots.value = String(keys.includes(id) ? id : keys[0]);
+      slots.onchange = () => { amount.value = values.get(+slots.value) ?? 100; };
+      slots.onchange();
+    }
+    refresh(+namePicker.value + 1);
+    const saveScale = async reset => {
+      const graph = fresh('_Zetvl'), slot = +slots.value;
+      model.require(model.countries(fresh('')).join(';') === tags.join(';'), '国家名单已改变，请重新打开本页');
+      const value = reset ? null : model.numeric(amount.value, '国家出生人口倍率', 0, 100000, false) / 100;
+      model.putCountryScale(graph, slot, value, tags.length);
+      await studioSave('_Zetvl', Wire.pack(graph.root));
+      refresh(slot);
+      return '已保存国家槽 #' + slot + ' 的出生人口倍率';
+    };
+    action(list, '应用国家倍率', () => saveScale(false));
+    action(list, '移除该条倍率', () => saveScale(true));
+  }
 }

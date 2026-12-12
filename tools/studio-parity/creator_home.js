@@ -484,7 +484,7 @@ function creatorPublish() {
   cards.className = 'creator-export-cards';
   dialog.append(cards);
   for (const [label, target, description] of [
-    ['给游戏导入', 'game', '导入手机游戏 · 生成修改包，在游戏剧本编辑器中导入。'],
+    ['给游戏导入', 'game', '国家重排修改包以原剧本为底稿。游戏已导入上一包时，请先从游戏重新导出完整剧本再继续编辑。'],
     ['给他人继续制作', 'full', '发给别人继续改 · 导出完整剧本 ZIP，可在制作台直接打开。'],
   ]) {
     const card = document.createElement('div');

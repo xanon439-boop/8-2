@@ -313,6 +313,15 @@ function studioCountryRemove(graph, ownersRoot, tag, id) {
   }
   if (id===1) studioSettingsData.moveGlobalRules(graph,rules);
   studioCountryRemapParallel(main,['lCampaingCivsIDs'],[],change);
+  for (const setup of studioCountryList(main,'initialCountrySetup')||[]) {
+    if (!setup) continue;
+    studioCountryRemapParallel(setup,['initialClaimTargets'],[],change);
+    if (hasField(setup,'initialClaimProgress') && get(setup,'initialClaimProgress')) {
+      const progress=get(setup,'initialClaimProgress'), retained=new Map();
+      for (const [key,value] of mapEntries(progress)) if (key!==id) retained.set(change(key),value);
+      setEntries(progress,retained);
+    }
+  }
   const actor=new Set(['controller','iCivID','country','targetCiv']);
   studioCountryObjectReferences(hasField(main,'initialCountrySetup') ? get(main,'initialCountrySetup') : null,row=>{
     if (!row.parts) return;
@@ -343,6 +352,21 @@ function studioCountryRemove(graph, ownersRoot, tag, id) {
   update('_HRE',root=>studioCountryEmpire(root,change));
   update('_Zetvl',root=>{
     let dirty=false;
+    if (hasField(root,'initPopulations') && get(root,'initPopulations')) {
+      const scales=get(root,'initPopulations'), retained=new Map();
+      let maximum=0;
+      for (const [key,value] of mapEntries(scales)) {
+        if (key<0||key>count) fail('请先核对并移除越界的旧版人口倍率键 #'+key);
+        if (key>=id) dirty=true;
+        if (key===id) continue;
+        retained.set(change(key),value);
+        maximum=Math.max(maximum,primitive(get(value,'value'),'F'));
+      }
+      if (dirty) {
+        setEntries(scales,retained);
+        set(root,'maxInitPop',encodeNum('F',retained.size?maximum:1));
+      }
+    }
     for (const core of of(root,'provinceCores')) {
       if (!core) continue;
       dirty=studioCountryRemapParallel(core,['lCivs','lCoreType','lSinceTurnID'],['iCivsSize','iCoreTypeSize'],change)||dirty;
