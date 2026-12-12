@@ -79,45 +79,41 @@ public final class GameUiPolish399s9 {
 
     private static boolean drawNinePatchAsset(SpriteBatch batch, Asset asset, int x, int y, int w, int h,
                                               int srcEdge, int dstEdge, float r, float g, float b, float a) {
-        try {
-            if (batch == null || !batch.isDrawing() || asset == null || srcEdge <= 0 || dstEdge <= 0
-                    || w <= dstEdge * 2 || h <= dstEdge * 2) {
-                return false;
-            }
-            Texture tex = CountryPanelAssets399s9.get(asset);
-            if (tex == null) {
-                return false;
-            }
-            int tw = tex.getWidth();
-            int th = tex.getHeight();
-            if (tw <= srcEdge * 2 || th <= srcEdge * 2) {
-                return false;
-            }
-
-            float saved = batch.getPackedColor();
-            try {
-                batch.setColor(r, g, b, a);
-                for (int row = 0; row < 3; row++) {
-                    int sy = row == 0 ? 0 : (row == 1 ? srcEdge : th - srcEdge);
-                    int syEnd = row == 0 ? srcEdge : (row == 1 ? th - srcEdge : th);
-                    int dy = row == 0 ? y : (row == 1 ? y + dstEdge : y + h - dstEdge);
-                    int dyEnd = row == 0 ? y + dstEdge : (row == 1 ? y + h - dstEdge : y + h);
-                    int dh = dyEnd - dy;
-                    for (int col = 0; col < 3; col++) {
-                        int sx = col == 0 ? 0 : (col == 1 ? srcEdge : tw - srcEdge);
-                        int sxEnd = col == 0 ? srcEdge : (col == 1 ? tw - srcEdge : tw);
-                        int dx = col == 0 ? x : (col == 1 ? x + dstEdge : x + w - dstEdge);
-                        int dxEnd = col == 0 ? x + dstEdge : (col == 1 ? x + w - dstEdge : x + w);
-                        int dw = dxEnd - dx;
-                        batch.draw(tex, dx, (float) -dyEnd, dw, dh, sx, sy, sxEnd - sx, syEnd - sy, false, false);
-                    }
-                }
-                return true;
-            } finally {
-                batch.setPackedColor(saved);
-            }
-        } catch (Throwable ignored) {
+        if (batch == null || !batch.isDrawing() || asset == null || srcEdge <= 0 || dstEdge <= 0
+                || w <= dstEdge * 2 || h <= dstEdge * 2) {
             return false;
+        }
+        Texture tex = CountryPanelAssets399s9.get(asset);
+        if (tex == null) {
+            return false;
+        }
+        int tw = tex.getWidth();
+        int th = tex.getHeight();
+        if (tw <= srcEdge * 2 || th <= srcEdge * 2) {
+            return false;
+        }
+
+        float saved = batch.getPackedColor();
+        try {
+            batch.setColor(r, g, b, a);
+            for (int row = 0; row < 3; row++) {
+                int sy = row == 0 ? 0 : (row == 1 ? srcEdge : th - srcEdge);
+                int syEnd = row == 0 ? srcEdge : (row == 1 ? th - srcEdge : th);
+                int dy = row == 0 ? y : (row == 1 ? y + dstEdge : y + h - dstEdge);
+                int dyEnd = row == 0 ? y + dstEdge : (row == 1 ? y + h - dstEdge : y + h);
+                int dh = dyEnd - dy;
+                for (int col = 0; col < 3; col++) {
+                    int sx = col == 0 ? 0 : (col == 1 ? srcEdge : tw - srcEdge);
+                    int sxEnd = col == 0 ? srcEdge : (col == 1 ? tw - srcEdge : tw);
+                    int dx = col == 0 ? x : (col == 1 ? x + dstEdge : x + w - dstEdge);
+                    int dxEnd = col == 0 ? x + dstEdge : (col == 1 ? x + w - dstEdge : x + w);
+                    int dw = dxEnd - dx;
+                    batch.draw(tex, dx, (float) -dyEnd, dw, dh, sx, sy, sxEnd - sx, syEnd - sy, false, false);
+                }
+            }
+            return true;
+        } finally {
+            batch.setPackedColor(saved);
         }
     }
 
@@ -144,11 +140,8 @@ public final class GameUiPolish399s9 {
     }
 
     private static int topLeftWidth() {
-        try {
-            return Math.max(0, ImageManager.getImage(Images.top_left2).getWidth());
-        } catch (RuntimeException ignored) {
-            return 0;
-        }
+        int id = Images.top_left2;
+        return id >= 0 && id < ImageManager.getImagesSize() ? ImageManager.getImage(id).getWidth() : 0;
     }
 
     public static void drawTopHudButton(Text btn, SpriteBatch batch, int ox, int oy, boolean active) {
@@ -178,28 +171,28 @@ public final class GameUiPolish399s9 {
         items.add("打开政治总览");
         items.add("打开国家决议");
         if (isStability) {
-            final boolean hasCountry = CFG.game != null && FrontRoster.country() > 0;
-            if (hasCountry) items.add("查看执政党与政局");
+            int civ = FrontRoster.country();
+            if (civ > 0 && CountryPanelLive399s9.hasParties(PartyPolitics.state(civ))) {
+                items.add("查看执政党与政局");
+            }
         } else {
             items.add("法案与动员");
         }
         OrderMenu.show(summary == null ? "" : summary, items, new OrderMenu$Pick() {
             @Override
             public void choose(int index) {
-                try {
-                    if (index == 0) {
-                        if (!Board400.openPolitics()) DomesticDesk.open();
-                    } else if (index == 1) {
-                        DecisionDesk.open();
-                    } else if (index == 2) {
-                        if (isStability) {
-                            int civ = FrontRoster.country();
-                            if (CFG.game != null && civ > 0) PartyPanel399s9.open(CFG.game, civ);
-                        } else {
-                            LawDesk400.openLaws();
-                        }
+                if (index == 0) {
+                    if (!Board400.openPolitics()) DomesticDesk.open();
+                } else if (index == 1) {
+                    DecisionDesk.open();
+                } else if (index == 2) {
+                    if (isStability) {
+                        int civ = FrontRoster.country();
+                        if (CFG.game != null && civ > 0) PartyPanel399s9.open(CFG.game, civ);
+                    } else {
+                        LawDesk400.openLaws();
                     }
-                } catch (RuntimeException ignored) {}
+                }
             }
         }, null);
     }
@@ -228,15 +221,13 @@ public final class GameUiPolish399s9 {
                     OrderMenu.show(title, items, new OrderMenu$Pick() {
                         @Override
                         public void choose(int index) {
-                            try {
-                                if (index == 0) {
-                                    LawDesk400.openLaws();
-                                } else if (index == 1) {
-                                    if (!ArmyDesk400.openPool()) Dept314.open(0xf);
-                                } else if (index == 2) {
-                                    if (!Board400.openPolitics()) DomesticDesk.open();
-                                }
-                            } catch (RuntimeException ignored) {}
+                            if (index == 0) {
+                                BoardData400.openConscription(CFG.game, civId);
+                            } else if (index == 1) {
+                                if (!ArmyDesk400.openPool()) Dept314.open(0xf);
+                            } else if (index == 2) {
+                                if (!Board400.openPolitics()) DomesticDesk.open();
+                            }
                         }
                     }, null);
                 }
@@ -355,72 +346,66 @@ public final class GameUiPolish399s9 {
     public static void drawDiploTabBG(MenuElement btn, SpriteBatch batch, int ox, int oy,
                                       boolean active, boolean selected) {
         if (btn == null || batch == null) return;
+        if (!batch.isDrawing()) return;
+        int x = btn.getPosX() + ox;
+        int y = btn.getPosY() + oy;
+        int w = btn.getWidth();
+        int h = btn.getHeight();
+        if (w <= 0 || h <= 0) return;
+        boolean lit = active || btn.getIsHovered();
+        float packed = batch.getPackedColor();
         try {
-            if (!batch.isDrawing()) return;
-            int x = btn.getPosX() + ox;
-            int y = btn.getPosY() + oy;
-            int w = btn.getWidth();
-            int h = btn.getHeight();
-            if (w <= 0 || h <= 0) return;
-            boolean lit = active || btn.getIsHovered();
-            float packed = batch.getPackedColor();
-            try {
-                rect(batch, x, y, w, h, selected ? BRASS : DARK_BRASS);
-                Color fill = selected ? (lit ? STEEL_HOVER : STEEL_LIT) : (lit ? STEEL : TAB_IDLE);
-                rect(batch, x + 1, y + 1, w - 2, h - 2, fill);
-                if (selected) {
-                    rect(batch, x, y, w, Math.min(2, h), GOLD);
-                } else {
-                    rect(batch, x, y + h - 1, w, 1, BRASS);
-                }
-            } finally {
-                batch.setPackedColor(packed);
+            rect(batch, x, y, w, h, selected ? BRASS : DARK_BRASS);
+            Color fill = selected ? (lit ? STEEL_HOVER : STEEL_LIT) : (lit ? STEEL : TAB_IDLE);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, fill);
+            if (selected) {
+                rect(batch, x, y, w, Math.min(2, h), GOLD);
+            } else {
+                rect(batch, x, y + h - 1, w, 1, BRASS);
             }
-        } catch (Throwable ignored) {}
+        } finally {
+            batch.setPackedColor(packed);
+        }
     }
 
     public static void drawActionRowBG(MenuElement btn, SpriteBatch batch, int ox, int oy,
                                        boolean active) {
         if (btn == null || batch == null) return;
+        if (!batch.isDrawing()) return;
+        int x = btn.getPosX() + ox + 3;
+        int y = btn.getPosY() + oy + 2;
+        int w = btn.getWidth() - 6;
+        int h = btn.getHeight() - 4;
+        if (w <= 4 || h <= 4) return;
+        boolean enabled = btn.getClickable();
+        boolean lit = enabled && (active || btn.getIsHovered());
+        float packed = batch.getPackedColor();
         try {
-            if (!batch.isDrawing()) return;
-            int x = btn.getPosX() + ox + 3;
-            int y = btn.getPosY() + oy + 2;
-            int w = btn.getWidth() - 6;
-            int h = btn.getHeight() - 4;
-            if (w <= 4 || h <= 4) return;
-            boolean enabled = btn.getClickable();
-            boolean lit = enabled && (active || btn.getIsHovered());
-            float packed = batch.getPackedColor();
-            try {
-                rect(batch, x, y, w, h, enabled ? (lit ? GOLD : DARK_BRASS) : LOCKED_EDGE);
-                rect(batch, x + 1, y + 1, w - 2, h - 2,
-                        enabled ? (lit ? STEEL_LIT : STEEL) : LOCKED_FILL);
-                rect(batch, x + 1, y + 1, 3, h - 2, enabled ? GOLD : LOCKED_STRIPE);
-            } finally {
-                batch.setPackedColor(packed);
-            }
-        } catch (Throwable ignored) {}
+            rect(batch, x, y, w, h, enabled ? (lit ? GOLD : DARK_BRASS) : LOCKED_EDGE);
+            rect(batch, x + 1, y + 1, w - 2, h - 2,
+                    enabled ? (lit ? STEEL_LIT : STEEL) : LOCKED_FILL);
+            rect(batch, x + 1, y + 1, 3, h - 2, enabled ? GOLD : LOCKED_STRIPE);
+        } finally {
+            batch.setPackedColor(packed);
+        }
     }
 
     public static void drawOpinionRowBG(MenuElement btn, SpriteBatch batch, int ox, int oy,
                                         boolean active) {
+        if (btn == null || batch == null || !batch.isDrawing()) return;
+        int x = btn.getPosX() + ox + 3;
+        int y = btn.getPosY() + oy + 2;
+        int w = btn.getWidth() - 6;
+        int h = btn.getHeight() - 4;
+        if (w <= 0 || h <= 0) return;
+        boolean lit = active || btn.getIsHovered();
+        float packed = batch.getPackedColor();
         try {
-            if (btn == null || batch == null || !batch.isDrawing()) return;
-            int x = btn.getPosX() + ox + 3;
-            int y = btn.getPosY() + oy + 2;
-            int w = btn.getWidth() - 6;
-            int h = btn.getHeight() - 4;
-            if (w <= 0 || h <= 0) return;
-            boolean lit = active || btn.getIsHovered();
-            float packed = batch.getPackedColor();
-            try {
-                rect(batch, x, y, w, h, lit ? GOLD : DARK_BRASS);
-                rect(batch, x + 1, y + 1, w - 2, h - 2, lit ? STEEL_LIT : STEEL);
-            } finally {
-                batch.setPackedColor(packed);
-            }
-        } catch (Throwable ignored) {}
+            rect(batch, x, y, w, h, lit ? GOLD : DARK_BRASS);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, lit ? STEEL_LIT : STEEL);
+        } finally {
+            batch.setPackedColor(packed);
+        }
     }
 
     public static Color actionTextColor(boolean active, boolean clickable, boolean hovered) {
@@ -435,68 +420,62 @@ public final class GameUiPolish399s9 {
     public static void drawResourceTitle(SpriteBatch batch, String text, int x, int y, int w,
                                          int h, Color color, boolean center) {
         if (batch == null || w <= 0 || h <= 0) return;
+        if (!batch.isDrawing()) return;
+        float packed = batch.getPackedColor();
         try {
-            if (!batch.isDrawing()) return;
-            float packed = batch.getPackedColor();
-            try {
-                int pad = CFG.PADDING;
-                rect(batch, x - pad, y, w + pad * 2, 1, DARK_BRASS);
-                batch.setPackedColor(packed);
-                if (text == null || text.isEmpty()) return;
-                int th = Math.max(1, CFG.TEXT_HEIGHT);
-                int tw = Math.max(1, CFG.frontTextWidth(text));
-                int safeH = Math.max(1, h - 2);
-                float scale = Math.min(0.78f, Math.min(w / (float) tw,
-                        Math.max(1f, h - 2f) / th * 0.88f));
-                int dy = Math.max(0, (safeH - Math.round(th * scale)) / 2);
-                drawFittedLabel(batch, text, x, y + 1 + dy, w, color, center, scale);
-            } finally {
-                batch.setPackedColor(packed);
-            }
-        } catch (Throwable ignored) {}
+            int pad = CFG.PADDING;
+            rect(batch, x - pad, y, w + pad * 2, 1, DARK_BRASS);
+            batch.setPackedColor(packed);
+            if (text == null || text.isEmpty()) return;
+            int th = Math.max(1, CFG.TEXT_HEIGHT);
+            int tw = Math.max(1, CFG.frontTextWidth(text));
+            int safeH = Math.max(1, h - 2);
+            float scale = Math.min(0.78f, Math.min(w / (float) tw,
+                    Math.max(1f, h - 2f) / th * 0.88f));
+            int dy = Math.max(0, (safeH - Math.round(th * scale)) / 2);
+            drawFittedLabel(batch, text, x, y + 1 + dy, w, color, center, scale);
+        } finally {
+            batch.setPackedColor(packed);
+        }
     }
 
     public static void drawResourceCount(SpriteBatch batch, String text, int x, int y, int w,
                                          int h, Color color, boolean center) {
         if (text == null || text.isEmpty() || w <= 0 || h <= 0 || batch == null) return;
+        if (!batch.isDrawing()) return;
+        float packed = batch.getPackedColor();
         try {
-            if (!batch.isDrawing()) return;
-            float packed = batch.getPackedColor();
-            try {
-                int tw = Math.max(1, CFG.frontTextWidth(text));
-                int th = Math.max(1, CFG.TEXT_HEIGHT);
-                int safeH = Math.max(1, h - 4);
-                float scale = Math.min(0.82f, Math.min(w / (float) tw, (safeH * 0.88f) / (float) th));
-                int dy = Math.max(0, (safeH - Math.round(th * scale)) / 2 - 1);
-                drawFittedLabel(batch, text, x, y + dy, w, color, center, scale);
-            } finally {
-                batch.setPackedColor(packed);
-            }
-        } catch (Throwable ignored) {}
+            int tw = Math.max(1, CFG.frontTextWidth(text));
+            int th = Math.max(1, CFG.TEXT_HEIGHT);
+            int safeH = Math.max(1, h - 4);
+            float scale = Math.min(0.82f, Math.min(w / (float) tw, (safeH * 0.88f) / (float) th));
+            int dy = Math.max(0, (safeH - Math.round(th * scale)) / 2 - 1);
+            drawFittedLabel(batch, text, x, y + dy, w, color, center, scale);
+        } finally {
+            batch.setPackedColor(packed);
+        }
     }
 
     public static void drawBoundedText(SpriteBatch batch, String text, int x, int y, int w,
                                         int h, Color color, boolean center) {
         text = normalizeGlyphs(text);
         if (text == null || text.isEmpty() || w <= 0 || h <= 0 || batch == null) return;
+        if (!batch.isDrawing()) return;
+        float packed = batch.getPackedColor();
         try {
-            if (!batch.isDrawing()) return;
-            float packed = batch.getPackedColor();
-            try {
-                int th = Math.max(1, CFG.TEXT_HEIGHT);
-                boolean tight = h <= th * 1.15f;
-                float vScale = tight
-                        ? Math.min(1f, Math.max(1f, h - 2f) * 0.90f / (float) th)
-                        : Math.min(1f, h / (float) th);
-                float hScale = Math.max(0.65f, w / (float) Math.max(1, CFG.frontTextWidth(text)));
-                float scale = Math.min(vScale, hScale);
-                int fh = Math.round(th * scale);
-                int dy = Math.max(0, (h - fh) / 2 - (tight ? 1 : 0));
-                drawFittedLabel(batch, text, x, y + dy, w, color, center, scale);
-            } finally {
-                batch.setPackedColor(packed);
-            }
-        } catch (Throwable ignored) {}
+            int th = Math.max(1, CFG.TEXT_HEIGHT);
+            boolean tight = h <= th * 1.15f;
+            float vScale = tight
+                    ? Math.min(1f, Math.max(1f, h - 2f) * 0.90f / (float) th)
+                    : Math.min(1f, h / (float) th);
+            float hScale = Math.max(0.65f, w / (float) Math.max(1, CFG.frontTextWidth(text)));
+            float scale = Math.min(vScale, hScale);
+            int fh = Math.round(th * scale);
+            int dy = Math.max(0, (h - fh) / 2 - (tight ? 1 : 0));
+            drawFittedLabel(batch, text, x, y + dy, w, color, center, scale);
+        } finally {
+            batch.setPackedColor(packed);
+        }
     }
 
     public static int provinceResourcesBoxHeight(int menuHeight, int pad) {
@@ -506,76 +485,74 @@ public final class GameUiPolish399s9 {
 
     public static void drawProvinceResourcesBar(SliderMenu menu, SpriteBatch batch, int ox,
                                                int oy, int provId) {
+        if (menu == null || batch == null || !batch.isDrawing()
+                || !ProvinceResources279.known(provId)) return;
+        ProvinceResources279.update(provId);
+
+        MenuElement btn = null;
+        for (int i = menu.getMenuElementsSize() - 1; i >= 0; i--) {
+            MenuElement element = menu.getMenuElement(i);
+            if (element instanceof ProvinceResources279$ResourceButton) {
+                btn = element;
+                break;
+            }
+        }
+        if (btn == null) return;
+
+        int x = menu.getPosX() + btn.getPosX() + ox;
+        int y = menu.getPosY() + btn.getPosY() + oy;
+        int w = btn.getWidth();
+        int h = btn.getHeight();
+        if (w <= 8 || h <= 8) return;
+        float packed = batch.getPackedColor();
         try {
-            if (menu == null || batch == null || !batch.isDrawing()
-                    || !ProvinceResources279.known(provId)) return;
-            ProvinceResources279.update(provId);
+            rect(batch, x, y, w, h, DARK_BRASS);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
+            rect(batch, x, y, w, 1, BRASS);
 
-            MenuElement btn = null;
-            for (int i = menu.getMenuElementsSize() - 1; i >= 0; i--) {
-                MenuElement element = menu.getMenuElement(i);
-                if (element instanceof ProvinceResources279$ResourceButton) {
-                    btn = element;
-                    break;
+            int pad = Math.max(1, CFG.PADDING);
+            int availH = h - 2;
+            int titleH = Math.min(Math.max(0, availH / 3),
+                    Math.max(CFG.TEXT_HEIGHT + 2, Touch399s6b.dp(16)));
+            if (titleH >= 4) {
+                if (w - pad * 2 > 0) {
+                    batch.setPackedColor(packed);
+                    drawBoundedText(batch, "资源／回合", x + pad, y + 1, w - pad * 2,
+                            titleH - 2, BRASS, false);
+                }
+                rect(batch, x + 1, y + 1 + titleH, w - 2, 1, DARK_BRASS);
+            }
+
+            int gridY = y + 1 + titleH + (titleH >= 4 ? 2 : 0);
+            int gridH = (y + h - 1) - gridY;
+            if (gridH < 4 || w <= 8) return;
+            int innerPad = Math.max(1, Math.min(4, Math.min(CFG.PADDING / 2, (w - 6) / 6)));
+            int cellW = (w - innerPad * 2) / 3;
+            int cellH = gridH / 2;
+            if (cellW < 4 || cellH < 4) return;
+            int iconS = Math.min(cellH - 2, Math.min(cellW / 2, Math.max(4, cellW * 34 / 100)));
+            for (int i = 0; i < 6; i++) {
+                int row = i / 3;
+                int col = i % 3;
+                int cx = x + innerPad + col * cellW;
+                int cy = gridY + row * cellH;
+                if (iconS >= 4) {
+                    batch.setColor(Color.WHITE);
+                    ResourceUi.draw(batch, i, cx + 2, cy + (cellH - iconS) / 2, iconS);
+                }
+                int tx = cx + (iconS >= 4 ? iconS + 4 : 2);
+                int tw = (cx + cellW - 2) - tx;
+                if (tw >= 4) {
+                    String val = Res322.provText(provId, i);
+                    boolean nonZero = val != null && !val.isEmpty() && !"0".equals(val.trim());
+                    batch.setPackedColor(packed);
+                    drawBoundedText(batch, val, tx, cy + 1, tw, cellH - 2,
+                            nonZero ? GOLD : PAPER, false);
                 }
             }
-            if (btn == null) return;
-
-            int x = menu.getPosX() + btn.getPosX() + ox;
-            int y = menu.getPosY() + btn.getPosY() + oy;
-            int w = btn.getWidth();
-            int h = btn.getHeight();
-            if (w <= 8 || h <= 8) return;
-            float packed = batch.getPackedColor();
-            try {
-                rect(batch, x, y, w, h, DARK_BRASS);
-                rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
-                rect(batch, x, y, w, 1, BRASS);
-
-                int pad = Math.max(1, CFG.PADDING);
-                int availH = h - 2;
-                int titleH = Math.min(Math.max(0, availH / 3),
-                        Math.max(CFG.TEXT_HEIGHT + 2, Touch399s6b.dp(16)));
-                if (titleH >= 4) {
-                    if (w - pad * 2 > 0) {
-                        batch.setPackedColor(packed);
-                        drawBoundedText(batch, "资源／回合", x + pad, y + 1, w - pad * 2,
-                                titleH - 2, BRASS, false);
-                    }
-                    rect(batch, x + 1, y + 1 + titleH, w - 2, 1, DARK_BRASS);
-                }
-
-                int gridY = y + 1 + titleH + (titleH >= 4 ? 2 : 0);
-                int gridH = (y + h - 1) - gridY;
-                if (gridH < 4 || w <= 8) return;
-                int innerPad = Math.max(1, Math.min(4, Math.min(CFG.PADDING / 2, (w - 6) / 6)));
-                int cellW = (w - innerPad * 2) / 3;
-                int cellH = gridH / 2;
-                if (cellW < 4 || cellH < 4) return;
-                int iconS = Math.min(cellH - 2, Math.min(cellW / 2, Math.max(4, cellW * 34 / 100)));
-                for (int i = 0; i < 6; i++) {
-                    int row = i / 3;
-                    int col = i % 3;
-                    int cx = x + innerPad + col * cellW;
-                    int cy = gridY + row * cellH;
-                    if (iconS >= 4) {
-                        batch.setColor(Color.WHITE);
-                        ResourceUi.draw(batch, i, cx + 2, cy + (cellH - iconS) / 2, iconS);
-                    }
-                    int tx = cx + (iconS >= 4 ? iconS + 4 : 2);
-                    int tw = (cx + cellW - 2) - tx;
-                    if (tw >= 4) {
-                        String val = Res322.provText(provId, i);
-                        boolean nonZero = val != null && !val.isEmpty() && !"0".equals(val.trim());
-                        batch.setPackedColor(packed);
-                        drawBoundedText(batch, val, tx, cy + 1, tw, cellH - 2,
-                                nonZero ? GOLD : PAPER, false);
-                    }
-                }
-            } finally {
-                batch.setPackedColor(packed);
-            }
-        } catch (Throwable ignored) {}
+        } finally {
+            batch.setPackedColor(packed);
+        }
     }
 
     public static int alertStripUsableWidth(SliderMenu menu) {
@@ -614,123 +591,113 @@ public final class GameUiPolish399s9 {
 
     public static void drawProvinceBarChrome(SliderMenu menu, SpriteBatch batch, int ox,
                                              int oy, int maxWidth) {
+        if (menu == null || batch == null || !batch.isDrawing() || maxWidth <= 0) return;
+        int x = menu.getPosX() + ox;
+        int y = menu.getPosY() + oy;
+        int w = maxWidth;
+        int h = menu.getHeight();
+        if (w <= 0 || h <= 0) return;
+        float packed = batch.getPackedColor();
         try {
-            if (menu == null || batch == null || !batch.isDrawing() || maxWidth <= 0) return;
-            int x = menu.getPosX() + ox;
-            int y = menu.getPosY() + oy;
-            int w = maxWidth;
-            int h = menu.getHeight();
-            if (w <= 0 || h <= 0) return;
-            float packed = batch.getPackedColor();
-            try {
-                rect(batch, x, y, w, h, DARK_BRASS);
-                rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
-                rect(batch, x, y, w, Math.min(2, h), BRASS);
-            } finally {
-                batch.setPackedColor(packed);
-            }
-        } catch (Throwable ignored) {}
+            rect(batch, x, y, w, h, DARK_BRASS);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
+            rect(batch, x, y, w, Math.min(2, h), BRASS);
+        } finally {
+            batch.setPackedColor(packed);
+        }
     }
 
     public static void drawLegacyHeaderChrome(SliderMenu menu, SpriteBatch batch, int ox,
                                               int oy, int headerHeight) {
+        if (menu == null || batch == null || !batch.isDrawing()) return;
+        if (headerHeight <= 0) {
+            headerHeight = ImageManager.getImage(Images.top_flag_frame).getHeight() + CFG.PADDING * 4;
+        }
+        int x = menu.getPosX() + ox;
+        int y = menu.getPosY() + oy;
+        int w = menu.getWidth();
+        int h = headerHeight;
+        if (w <= 0 || h <= 0) return;
+        float packed = batch.getPackedColor();
         try {
-            if (menu == null || batch == null || !batch.isDrawing()) return;
-            if (headerHeight <= 0) {
-                headerHeight = ImageManager.getImage(Images.top_flag_frame).getHeight() + CFG.PADDING * 4;
-            }
-            int x = menu.getPosX() + ox;
-            int y = menu.getPosY() + oy;
-            int w = menu.getWidth();
-            int h = headerHeight;
-            if (w <= 0 || h <= 0) return;
-            float packed = batch.getPackedColor();
-            try {
-                rect(batch, x, y, w, h, DARK_BRASS);
-                rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
-                rect(batch, x, y, w, 1, BRASS);
-                rect(batch, x, y + h - 1, w, 1, BRASS);
-                rect(batch, x, y, Math.min(3, w), h, GOLD);
-            } finally {
-                batch.setPackedColor(packed);
-            }
-        } catch (Throwable ignored) {}
+            rect(batch, x, y, w, h, DARK_BRASS);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
+            rect(batch, x, y, w, 1, BRASS);
+            rect(batch, x, y + h - 1, w, 1, BRASS);
+            rect(batch, x, y, Math.min(3, w), h, GOLD);
+        } finally {
+            batch.setPackedColor(packed);
+        }
     }
 
     public static void drawLegacyPanelChrome(SliderMenu menu, SpriteBatch batch, int ox, int oy) {
+        if (menu == null || batch == null || !batch.isDrawing()) return;
+        int x = menu.getPosX() + ox;
+        int y = menu.getPosY() + oy;
+        int w = menu.getWidth();
+        int h = menu.getHeight() + Math.max(0, CFG.PADDING);
+        if (w <= 0 || h <= 0) return;
+        float packed = batch.getPackedColor();
         try {
-            if (menu == null || batch == null || !batch.isDrawing()) return;
-            int x = menu.getPosX() + ox;
-            int y = menu.getPosY() + oy;
-            int w = menu.getWidth();
-            int h = menu.getHeight() + Math.max(0, CFG.PADDING);
-            if (w <= 0 || h <= 0) return;
-            float packed = batch.getPackedColor();
-            try {
-                rect(batch, x, y, w, h, BRASS);
-                rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
-                rect(batch, x, y, w, Math.min(2, h), GOLD);
-            } finally {
-                batch.setPackedColor(packed);
-            }
-        } catch (Throwable ignored) {}
+            rect(batch, x, y, w, h, BRASS);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
+            rect(batch, x, y, w, Math.min(2, h), GOLD);
+        } finally {
+            batch.setPackedColor(packed);
+        }
     }
 
     public static void drawLegacyPanelChromeTight(SliderMenu menu, SpriteBatch batch, int ox, int oy) {
+        if (menu == null || batch == null || !batch.isDrawing()) return;
+        int x = menu.getPosX() + ox;
+        int y = menu.getPosY() + oy;
+        int w = menu.getWidth();
+        int h = menu.getHeight();
+        if (w <= 0 || h <= 0) return;
+        float packed = batch.getPackedColor();
         try {
-            if (menu == null || batch == null || !batch.isDrawing()) return;
-            int x = menu.getPosX() + ox;
-            int y = menu.getPosY() + oy;
-            int w = menu.getWidth();
-            int h = menu.getHeight();
-            if (w <= 0 || h <= 0) return;
-            float packed = batch.getPackedColor();
-            try {
-                rect(batch, x, y, w, h, BRASS);
-                rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
-                rect(batch, x, y, w, Math.min(2, h), GOLD);
-            } finally {
-                batch.setPackedColor(packed);
-            }
-        } catch (Throwable ignored) {}
+            rect(batch, x, y, w, h, BRASS);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
+            rect(batch, x, y, w, Math.min(2, h), GOLD);
+        } finally {
+            batch.setPackedColor(packed);
+        }
     }
 
     public static void drawOptionsCardChrome(SliderMenu menu, SpriteBatch batch, int ox, int oy) {
-        try {
-            if (menu == null || batch == null || !batch.isDrawing()) return;
-            int minX = Integer.MAX_VALUE;
-            int minY = Integer.MAX_VALUE;
-            int maxX = Integer.MIN_VALUE;
-            int maxY = Integer.MIN_VALUE;
-            boolean foundVisible = false;
-            int count = menu.getMenuElementsSize();
-            for (int i = 0; i < count; i++) {
-                MenuElement element = menu.getMenuElement(i);
-                if (element == null || !element.getVisible()) continue;
-                int elementX = element.getPosX();
-                int elementY = element.getPosY();
-                minX = Math.min(minX, elementX);
-                minY = Math.min(minY, elementY);
-                maxX = Math.max(maxX, elementX + element.getWidth());
-                maxY = Math.max(maxY, elementY + element.getHeight());
-                foundVisible = true;
-            }
-            if (!foundVisible) return;
+        if (menu == null || batch == null || !batch.isDrawing()) return;
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        boolean foundVisible = false;
+        int count = menu.getMenuElementsSize();
+        for (int i = 0; i < count; i++) {
+            MenuElement element = menu.getMenuElement(i);
+            if (element == null || !element.getVisible()) continue;
+            int elementX = element.getPosX();
+            int elementY = element.getPosY();
+            minX = Math.min(minX, elementX);
+            minY = Math.min(minY, elementY);
+            maxX = Math.max(maxX, elementX + element.getWidth());
+            maxY = Math.max(maxY, elementY + element.getHeight());
+            foundVisible = true;
+        }
+        if (!foundVisible) return;
 
-            int pad = Math.max(2, CFG.PADDING);
-            int x = menu.getPosX() + minX + ox - pad;
-            int y = menu.getPosY() + minY + oy - pad;
-            int w = (maxX - minX) + pad * 2;
-            int h = (maxY - minY) + pad * 2;
-            float packed = batch.getPackedColor();
-            try {
-                rect(batch, x, y, w, h, BRASS);
-                rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
-                rect(batch, x, y, w, Math.min(2, h), GOLD);
-            } finally {
-                batch.setPackedColor(packed);
-            }
-        } catch (Throwable ignored) {}
+        int pad = Math.max(2, CFG.PADDING);
+        int x = menu.getPosX() + minX + ox - pad;
+        int y = menu.getPosY() + minY + oy - pad;
+        int w = (maxX - minX) + pad * 2;
+        int h = (maxY - minY) + pad * 2;
+        float packed = batch.getPackedColor();
+        try {
+            rect(batch, x, y, w, h, BRASS);
+            rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
+            rect(batch, x, y, w, Math.min(2, h), GOLD);
+        } finally {
+            batch.setPackedColor(packed);
+        }
     }
 
     private static boolean isInGameChromeActive() {

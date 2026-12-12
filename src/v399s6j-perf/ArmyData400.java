@@ -61,6 +61,8 @@ final class ArmyData400 {
         int revision;
         int divisions;
         int slots;
+        int politicalPower;
+        int marshals;
         int plans;
         /** 计划状态摘要：每个计划的启用、已发动、师数，以及被计划锁定的师数；锁定显示因此随计划状态及时刷新。 */
         int planState;
@@ -72,7 +74,7 @@ final class ArmyData400 {
             Key k = (Key) o;
             return game == k.game && turn == k.turn && civ == k.civ && st == k.st && revision == k.revision
                     && divisions == k.divisions && slots == k.slots && plans == k.plans && planState == k.planState
-                    && locks == k.locks;
+                    && locks == k.locks && politicalPower == k.politicalPower && marshals == k.marshals;
         }
 
         @Override
@@ -193,6 +195,16 @@ final class ArmyData400 {
         k.revision = Army400.revision(st);
         k.divisions = st.divisions.size();
         k.slots = st.armySlots.hashCode();
+        // 政治点和元帅的任免不会改变师表版本，候选行和确认按钮也要同步刷新。
+        k.politicalPower = PoliticalPower.get(civ);
+        Object command = st.command375;
+        if (command instanceof Command375$State && ((Command375$State) command).groups != null) {
+            for (Object o : ((Command375$State) command).groups) {
+                if (!(o instanceof Command375$Group)) continue;
+                String marshal = ((Command375$Group) o).marshal;
+                k.marshals = k.marshals * 31 + (marshal == null ? 0 : marshal.hashCode());
+            }
+        }
         k.plans = st.battlePlans == null ? 0 : st.battlePlans.size();
         int summary = 0;
         if (st.battlePlans != null) {
@@ -469,19 +481,16 @@ final class ArmyData400 {
             r.sub = g.trait == null || g.trait.isEmpty() ? "无特质" : g.trait;
             int price = Army400.appointPrice(s.civ, g);
             r.c1 = Generals.isHired(s.civ, g.id) ? "已聘用" : g.costPP + " PP";
-            r.c2 = "进攻 " + num(g.attack);
-            r.c3 = "防御 " + num(g.defense);
-            Long at = posts.get(g.id);
-            if (g.id.equals(current)) {
-                r.status = "现任";
-                r.tone = TONE_GOOD;
-            } else if (at != null) {
-                r.status = "已在" + Army400.name(s.st, at.longValue()) + "任职";
-                r.tone = TONE_DIM;
-            } else {
+            r.c2 = "进攻 " + Command375Ui.pct(g.attack);
+            r.c3 = "防御 " + Command375Ui.pct(g.defense);
+            String why = Army400.appointBlock(s.civ, s.st, slot, g, price, posts);
+            r.usable = why == null;
+            if (r.usable) {
                 r.status = price > 0 ? "首次聘用要 " + Army400.pp(price) : "可任命";
+            } else {
+                r.status = why;
+                r.tone = g.id.equals(current) ? TONE_GOOD : TONE_DIM;
             }
-            r.usable = !g.id.equals(current) && at == null;
             r.data = g;
             out.add(r);
         }
@@ -495,10 +504,6 @@ final class ArmyData400 {
             out.add(r);
         }
         return out;
-    }
-
-    private static String num(double v) {
-        return String.valueOf(Math.round(v * 10.0) / 10.0);
     }
 
     // ------------------------------------------------------------------ 按钮
@@ -541,9 +546,11 @@ final class ArmyData400 {
             } else {
                 int price = Army400.appointPrice(s.civ, pick);
                 String label = "任命 " + pick.name;
-                String why = block != null ? block : a == null ? "集团军已变化" : null;
-                Op op = new Op(OP_APPOINT, label, why == null, why, price > 0 ? "任命 " + pick.name + " 为" + (a == null ? "" : a.name) + "将领" : null);
-                if (price > 0) op.ask(Army400.pp(price), "首次聘用扣点，再次任命免费");
+                String why = block != null ? block : a == null ? "集团军已变化" :
+                        Army400.appointBlock(s.civ, s.st, slot, pick, price, null);
+                boolean confirm = why == null && price > 0;
+                Op op = new Op(OP_APPOINT, label, why == null, why, confirm ? "任命 " + pick.name + " 为" + a.name + "将领" : null);
+                if (confirm) op.ask(Army400.pp(price), "首次聘用扣点，再次任命免费");
                 out.add(op);
             }
             return out;

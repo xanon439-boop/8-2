@@ -1,6 +1,8 @@
 package age.of.civilizations2.jakowski.lukasz;
 
+import java.math.BigDecimal;
 import java.util.HashSet;
+import java.util.Map;
 
 /**
  * v400：钢4式外交整屏面板的规则层。
@@ -25,8 +27,8 @@ final class Dip400 {
 
     /** 最近一次 doEmbargo 取消的合同份数（只用于提示文字）。 */
     static int cancelled;
-    /** 最近一次 doLend 实际转出的件数。 */
-    static long lent;
+    /** 最近一次成功租借的实交与未交数量，燃油可能不足整件。 */
+    static String lendNote;
 
     // ------------------------------------------------------------------ 基础判断
 
@@ -273,7 +275,8 @@ final class Dip400 {
         if (left > 0 && left >= turns) return "当前保障已超过一次完整期限";
         Game g = CFG.game;
         Civilization c = g.getCiv(me);
-        if (!g.setGuarantee(me, t, turns)) return "保障未能设置";
+        // setter 返回值表示撤销，正值写入是否成功以读回期限为准。
+        g.setGuarantee(me, t, turns);
         if (g.getGuarantee(me, t) != turns) return "保障未能设置";
         c.setDiplomacyPoints(c.getDiplomacyPoints() - GUARANTEE_COST);
         return null;
@@ -306,7 +309,6 @@ final class Dip400 {
 
     /** 逐类先核对库存再转出，任何一类库存不足整笔拒绝，与 DiplomaticActions 的赠送一致。 */
     static String doLend(int me, int t, int[] amounts) {
-        lent = 0;
         String block = blockLend(me, t);
         if (block != null) return block;
         long sum = 0;
@@ -316,13 +318,31 @@ final class Dip400 {
             if (stock(me, k) < amounts[k]) return "库存或外交条件已变化，请重新核对";
         }
         if (sum <= 0) return "没有选择装备";
-        long total = 0;
+        BigDecimal total = BigDecimal.ZERO;
         for (int k = 0; k < amounts.length; k++) {
             if (amounts[k] <= 0) continue;
-            total += (long) Equipment.lendLease(me, t, k, (double) amounts[k]);
+            double sent = Equipment.lendLease(me, t, k, amounts[k]);
+            total = total.add(BigDecimal.valueOf(sent));
+            // 数量选择器只能提交整数，部分接收后保留未交的整件，避免重送。
+            amounts[k] = (int) (amounts[k] - sent);
         }
-        lent = total;
+        if (total.signum() == 0) return "未送达，请核对对方仓容及库存";
+        BigDecimal rest = BigDecimal.valueOf(sum).subtract(total);
+        lendNote = "已向 " + Dip345.name(t) + " 赠送 " + total.stripTrailingZeros().toPlainString() + " 件装备";
+        if (rest.signum() > 0) lendNote += "，未送达 " + rest.stripTrailingZeros().toPlainString() + " 件";
         return null;
+    }
+
+    /** 左栏旧入口保留自己的确认快照，实交与余量按同一套规则结算。 */
+    static void lendLegacy(int me, int t, Map<Integer, Integer> order, Map<Integer, Integer> selection) {
+        int[] qty = new int[DipData400.EQUIPMENT];
+        for (Map.Entry<Integer, Integer> entry : order.entrySet()) qty[entry.getKey()] = entry.getValue();
+        String reason = doLend(me, t, qty);
+        if (reason == null) {
+            selection.clear();
+            for (int k = 0; k < qty.length; k++) if (qty[k] > 0) selection.put(k, qty[k]);
+        }
+        FieldTouch.note(reason == null ? lendNote : reason);
     }
 
     // ------------------------------------------------------------------ 供旧行回调调用（Dip345 匿名回调改调这里）

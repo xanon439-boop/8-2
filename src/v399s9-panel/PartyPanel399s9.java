@@ -37,6 +37,7 @@ public final class PartyPanel399s9 extends SliderMenu {
     private HeaderTitle header;
     private List<MenuElement> elements = new ArrayList<>();
     private int selected;
+    private boolean measuringRows;
     private int detailScroll = 0;
     private int detailClipX, detailClipY, detailClipW, detailClipH, detailLineStep;
     private int dragPointer = -1;
@@ -164,9 +165,12 @@ public final class PartyPanel399s9 extends SliderMenu {
         } else {
             elements.add(new FixedBtn(this, "关闭", pad, footerY, leftWidth, buttonHeight, false));
         }
+        // initMenu measures the full list before rows report clipped touch bounds.
+        measuringRows = true;
         initMenu(header, (CFG.GAME_WIDTH - width) / 2,
                 topSafe + (safeHeight - height) / 2 + header.getHeight(),
                 width, contentHeight, elements, true, true);
+        measuringRows = false;
         setVisible(true);
         updateMenuElements_IsInView();
     }
@@ -676,6 +680,7 @@ public final class PartyPanel399s9 extends SliderMenu {
 
         @Override
         public int getHeight() {
+            if (owner.measuringRows) return rowHeight + owner.pad;
             int listBottom = owner.getPosY() - owner.getMenuPosY() + owner.getHeight() - owner.pad;
             return Math.max(0, Math.min(rowY + rowHeight, listBottom) - getPosY());
         }
@@ -693,8 +698,7 @@ public final class PartyPanel399s9 extends SliderMenu {
                 int w = getWidth();
                 int h = rowHeight;
                 int pad = owner.pad;
-                int share = owner.shares == null || index < 0 || index >= owner.shares.length
-                        ? 0 : owner.shares[index];
+                int share = owner.shares[index];
                 int stripe = 4;
                 int textX = x + stripe + pad;
                 int textWidth = w - stripe - 2 * pad;
@@ -714,7 +718,7 @@ public final class PartyPanel399s9 extends SliderMenu {
                 label(batch, PartyPolitics.displayName(owner.state, index) + " · "
                         + PartyChart.familyName(owner.civilization, owner.state, index),
                         textX, y + 1, shareX - textX - pad / 2, line, Color.WHITE);
-                GameUiPolish399s9.drawBoundedText(batch, share + "%", shareX, y + 1,
+                GameUiPolish399s9.drawBoundedText(batch, PartyPolitics.percent(share), shareX, y + 1,
                         shareWidth, line, GOLD, true);
                 if (badgeWidth > 0) {
                     AdaptiveUi$Theme.rect(batch, badgeX, y + 2, badgeWidth, line - 2, BLACK);
@@ -728,7 +732,7 @@ public final class PartyPanel399s9 extends SliderMenu {
                 int barHeight = Math.max(2, Touch399s6b.dp(4));
                 int barY = y + h - pad / 2 - barHeight;
                 AdaptiveUi$Theme.rect(batch, textX, barY, textWidth, barHeight, BLACK);
-                int fill = textWidth * Math.max(0, Math.min(100, share)) / 100;
+                int fill = Math.round(textWidth * (share / 1000f));
                 if (fill > 0) {
                     AdaptiveUi$Theme.rect(batch, textX, barY, fill, barHeight, color);
                 }

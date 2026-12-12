@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build v399s9 with the v399s8 baseline and country panel chrome."""
+"""Build v399s9a with the v399s9 panel and audit fixes."""
 
 import argparse
 import hashlib
@@ -24,6 +24,12 @@ import v399s6l_alias
 import v399s7_spirit
 import v399s8_spirit_rules
 import v399s9_panel
+import s9fix_dip
+import s9fix_editor
+import s9fix_peace
+import s9fix_rules
+import s9fix_touch
+import s9fix_trade
 
 
 def main():
@@ -85,6 +91,13 @@ def main():
 
     def pre_assemble(smali):
         v399s9_panel.apply_post_overlay(smali)
+        root = smali / v399s9_panel.PACKAGE
+        s9fix_dip.apply(root)
+        s9fix_editor.apply(root)
+        s9fix_peace.apply(root)
+        s9fix_rules.apply(root)
+        s9fix_touch.apply(root)
+        s9fix_trade.apply(root)
         prune_dead.prune(smali)
         prune_dead_methods.prune(smali)
 

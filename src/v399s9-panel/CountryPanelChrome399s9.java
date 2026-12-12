@@ -28,7 +28,7 @@ public final class CountryPanelChrome399s9 {
     private static final Color[] SLOT_LETTER_BASE = letterPalette(0.85f, 0f);
     private static final Color[] SLOT_LETTER_ACTIVE = letterPalette(0.85f, 0.08f);
 
-    private static int lastFocusCiv, lastFocusProgress, lastFocusTurns, lastFocusDays;
+    private static int lastFocusCiv, lastFocusElapsed, lastFocusTurns, lastFocusDays;
     private static String lastFocusLabel;
     private static String lastTitleText, fittedTitle;
     private static int lastTitleWidth, lastTitleHeight, lastTitleFontHeight;
@@ -40,23 +40,21 @@ public final class CountryPanelChrome399s9 {
     public static void drawHeaderChrome(SliderMenu menu, SpriteBatch batch, int ox, int oy) {
         if (menu == null) return;
         if (batch == null || !batch.isDrawing()) return;
+        Color color = batch.getColor();
+        float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
         try {
-            Color color = batch.getColor();
-            float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
-            try {
-                int x = menu.getPosX() + ox, y = menu.getPosY() + oy;
-                int w = menu.getWidth(), h = menu.getHeight();
-                if (w <= 0 || h <= 0) return;
-                if (!patch(batch, Asset.HEADER_PLATE, x, y, w, h, 16, Math.min(14, h / 3))) {
-                    rect(batch, x, y, w, h, STEEL);
-                    int line = Math.min(2, h);
-                    rect(batch, x, y, w, line, BRASS);
-                    rect(batch, x, y + h - line, w, line, BRASS);
-                }
-            } finally {
-                batch.setColor(oldR, oldG, oldB, oldA);
+            int x = menu.getPosX() + ox, y = menu.getPosY() + oy;
+            int w = menu.getWidth(), h = menu.getHeight();
+            if (w <= 0 || h <= 0) return;
+            if (!patch(batch, Asset.HEADER_PLATE, x, y, w, h, 16, Math.min(14, h / 3))) {
+                rect(batch, x, y, w, h, STEEL);
+                int line = Math.min(2, h);
+                rect(batch, x, y, w, line, BRASS);
+                rect(batch, x, y + h - line, w, line, BRASS);
             }
-        } catch (Throwable ignored) {}
+        } finally {
+            batch.setColor(oldR, oldG, oldB, oldA);
+        }
     }
 
     public static void drawGreatPowerBadge(SliderMenu menu, SpriteBatch batch, int ox, int oy, String label) {
@@ -80,15 +78,11 @@ public final class CountryPanelChrome399s9 {
             Image rank = null;
             int iconSize = Math.min(bh - 4, maxW / 4);
             if (iconSize >= 3) {
-                try {
-                    if (Images.rank >= 0) {
-                        Image candidate = ImageManager.getImage(Images.rank);
-                        if (candidate != null && candidate.getWidth() > 0 && candidate.getHeight() > 0) {
-                            rank = candidate;
-                        }
+                if (Images.rank >= 0 && Images.rank < ImageManager.getImagesSize()) {
+                    Image candidate = ImageManager.getImage(Images.rank);
+                    if (candidate != null && candidate.getWidth() > 0 && candidate.getHeight() > 0) {
+                        rank = candidate;
                     }
-                } catch (RuntimeException | LinkageError unavailable) {
-                    // The label can still be drawn if the rank image is unavailable.
                 }
             }
             int iconSpace = rank == null ? 0 : iconSize + 2;
@@ -121,58 +115,46 @@ public final class CountryPanelChrome399s9 {
     public static void drawStatsChrome(SliderMenu menu, SpriteBatch batch, int ox, int oy) {
         if (menu == null) return;
         if (batch == null || !batch.isDrawing()) return;
+        Color color = batch.getColor();
+        float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
         try {
-            Color color = batch.getColor();
-            float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
-            try {
-                int x = menu.getPosX() + ox, y = menu.getPosY() + oy;
-                int w = menu.getWidth();
-                int strip = CountrySpirits.stripHeight();
-                int h = Math.max(0, menu.getHeight() - strip);
-                if (w <= 0 || h <= 0) return;
-                if (!patch(batch, Asset.POLITICS_FRAME, x, y, w, h, 20, 14)) {
-                    try {
-                        Color edge = ShellSkin327.edge(BRASS);
-                        Color fill = ShellSkin327.panel(DARK);
-                        frame(batch, x, y, w, h, edge == null ? BRASS : edge, fill == null ? DARK : fill);
-                    } catch (Throwable ignored) {
-                        frame(batch, x, y, w, h, BRASS, DARK);
-                    }
-                }
-            } finally {
-                batch.setColor(oldR, oldG, oldB, oldA);
+            int x = menu.getPosX() + ox, y = menu.getPosY() + oy;
+            int w = menu.getWidth();
+            int strip = CountrySpirits.stripHeight();
+            int h = Math.max(0, menu.getHeight() - strip);
+            if (w <= 0 || h <= 0) return;
+            if (!patch(batch, Asset.POLITICS_FRAME, x, y, w, h, 20, 14)) {
+                Color edge = ShellSkin327.edge(BRASS);
+                Color fill = ShellSkin327.panel(DARK);
+                frame(batch, x, y, w, h, edge == null ? BRASS : edge, fill == null ? DARK : fill);
             }
-        } catch (Throwable ignored) {}
+        } finally {
+            batch.setColor(oldR, oldG, oldB, oldA);
+        }
     }
 
     public static void drawFocusBadge(MenuElement element, SpriteBatch batch, int x, int y, int civId) {
         if (element == null) return;
         if (batch == null || !batch.isDrawing()) return;
+        Color color = batch.getColor();
+        float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
         try {
-            Color color = batch.getColor();
-            float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
-            try {
-                int w = element.getWidth(), h = element.getHeight();
-                if (w <= 0 || h <= 0) return;
-                boolean hovered = element.getIsHovered();
-                if (patch(batch, Asset.FOCUS_STRIP, x, y, w, h, 14, 10)) {
-                    if (hovered) outline(batch, x + 1, y + 1, w - 2, h - 2, GOLD);
-                } else {
-                    frame(batch, x, y, w, h, hovered ? GOLD : BRASS, DARK);
-                }
-                if (isPlayerCiv(civId)) {
-                    try {
-                        drawActiveFocus(batch, x, y, w, h, civId);
-                    } catch (Throwable unavailable) {
-                        drawIdleFocus(batch, x, y, w, h);
-                    }
-                } else {
-                    drawForeignFocus(batch, x, y, w, h, civId);
-                }
-            } finally {
-                batch.setColor(oldR, oldG, oldB, oldA);
+            int w = element.getWidth(), h = element.getHeight();
+            if (w <= 0 || h <= 0) return;
+            boolean hovered = element.getIsHovered();
+            if (patch(batch, Asset.FOCUS_STRIP, x, y, w, h, 14, 10)) {
+                if (hovered) outline(batch, x + 1, y + 1, w - 2, h - 2, GOLD);
+            } else {
+                frame(batch, x, y, w, h, hovered ? GOLD : BRASS, DARK);
             }
-        } catch (Throwable ignored) {}
+            if (isPlayerCiv(civId)) {
+                drawActiveFocus(batch, x, y, w, h, civId);
+            } else {
+                drawForeignFocus(batch, x, y, w, h, civId);
+            }
+        } finally {
+            batch.setColor(oldR, oldG, oldB, oldA);
+        }
     }
 
     private static void drawActiveFocus(SpriteBatch batch, int x, int y, int w, int h, int civId) {
@@ -191,22 +173,21 @@ public final class CountryPanelChrome399s9 {
             String image = node.image == null ? "" : node.image.trim();
             boolean drawn = false;
             if (!image.isEmpty()) {
-                try {
-                    FocusTrees.drawIcon(batch, image, ix + 1, iy + 1, iconSize - 2);
-                    drawn = true;
-                } catch (Throwable ignored) {}
+                FocusTrees.drawIcon(batch, image, ix + 1, iy + 1, iconSize - 2);
+                drawn = true;
             }
             if (!drawn) drawFocusDiamond(batch, ix, iy, iconSize);
         }
 
-        float progress = Math.max(0f, Math.min(1f, state.progress / (float) Math.max(1, node.turns)));
-        if (lastFocusLabel == null || lastFocusCiv != civId || lastFocusProgress != state.progress
+        int elapsed = focusDays(civId, state);
+        float progress = Math.min(1f, elapsed / (float) Math.max(1, FocusClock391.days(node)));
+        if (lastFocusLabel == null || lastFocusCiv != civId || lastFocusElapsed != elapsed
                 || lastFocusTurns != node.turns || lastFocusDays != node.krDays391) {
             lastFocusCiv = civId;
-            lastFocusProgress = state.progress;
+            lastFocusElapsed = elapsed;
             lastFocusTurns = node.turns;
             lastFocusDays = node.krDays391;
-            lastFocusLabel = focusProgressLabel(state, node, progress);
+            lastFocusLabel = focusProgressLabel(state, node, elapsed);
         }
         String label = lastFocusLabel;
         int contentX = x + 2 * pad + iconSize;
@@ -255,10 +236,17 @@ public final class CountryPanelChrome399s9 {
         return tree == null ? null : FocusTrees.findNode(tree, state.activeId);
     }
 
-    private static String focusProgressLabel(FocusTrees$CountryState state, FocusTrees$Node node, float progress) {
-        return node.krDays391 > 0
-                ? Math.round(progress * (double) node.krDays391) + "/" + node.krDays391 + "天"
-                : state.progress + "/" + node.turns + "回合";
+    // progress 保存已满的六天单位。余天属于具体国策，切换时不可混用。
+    static int focusDays(int civId, FocusTrees$CountryState state) {
+        IndustryRules$Country country = IndustryRules.country(civId);
+        int carry = state.activeId.equals(country.focusClock148) ? Math.max(0, country.focusDayCarry148) : 0;
+        return (int) Math.min(Integer.MAX_VALUE, 6L * state.progress + carry);
+    }
+
+    static String focusProgressLabel(FocusTrees$CountryState state, FocusTrees$Node node, int elapsed) {
+        if (node.krDays391 >= 0) return Math.min(elapsed, node.krDays391) + "/" + node.krDays391 + "天";
+        int turns = FocusClock391.displayTurns(node);
+        return Math.min(turns, elapsed / 3) + "/" + turns + "回合";
     }
 
     public static String focusHoverTitle(int civId) {
@@ -271,8 +259,8 @@ public final class CountryPanelChrome399s9 {
         FocusTrees$Node node = activeFocusNode(civId, state);
         if (node == null) return "点击选择国策";
         String name = node.name == null ? "" : node.name.trim();
-        float progress = Math.max(0f, Math.min(1f, state.progress / (float) Math.max(1, node.turns)));
-        return (name.isEmpty() ? "正在执行国策" : name) + " " + focusProgressLabel(state, node, progress);
+        int elapsed = focusDays(civId, state);
+        return (name.isEmpty() ? "正在执行国策" : name) + " " + focusProgressLabel(state, node, elapsed);
     }
 
     public static boolean isPlayerCiv(int civId) {
@@ -347,20 +335,18 @@ public final class CountryPanelChrome399s9 {
     public static void drawSpiritSlotBg(SpriteBatch batch, int x, int y, int w, int h, boolean active) {
         if (w <= 0 || h <= 0) return;
         if (batch == null || !batch.isDrawing()) return;
+        Color color = batch.getColor();
+        float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
         try {
-            Color color = batch.getColor();
-            float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
-            try {
-                if (asset(batch, Asset.SPIRIT_SLOT, x, y, w, h)) {
-                    if (active) outline(batch, x + 1, y + 1, w - 2, h - 2, GOLD);
-                } else {
-                    frame(batch, x, y, w, h, active ? SpiritTile400s7.EDGE_ON : SpiritTile400s7.EDGE,
-                            active ? COPPER_LIT : COPPER);
-                }
-            } finally {
-                batch.setColor(oldR, oldG, oldB, oldA);
+            if (asset(batch, Asset.SPIRIT_SLOT, x, y, w, h)) {
+                if (active) outline(batch, x + 1, y + 1, w - 2, h - 2, GOLD);
+            } else {
+                frame(batch, x, y, w, h, active ? SpiritTile400s7.EDGE_ON : SpiritTile400s7.EDGE,
+                        active ? COPPER_LIT : COPPER);
             }
-        } catch (Throwable ignored) {}
+        } finally {
+            batch.setColor(oldR, oldG, oldB, oldA);
+        }
     }
 
     private static Color[] letterPalette(float shade, float lift) {
@@ -453,46 +439,38 @@ public final class CountryPanelChrome399s9 {
     public static void drawSpiritRule(SpriteBatch batch, int x, int y, int w) {
         if (w <= 0) return;
         if (batch == null || !batch.isDrawing()) return;
+        Color color = batch.getColor();
+        float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
         try {
-            Color color = batch.getColor();
-            float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
-            try {
-                int h = Math.max(6, Math.min(12, w / 42));
-                if (!asset(batch, Asset.SECTION_RULE, x, y - h / 2, w, h)) {
-                    rect(batch, x, y, w, 1, SpiritTile400s7.EDGE);
-                }
-            } finally {
-                batch.setColor(oldR, oldG, oldB, oldA);
+            int h = Math.max(6, Math.min(12, w / 42));
+            if (!asset(batch, Asset.SECTION_RULE, x, y - h / 2, w, h)) {
+                rect(batch, x, y, w, 1, SpiritTile400s7.EDGE);
             }
-        } catch (Throwable ignored) {}
+        } finally {
+            batch.setColor(oldR, oldG, oldB, oldA);
+        }
     }
 
     public static void drawActionsChrome(SliderMenu menu, SpriteBatch batch, int ox, int oy) {
         if (menu == null) return;
         if (batch == null || !batch.isDrawing()) return;
+        Color color = batch.getColor();
+        float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
         try {
-            Color color = batch.getColor();
-            float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
-            try {
-                int x = menu.getPosX() + ox, y = menu.getPosY() + oy;
-                int w = menu.getWidth(), h = menu.getHeight();
-                if (w <= 0 || h <= 0) return;
-                frame(batch, x, y, w, h, DARK_BRASS, STEEL);
-                drawSpiritRule(batch, x, y, w);
-            } finally {
-                batch.setColor(oldR, oldG, oldB, oldA);
-            }
-        } catch (Throwable ignored) {}
+            int x = menu.getPosX() + ox, y = menu.getPosY() + oy;
+            int w = menu.getWidth(), h = menu.getHeight();
+            if (w <= 0 || h <= 0) return;
+            frame(batch, x, y, w, h, DARK_BRASS, STEEL);
+            drawSpiritRule(batch, x, y, w);
+        } finally {
+            batch.setColor(oldR, oldG, oldB, oldA);
+        }
     }
 
     private static boolean patch(SpriteBatch batch, Asset asset, int x, int y, int w, int h,
                                  int srcEdge, int dstEdge) {
-        try {
-            return drawNinePatch(batch, CountryPanelAssets399s9.get(asset), x, y, w, h,
-                    srcEdge, dstEdge, 1f, 1f, 1f, 1f);
-        } catch (RuntimeException | LinkageError unavailable) {
-            return false;
-        }
+        return drawNinePatch(batch, CountryPanelAssets399s9.get(asset), x, y, w, h,
+                srcEdge, dstEdge, 1f, 1f, 1f, 1f);
     }
 
     private static boolean drawNinePatch(SpriteBatch batch, Texture tex, int x, int y, int w, int h,
@@ -501,60 +479,52 @@ public final class CountryPanelChrome399s9 {
         int tw = tex.getWidth(), th = tex.getHeight();
         if (tw <= 0 || th <= 0 || srcEdge > (tw - 1) / 2 || srcEdge > (th - 1) / 2) return false;
         if (batch == null || !batch.isDrawing()) return false;
+        Color color = batch.getColor();
+        float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
         try {
-            Color color = batch.getColor();
-            float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
-            try {
-                int edge = Math.min(dstEdge, Math.min(w, h) / 2);
-                int sx1 = srcEdge, sx2 = tw - srcEdge;
-                int sy1 = srcEdge, sy2 = th - srcEdge;
-                int dx1 = x + edge, dx2 = x + w - edge, dx3 = x + w;
-                int dy1 = y + edge, dy2 = y + h - edge, dy3 = y + h;
-                batch.setColor(r, g, b, a);
-                for (int row = 0; row < 3; row++) {
-                    int sy = row == 0 ? 0 : row == 1 ? sy1 : sy2;
-                    int syEnd = row == 0 ? sy1 : row == 1 ? sy2 : th;
-                    int dy = row == 0 ? y : row == 1 ? dy1 : dy2;
-                    int dyEnd = row == 0 ? dy1 : row == 1 ? dy2 : dy3;
-                    int dh = dyEnd - dy;
-                    if (dh <= 0) continue;
-                    for (int col = 0; col < 3; col++) {
-                        int sx = col == 0 ? 0 : col == 1 ? sx1 : sx2;
-                        int sxEnd = col == 0 ? sx1 : col == 1 ? sx2 : tw;
-                        int dx = col == 0 ? x : col == 1 ? dx1 : dx2;
-                        int dxEnd = col == 0 ? dx1 : col == 1 ? dx2 : dx3;
-                        int dw = dxEnd - dx;
-                        if (dw <= 0) continue;
-                        batch.draw(tex, dx, (float) -dyEnd, dw, dh,
-                                sx, sy, sxEnd - sx, syEnd - sy, false, false);
-                    }
+            int edge = Math.min(dstEdge, Math.min(w, h) / 2);
+            int sx1 = srcEdge, sx2 = tw - srcEdge;
+            int sy1 = srcEdge, sy2 = th - srcEdge;
+            int dx1 = x + edge, dx2 = x + w - edge, dx3 = x + w;
+            int dy1 = y + edge, dy2 = y + h - edge, dy3 = y + h;
+            batch.setColor(r, g, b, a);
+            for (int row = 0; row < 3; row++) {
+                int sy = row == 0 ? 0 : row == 1 ? sy1 : sy2;
+                int syEnd = row == 0 ? sy1 : row == 1 ? sy2 : th;
+                int dy = row == 0 ? y : row == 1 ? dy1 : dy2;
+                int dyEnd = row == 0 ? dy1 : row == 1 ? dy2 : dy3;
+                int dh = dyEnd - dy;
+                if (dh <= 0) continue;
+                for (int col = 0; col < 3; col++) {
+                    int sx = col == 0 ? 0 : col == 1 ? sx1 : sx2;
+                    int sxEnd = col == 0 ? sx1 : col == 1 ? sx2 : tw;
+                    int dx = col == 0 ? x : col == 1 ? dx1 : dx2;
+                    int dxEnd = col == 0 ? dx1 : col == 1 ? dx2 : dx3;
+                    int dw = dxEnd - dx;
+                    if (dw <= 0) continue;
+                    batch.draw(tex, dx, (float) -dyEnd, dw, dh,
+                            sx, sy, sxEnd - sx, syEnd - sy, false, false);
                 }
-                return true;
-            } finally {
-                batch.setColor(oldR, oldG, oldB, oldA);
             }
-        } catch (Throwable ignored) {
-            return false;
+            return true;
+        } finally {
+            batch.setColor(oldR, oldG, oldB, oldA);
         }
     }
 
     private static boolean asset(SpriteBatch batch, Asset asset, int x, int y, int w, int h) {
         if (batch == null || !batch.isDrawing() || w <= 0 || h <= 0) return false;
+        Texture tex = CountryPanelAssets399s9.get(asset);
+        if (tex == null || tex.getWidth() <= 0 || tex.getHeight() <= 0) return false;
+        Color color = batch.getColor();
+        float r = color.r, g = color.g, b = color.b, a = color.a;
         try {
-            Texture tex = CountryPanelAssets399s9.get(asset);
-            if (tex == null || tex.getWidth() <= 0 || tex.getHeight() <= 0) return false;
-            Color color = batch.getColor();
-            float r = color.r, g = color.g, b = color.b, a = color.a;
-            try {
-                batch.setColor(1f, 1f, 1f, 1f);
-                batch.draw(tex, x, (float) (-y - h), w, h, 0, 0,
-                        tex.getWidth(), tex.getHeight(), false, false);
-                return true;
-            } finally {
-                batch.setColor(r, g, b, a);
-            }
-        } catch (Throwable ignored) {
-            return false;
+            batch.setColor(1f, 1f, 1f, 1f);
+            batch.draw(tex, x, (float) (-y - h), w, h, 0, 0,
+                    tex.getWidth(), tex.getHeight(), false, false);
+            return true;
+        } finally {
+            batch.setColor(r, g, b, a);
         }
     }
 

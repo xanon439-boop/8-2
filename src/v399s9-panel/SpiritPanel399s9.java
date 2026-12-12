@@ -37,6 +37,7 @@ public final class SpiritPanel399s9 extends SliderMenu {
     private int maxDetailScroll;
     private int pad, leftW, rightX, rightW, rowH, gap, selected;
     private int closeIdx = -1;
+    private boolean measuringRows;
     private static int lastCivId = -1;
     private int civId;
     private int detailCivId, detailIndex = -1, detailWidth, detailTextHeight;
@@ -133,7 +134,10 @@ public final class SpiritPanel399s9 extends SliderMenu {
         elements.add(scrollUp);
         elements.add(scrollDown);
         header = new HeaderTitle(civ, headerH, list.size());
+        // Include the entire last row and the bottom inset in SliderMenu's scroll range.
+        measuringRows = true;
         initMenu(header, modalX, modalY, modalW, modalH, elements, true, true);
+        measuringRows = false;
         updateMenuElements_IsInView();
     }
 
@@ -153,8 +157,12 @@ public final class SpiritPanel399s9 extends SliderMenu {
     }
 
     private static String duration(CivBonus_GameData bonus) {
-        return bonus.iTurnsLeft <= 0 || bonus.iTurnsLeft >= 9999
-                ? "永久生效" : "剩余 " + bonus.iTurnsLeft + " 回合";
+        String term = bonus.iTurnsLeft > 0 ? "剩余 " + bonus.iTurnsLeft + " 回合" : "";
+        if (bonus.iEndYear > 0) {
+            term += (term.isEmpty() ? "" : " · ") + "截至 " + bonus.iEndYear + " 年";
+        }
+        if (bonus.systemSpiritInactive) return term.isEmpty() ? "暂未生效" : "暂未生效 · " + term;
+        return term.isEmpty() ? "永久生效" : term;
     }
 
     private static void icon(SpriteBatch batch, CivBonus_GameData bonus, int x, int y,
@@ -177,7 +185,11 @@ public final class SpiritPanel399s9 extends SliderMenu {
         HeaderTitle(Civilization civ, int height, int size) {
             super("", height, false, false);
             this.civ = civ;
-            count = size == 0 ? "暂无" : size + " 项生效";
+            int active = 0;
+            for (CivBonus_GameData bonus : spirits) {
+                if (!bonus.systemSpiritInactive) active++;
+            }
+            count = size == 0 ? "暂无" : "生效 " + active + "/" + size;
         }
 
         @Override
@@ -246,6 +258,7 @@ public final class SpiritPanel399s9 extends SliderMenu {
         @Override public int getWidth() { return leftW; }
 
         @Override public int getHeight() {
+            if (owner.measuringRows) return rowH + pad;
             int listBottom = owner.getPosY() - owner.getMenuPosY() + owner.getHeight() - pad;
             return Math.max(0, Math.min(rowY + rowH, listBottom) - getPosY());
         }
@@ -415,9 +428,27 @@ public final class SpiritPanel399s9 extends SliderMenu {
     }
 
     private void wrapDetail(CivBonus_GameData bonus, int width) {
-        for (String raw : SpiritRules.detail(bonus).split("\n")) {
+        String name = SpiritRules.text(bonus.sName).trim();
+        wrapLines(name.isEmpty() ? "民族精神" : name, width, PAPER);
+        wrapLines(SpiritRules.text(bonus.sDescription), width, PAPER);
+        if (bonus.systemSpiritInactive) wrapLines("暂未生效", width, GOLD);
+        if (bonus.iTurnsLeft > 0) wrapLines("剩余：" + bonus.iTurnsLeft + " 回合", width, PAPER);
+        if (bonus.iEndYear > 0) wrapLines("截止年份：" + bonus.iEndYear, width, PAPER);
+
+        // Only generated modifier lines carry the hover palette. Keep author text literal.
+        String modifiers = SpiritHover400s7.modifiers(bonus);
+        if (!modifiers.isEmpty()) {
+            for (String row : modifiers.split("\n")) {
+                Color color = row.startsWith("#" + SpiritHover400s7.GOOD + "/") ? GREEN : RED;
+                wrapLines(row.substring(row.indexOf('/') + 1, row.length() - "%stop".length()), width, color);
+            }
+        }
+        wrapLines(CampaignRules.detail("", bonus), width, PAPER);
+    }
+
+    private void wrapLines(String text, int width, Color color) {
+        for (String raw : text.split("\n")) {
             String line = GameUiPolish399s9.normalizeGlyphs(raw.trim());
-            Color color = line.startsWith("+") ? GREEN : line.startsWith("-") ? RED : PAPER;
             while (!line.isEmpty()) {
                 int end = line.length();
                 while (end > 1 && CFG.frontTextWidth(line.substring(0, end)) > width) end--;

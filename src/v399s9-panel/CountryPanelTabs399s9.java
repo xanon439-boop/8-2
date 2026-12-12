@@ -41,77 +41,67 @@ public final class CountryPanelTabs399s9 {
     }
 
     public static void buildTabHover(MenuElement element, int slot) {
-        try {
-            int civId = CFG.getActiveCivInfo();
-            buildTabHover(element, slot, civId, CountryPanelChrome399s9.isPlayerCiv(civId));
-        } catch (Throwable ignored) {}
+        int civId = CFG.getActiveCivInfo();
+        buildTabHover(element, slot, civId, CountryPanelChrome399s9.isPlayerCiv(civId));
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static void buildTabHover(MenuElement element, int slot, int civId, boolean own) {
-        try {
-            String[] labels = own ? OWN_LABELS : FOREIGN_LABELS;
-            if (slot < 0 || slot >= labels.length) {
-                element.menuElementHover = null;
-                return;
-            }
-            long key = ((long) civId << 1) | (own ? 1L : 0L);
-            MenuElement_Hover_v2[] hovers = TAB_HOVERS.get(key);
-            if (hovers == null) {
-                hovers = new MenuElement_Hover_v2[labels.length];
-                TAB_HOVERS.put(key, hovers);
-            }
-            if (hovers[slot] == null) {
-                List line = new ArrayList();
-                line.add(new MenuElement_Hover_v2_Element_Type_Text(labels[slot]));
-                List rows = new ArrayList();
-                rows.add(new MenuElement_Hover_v2_Element2(line));
-                hovers[slot] = new MenuElement_Hover_v2(rows);
-            }
-            element.menuElementHover = hovers[slot];
-        } catch (Throwable ignored) {}
+        String[] labels = own ? OWN_LABELS : FOREIGN_LABELS;
+        if (slot < 0 || slot >= labels.length) {
+            element.menuElementHover = null;
+            return;
+        }
+        long key = ((long) civId << 1) | (own ? 1L : 0L);
+        MenuElement_Hover_v2[] hovers = TAB_HOVERS.get(key);
+        if (hovers == null) {
+            hovers = new MenuElement_Hover_v2[labels.length];
+            TAB_HOVERS.put(key, hovers);
+        }
+        if (hovers[slot] == null) {
+            List line = new ArrayList();
+            line.add(new MenuElement_Hover_v2_Element_Type_Text(labels[slot]));
+            List rows = new ArrayList();
+            rows.add(new MenuElement_Hover_v2_Element2(line));
+            hovers[slot] = new MenuElement_Hover_v2(rows);
+        }
+        element.menuElementHover = hovers[slot];
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static void initTabElements(ArrayList elements, int width, int height) {
-        try {
-            if (elements != null && elements.size() < 3) {
-                elements.add(new Button_Transparent(0, 0, Math.max(1, width / 3), Math.max(1, height), true));
-            }
-        } catch (Throwable ignored) {}
+        if (elements != null && elements.size() < 3) {
+            elements.add(new Button_Transparent(0, 0, Math.max(1, width / 3), Math.max(1, height), true));
+        }
     }
 
     public static void onTabClick(int index) {
-        try {
-            MenuManager mm = CFG.menuManager;
-            if (!isPanelOpen(mm)) return;
-            int activeCiv = CFG.getActiveCivInfo();
-            if (CountryPanelChrome399s9.isPlayerCiv(activeCiv)) {
-                if (index != 0 && index != 1) return;
-                ownTab = index;
-                if (ownTab == 1) {
-                    SliderMenu decisions = menuAt(inGameMenus(mm), mm.INGAME_CIV_INFO_DECISIONS);
-                    if (decisions != null && decisions.getMenuElementsSize() == 0) {
-                        mm.rebuildInGame_Civ_Info_Decisions();
-                    }
+        MenuManager mm = CFG.menuManager;
+        if (!isPanelOpen(mm)) return;
+        int activeCiv = CFG.getActiveCivInfo();
+        if (CountryPanelChrome399s9.isPlayerCiv(activeCiv)) {
+            if (index != 0 && index != 1) return;
+            ownTab = index;
+            if (ownTab == 1) {
+                SliderMenu decisions = menuAt(inGameMenus(mm), mm.INGAME_CIV_INFO_DECISIONS);
+                if (decisions != null && decisions.getMenuElementsSize() == 0) {
+                    mm.rebuildInGame_Civ_Info_Decisions();
                 }
-            } else {
-                if (index < 0 || index > 2) return;
-                foreignTab = index;
-                mm.INGAME_CIV_INFO_ACTIONS_VISIBLE = foreignTab != 2;
-                if (foreignTab == 2 && lastOpinionsCiv != activeCiv) rebuildOpinions(mm, activeCiv);
             }
-            syncLowerPanel(mm);
-            mm.setOrderOfMenu_InGame_CivInfo();
-        } catch (Throwable ignored) {}
+        } else {
+            if (index < 0 || index > 2) return;
+            foreignTab = index;
+            mm.INGAME_CIV_INFO_ACTIONS_VISIBLE = foreignTab != 2;
+            if (foreignTab == 2 && lastOpinionsCiv != activeCiv) rebuildOpinions(mm, activeCiv);
+        }
+        syncLowerPanel(mm);
+        mm.setOrderOfMenu_InGame_CivInfo();
     }
 
     public static void onLegacyOpinionsToggle(MenuManager mm, boolean showOpinions) {
-        try {
-            if (!isPanelOpen(mm)) return;
-            foreignTab = showOpinions ? 2 : 1;
-            syncLowerPanel(mm);
-        } catch (Throwable ignored) {}
+        if (!isPanelOpen(mm)) return;
+        foreignTab = showOpinions ? 2 : 1;
+        syncLowerPanel(mm);
     }
 
     public static void syncLowerPanel(MenuManager mm) {
@@ -212,34 +202,31 @@ public final class CountryPanelTabs399s9 {
 
             layoutTabs(tabBar, activeCiv, own, tabW, tabH);
             mm.INGAME_CIV_INFO_ACTIONS_VISIBLE = !own && foreignTab != 2;
-        } catch (Throwable ignored) {
         } finally {
             syncing = false;
         }
     }
 
     public static void drawTabBar(SliderMenu menu, SpriteBatch batch, int ox, int oy, boolean active) {
+        if (menu == null || batch == null || !batch.isDrawing()) return;
+        float packed = batch.getPackedColor();
         try {
-            if (menu == null || batch == null || !batch.isDrawing()) return;
-            float packed = batch.getPackedColor();
-            try {
-                boolean own = CountryPanelChrome399s9.isPlayerCiv(CFG.getActiveCivInfo());
-                String[] labels = own ? OWN_LABELS : FOREIGN_LABELS;
-                int selected = own ? ownTab : foreignTab;
-                int x = menu.getMenuPosX() + ox;
-                int y = menu.getMenuPosY() + oy;
-                int count = Math.min(labels.length, menu.getMenuElementsSize());
-                for (int i = 0; i < count; i++) {
-                    MenuElement e = menu.getMenuElement(i);
-                    if (e == null || !e.getVisible()) continue;
-                    boolean lit = e.getIsHovered() || menu.getMenuElementIsActive(active, i);
-                    drawTab(batch, labels[i], x + e.getPosX(), y + e.getPosY(),
-                            e.getWidth(), e.getHeight(), i == selected, lit);
-                }
-            } finally {
-                batch.setPackedColor(packed);
+            boolean own = CountryPanelChrome399s9.isPlayerCiv(CFG.getActiveCivInfo());
+            String[] labels = own ? OWN_LABELS : FOREIGN_LABELS;
+            int selected = own ? ownTab : foreignTab;
+            int x = menu.getMenuPosX() + ox;
+            int y = menu.getMenuPosY() + oy;
+            int count = Math.min(labels.length, menu.getMenuElementsSize());
+            for (int i = 0; i < count; i++) {
+                MenuElement e = menu.getMenuElement(i);
+                if (e == null || !e.getVisible()) continue;
+                boolean lit = e.getIsHovered() || menu.getMenuElementIsActive(active, i);
+                drawTab(batch, labels[i], x + e.getPosX(), y + e.getPosY(),
+                        e.getWidth(), e.getHeight(), i == selected, lit);
             }
-        } catch (Throwable ignored) {}
+        } finally {
+            batch.setPackedColor(packed);
+        }
     }
 
     private static boolean isPanelOpen(MenuManager mm) {

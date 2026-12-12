@@ -160,7 +160,8 @@ public final class IntelPanel399s9 extends SliderMenu {
         } else if (exact) {
             header.status = "实际数据";
             header.statusColor = GREEN;
-            footer = "本国实时统计数据 · 工厂按控制地原有厂数统计，含闲置与受损工厂。";
+            footer = (viewer == target ? "本国实时统计数据" : "他国精确情报")
+                    + " · 工厂按控制地原有厂数统计，含闲置与受损工厂。";
         } else {
             header.status = "误差 +-20% · 第" + evalTurn + "回合";
             header.statusColor = AMBER;

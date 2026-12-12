@@ -319,6 +319,29 @@ final class Army400 {
         return Math.max(0, g.costPP) * 10;
     }
 
+    /** 候选行用本次列表的任职索引，点选与提交时重新核对实时职务、聘用费用。 */
+    static String appointBlock(int civ, DivisionModel$State st, long slot, Generals$General g, int price, Map<String, Long> posts) {
+        if (Command375Ui.actingMarshal(civ, g.id)) return "请先卸任集团军群元帅";
+        Long at = null;
+        if (posts != null) {
+            at = posts.get(g.id);
+        } else {
+            for (Object o : st.armySlots.entrySet()) {
+                Map.Entry e = (Map.Entry) o;
+                if (g.id.equals(e.getValue())) {
+                    at = (Long) e.getKey();
+                    break;
+                }
+            }
+        }
+        if (at != null) return at.longValue() == slot ? "现任" : "该将领已在" + name(st, at.longValue()) + "任职";
+        if (price > 0) {
+            int available = PoliticalPower.get(civ);
+            if (available < price) return "任命需要 " + pp(price) + "，当前有 " + pp(available);
+        }
+        return null;
+    }
+
     /**
      * 任命或卸任（id 为 "" 卸任）：检查与旧将领名单一致（代理元帅、已在别处任职、首次聘用的点数），
      * 然后委托 ArmySlots.appoint（内部走 Generals.assignOriginal 扣点）。成功返回 null。
@@ -340,17 +363,8 @@ final class Army400 {
                 }
             }
             if (!listed) return "该将领已不在可任命名单中，请重新打开将领名单";
-            if (Command375Ui.actingMarshal(civ, gid)) return "请先卸任集团军群元帅";
-            for (Object o : st.armySlots.entrySet()) {
-                Map.Entry e = (Map.Entry) o;
-                if (((Long) e.getKey()).longValue() != slot && gid.equals(e.getValue())) {
-                    return "该将领已在" + name(st, ((Long) e.getKey()).longValue()) + "任职";
-                }
-            }
-            int price = appointPrice(civ, g);
-            if (price > 0 && PoliticalPower.get(civ) < price) {
-                return "任命需要 " + pp(price) + "，当前有 " + pp(PoliticalPower.get(civ));
-            }
+            String why = appointBlock(civ, st, slot, g, appointPrice(civ, g), null);
+            if (why != null) return why;
         }
         if (!ArmySlots.appoint(civ, st, slot, gid)) return "任命失败，请重新打开将领名单";
         done = g == null ? "将领已卸任" : g.name + " 已就任" + name(st, slot);

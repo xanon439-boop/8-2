@@ -1,0 +1,94 @@
+编号,模块,原问题,修复位置,修复和复测,本轮日志,状态,原审计触发与根因（旧版）
+P1-01,政党、国策与民族精神,政党支持率扩大十倍，多个党的条形图同时填满,PartyPanel399s9 支持率条,按千分值折算。21.5% 占 300 像素中的 65 像素，100% 才满条。,art.log,自动回归通过，待真机验收,"打开 KR 德国的「政党与内阁」。开局三月联盟·迪尔克森内阁的原始值是 210，书签为 21.0%。发行版绘制代码却把 210% 交给文字绘制函数，300 像素的条填 300 像素。德国社会民主党 27% 同样会显示 270%。实际支持率数据仍按千分制保存。
+
+- 根因在 `src/v399s9-panel/PartyPanel399s9.java:109,696–731`。PartyChart.displayShares 返回千分制，PartyRow.draw 直接加百分号，并用 100 封顶再除 100。
+- 文字使用 PartyPolitics.percent，条宽按 0–1000 计算。保留他国先估算再展示的顺序。用 1%、9%、21%、27%、100% 核对书签、政治总览、党派行和饼图，兼测小数。21% 的 300 像素进度条应填 63 像素。证据见 kr.log 与 row.log，前者读真实 KR 开局，后者调用发行版 PartyRow.draw 并记录绘制参数。"
+P1-02,外交指令,保障独立免费生效并报失败,Dip400.doGuarantee、Ai355、DiplomacyTransition,保障后读回期限再扣费。首次和续保各扣一次，未生效或已满期不扣。,diplomacy.log,自动回归通过，待真机验收,首次保障或剩 50 回合时延长，实测写入 120 回合，外交点 2.0 保持 2.0，提示「保障未能设置」。`src/v399s6b-dip/Dip400.java:268–279 doGuarantee` 误解 Civilization.setGuarantee 的返回契约。正值写入后也会返回 false，后续读回和扣点被跳过。新旧入口应统一核对实际状态转移，成功扣 0.5 一次，余额不足、已满期或未写入时不扣。见 dip-retest.log 中的真实 Game/Civilization 规则测试。
+P1-03,外交指令,交战国的具体装备缺口可以从租借页读出,DipData400.blockGap、DipDesk400,交战或缺少精确情报时不查询装备缺口。旧按钮执行前也重验权限。,diplomacy.log,自动回归通过，待真机验收,开启迷雾、已接触、无武官且处于战争中，测试目标缺口设为 137。页面同时显示「两国正在交战」「缺口 137」，「按缺口」可用。发行 DEX 的 DipData400.lend 直接调用 Ai355.deficit，`src/v399s6j-perf/DipDesk400.java:844–855` 的批量操作再次读取。按 DiplomaticIntel.exact 和援助权限控制显示、按钮和执行，验收时还要排除从自动填入数量反推的情况。见 intel.log。
+P1-04,外交指令,满仓和部分燃油赠送都可能显示成功 0 件,Dip400.doLend、lendLegacy,燃油按实交计数。满仓不报成功，余量 0.5 时准确提示实交和余单。整件选择器只保留未交的整数部分。,diplomacy.log,自动回归通过，待真机验收,选 5 单位，接收方剩余容量为 0 或 0.5，两种情况都清空选择并显示赠送 0 件。实际转出分别为 0 和 0.5。`Dip400.java:308–325 doLend` 仅预检供方，对每类返回量转 long，零交付也返回成功；`DipDesk400.java:866–873` 随后清空。应保留实交精度并说明未交付部分。验收满仓、混送及仅余 0.5，双方库存增减必须相等。见 dip-retest.log，仓容由测试宿主按 FuelAccounts.transfer 契约模拟。
+P1-05,外交指令,首次点召回志愿军立即执行,DipData400、DipDesk400 召回按钮,第一次点召回只打开确认。取消不调动，再次确认只执行一次。,diplomacy.log,自动回归通过，待真机验收,有志愿军在目标国时首点「召回」就进入 Vol340.recall。发行 DEX 的 DipData400.volunteers 没有为 ACT_VOL_RECALL 指定确认信息，DipDesk400.press 直接执行。按项目原定撤销操作规则补确认，显示人数和返程时间，验证取消不影响部队、第二次确认才执行、连点不重复。见 dip-retest.log。
+P1-06,剧本编辑与保存,编辑核心类型后保存，类型仍是旧值,CoreBatch400.setType、loadCore，Game_Scenarios,单省和画刷同步更新剧本 _C。重新加载时显式核心优先于默认属主核心，内置和本地均回读 Colony、Occupy 和 70/30。,reload-art.log,自动回归通过，待真机验收,"- 单省或刷子工具中把已有核心从核心区切到殖民地。两个入口的标签和运行时核心均变为 Colony，序列化后同一国家的类型仍为 CoreArea。
+- `Menu_CreateScenario_Cores_SetUp.smali:1394–1403,1709–1735 actionElement` 仅更新 Province_Core 并改按钮文字，读了 CFG.province_Cores_GameData 却没写回。对 `Province_Cores_Civs_GameData.Type` 的直接写入仅发生于构造函数。更新占比的方法也不写类型。
+- 以省份和所点核心的文明编号定位同一条持久化记录，和运行时同步更新。选非属主的核心也要有效。覆盖单省、多省、仅有属主核心且尚未建记录的省份。保存重开后核对类型及原占比。"
+P1-07,剧本编辑与保存,改归属再撤销使该省全部自定义核心丢失,AssignTools400.undoStroke、原归属菜单,改属、撤销和重做只改归属，保留原有自定义核心、类型和占比。,scenario-art.log,自动回归通过，待真机验收,"- 先给同一省设置核心区和殖民地，人口占比 70% 与 30%。填充后两条记录仍存在，点撤销恢复原属主，序列化的该省记录却被整个移除。
+- `AssignTools400.undoStroke` 原 Java 207–210 行，对应 `AssignTools400.smali:1297–1310`。恢复属主后无条件对已有核心表调用 clearCoresData，该方法移除整省。重做没有逆向恢复核心记录。
+- 归属操作应只撤销本笔改动，保留独立配置的核心。若该笔确需联动修改核心，应记录完整前后状态，按笔往返验收。"
+P1-08,剧本编辑与保存,单笔大区填充只能撤销最后 500 省,AssignTools400.beforePaint、CFG.addUndoAssignProvinces,将逐省裁剪改为整笔淘汰。验证连续两笔 499、500、501、601 和 3000 省的撤销、重做。,scenario-art.log,自动回归通过，待真机验收,"- 在互相连通且没有首都的 601 省使用填充，系统记为一笔 601 省。撤销返回成功，仍有 101 省保留新属主，再点撤销返回失败。
+- `AssignTools400.smali:226,270` 的 fill 支持单笔 3000 省。`CFG.smali:3621–3657 addUndoAssignProvinces` 在历史达到 500 条时逐省丢弃最早记录。`AssignTools400.popStrokeCount` 原 Java 97–101 行取剩余条数与整笔长度的最小值，丢失的部分无法补回。
+- 按完整笔次同时维护归属和历史，空间回收应整笔淘汰，并保证最大一笔可恢复。验证 499、500、501、3000 省和前后交叉多笔的撤销/重做。"
+P1-09,剧本编辑与保存,切换剧本后仍能回放上一份剧本的编辑,AssignTools400.resetHistory、CoreBatch400.resetHistory,新建、加载、退出和删除文明时清空编辑历史。切换剧本后重做改写 0 省。,scenario-art.log,自动回归通过，待真机验收,"- 同进程内 A 填充后撤销，再进入地图编号兼容的 B，未改动 B 时点重做。模拟切换复现 B 被改写 500 省。另一入口为 A「清除失地上的核心」后在 B 点「撤销上次批量核心」，B 凭空出现 A 的核心。
+- `Menu_Editor_Scenarios.smali:219,276–278,354–356` 重建或清空旧撤销列表，`AssignBar400.java:129–133 onLeave` 仅复位模式和指针。静态的 AssignTools400.redoStack、strokes 和 CoreBatch400.lastProvs、lastCiv、lastOp 未同会话重置。`AssignTools400.smali:779–899 redo` 和 `CoreBatch400.smali:564–660 undoLast` 使用当前地图执行旧编号。
+- 在新建、加载、切换、退出编辑会话以及文明编号重排时统一失效历史，普通打开二级菜单要保留本会话历史。测试同标签重新加载和不同标签、不同文明排序。"
+P1-10,剧本编辑与保存,撤销批量移除失地核心后，类型和占比被改写,CoreBatch400.dropLost、claimAll、restore,同时保留运行时和剧本记录，恢复核心顺序、类型、占比、计时及原先无记录的状态。重复操作后比较序列化字节。,scenario-art.log,自动回归通过，待真机验收,"- 70% 核心区、30% 殖民地，选择第二个国家清除失地核心再撤销。实际变为约 2% 和 98%，两条类型均为核心区。
+- `CoreBatch400.dropLost` 原 Java 120–122 行只保留国家、操作和省份编号。`undoLast` 第 155 行用 addCore 第 29–32 行重建为 CoreArea，数据层以 100% 默认占比插入，再重新分配旧份额。
+- 批量操作按省保留此前的完整核心列表、顺序、类型、占比和起始回合。复原应使用该完整状态，验证添加和移除两个方向，避免反复撤销产生取整漂移。"
+P1-11,战争结算与贸易,投降缴获可凭空复制燃油,WarDiplomacyRules.capitulateCountry、FuelAccounts.moveStock399s9,投降缴获按接收空间和付方余额转移燃油。空余 0、0.5、35 时双方增减相等。,dip-art.log,自动回归通过，待真机验收,"投降一方有 100 油，接收方有至少 35 空位。投降后油槽数组暂时为 65，下一次 Equipment.stock 读数又变为 100，而胜方实际增加 35。剩 0.5 空位也会多出 0.5，满仓则实收 0，但两种情况下 lastCaptured 都记了 35。对象序列化再读入也保留了异常结果。
+
+- 入口 PhaseSettlement$$ExternalSyntheticLambda6:25 → WarDiplomacyRules.advanceTurn:779 → checkAllWarsCapitulation:2266–2269 → checkSideCapitulations:2433，另有 forceMinorCapitulations:3581。WarDiplomacyRules.capitulateCountry:2104–2153 直接扣 equipmentStock[5]，未更新同国的 stock。Equipment.ensure:1730–1798 用旧 stock 反向覆盖数组。IndustryUi$Panel:2834 用 lastCaptured 显示缴获量。
+- 应按收方可入库量结算，双方同步更新两处库存、记录及缓存，缴获统计按实收量累计。不要把租借外交前置条件套给投降。回归时同时核对缴获当下、再读库存、次回合和存读档，验证双方总和。"
+P1-12,战争结算与贸易,和约赔款在收方仓满时丢油并虚增缴获记录,EquipmentReparations.apply、FuelAccounts.moveStock399s9,和约赔款只按实收扣库存和记账，重读、余额变化和重复确认均复测。,dip-art.log,自动回归通过，待真机验收,"和约约定付款。提案时有 100 油，冻结赔款 30。收方容量 450、库存 450 时实收 0，库存 449.5 时实收 0.5。两种情况下付款方均被扣 30，收方 lastCaptured 都记 30。空位足 30 时两边正常。
+
+- DiplomacyManager:19591 捕获赔偿，成功后 DiplomacyManager:9554 → PeaceIdentity399.nativeSucceeded:1424 → PeaceTreatyTerms399s4.finish。PeaceTreatyTerms399s4$EquipmentReparations.apply 对应 Java 第 106–114 行，先 take 全额再调用无返回值的 add，把付款数算成实收。Equipment.add:296 → FuelStorage.credit:1048 → post:2411 → limited:2340 在入库时截断。和上次报告中的外交赠送提示错误属于不同入口。
+- 最少应按实收累计。建议按可入库的实付量同步扣增。若明确设计为溢出损耗，应单列销毁量。保留提案金额冻结与重复确认只执行一次的规则。"
+P1-13,战争结算与贸易,和会把剧本长期非军事区缩为 30 回合,WarDiplomacyRules.markPostPeaceDmz、PeaceTreatyTerms399s4.applyDmz,自动和手动画区均只延长有效期。第 10 回合签约，原期限 20、200、1000000 分别保留至 40、200、1000000。,dip-art.log,自动回归通过，待真机验收,"相邻两国的边境省在回合 1 通过 ScenarioDiplomacy.restoreDmz 设 199 或 999999 回合，原到期回合为 200 或 1000000。第 10 回合和会，胜负分 10 比 1。无手画选区的自动划区和手画同省两条路径都把到期回合改为 40。序列化对应国家后清空内存表，再调用 restoreFromSave，第 41 回合该省已解禁。短期区原期限为 20 时也会延至 40。
+
+- ScenarioDiplomacy.restoreDmz:720 读剧本，PeaceTreatyTerms399s4.applyDmz:178–363 的手动路径调用 WarDiplomacyRules.setDmz:8904，自动调用 markPostPeaceDmz:5098–5225。两处都无条件覆盖。syncPersistence:9329–9398 把新值存入 persistedDmz。
+- 对和会附加限制使用较晚到期时间，参照 WarDiplomacyRules.extendEventDmz:3324。保留创作者主动撤销和重设期限的权限。"
+P1-14,战争结算与贸易,高级贸易按缺口预订时漏算法定出口预留,TradeLimit400s6f.gap、CampaignTrade$Desk,高级预订和确认扣除法定预留，计算储备、期初库存和其他手动单。净产 50、需求 110 时补 8 批。6 种资源共做 120 次对照。,trade-art.log,自动回归通过，待真机验收,"在贸易 → 更多 → 高级 → 钢铁 → 卖方甲，关闭自动，期初库存和其他订单均为零。总产 100，预留 50，可用 50，需求 110，陆路可供应 84，买方有 20 座空闲民工。高级概览正确显示缺 60，卖家报价也显示可买 60。点击进入却推荐 2 批，确认框也是 2 批。独立市场用该数值结算，仅到 16、余额 −44。手填 8 批即可到 60、余额 0。开启自动且预算充足会补足 60，掩盖少订问题。若需求改为 80，实际缺 30，「按缺口预订」入口会消失。
+
+- 根因在 CampaignTrade$Desk.smali 的 quantity 第 2334–2370 行及 edit 第 6653–6690 行。两处从需求中扣掉国产总量。报价使用 CampaignTrade$Result.purchaseGap 和扣除预留后的净供应，两个入口计算口径不同。
+- 统一建议与确认的计算，按当期可用国产量、期初库存、实际需求、储备目标与其他有效工单求所需总批数。重订同一供应国时排除其原订单，避免重复扣除本单与自动补单。需求 50、80、110 应分别对应 0、4、8 批。追加测试原油小数、已暂停订单、多卖家与既有库存。"
+P1-15,政党、国策与民族精神,政党与民族精神长列表的最后一行无法选中,PartyPanel399s9、SpiritPanel399s9.bind,测量时计入末行和底部留白，显示时才裁剪。3 种屏幕配置各测两面板、4 种长度，末行可达，页脚不移动。,layout-art.log,自动回归通过，待真机验收,"在本国政党或民族精神有足够多条目，使末行起点低于视口时打开面板，滚到底。1280×720、有效密度 2、10 项、顶部占用设 0 时，政党需要滚动 516 像素，实际上限 404。民族精神需要 493，实际上限 387。两者末行可见高度均为 0，clickable=false，即使直接派发末项动作，选中索引也停在 8。政党页无法通过此列表切换到末党的决议。2340×1080、有效密度 3 同样复现。密度 1 的短列表正常。
+
+`src/v399s9-panel/PartyPanel399s9.java:126–129,167–171,179–195,671–685`、`SpiritPanel399s9.java:120–137,241–255,488–493` 在 SliderMenu.initMenu 调用 updateScrollable 时，就让行的 getHeight() 返回裁剪后的高度。父类据 getPosY()+getHeight() 得出内容下界，末项只有起点，没有行高及底部留白。updateMenuPosY 和 setMenuPosYNow399s9 均被这个下界限制。应把列表完整内容高与点击裁剪范围分开，测量使用原始末行底边加内边距，绘制和命中仍严格限制在视口。复测 3、10、12、20 行，滚到末项应能看到全行、选中并打开正确详情或决议，页脚固定，裁剪不足 16dp 的行禁止误触。"
+P1-16,政党、国策与民族精神,自定义 KR 条件无法识别续期的开局民族精神,KrSpirit400s8.holds、Kr398g.get,开局标签和事件标签使用相同识别规则。开局和续期条件均为 1，移除或到期归零。保留剧本原有虚拟初值。,spirit.log,自动回归通过，待真机验收,"- 触发　创作者启用依赖 KR 的 idea 判断的事件或国策，给已有开局精神重复施加同 ID，随后再查询。测试使用俄国开局标签 kr_RUS_military_anger 和该版配置中的战争支持度 −6 个百分点，构造初始 2 回合的样本。续期 15 天后确实变成 5 回合，数值仍为 −6，idea/RUS_military_anger 写入 1，Kr398g.get(1,""idea"",id) 却返回 0。同 ID 先移除再由脚本新建，标签成 kr171g/RUS_military_anger 后查询为 1，2 回合后按期归零。
+- 根因　src/v399s8-spirit-rules/KrSpirit400s8.java 的 apply 第 28–44 行识别开局和事件两种前缀，发行 DEX Kr398g.get 第 108–112 行却只找 kr171g/。未写镜像时又只看 initial 数据。上游原测试仅断言镜像值。
+- 修复与验收　让读取与添加、移除共用两种标签匹配规则，核对重加、同组替换、到期、按标签移除、旧存档与原有虚拟 initial 条件。保留剧本配置。默认包未启用归档事件，此项影响自定义触发链，不能据此断言默认 KR 战役已卡住。"
+P2-01,触控、入口与将领名单,安卓返回键无法关闭三个看板,ModalGuard399s9.backTarget、Touch399s6b.keyUp,三种看板均能按返回关闭。新弹窗不会被上一次按键连带关闭。,art.log,自动回归通过，待真机验收,"政党、民族精神、国力情报三个看板下发 Android BACK，三个面板均持续打开。
+
+`scripts/v399s9_panel.py:699–710` 挂到了 MenuManager.onBackPressed，实际 AoCGame.keyUp 在 Android 路径先从桌面条件退出。把按键分派接到 Android 可达入口，保证一次只关顶层。见 back.log。"
+P2-02,触控、入口与将领名单,系统取消拖动后吞掉下一次点击,AoCGame.pause、ModalGuard399s9.interruptGestures,取消或切到后台时清除拖动归属，恢复后第一次点击可用。,art.log,自动回归通过，待真机验收,"政党或民族精神详情拖动中触发系统取消，下一次点击无效，再点才恢复。
+
+`ModalGuard399s9.routeTouch` 仍持有上一手势的 dragPointer。Gesture379a.systemCancel 没有调用对应中断逻辑。取消和暂停时清除拖动归属，验收第一次点关闭立即生效。见 cancel.log。"
+P2-03,触控、入口与将领名单,人力栏的征兵入口跳错页,GameUiPolish399s9.handleTopBarClick、BoardData400.openConscription,人力和政治总览入口直达同一征兵法案面板。无政党时同样可进入。,shortcuts.log,自动回归通过，待真机验收,"顶栏人力 →「调整征兵法案」跳到政党页，无政党数据时跳到贸易法。
+
+`GameUiPolish399s9.java:225–234` 调用 LawDesk400.openLaws，`LawDesk400.java:121–126` 只会选择 PARTY 或 TRADE。复用 `BoardData400.java:598–604` 的征兵入口。临时可从政治总览 → 法案 → 征兵法案进入。已核对 DEX 回调。"
+P2-04,触控、入口与将领名单,无政党剧本仍有无响应的政局入口,GameUiPolish399s9.openMetricShortcutMenu、CountryPanelLive399s9,无党数据时移除无效热区，卡片说明暂无数据。有数据时恢复入口。0% 稳定度保留真实数值。,shortcuts.log,自动回归通过，待真机验收,"无政党数据的自制剧本仍出现稳定度菜单的「查看执政党与政局」，点后无反馈。
+
+`GameUiPolish399s9.java:176–203` 只检查存在国家，`PartyPanel399s9.open:56–64` 遇到空状态直接退出。应按政党数据决定可用性并说明原因。验收空白剧本和有政党剧本。已核对源码与 DEX。"
+P2-05,触控、入口与将领名单,外国精确情报误标为本国数据,IntelPanel399s9.bind,区分本国统计、外国精确、估算与未知。驻武官、撤回、旁观和迷雾均复测。,shortcuts.log,自动回归通过，待真机验收,"派武官后查看可取得精确情报的外国时，说明标成「本国实时统计数据」。
+
+`IntelPanel399s9.java:137–166 bind` 直接把 exact 当作本国，Dip345.exact 在驻有武官时也为真。分开判断信息精度与国家身份，验收本国、外国武官和估算三种文案。已核对代码分支。"
+P2-06,触控、入口与将领名单,键盘 Esc 与 F1 行为错位,Touch399s6b.keyDown、keyUp,使用 LibGDX 键值。Esc 111 和安卓返回 4 关闭当前层，F1 131 不关闭。,art.log,自动回归通过，待真机验收,"外接键盘 Esc 绕过集团军详情关闭分支，F1 反而关闭详情。
+
+`Touch399s6b.java:26,239–265` 将 ESCAPE 写成 131，当前 libGDX 的 ESCAPE 为 111，F1 为 131。改用库常量并分别测试三个键。见 back.log。"
+P2-07,政党、国策与民族精神,政治路线原因与冷却栏相互冲突,LawData400.coolOf,公投与两种内战分别从路线和内战截止回合计算。核对 1、12、23、72 回合及到期。,laws.log,自动回归通过，待真机验收,"公投、内战、多数派内战的原因栏显示还剩 12 或 23 回合，同一行冷却栏显示「无冷却」。
+
+发行 DEX 的 LawData400.coolOf 对路线类走默认文案，复用 PartyRoutes.blockers 的实际期限。验收剩一回合、到期及自定义期限。见 law.log。"
+P2-08,外交指令,大额租借合计溢出导致无法清空,DipData400.total、DipDesk400,合计改用 long。选择 22 亿件时能正确显示、赠送及清零。,diplomacy.log,自动回归通过，待真机验收,"创作者设置两种库存各 11 亿并全部选入，合计显示 −2094967296，「赠送」「清零」一起禁用。
+
+发行 DEX 的 DipData400.total 使用 int 求和。改用 long 贯穿合计、文案和按钮条件，验收跨越 2147483647 的合计。见 dip-retest.log。"
+P2-09,政党、国策与民族精神,未生效的民族精神也计为已生效,SpiritPanel399s9.HeaderTitle、duration,停用项保留在列表，标题只统计生效项，详情标明暂未生效。,layout-art.log,自动回归通过，待真机验收,"仅有一个带条件且当前 systemSpiritInactive=true 的 BONUS，标题显示“1 项生效”，无期限时还显示“永久生效”，正文同时写“暂未生效”。`SpiritPanel399s9.java:50–54,135,155–157,177–181` 将所有记录数量作生效数量，状态条不读条件状态。可用总数和生效数分别标示，保留未生效记录供查看。复测条件开启、停用及恢复。"
+P2-10,政党、国策与民族精神,有截止年的精神和超长限时精神误报永久,SpiritPanel399s9.duration、wrapDetail,同时显示回合限制和截止年。9999 回合按限时处理，两个限制都没有才标永久。,spirit.log,自动回归通过，待真机验收,"`SpiritPanel399s9.java:155–157,267–268,350–353` 只判断回合且将 9999 以上视为无限。实测截止 1939 年、无回合上限，或剩 9999 回合时，标题栏的期限均为“永久生效”，正文却给出对应期限。发行版 SpiritRules.update 按超过截止年或正回合数耗尽移除条目，未把 9999 当哨兵。按规则显示两种期限，无任何期限才显示永久。验收双限制、到期及跨年。"
+P2-11,政党、国策与民族精神,精神数值行的正负色标失效,SpiritPanel399s9.wrapDetail,复用效果属性的有利和不利配色。维护费等反向项及换行保留色标，作者描述保持正文色。,layout-art.log,自动回归通过，待真机验收,"`SpiritPanel399s9.java:375–377,417–428` 只检查整行开头是否有正负号。SpiritRules.detail 生成“科研：+10.0%”“防御：-10.0%”，探针读到二者均用正文色 e2d8bcff。应根据效果字段及其数值决定颜色，维护费用等反向属性应按实际利弊确认，不给普通描述染色。验收数值正负、换行、普通描述以及反向属性。"
+P2-12,战争结算与贸易,单笔暂停状态被上期足量到货覆盖,TradeLimit400s6f.limit、diagnose,上期到货与当前订单状态分别显示。到货 0、16、24 时暂停和恢复均立即反映。,trade-art.log,自动回归通过，待真机验收,"当期 2 批已收到 16 单位，去工单设置暂停下一期，再回整屏卖家表。当前订单字段为 −2，普通及紧凑行与启用的 +2 完全一致。当实到改为 0，负数单正常显示「本单已暂停」。
+
+- TradeDeskData400.smali 的 lots 第 644 行取绝对值。TradeLimit400s6f.smali 的 limit 第 149–178 行将历史足额到货标记为无需提示，diagnose 第 17–53 行在判断当前暂停前结束。应分别显示历史到货和当前启停状态。验收实到 0、16 或超过 16 时暂停与恢复能立即区分。"
+P2-13,战争结算与贸易,库存目标未达时误报「缺口已满」,TradeLimit400s6f.gap、limit,补储目标纳入采购缺口。生产正好满足、目标 16、无民工时明确提示民工用尽。,trade-art.log,自动回归通过，待真机验收,"总产 100、预留 50、生产需要 50、期初库存 0，预订 2 批补储备，供应国可出口 84、陆路可用，空闲民工 0。把储备目标从 0 改到 16，purchaseGap 从 0 增至 16，卖家说明两次均显示「现：缺口已满」。
+
+- TradeLimit400s6f.smali 的 limit 第 505 行仅检查生产余额 balance，diagnose 第 80–115 行优先显示已满。CampaignTrade$Market.smali 的 fillStockpile 第 3652–3679 行则按目标调用 purchaseGap。让提示和补储结算共用后者口径。应能区分生产满足且无需补仓、储备未满但缺民工、已有运力且补仓成功。"
+P2-14,触控、入口与将领名单,任命名单里不同的攻防加成显示成相同数字,ArmyData400.generalRows,按百分比显示攻防。复核 +2%、+15%、+18%、+23.8% 和 +26.4%，未改战斗公式。,army.log,自动回归通过，待真机验收,"军队调拨 → 集团军 → 任命将领。KR 德国的伦德施泰特实际加成 +15% / +18%，曼施坦因 +23.8% / +15%，两人的界面均为「进攻 0.2 防御 0.2」。古德里安 +26.4% / +15% 变成「进攻 0.3 防御 0.2」。基础名册中 +2% 防御还会被显示为 0.0。见 army.log，KR 样例在标记 KR scenario COMMANDERS 之后。
+
+DEX 行号对应 ArmyData400.java 的 generalRows 第 472–473 行、num 第 501 行。将小数系数乘 10 取整再除 10，只留下 10 个百分点的分辨率。复用 Command375Ui.pct，保留符号和一位小数的百分比。宽度不足时验证将领详情完整显示，战斗公式和剧本数据不需要修改。"
+P2-15,触控、入口与将领名单,已任元帅仍标可任命，政治点不足仍能进入确认,Army400.appointBlock、ArmyData400.Key、operations,名单、按钮和提交共用任命条件，刷新元帅和政治点状态。验证卸任、点数不足、刚好够和免费复任。,army.log,自动回归通过，待真机验收,"KR 德国，先让伦德施泰特任一集团军群元帅，再从另一集团军进入任命名单。行状态为「可任命」，任命操作启用，提交才显示「请先卸任集团军群元帅」。另用 0 政治点选择需要 15 点的前线突击将领，任命操作也启用，提交才提示不足。未复现重复任职或扣款。
+
+ArmyData400.java 的 generalRows 第 474–484 行只核对集团军任职，operations 第 536–545 行未核对这两种限制。Army400.doAppoint 第 343–352 行在提交时才核对。行状态、操作可用性和提交复用相同条件，显示「已任集团军群元帅」或缺少点数。卸任或政治点变化后刷新，已聘用且空闲的将领仍允许免费上任。"
+P2-16,政党、国策与民族精神,国策徽章遗漏三天余数，普通树还按六天一回合显示,CountryPanelChrome399s9.focusDays、BoardData400.focus,按当前国策累计天数和余天显示。7 天国策依次为 3/7、6/7、7/7，35 天国策第 11 回合为 33/35。普通树 6 个旧单位显示 12 回合。,art.log,自动回归通过，待真机验收,"- 触发　俄国 RUS_socdems「激进民主党」配置 krDays=7、turns=2。三天回合下实际经过 3 天、6 天时，国家面板分别显示 0/7 天、4/7 天。国策树则正确显示 1/3 回合、2/3 回合，第三回合正常到期。
+- 根因　src/v399s9-panel/CountryPanelChrome399s9.java 的 drawFocusBadge 第 202–222 行、focusProgressLabel 和 focusHoverTitle 第 258–275 行按 progress/turns 换算，丢了 focusDayCarry148。缓存也没有余天。旧树直接显示 6 天工作量为回合。
+- 修复与验收　使用 FocusClock391.reached 同一计时口径。匹配当前 ID 后取 progress × 6 + 余天，按总天数封顶。文字、悬停、进度条、缓存一起改，普通树按 Tempo390.focusTurns 同口径显示。覆盖 7、42 天、旧树、暂停恢复。
+
+另用 35 天国策测试，第 11 回合实际推进 33 天，徽章为 29/35 天。自制树 turns=6 的总工期是 12 回合，第一回合的徽章为 0/6 回合。政治总览 BoardData400.java:188–194 也需对齐普通树口径。不要改动实际完成条件。"
+P2-17,触控、入口与将领名单,在看板内按下、第二指移到外侧松开后残留触点,ModalGuard399s9.routeTouch、dispatchMenuTouch,面板触点不进入地图缩放。两指交换抬起顺序、越界、点暗幕和先按返回后抬手均验证，关闭后单指计数为 1。,art.log,自动回归通过，待真机验收,"在国力情报面板内按下两指，第二指移出面板后抬起，最后抬起第一指。两指都在面板内抬起时，MapPinch385.contacts 位掩码从 3 变成 1 再变成 0。外侧松开时变成 3 再变成 2。关闭看板仍为 2，下次一根手指落到地图就变成 3，逻辑上有两指。已验证状态残留，实际缩放幅度未上机确认。
+
+- 根因在 src/v399s9-panel/ModalGuard399s9.java:104–168 的 routeTouch。普通面板内按下会放行，面板外松开被吞。AoCGame.touchUp 在 HudInput399s.route 返回 true 后提前退出，MapPinch385.up 没有清理原来的按指位。此处没有系统取消，也无需在详情区拖动，区别于 P2-02。
+- 以按下时确定的手势归属处理结束或取消。越界结束时只清理对应触点，不能触发底层地图点击。复测内外两种抬手、两指交换顺序、点暗幕关闭和关闭后单指拖图。"

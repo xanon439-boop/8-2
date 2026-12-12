@@ -153,131 +153,127 @@ public final class CountryPanelLive399s9 {
         return Math.max(Touch399s6b.dp(20), Math.round(CFG.TEXT_HEIGHT * 0.65f) + 4);
     }
 
+    static boolean hasParties(PartyPolitics$State state) {
+        return state != null && state.parties != null && state.parties.length != 0;
+    }
+
     /** Content layer for the existing drawStatsChrome/beginClip entry point. */
     public static void drawPoliticsCard(SliderMenu menu, SpriteBatch batch, int ox, int oy, boolean active) {
+        CountrySpirits.anchor(menu, ox, oy);
+        MenuElement focus = null, details = null, deputy = null;
+        for (int i = 0; i < menu.getMenuElementsSize(); i++) {
+            MenuElement e = menu.getMenuElement(i);
+            if (e instanceof PartyChart$FocusButton) focus = e;
+            else if (e instanceof PartyChart$DetailsButton) details = e;
+            else if (e instanceof DeputyButton) deputy = e;
+            else if (e != null) e.setVisible(false);
+        }
+
+        int mx = menu.getPosX() + ox, my = menu.getPosY() + oy, mw = menu.getWidth();
+        int polH = Math.max(0, menu.getHeight() - CountrySpirits.stripHeight());
+        int civId = CFG.getActiveCivInfo();
+        if (!FrontlineRules.valid(civId) || mw <= 16 || polH <= 24 || batch == null || !batch.isDrawing()) {
+            clearPoliticsControl(focus);
+            clearPoliticsControl(details);
+            clearPoliticsControl(deputy);
+            return;
+        }
+
+        int pad = politicsPadding(), gap = politicsGap();
+        int upperFloor = politicsUpperFloor();
+        int badgeMin = focusBadgeMinHeight();
+        int badgeWanted = Math.max(badgeMin, Math.min(Touch399s6b.dp(44),
+                Math.max(CFG.TEXT_HEIGHT + 2 * pad, Touch399s6b.dp(34))));
+        int innerH = Math.max(0, polH - pad * 2);
+        int badgeBudget = innerH - gap - upperFloor;
+        int badgeH = 0;
+        if (badgeBudget >= badgeMin) {
+            badgeH = Math.min(badgeBudget, Math.min(badgeWanted, Math.max(badgeMin, innerH * 38 / 100)));
+        }
+        int badgeGap = badgeH > 0 ? gap : 0;
+        int upperH = Math.max(0, innerH - badgeH - badgeGap);
+        int uy = my + Math.min(pad, polH);
+        int badgeY = Math.min(uy + upperH + badgeGap, my + polH);
+        badgeH = Math.min(badgeH, my + polH - badgeY);
+        int columnsW = Math.max(0, mw - 2 * pad - 2 * gap);
+        int pw = Math.min(columnsW, Math.min(mw * 22 / 100, Math.max(24, upperH * 72 / 100)));
+        int px = mx + pad;
+        int rightW = Math.min(columnsW - pw,
+                Math.min(mw * 43 / 100, Math.max(114, mw - pw - 3 * pad - 88)));
+        int rx = mx + mw - pad - rightW;
+        int midX = Math.min(rx, px + pw + gap);
+        int midW = Math.max(0, rx - gap - midX);
+        int menuX = menu.getMenuPosX() + ox, menuY = menu.getMenuPosY() + oy;
+        Game game = CFG.game;
+        Civilization civ = game.getCiv(civId);
+        PartyPolitics$State state = PartyPolitics.state(civId);
+        boolean parties = hasParties(state);
+        if (!parties) clearPoliticsControl(details);
+        if (parties && details != null) {
+            place(details, midX - menuX, uy - menuY, mx + mw - pad - midX, upperH);
+            details.setVisible(true);
+            details.setClickable(true);
+        }
+        if (focus != null && badgeH > 0) {
+            place(focus, (mx + pad) - menuX, badgeY - menuY, mw - 2 * pad, badgeH);
+            focus.setVisible(true);
+            focus.setClickable(true);
+        } else {
+            clearPoliticsControl(focus);
+        }
+
+        boolean showDeputy = hasDeputy();
+        if (!showDeputy) clearPoliticsControl(deputy);
+
+        float oldColor = batch.getPackedColor();
         try {
-            CountrySpirits.anchor(menu, ox, oy);
-            MenuElement focus = null, details = null, deputy = null;
-            for (int i = 0; i < menu.getMenuElementsSize(); i++) {
-                MenuElement e = menu.getMenuElement(i);
-                if (e instanceof PartyChart$FocusButton) focus = e;
-                else if (e instanceof PartyChart$DetailsButton) details = e;
-                else if (e instanceof DeputyButton) deputy = e;
-                else if (e != null) e.setVisible(false);
-            }
-
-            int mx = menu.getPosX() + ox, my = menu.getPosY() + oy, mw = menu.getWidth();
-            int polH = Math.max(0, menu.getHeight() - CountrySpirits.stripHeight());
-            if (mw <= 16 || polH <= 24 || batch == null || !batch.isDrawing()) {
-                clearPoliticsControl(focus);
-                clearPoliticsControl(details);
-                clearPoliticsControl(deputy);
-                return;
-            }
-
-            int pad = politicsPadding(), gap = politicsGap();
-            int upperFloor = politicsUpperFloor();
-            int badgeMin = focusBadgeMinHeight();
-            int badgeWanted = Math.max(badgeMin, Math.min(Touch399s6b.dp(44),
-                    Math.max(CFG.TEXT_HEIGHT + 2 * pad, Touch399s6b.dp(34))));
-            int innerH = Math.max(0, polH - pad * 2);
-            int badgeBudget = innerH - gap - upperFloor;
-            int badgeH = 0;
-            if (badgeBudget >= badgeMin) {
-                badgeH = Math.min(badgeBudget, Math.min(badgeWanted, Math.max(badgeMin, innerH * 38 / 100)));
-            }
-            int badgeGap = badgeH > 0 ? gap : 0;
-            int upperH = Math.max(0, innerH - badgeH - badgeGap);
-            int uy = my + Math.min(pad, polH);
-            int badgeY = Math.min(uy + upperH + badgeGap, my + polH);
-            badgeH = Math.min(badgeH, my + polH - badgeY);
-            int columnsW = Math.max(0, mw - 2 * pad - 2 * gap);
-            int pw = Math.min(columnsW, Math.min(mw * 22 / 100, Math.max(24, upperH * 72 / 100)));
-            int px = mx + pad;
-            int rightW = Math.min(columnsW - pw,
-                    Math.min(mw * 43 / 100, Math.max(114, mw - pw - 3 * pad - 88)));
-            int rx = mx + mw - pad - rightW;
-            int midX = Math.min(rx, px + pw + gap);
-            int midW = Math.max(0, rx - gap - midX);
-            int menuX = menu.getMenuPosX() + ox, menuY = menu.getMenuPosY() + oy;
-            int civId = CFG.getActiveCivInfo();
-
-            if (details != null) {
-                place(details, midX - menuX, uy - menuY, mx + mw - pad - midX, upperH);
-                details.setVisible(true);
-                details.setClickable(true);
+            drawPortrait(batch, px, uy, pw, upperH);
+            if (deputy != null && showDeputy) {
+                int target = Math.max(Touch399s6b.dp(32), Math.min(pw / 2, CFG.TEXT_HEIGHT + 6));
+                int bw = Math.min(pw, target);
+                int bh = Math.min(upperH, target);
+                place(deputy, (px + pw - bw) - menuX, (uy + upperH - bh) - menuY, bw, bh);
+                deputy.setVisible(true);
+                deputy.setClickable(true);
+                deputy.draw(batch, menuX, menuY, active, false);
             }
             if (focus != null && badgeH > 0) {
-                place(focus, (mx + pad) - menuX, badgeY - menuY, mw - 2 * pad, badgeH);
-                focus.setVisible(true);
-                focus.setClickable(true);
-            } else {
-                clearPoliticsControl(focus);
+                CountryPanelChrome399s9.drawFocusBadge(focus, batch, mx + pad, badgeY, civId);
             }
 
-            boolean showDeputy = hasDeputy();
-            if (!showDeputy) clearPoliticsControl(deputy);
-
-            float oldColor = batch.getPackedColor();
-            try {
-                drawPortrait(batch, px, uy, pw, upperH);
-                if (deputy != null && showDeputy) {
-                    int target = Math.max(Touch399s6b.dp(32), Math.min(pw / 2, CFG.TEXT_HEIGHT + 6));
-                    int bw = Math.min(pw, target);
-                    int bh = Math.min(upperH, target);
-                    place(deputy, (px + pw - bw) - menuX, (uy + upperH - bh) - menuY, bw, bh);
-                    deputy.setVisible(true);
-                    deputy.setClickable(true);
-                    deputy.draw(batch, menuX, menuY, active, false);
+            int rowH = upperH / 4;
+            int rowPad = Math.max(1, rowH / 10);
+            int rowTextH = Math.max(1, rowH - 2 * rowPad);
+            drawLabel(batch, "执政内阁", midX, uy + rowPad, midW, rowTextH, MUTED, 0.60f, 0);
+            if (parties) {
+                int inc = PartyPolitics.incumbent(state);
+                String family = PartyChart.familyName(civ, state, inc);
+                String name = PartyPolitics.displayName(state, inc);
+                if (name != null && family != null && !family.isEmpty()) {
+                    name = name.trim();
+                    String suffix = name.endsWith("）") ? "（" + family + "）" : "(" + family + ")";
+                    if (name.endsWith(suffix)) name = name.substring(0, name.length() - suffix.length()).trim();
                 }
-                if (focus != null && badgeH > 0) {
-                    CountryPanelChrome399s9.drawFocusBadge(focus, batch, mx + pad, badgeY, civId);
-                }
-
-                Game game = CFG.game;
-                if (game == null || civId < 0) return;
-                Civilization civ = game.getCiv(civId);
-                if (civ == null) return;
-                PartyPolitics$State state = PartyPolitics.state(civId);
-                int rowH = upperH / 4;
-                int rowPad = Math.max(1, rowH / 10);
-                int rowTextH = Math.max(1, rowH - 2 * rowPad);
-                drawLabel(batch, "执政内阁", midX, uy + rowPad, midW, rowTextH, MUTED, 0.60f, 0);
-                if (state != null) {
-                    int inc = PartyPolitics.incumbent(state);
-                    String family = PartyChart.familyName(civ, state, inc);
-                    String name = PartyPolitics.displayName(state, inc);
-                    if (name != null && family != null && !family.isEmpty()) {
-                        name = name.trim();
-                        String suffix = name.endsWith("）") ? "（" + family + "）" : "(" + family + ")";
-                        if (name.endsWith(suffix)) name = name.substring(0, name.length() - suffix.length()).trim();
-                    }
-                    drawLabel(batch, name,
-                            midX, uy + rowH + rowPad, midW, rowTextH, GOLD, 0.88f, 0, true);
-                    drawLabel(batch, family,
-                            midX, uy + 2 * rowH + rowPad, midW, rowTextH, WHITE, 0.76f, 0);
-                }
-                drawLabel(batch, "政党详情 >", midX, uy + 3 * rowH + rowPad, midW, rowTextH, BRASS, 0.58f, 0);
-
-                if (rightW <= 0) return;
-                rect(batch, rx, uy, 1, upperH, DARK_BRASS);
-                int pieD = rightW <= 44 ? 0
-                        : Math.min(rightW - 28, Math.max(30, Math.min(upperH - 6, rightW * 44 / 100)));
-                int pieX = rx + 4, pieY = uy + (upperH - pieD) / 2;
-                if (state != null && pieD > 0) drawPie(batch, civId, state, pieX, pieY, pieD);
-                int sx = pieD > 0 ? pieX + pieD + 8 : rx + Math.min(4, rightW - 1);
-                int sw = rx + rightW - sx;
-                float stab = civ.getStability();
-                if (Float.isNaN(stab) || stab <= 0f) stab = NationalStability370.base(civ);
-                if (Float.isNaN(stab) || stab <= 0f) stab = civ.getHappiness() / 100f;
-                drawMeter(batch, "稳定度", stab, sx, uy, sw, upperH / 2, GREEN);
-                drawMeter(batch, "战争支持", WarSupportRules.value(civ) / 100f,
-                        sx, uy + upperH / 2, sw, upperH - upperH / 2, AMBER);
-            } finally {
-                batch.setPackedColor(oldColor);
+                drawLabel(batch, name,
+                        midX, uy + rowH + rowPad, midW, rowTextH, GOLD, 0.88f, 0, true);
+                drawLabel(batch, family,
+                        midX, uy + 2 * rowH + rowPad, midW, rowTextH, WHITE, 0.76f, 0);
             }
-        } catch (Throwable ignored) {
-            // Game resources can disappear during a menu transition.
+            drawLabel(batch, parties ? "政党详情 >" : "暂无政党数据", midX, uy + 3 * rowH + rowPad, midW, rowTextH, BRASS, 0.58f, 0);
+
+            if (rightW <= 0) return;
+            rect(batch, rx, uy, 1, upperH, DARK_BRASS);
+            int pieD = !parties || rightW <= 44 ? 0
+                    : Math.min(rightW - 28, Math.max(30, Math.min(upperH - 6, rightW * 44 / 100)));
+            int pieX = rx + 4, pieY = uy + (upperH - pieD) / 2;
+            if (pieD > 0) drawPie(batch, civId, state, pieX, pieY, pieD);
+            int sx = pieD > 0 ? pieX + pieD + 8 : rx + Math.min(4, rightW - 1);
+            int sw = rx + rightW - sx;
+            drawMeter(batch, "稳定度", civ.getStability(), sx, uy, sw, upperH / 2, GREEN);
+            drawMeter(batch, "战争支持", WarSupportRules.value(civ) / 100f,
+                    sx, uy + upperH / 2, sw, upperH - upperH / 2, AMBER);
+        } finally {
+            batch.setPackedColor(oldColor);
         }
     }
 
@@ -377,9 +373,7 @@ public final class CountryPanelLive399s9 {
 
     public static int minimapLimit() {
         int miniH = 0;
-        try {
-            if (CFG.map != null && CFG.map.getMapBG() != null) miniH = CFG.map.getMapBG().getMinimapHeight();
-        } catch (Throwable ignored) {}
+        if (CFG.map != null && CFG.map.getMapBG() != null) miniH = CFG.map.getMapBG().getMinimapHeight();
         return Math.max(0, CFG.GAME_HEIGHT - miniH - Math.max(4, CFG.PADDING));
     }
 
@@ -403,44 +397,40 @@ public final class CountryPanelLive399s9 {
     }
 
     public static void drawDecisionsGrid(SliderMenu menu, SpriteBatch batch, int ox, int oy, boolean active) {
+        if (menu == null || batch == null || !batch.isDrawing()) return;
+        int menuX = menu.getMenuPosX() + ox, menuY = menu.getMenuPosY() + oy;
+        float oldColor = batch.getPackedColor();
         try {
-            if (menu == null || batch == null || !batch.isDrawing()) return;
-            int menuX = menu.getMenuPosX() + ox, menuY = menu.getMenuPosY() + oy;
-            float oldColor = batch.getPackedColor();
-            try {
-                for (int i = 0; i < menu.getMenuElementsSize(); i++) {
-                    MenuElement e = menu.getMenuElement(i);
-                    if (e == null || !e.getVisible() || !e.getIsInView()) continue;
-                    int x = menuX + e.getPosX(), y = menuY + e.getPosY();
-                    int w = e.getWidth(), h = e.getHeight();
-                    String label = e.getText();
-                    if (label == null || label.isEmpty()) {
-                        e.draw(batch, menuX, menuY, active, false);
-                        continue;
-                    }
-                    boolean danger = label.contains("迁都");
-                    boolean enabled = e.getClickable();
-                    boolean lit = enabled && (e.getIsHovered() || menu.getMenuElementIsActive(active, i));
-                    Color edge = danger ? RED_EDGE : BRASS;
-                    Color text = enabled ? (danger ? RED_TEXT : PAPER) : MUTED;
-                    if (danger && !enabled) {
-                        edge = RED_EDGE_MUTED;
-                        text = RED_TEXT_MUTED;
-                    }
-                    rect(batch, x, y, w, h, edge);
-                    rect(batch, x + 2, y + 2, w - 4, h - 4,
-                            danger ? (lit ? RED_LIT : RED_DARK) : (lit ? STEEL_LIT : STEEL));
-                    rect(batch, x + 2, y + 2, Math.min(3, w - 4), h - 4, danger ? edge : GOLD);
-                    if (label.startsWith(LAND_MANAGEMENT) && CFG.frontTextWidth(label) * 0.82f > w - 14) {
-                        label = LAND_MANAGEMENT;
-                    }
-                    drawLabel(batch, label, x + 7, y + 2, w - 14, h - 4, text, 0.88f, 1);
+            for (int i = 0; i < menu.getMenuElementsSize(); i++) {
+                MenuElement e = menu.getMenuElement(i);
+                if (e == null || !e.getVisible() || !e.getIsInView()) continue;
+                int x = menuX + e.getPosX(), y = menuY + e.getPosY();
+                int w = e.getWidth(), h = e.getHeight();
+                String label = e.getText();
+                if (label == null || label.isEmpty()) {
+                    e.draw(batch, menuX, menuY, active, false);
+                    continue;
                 }
-            } finally {
-                batch.setPackedColor(oldColor);
+                boolean danger = label.contains("迁都");
+                boolean enabled = e.getClickable();
+                boolean lit = enabled && (e.getIsHovered() || menu.getMenuElementIsActive(active, i));
+                Color edge = danger ? RED_EDGE : BRASS;
+                Color text = enabled ? (danger ? RED_TEXT : PAPER) : MUTED;
+                if (danger && !enabled) {
+                    edge = RED_EDGE_MUTED;
+                    text = RED_TEXT_MUTED;
+                }
+                rect(batch, x, y, w, h, edge);
+                rect(batch, x + 2, y + 2, w - 4, h - 4,
+                        danger ? (lit ? RED_LIT : RED_DARK) : (lit ? STEEL_LIT : STEEL));
+                rect(batch, x + 2, y + 2, Math.min(3, w - 4), h - 4, danger ? edge : GOLD);
+                if (label.startsWith(LAND_MANAGEMENT) && CFG.frontTextWidth(label) * 0.82f > w - 14) {
+                    label = LAND_MANAGEMENT;
+                }
+                drawLabel(batch, label, x + 7, y + 2, w - 14, h - 4, text, 0.88f, 1);
             }
-        } catch (Throwable ignored) {
-            // The game can invalidate a menu while drawing it.
+        } finally {
+            batch.setPackedColor(oldColor);
         }
     }
 
@@ -466,62 +456,56 @@ public final class CountryPanelLive399s9 {
     }
 
     private static void drawPortrait(SpriteBatch batch, int x, int y, int w, int h) {
-        try {
-            rect(batch, x, y, w, h, BRASS);
-            rect(batch, x + 2, y + 2, w - 4, h - 4, PORTRAIT);
-            Image image = CFG.activeCivLeader;
-            if (image == null || w <= 4 || h <= 4 || image.getWidth() <= 0 || image.getHeight() <= 0) return;
-            float scale = Math.min((w - 4f) / image.getWidth(), (h - 4f) / image.getHeight());
-            int dw = Math.round(image.getWidth() * scale), dh = Math.round(image.getHeight() * scale);
-            batch.setColor(WHITE);
-            image.draw(batch, x + (w - dw) / 2, y + (h - dh) / 2 - image.getHeight(), dw, dh);
-        } catch (Throwable ignored) {}
+        rect(batch, x, y, w, h, BRASS);
+        rect(batch, x + 2, y + 2, w - 4, h - 4, PORTRAIT);
+        Image image = CFG.activeCivLeader;
+        if (image == null || w <= 4 || h <= 4 || image.getWidth() <= 0 || image.getHeight() <= 0) return;
+        float scale = Math.min((w - 4f) / image.getWidth(), (h - 4f) / image.getHeight());
+        int dw = Math.round(image.getWidth() * scale), dh = Math.round(image.getHeight() * scale);
+        batch.setColor(WHITE);
+        image.draw(batch, x + (w - dw) / 2, y + (h - dh) / 2 - image.getHeight(), dw, dh);
     }
 
     private static void drawPie(SpriteBatch batch, int civId, PartyPolitics$State state, int x, int y, int size) {
-        try {
-            int roster = FrontRoster.country();
-            if (lastCiv != civId || lastRoster != roster
-                    || (civId == roster ? displayedShares != state.shares : !Arrays.equals(sourceShares, state.shares))) {
-                displayedShares = PartyChart.displayShares(civId, state);
-                if (civId != roster) {
-                    if (sourceShares == null || sourceShares.length != state.shares.length) {
-                        sourceShares = new int[state.shares.length];
-                    }
-                    System.arraycopy(state.shares, 0, sourceShares, 0, sourceShares.length);
+        int roster = FrontRoster.country();
+        if (lastCiv != civId || lastRoster != roster
+                || (civId == roster ? displayedShares != state.shares : !Arrays.equals(sourceShares, state.shares))) {
+            displayedShares = PartyChart.displayShares(civId, state);
+            if (civId != roster) {
+                if (sourceShares == null || sourceShares.length != state.shares.length) {
+                    sourceShares = new int[state.shares.length];
                 }
-                lastCiv = civId;
-                lastRoster = roster;
+                System.arraycopy(state.shares, 0, sourceShares, 0, sourceShares.length);
             }
-            Texture texture = PartyChart.texture(batch, state, displayedShares);
-            if (texture != null) {
-                float oldColor = batch.getPackedColor();
-                try {
-                    batch.setColor(WHITE);
-                    batch.draw(texture, (float) x, (float) (-y - size), (float) size, (float) size);
-                } finally {
-                    batch.setPackedColor(oldColor);
-                }
+            lastCiv = civId;
+            lastRoster = roster;
+        }
+        Texture texture = PartyChart.texture(batch, state, displayedShares);
+        if (texture != null) {
+            float oldColor = batch.getPackedColor();
+            try {
+                batch.setColor(WHITE);
+                batch.draw(texture, (float) x, (float) (-y - size), (float) size, (float) size);
+            } finally {
+                batch.setPackedColor(oldColor);
             }
-        } catch (Throwable ignored) {}
+        }
     }
 
     private static void drawMeter(SpriteBatch batch, String label, float value, int x, int y, int w, int h, Color fill) {
-        try {
-            if (w <= 0 || h <= 7) return;
-            value = Float.isNaN(value) ? 0f : Math.max(0f, Math.min(1f, value));
-            int textH = h - 7, valueW = w * 43 / 100;
-            int labelW = w - valueW - 2;
-            if (labelW < CFG.frontTextWidth(label) * 0.56f) {
-                if ("稳定度".equals(label)) label = "稳定";
-                else if ("战争支持".equals(label)) label = "战支";
-            }
-            drawLabel(batch, label, x, y, labelW, textH, BRASS, 0.66f, 0);
-            drawLabel(batch, PERCENT[Math.round(value * 100)], x + w - valueW, y, valueW, textH, WHITE, 0.78f, 2);
-            rect(batch, x, y + textH, w, 7, DARK_BRASS);
-            rect(batch, x + 1, y + textH + 1, w - 2, 5, SLOT);
-            rect(batch, x + 1, y + textH + 1, Math.round((w - 2) * value), 5, fill);
-        } catch (Throwable ignored) {}
+        if (w <= 0 || h <= 7) return;
+        value = Float.isNaN(value) ? 0f : Math.max(0f, Math.min(1f, value));
+        int textH = h - 7, valueW = w * 43 / 100;
+        int labelW = w - valueW - 2;
+        if (labelW < CFG.frontTextWidth(label) * 0.56f) {
+            if ("稳定度".equals(label)) label = "稳定";
+            else if ("战争支持".equals(label)) label = "战支";
+        }
+        drawLabel(batch, label, x, y, labelW, textH, BRASS, 0.66f, 0);
+        drawLabel(batch, PERCENT[Math.round(value * 100)], x + w - valueW, y, valueW, textH, WHITE, 0.78f, 2);
+        rect(batch, x, y + textH, w, 7, DARK_BRASS);
+        rect(batch, x + 1, y + textH + 1, w - 2, 5, SLOT);
+        rect(batch, x + 1, y + textH + 1, Math.round((w - 2) * value), 5, fill);
     }
 
     private static void drawLabel(SpriteBatch batch, String text, int x, int y, int w, int h,
@@ -531,22 +515,18 @@ public final class CountryPanelLive399s9 {
 
     private static void drawLabel(SpriteBatch batch, String text, int x, int y, int w, int h,
                                   Color color, float cap, int align, boolean bold) {
-        try {
-            if (bold) w--;
-            if (text == null || text.isEmpty() || w <= 0 || h <= 0) return;
-            int tw = Math.max(1, CFG.frontTextWidth(text)), th = Math.max(1, CFG.TEXT_HEIGHT);
-            float scale = Math.min(cap, Math.min(w / (float) tw, h / (float) th));
-            int spare = w - Math.round(tw * scale);
-            int offset = align == 2 ? spare : align == 1 ? spare / 2 : 0;
-            int textY = y + (h - Math.round(th * scale)) / 2;
-            UiLayout.label(batch, text, x + offset, textY, color, scale);
-            if (bold) UiLayout.label(batch, text, x + offset + 1, textY, color, scale);
-        } catch (Throwable ignored) {}
+        if (bold) w--;
+        if (text == null || text.isEmpty() || w <= 0 || h <= 0) return;
+        int tw = Math.max(1, CFG.frontTextWidth(text)), th = Math.max(1, CFG.TEXT_HEIGHT);
+        float scale = Math.min(cap, Math.min(w / (float) tw, h / (float) th));
+        int spare = w - Math.round(tw * scale);
+        int offset = align == 2 ? spare : align == 1 ? spare / 2 : 0;
+        int textY = y + (h - Math.round(th * scale)) / 2;
+        UiLayout.label(batch, text, x + offset, textY, color, scale);
+        if (bold) UiLayout.label(batch, text, x + offset + 1, textY, color, scale);
     }
 
     private static void rect(SpriteBatch batch, int x, int y, int w, int h, Color color) {
-        try {
-            if (w > 0 && h > 0) AdaptiveUi$Theme.rect(batch, x, y, w, h, color);
-        } catch (Throwable ignored) {}
+        if (w > 0 && h > 0) AdaptiveUi$Theme.rect(batch, x, y, w, h, color);
     }
 }

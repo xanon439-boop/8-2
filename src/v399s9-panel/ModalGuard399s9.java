@@ -11,6 +11,7 @@ public final class ModalGuard399s9 {
     private static int outsidePointer = -1;
     private static int downX, downY;
     private static boolean outsideMoved;
+    private static boolean menuDown;
 
     private ModalGuard399s9() {
     }
@@ -20,16 +21,11 @@ public final class ModalGuard399s9 {
             interruptGestures();
             activePanel.setVisible(false);
         }
-        try {
-            OrderMenu order = OrderMenu.active;
-            if (order != null && order.open) {
-                order.close();
-            }
-        } catch (Exception ignored) {
-            // A stale order menu must not prevent the new modal from opening.
+        if (HudInput399s.order(mm)) {
+            OrderMenu.active.close();
         }
         activeOwner = mm;
-        activeViewId = mm == null ? -1 : mm.getViewID();
+        activeViewId = mm.getViewID();
         activePanel = panel;
         activeHeaderHeight = Math.max(0, headerHeight);
         clearOutsideTouch();
@@ -69,13 +65,42 @@ public final class ModalGuard399s9 {
         return true;
     }
 
+    static SliderMenu backTarget(MenuManager mm) {
+        if (!isAnyOpen(mm)) return null;
+        if (mm.getDialogMenu().getVisible()) return mm.getDialogMenu();
+        if (mm.getKeyboard().getVisible()) return mm.getKeyboard();
+        return activePanel;
+    }
+
     public static boolean handleBack(MenuManager mm) {
-        if (!isAnyOpen(mm)) {
-            return false;
-        }
-        closeAll();
+        SliderMenu target = backTarget(mm);
+        if (target == null) return false;
+        interruptGestures();
+        target.onBackPressed();
         CFG.setRender_3(true);
-        Touch.resetAllModes();
+        return true;
+    }
+
+    // 看板内的普通按下、滚动与抬起只派发给菜单，不能再登记为地图缩放触点。
+    static boolean dispatchMenuTouch(int action, int x, int y) {
+        if (activePanel == null || activeOwner.getKeyboard().getVisible()
+                || activeOwner.getDialogMenu().getVisible()) return false;
+        MenuManager mm = activeOwner;
+        Touch.setMousePosXY(x, y);
+        if (action == 0) {
+            menuDown = true;
+            Hit397p.clear();
+            UiControls397p.clear();
+            mm.resetMobileHover();
+            mm.actionDown(x, y);
+        } else if (menuDown && action == 1) {
+            mm.actionMove(x, y);
+        } else if (menuDown && action == 2) {
+            menuDown = false;
+            mm.actionUp(x, y);
+            Touch.resetAllModes();
+        }
+        CFG.setRender_3(true);
         return true;
     }
 
@@ -95,10 +120,13 @@ public final class ModalGuard399s9 {
             clearActive();
             return consumeInterruptedTouch(action, pointerId);
         }
-        if ((mm.getDialogMenu() != null && mm.getDialogMenu().getVisible())
-                || (mm.getKeyboard() != null && mm.getKeyboard().getVisible())) {
+        if (mm.getDialogMenu().getVisible() || mm.getKeyboard().getVisible()) {
             interruptGestures();
             return consumeInterruptedTouch(action, pointerId);
+        }
+        if (pointer != 0) {
+            if (action == 0) SUPPRESSED_POINTERS.add(pointerId);
+            return 1;
         }
 
         int px = activePanel.getPosX();
@@ -108,13 +136,6 @@ public final class ModalGuard399s9 {
         boolean inside = x >= px && x < px + pw && y >= py && y < py + ph;
 
         int dragOwner = detailDragPointer();
-        if (dragOwner >= 0 && pointer != dragOwner) {
-            if (action == 0) {
-                SUPPRESSED_POINTERS.add(pointerId);
-            }
-            return 1;
-        }
-
         boolean canStartDetailDrag = action == 0 && inside && outsidePointer < 0;
         if (activePanel instanceof PartyPanel399s9) {
             PartyPanel399s9 panel = (PartyPanel399s9) activePanel;
@@ -131,12 +152,6 @@ public final class ModalGuard399s9 {
         }
 
         if (outsidePointer >= 0) {
-            if (pointer != outsidePointer) {
-                if (action == 0) {
-                    SUPPRESSED_POINTERS.add(pointerId);
-                }
-                return 1;
-            }
             if (action == 1 || action == 2) {
                 int slop = Touch399s6b.slop(FieldTouch.slop());
                 outsideMoved |= Math.abs(x - downX) > slop || Math.abs(y - downY) > slop;
@@ -158,12 +173,16 @@ public final class ModalGuard399s9 {
         if (inside) {
             return 0;
         }
+        if (menuDown) {
+            interruptGestures();
+            return consumeInterruptedTouch(action, pointerId);
+        }
         if (action == 0) {
+            Touch399s6b.cancelPointer(pointer);
             outsidePointer = pointer;
             downX = x;
             downY = y;
             outsideMoved = false;
-            Touch399s6b.cancelPointer(pointer);
         }
         return 1;
     }
@@ -195,7 +214,12 @@ public final class ModalGuard399s9 {
         return SUPPRESSED_POINTERS.contains(pointerId) ? 1 : 0;
     }
 
-    private static void interruptGestures() {
+    static void interruptGestures() {
+        if (menuDown) {
+            SUPPRESSED_POINTERS.add(0);
+            menuDown = false;
+            Touch.resetAllModes();
+        }
         if (outsidePointer >= 0) {
             SUPPRESSED_POINTERS.add(Integer.valueOf(outsidePointer));
         }

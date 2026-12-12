@@ -1,6 +1,7 @@
 package age.of.civilizations2.jakowski.lukasz;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.Input$Keys;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.ScreenUtils;
@@ -22,8 +23,8 @@ final class Touch399s6b {
     /** 单元测试注入：大于 0 时直接作为密度，不读取 CFG 与 MenuSurface。 */
     static float densityOverride;
 
-    private static final int KEY_BACK = 4;
-    private static final int KEY_ESCAPE = 131;
+    private static final int KEY_BACK = Input$Keys.BACK;
+    private static final int KEY_ESCAPE = Input$Keys.ESCAPE;
     private static final Color DISABLED = new Color(0f, 0f, 0f, 0.5f);
 
     // ------------------------------------------------------------------ dp 换算
@@ -75,6 +76,7 @@ final class Touch399s6b {
         if (replaying) return 2;
         int modalGate = ModalGuard399s9.routeTouch(action, x, y, pointer);
         if (modalGate != 0) return modalGate;
+        if (ModalGuard399s9.dispatchMenuTouch(action, x, y)) return 1;
         MenuManager manager = CFG.menuManager;
         if (manager == null || pointer < 0 || pointer >= 32) return 0;
         boolean modes = manager == HudInput399s.modeOwner && HudInput399s.mapModes(manager);
@@ -177,6 +179,7 @@ final class Touch399s6b {
     static Army army = new Army();
     private static boolean armyOutside, armySwallow, armyClose, backCaptured;
     private static boolean escCaptured, backDown, escDown;
+    private static SliderMenu backPanel, escPanel;
     private static int armyX, armyY;
 
     static boolean armyDown(int x, int y, int pointer) {
@@ -240,13 +243,16 @@ final class Touch399s6b {
         if (keycode != KEY_BACK && keycode != KEY_ESCAPE) return false;
         boolean back = keycode == KEY_BACK;
         if (back ? backDown : escDown) return back ? backCaptured : escCaptured;
-        boolean captured = !overlay() && army.open() && army.visible();
+        SliderMenu panel = ModalGuard399s9.backTarget(CFG.menuManager);
+        boolean captured = panel != null || (!overlay() && army.open() && army.visible());
         if (back) {
             backDown = true;
             backCaptured = captured;
+            backPanel = panel;
         } else {
             escDown = true;
             escCaptured = captured;
+            escPanel = panel;
         }
         return captured;
     }
@@ -254,15 +260,23 @@ final class Touch399s6b {
     static boolean keyUp(int keycode) {
         if (keycode != KEY_BACK && keycode != KEY_ESCAPE) return false;
         boolean captured;
+        SliderMenu panel;
         if (keycode == KEY_BACK) {
             captured = backCaptured;
+            panel = backPanel;
+            backPanel = null;
             backDown = backCaptured = false;
         } else {
             captured = escCaptured;
+            panel = escPanel;
+            escPanel = null;
             escDown = escCaptured = false;
         }
         if (!captured) return false;
-        if (!overlay() && army.open()) army.close();
+        // 返回键只操作按下时的顶层，期间弹窗变化不能连带关闭下一层。
+        if (panel != ModalGuard399s9.backTarget(CFG.menuManager)) return true;
+        if (panel != null) CFG.menuManager.onBackPressed();
+        else if (!overlay() && army.open()) army.close();
         return true;
     }
 
@@ -356,9 +370,11 @@ final class Touch399s6b {
     }
 
     static void reset() {
+        ModalGuard399s9.interruptGestures();
         mode = NONE;
         primaryDown = replayNeeded = false;
         armyOutside = armySwallow = armyClose = false;
+        backPanel = escPanel = null;
         backDown = escDown = backCaptured = escCaptured = false;
     }
 

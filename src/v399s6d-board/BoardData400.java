@@ -183,22 +183,11 @@ final class BoardData400 {
             c.add("当前国策", "未选择").tone(BAD).detail("国策树里选一项开始，完成后获得奖励。");
         } else {
             BoardLayout400.Line l = c.add("当前国策", node.name).tone(GOLD);
-            String dur = "";
-            try {
-                dur = FocusClock391.durationLabel(node);
-            } catch (RuntimeException ex) {
-                dur = "";
-            }
-            if (node.krDays391 < 0 && node.turns > 0) {
-                l.bar(st.progress / (float) node.turns, GOLD);
-                dur = st.progress + " / " + node.turns + " 回合" + (dur.isEmpty() ? "" : " · " + dur);
-            }
-            String effects = "";
-            try {
-                effects = FocusTrees.effectsSummary(node);
-            } catch (RuntimeException ex) {
-                effects = "";
-            }
+            int elapsed = CountryPanelChrome399s9.focusDays(me, st);
+            l.bar(Math.min(1f, elapsed / (float) Math.max(1, FocusClock391.days(node))), GOLD);
+            String dur = CountryPanelChrome399s9.focusProgressLabel(st, node, elapsed)
+                    + " · " + FocusClock391.durationLabel(node);
+            String effects = FocusTrees.effectsSummary(node);
             l.detail(join(dur, effects));
         }
         int done = st.completed == null ? 0 : st.completed.size();
@@ -550,6 +539,14 @@ final class BoardData400 {
         }
     }
 
+    static void openConscription(Game g, int me) {
+        DomesticDesk.openChild(g, me, 6, new Runnable() {
+            public void run() {
+                CFG.menuManager.openConscriptionLaw();
+            }
+        });
+    }
+
     /** 执行按钮动作（面板已先关闭）；返回失败原因，null 表示已交给原窗口。 */
     static String run(Page p, int action) {
         Game g = CFG.game;
@@ -596,11 +593,7 @@ final class BoardData400 {
                 });
                 return null;
             case ACT_CONSCRIPTION:
-                DomesticDesk.openChild(g, me, 6, new Runnable() {
-                    public void run() {
-                        CFG.menuManager.openConscriptionLaw();
-                    }
-                });
+                openConscription(g, me);
                 return null;
             case ACT_LAWS:
                 return LawDesk400.openParties() ? null : "法律面板在当前屏幕放不下";

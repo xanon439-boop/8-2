@@ -29,7 +29,7 @@ public final class CountryPanelSuite399s9 {
         run("spirit reachability, clipping and overlap", CountryPanelSuite399s9::spirits);
         run("C/E wheel routing", CountryPanelSuite399s9::wheel);
         run("texture and MISS lifecycle", CountryPanelSuite399s9::assets);
-        run("renderer and five missing-texture cases", CountryPanelSuite399s9::renderer);
+        run("five renderer assets and ten missing-texture cases", CountryPanelSuite399s9::renderer);
         run("Chinese labels and defensive copy", CountryPanelSuite399s9::labels);
         run("invisible spirit slots do not consume input", CountryPanelSuite399s9::invisibleSpirits);
         if (failures != 0) throw new AssertionError(failures + " test groups failed");
@@ -270,13 +270,16 @@ public final class CountryPanelSuite399s9 {
     private static List<String> render(Model model, Asset missing, boolean hover) {
         ScissorStack.events.clear();
         CountryPanelAssets399s9.clear();
-        Gdx.files = path -> new FileHandle(path, (missing == null || !path.endsWith(missing.file))
+        Gdx.files = path -> new FileHandle(path, (missing == null || !path.equals(CountryPanelAssets399s9.DIR + missing.file))
                 && Files.isRegularFile(Paths.get("assets", path)));
         try {
             SpriteBatch batch = new SpriteBatch();
             ScrollState scroll = new ScrollState();
             scroll.hoveredSpiritIndex = hover ? 0 : -1;
             CountryPanelRenderer399s9.draw(batch, layout(560, model.spirits.length), model, scroll);
+            for (Asset asset : Asset.values()) {
+                check((CountryPanelAssets399s9.get(asset) != null) == (asset != missing), "load mismatch " + asset);
+            }
             check(batch.getPackedColor() == .25f, "batch color leaked");
             check(ScissorStack.depth() == 0, "scissor leaked");
             return ScissorStack.events;
@@ -286,6 +289,9 @@ public final class CountryPanelSuite399s9 {
         }
     }
 
+    private static final Asset[] RENDERED = {Asset.HEADER_PLATE, Asset.POLITICS_FRAME, Asset.FOCUS_STRIP,
+            Asset.SECTION_RULE, Asset.SPIRIT_SLOT};
+
     private static void renderer() {
         Model model = model(true, 12, null);
         verifyRender(model, null);
@@ -294,7 +300,7 @@ public final class CountryPanelSuite399s9 {
 
     private static void verifyRender(Model model, Asset missing) {
         List<String> events = render(model, missing, true);
-        for (Asset asset : Asset.values()) {
+        for (Asset asset : RENDERED) {
             check(events.contains("texture:" + CountryPanelAssets399s9.DIR + asset.file) == (asset != missing),
                     "texture draw mismatch for " + asset + " when missing " + missing);
         }
@@ -302,7 +308,7 @@ public final class CountryPanelSuite399s9 {
         Rect target = missing == Asset.HEADER_PLATE ? l.header
                 : missing == Asset.POLITICS_FRAME ? l.politics : missing == Asset.FOCUS_STRIP ? l.focusStrip
                 : missing == Asset.SECTION_RULE ? l.spiritHeader : l.spiritSlot(0, 0).visual;
-        if (missing != null) {
+        if (missing != null && java.util.Arrays.asList(RENDERED).contains(missing)) {
             float y = missing == Asset.SECTION_RULE ? target.bottom() - 3 : target.y;
             float bottom = target.bottom();
             String fill = "rect:" + Math.round(target.x) + ":" + Math.round(y) + ":"

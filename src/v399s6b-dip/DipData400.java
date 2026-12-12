@@ -367,7 +367,9 @@ final class DipData400 {
             b.cost = "免费";
             b.effect = self > 0 ? "你在地图上指挥，可召回或交给对方" : "对方电脑指挥，可收回指挥权";
             b.cool = "召回 " + Vol340.TRANSIT + " 回合";
-            b.btn(new Btn(ACT_VOL_RECALL, 0, "召回", true, null, null, STYLE_TEXT));
+            b.btn(new Btn(ACT_VOL_RECALL, total, "召回", true, null,
+                    "召回 " + total + " 个师，" + Vol340.TRANSIT + " 回合后回国", STYLE_TEXT)
+                    .ask(null, "召回 " + total + " 个师"));
             if (self > 0) b.btn(new Btn(ACT_VOL_COMMAND, 0, "指挥", true, null, null, STYLE_TEXT));
             b.btn(new Btn(ACT_VOL_SELF, 0, self > 0 ? "交对方" : "收回", true, null, null, STYLE_TEXT));
             out.add(b);
@@ -498,28 +500,26 @@ final class DipData400 {
         out.add(a);
     }
 
-    static double[] deficit(int t) {
-        try {
-            return Ai355.deficit(t);
-        } catch (RuntimeException ex) {
-            return null;
-        }
+    static String blockGap(int me, int t, String why) {
+        if (why != null) return why;
+        return DiplomaticIntel.exact(me, t) ? null : "没有对方的精确情报";
     }
 
     static int gap(double[] d, int k) {
         return d != null && k < d.length ? (int) Math.max(0, Math.floor(d[k])) : 0;
     }
 
-    static int total(int[] qty) {
-        int n = 0;
+    static long total(int[] qty) {
+        long n = 0;
         for (int v : qty) n += Math.max(0, v);
         return n;
     }
 
     private static void lend(List<Item> out, int me, int t, int[] qty) {
         String why = Dip400.blockLend(me, t);
-        double[] def = deficit(t);
-        int picked = total(qty);
+        String gapBlock = blockGap(me, t, why);
+        double[] def = gapBlock == null ? Ai355.deficit(t) : null;
+        long picked = total(qty);
         Item h = new Item("lend");
         h.head = true;
         h.name = "租借法案";
@@ -532,7 +532,8 @@ final class DipData400 {
         for (int k = 0; k < EQUIPMENT && k < Equipment.NAMES.length; k++) {
             if (Dip400.stock(me, k) >= 1 && gap(def, k) > 0) anyGap = true;
         }
-        h.btn(new Btn(ACT_EQ_GAP, -1, "按缺口", anyGap, "对方没有缺口，或本国没有对应库存", null, STYLE_QUICK));
+        h.btn(new Btn(ACT_EQ_GAP, -1, "按缺口", anyGap,
+                gapBlock != null ? gapBlock : "对方没有缺口，或本国没有对应库存", null, STYLE_QUICK));
         h.btn(new Btn(ACT_LEND_CLEAR, 0, "清零", picked > 0, "还没有选数量", null, STYLE_QUICK));
         String reason = why != null ? why : picked <= 0 ? "先用 + 或 按缺口 选数量" : null;
         h.btn(new Btn(ACT_LEND_SEND, 0, "赠送", reason == null, reason,
@@ -548,7 +549,7 @@ final class DipData400 {
             Item e = new Item("eq" + k);
             e.name = Equipment.NAMES[k];
             e.status = "库存 " + stock;
-            e.cost = "缺口 " + gap;
+            e.cost = gapBlock == null ? "缺口 " + gap : "缺口未知";
             e.effect = "赠 " + q + " 件";
             e.tone = q > 0 ? TONE_GOOD : TONE_NORMAL;
             // 紧凑排布：每行只放 − + 全部，“按缺口”一键放在租借标题行，避免按钮占满整行文字区。

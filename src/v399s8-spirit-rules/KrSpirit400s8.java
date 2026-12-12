@@ -24,14 +24,21 @@ final class KrSpirit400s8 {
 
     private KrSpirit400s8() {}
 
+    static boolean holds(int civId, String id) {
+        Civilization civ = CFG.game.getCiv(civId);
+        for (int i = 0; i < civ.getBonusesSize(); i++) {
+            if (id.equals(idOf(civ.getBonus(i).sTag))) return true;
+        }
+        return false;
+    }
+
     static void apply(int civId, String id, int days, boolean remove) {
         Civilization civ = CFG.game.getCiv(civId);
         String eventTag = EVENT_TAG + id;
-        String openingTag = OPENING_TAG + id;
         List<CivBonus_GameData> hits = new ArrayList<CivBonus_GameData>();
         for (int i = 0; i < civ.getBonusesSize(); i++) {
             CivBonus_GameData bonus = civ.getBonus(i);
-            if (bonus != null && (eventTag.equals(bonus.sTag) || openingTag.equals(bonus.sTag))) hits.add(bonus);
+            if (bonus != null && id.equals(idOf(bonus.sTag))) hits.add(bonus);
         }
         if (remove) {
             for (CivBonus_GameData bonus : hits) SpiritRules.remove(civ, bonus);

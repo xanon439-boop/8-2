@@ -767,6 +767,11 @@ final class DipDesk400 {
                 break;
             }
             case DipData400.ACT_VOL_RECALL: {
+                if (b.param != DipData400.volunteersAt(me, target)) {
+                    changed = false;
+                    text = "志愿军数量已变，请重新确认";
+                    break;
+                }
                 int k = Vol340.recall(me, target);
                 text = "已召回 " + k + " 个师（" + Vol340.TRANSIT + " 回合后回到本国）";
                 break;
@@ -835,21 +840,19 @@ final class DipDesk400 {
                 changed = false;
                 break;
             case DipData400.ACT_EQ_PLUS:
-                qty[b.param] = Math.min(Dip400.stock(me, b.param), qty[b.param] + 1);
+                qty[b.param] = (int) Math.min(Dip400.stock(me, b.param), (long) qty[b.param] + 1);
                 changed = false;
                 break;
             case DipData400.ACT_EQ_GAP: {
-                if (b.param < 0) {
-                    double[] def = DipData400.deficit(target);
-                    for (int k = 0; k < qty.length; k++) {
-                        qty[k] = Math.min(Dip400.stock(me, k), DipData400.gap(def, k));
-                    }
-                    changed = false;
-                    break;
-                }
-                int stock = Dip400.stock(me, b.param);
-                qty[b.param] = Math.min(stock, DipData400.gap(DipData400.deficit(target), b.param));
                 changed = false;
+                text = DipData400.blockGap(me, target, Dip400.blockLend(me, target));
+                if (text != null) break;
+                double[] def = Ai355.deficit(target);
+                int first = b.param < 0 ? 0 : b.param;
+                int end = b.param < 0 ? qty.length : b.param + 1;
+                for (int k = first; k < end; k++) {
+                    qty[k] = Math.min(Dip400.stock(me, k), DipData400.gap(def, k));
+                }
                 break;
             }
             case DipData400.ACT_EQ_ALL:
@@ -861,13 +864,9 @@ final class DipDesk400 {
                 changed = false;
                 break;
             case DipData400.ACT_LEND_SEND: {
-                String r = Dip400.doLend(me, target, qty.clone());
-                if (r == null) {
-                    java.util.Arrays.fill(qty, 0);
-                    text = "已向 " + name() + " 赠送 " + Dip400.lent + " 件装备";
-                } else {
-                    text = r;
-                }
+                String r = Dip400.doLend(me, target, qty);
+                changed = r == null;
+                text = changed ? Dip400.lendNote : r;
                 break;
             }
             default:

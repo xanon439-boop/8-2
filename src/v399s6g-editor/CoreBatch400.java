@@ -3,164 +3,164 @@ package age.of.civilizations2.jakowski.lukasz;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * v399s6g：剧本编辑器“省份归属”页批量核心操作（全部领土设为核心、清除失地核心、撤销上次批量核心）。
- *
- * 同时维护 Province.getCore()（运行期核心容器）与 CFG.province_Cores_GameData（剧本保存核心容器），
- * 与原版核心编辑页 Menu_CreateScenario_Cores_SetUp 的增删顺序一致。
- * 所有字段与方法均为 static，不改动存档类字段，不实现序列化。
- */
+/** 编辑器批量核心操作。快照仅在当前编辑会话持有，不改变剧本序列化格式。 */
 final class CoreBatch400 {
-    private static final int OP_NONE = 0;
-    private static final int OP_CLAIM = 1;
-    private static final int OP_DROP = 2;
+    private static List<CoreBatch400> last = new ArrayList<CoreBatch400>();
 
-    /** 上次批量核心操作的撤销快照：目标国家、操作类型、受影响省号列表。 */
-    private static int lastCiv = -1;
-    private static int lastOp = OP_NONE;
-    private static int[] lastProvs;
+    private final int pid;
+    private final int[] civs;
+    private final int[] turns;
+    private final Province_CoreType[] types;
+    private final int[] ownership;
+    private final Province_Cores_Provinces_GameData row;
+    private final ArrayList<Province_Cores_Civs_GameData> saved = new ArrayList<Province_Cores_Civs_GameData>();
 
-    private CoreBatch400() {}
-
-    /** 为单个省添加 civ 核心（同步写入 Province_Core 与 CFG.province_Cores_GameData）。 */
-    private static boolean addCore(int pid, Province p, int civ) {
-        p.uiEnsureCoreContainer();
-        Province_Core core = p.getCore();
-        if (core == null || core.getHaveACore(civ)) return false;
-        core.addNewCore(civ, Game_Calendar.TURN_ID);
-        if (CFG.province_Cores_GameData != null) {
-            CFG.province_Cores_GameData.addCore(pid, civ, Province_CoreType.CoreArea);
+    private static Province_Cores_Provinces_GameData findRow(int pid) {
+        for (Object item : CFG.province_Cores_GameData.lProvinces) {
+            Province_Cores_Provinces_GameData row = (Province_Cores_Provinces_GameData) item;
+            if (row.iProvinceID == pid) return row;
         }
-        return true;
+        return null;
     }
 
-    /** 移除单个省上的 civ 核心（照原版核心页顺序同步更新 Province_Core 与 CFG.province_Cores_GameData）。 */
-    private static boolean removeCore(int pid, Province p, int civ) {
-        Province_Core core = p.getCore();
-        if (core == null || !core.getHaveACore(civ)) return false;
-        core.removeCore(civ);
-        if (CFG.province_Cores_GameData != null) {
+    /** 读入剧本时，buildProvinceCore 已预建属主核心，显式类型优先。 */
+    static void loadCore(Province_Core core, int civ, int turn, Province_CoreType type) {
+        int index = core.getCivIndex(civ);
+        if (index < 0) core.addNewCore(civ, turn, type);
+        else core.setCoreType(index, type);
+    }
+
+    /** 单省与刷子共用。所点核心的文明不一定是属主，不经人口百分比换算。 */
+    static void setType(int pid, int index, Province_CoreType type) {
+        Province_Core core = CFG.game.getProvince(pid).getCore();
+        int civ = core.getCivID(index);
+        resetHistory();
+        core.setCoreType(index, type);
+        Province_Cores_Provinces_GameData row = findRow(pid);
+        if (row != null) {
+            for (Object item : row.lCores) {
+                Province_Cores_Civs_GameData c = (Province_Cores_Civs_GameData) item;
+                if (c.iCivID == civ) {
+                    c.Type = type;
+                    return;
+                }
+            }
+        }
+        // 仅有默认属主核心时，剧本可以没有显式记录。
+        CFG.province_Cores_GameData.addCore(pid, civ, type);
+    }
+
+    static void resetHistory() {
+        last.clear();
+    }
+
+    /** 数据层增删核心会重分配其他文明占比，必须同时保存整省两份有序状态。 */
+    private CoreBatch400(int pid, Province_Core core) {
+        this.pid = pid;
+        int n = core.getCivsSize();
+        civs = new int[n];
+        turns = new int[n];
+        types = new Province_CoreType[n];
+        for (int i = 0; i < n; i++) {
+            civs[i] = core.getCivID(i);
+            turns[i] = core.getSinceTurnID(i);
+            types[i] = core.getCoreType(i);
+        }
+        // removeCore 同时删除归属计时，完整快照也要包含此表。
+        ownership = new int[core.getOwnership_CivsSize() * 2];
+        for (int i = 0; i < ownership.length; i += 2) {
+            ownership[i] = core.getOwnership_CivID(i / 2);
+            ownership[i + 1] = core.getOwnership_NumOfTurns(i / 2);
+        }
+        row = findRow(pid);
+        if (row != null) {
+            for (Object item : row.lCores) {
+                Province_Cores_Civs_GameData c = (Province_Cores_Civs_GameData) item;
+                Province_Cores_Civs_GameData copy = new Province_Cores_Civs_GameData(c.iCivID, 0, c.Type);
+                copy.fPercPop = c.fPercPop;
+                saved.add(copy);
+            }
+        }
+    }
+
+    private void restore() {
+        Province_Core core = CFG.game.getProvince(pid).getCore();
+        core.clearData();
+        for (int i = 0; i < civs.length; i++) {
+            core.addNewCore(civs[i], turns[i], types[i]);
+        }
+        for (int i = 0; i < ownership.length; i += 2) {
+            for (int j = 0; j < ownership[i + 1]; j++) core.increaseOwnership(ownership[i], pid);
+        }
+        if (row == null) {
+            CFG.province_Cores_GameData.clearCoresData(pid);
+        } else {
+            row.lCores = saved;
+        }
+    }
+
+    /** 为当前领土添加核心。 */
+    static int claimAll(int civ) {
+        if (civ < 1 || civ >= CFG.game.getCivsSize()) {
+            AssignTools400.note("请先选择国家");
+            return 0;
+        }
+        Civilization c = CFG.game.getCiv(civ);
+        ArrayList<CoreBatch400> changed = new ArrayList<CoreBatch400>();
+        for (int i = 0; i < c.getNumOfProvinces(); i++) {
+            int pid = c.getProvinceID(i);
+            Province p = CFG.game.getProvince(pid);
+            if (p.getSeaProvince()) continue;
+            p.uiEnsureCoreContainer();
+            Province_Core core = p.getCore();
+            if (core.getHaveACore(civ)) continue;
+            changed.add(new CoreBatch400(pid, core));
+            core.addNewCore(civ, Game_Calendar.TURN_ID, Province_CoreType.CoreArea);
+            CFG.province_Cores_GameData.addCore(pid, civ, Province_CoreType.CoreArea);
+        }
+        if (!changed.isEmpty()) last = changed;
+        AssignTools400.note("已为 " + changed.size() + " 个省添加核心");
+        AssignTools400.redraw();
+        return changed.size();
+    }
+
+    /** 移除失地核心，并按原版规则重算剩余核心的人口占比。 */
+    static int dropLost(int civ) {
+        if (civ < 1 || civ >= CFG.game.getCivsSize()) {
+            AssignTools400.note("请先选择国家");
+            return 0;
+        }
+        ArrayList<CoreBatch400> changed = new ArrayList<CoreBatch400>();
+        for (int pid = 0; pid < CFG.game.getProvincesSize(); pid++) {
+            Province p = CFG.game.getProvince(pid);
+            if (p.getSeaProvince() || p.getCivID() == civ) continue;
+            Province_Core core = p.getCore();
+            if (core == null || !core.getHaveACore(civ)) continue;
+            changed.add(new CoreBatch400(pid, core));
+            core.removeCore(civ);
             CFG.province_Cores_GameData.removeCore(pid, civ);
             if (core.getCivsSize() > 0) {
                 int firstCiv = core.getCivID(0);
                 int perc = (int) (CFG.province_Cores_GameData.getPercOfPop(pid, firstCiv) * 100f);
-                Province_CoreType firstType = core.getCoreType(0);
-                CFG.province_Cores_GameData.updatePercOfPopulation(pid, firstCiv, perc, firstType);
+                CFG.province_Cores_GameData.updatePercOfPopulation(pid, firstCiv, perc, core.getCoreType(0));
             }
         }
-        return true;
+        if (!changed.isEmpty()) last = changed;
+        AssignTools400.note("已移除 " + changed.size() + " 个失地核心");
+        AssignTools400.redraw();
+        return changed.size();
     }
 
-    private static int[] toIntArray(List<Integer> list) {
-        int[] out = new int[list.size()];
-        for (int i = 0; i < out.length; i++) {
-            out[i] = list.get(i).intValue();
-        }
-        return out;
-    }
-
-    /** 将 civ 当前拥有的每个陆地省设为核心；记录撤销快照并提示新增数。 */
-    static int claimAll(int civ) {
-        try {
-            if (CFG.game == null || civ < 1 || civ >= CFG.game.getCivsSize()) {
-                AssignTools400.note("请先选择国家");
-                return 0;
-            }
-            Civilization c = CFG.game.getCiv(civ);
-            if (c == null) {
-                AssignTools400.note("请先选择国家");
-                return 0;
-            }
-            int provSize = CFG.game.getProvincesSize();
-            int num = c.getNumOfProvinces();
-            ArrayList<Integer> changed = new ArrayList<Integer>();
-            for (int i = 0; i < num; i++) {
-                int pid = c.getProvinceID(i);
-                if (pid < 0 || pid >= provSize) continue;
-                Province p = CFG.game.getProvince(pid);
-                if (p == null || p.getSeaProvince()) continue;
-                if (addCore(pid, p, civ)) {
-                    changed.add(Integer.valueOf(pid));
-                }
-            }
-            int count = changed.size();
-            if (count > 0) {
-                lastCiv = civ;
-                lastOp = OP_CLAIM;
-                lastProvs = toIntArray(changed);
-            }
-            AssignTools400.note("已为 " + count + " 个省添加核心");
-            AssignTools400.redraw();
-            return count;
-        } catch (RuntimeException ex) {
-            AssignTools400.log(ex);
-            return 0;
-        }
-    }
-
-    /** 遍历所有陆地省，清除归属不是 civ 但仍带有 civ 核心的省核心；记录撤销快照并提示移除数。 */
-    static int dropLost(int civ) {
-        try {
-            if (CFG.game == null || civ < 1 || civ >= CFG.game.getCivsSize()) {
-                AssignTools400.note("请先选择国家");
-                return 0;
-            }
-            int provSize = CFG.game.getProvincesSize();
-            ArrayList<Integer> changed = new ArrayList<Integer>();
-            for (int pid = 0; pid < provSize; pid++) {
-                Province p = CFG.game.getProvince(pid);
-                if (p == null || p.getSeaProvince()) continue;
-                if (p.getCivID() == civ) continue;
-                if (removeCore(pid, p, civ)) {
-                    changed.add(Integer.valueOf(pid));
-                }
-            }
-            int count = changed.size();
-            if (count > 0) {
-                lastCiv = civ;
-                lastOp = OP_DROP;
-                lastProvs = toIntArray(changed);
-            }
-            AssignTools400.note("已移除 " + count + " 个失地核心");
-            AssignTools400.redraw();
-            return count;
-        } catch (RuntimeException ex) {
-            AssignTools400.log(ex);
-            return 0;
-        }
-    }
-
-    /** 撤销最近一次批量核心操作（加回被清除的核心或删掉刚添加的核心）。 */
     static boolean undoLast() {
-        try {
-            if (CFG.game == null || lastProvs == null || lastProvs.length == 0
-                    || lastCiv < 1 || lastOp == OP_NONE) {
-                AssignTools400.note("没有可撤销的批量核心操作");
-                return false;
-            }
-            int[] provs = lastProvs;
-            int civ = lastCiv;
-            int op = lastOp;
-            lastProvs = null;
-            lastCiv = -1;
-            lastOp = OP_NONE;
-
-            int provSize = CFG.game.getProvincesSize();
-            int restored = 0;
-            for (int i = 0; i < provs.length; i++) {
-                int pid = provs[i];
-                if (pid < 0 || pid >= provSize) continue;
-                Province p = CFG.game.getProvince(pid);
-                if (p == null || p.getSeaProvince()) continue;
-                boolean ok = (op == OP_CLAIM) ? removeCore(pid, p, civ) : addCore(pid, p, civ);
-                if (ok) restored++;
-            }
-            AssignTools400.note("已撤销上次批量核心（" + restored + " 个省）");
-            AssignTools400.redraw();
-            return true;
-        } catch (RuntimeException ex) {
-            AssignTools400.log(ex);
+        if (last.isEmpty()) {
+            AssignTools400.note("没有可撤销的批量核心操作");
             return false;
         }
+        int count = last.size();
+        for (int i = count - 1; i >= 0; i--) last.get(i).restore();
+        resetHistory();
+        AssignTools400.note("已撤销上次批量核心（" + count + " 个省）");
+        AssignTools400.redraw();
+        return true;
     }
 }

@@ -370,7 +370,11 @@ final class LawData400 {
     }
 
     /** 冷却栏：封禁写“冷却 N 回合”，宣传与削弱写“共用冷却 N 回合”（N 取实际值）；剩余回合在状态里说。 */
-    private static String coolOf(Civilization civ, PartyDecisions$Action a) {
+    private static String coolOf(Civilization civ, PartyDecisions$Action a, PartyPolitics$State st, int turn) {
+        if (Law400.isRoute(a) && st.government != null) {
+            int until = a.route().war() ? st.government.civilWarUntil : st.government.routeUntil;
+            if (until > turn) return "冷却还剩 " + (until - turn) + " 回合";
+        }
         if (a == PartyDecisions$Action.BAN) return "冷却 " + PartyDecisions.cooldown(civ, a) + " 回合";
         if (a == PartyDecisions$Action.CAMPAIGN || a == PartyDecisions$Action.OPPOSE) {
             return "共用冷却 " + PartyDecisions.cooldown(civ, a) + " 回合";
@@ -388,7 +392,7 @@ final class LawData400 {
         it.status = r == null ? "可执行" : why(r);
         it.tone = r == null ? TONE_GOOD : TONE_BAD;
         it.cost = a == PartyDecisions$Action.MAJORITY_WAR ? Law400.pp(price) + " · 需支持率过半" : Law400.pp(price);
-        it.cool = coolOf(civ, a);
+        it.cool = coolOf(civ, a, st, turn);
         String party = PartyPolitics.displayName(st, idx);
         PartyAct pa = new PartyAct();
         pa.game = game;
