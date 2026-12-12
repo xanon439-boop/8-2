@@ -1,0 +1,34 @@
+v399s9c 的 9578 个类 → v399s9d 的 9585 个类
+新增 7，变更 24，删除 0
+
++ age/of/civilizations2/jakowski/lukasz/CampaignLoad399s9d.smali
++ age/of/civilizations2/jakowski/lukasz/Conference399s9d.smali
++ age/of/civilizations2/jakowski/lukasz/EditorSlots399d.smali
++ age/of/civilizations2/jakowski/lukasz/Industry9d.smali
++ age/of/civilizations2/jakowski/lukasz/Roster399s9d.smali
++ age/of/civilizations2/jakowski/lukasz/Trade9d$Engine.smali
++ age/of/civilizations2/jakowski/lukasz/Trade9d.smali
+M age/of/civilizations2/jakowski/lukasz/ArmySlots.smali
+M age/of/civilizations2/jakowski/lukasz/CampaignSaveRead399s.smali
+M age/of/civilizations2/jakowski/lukasz/CampaignSession.smali
+M age/of/civilizations2/jakowski/lukasz/CampaignTrade$Market.smali
+M age/of/civilizations2/jakowski/lukasz/Claim359.smali
+M age/of/civilizations2/jakowski/lukasz/FieldTouch.smali
+M age/of/civilizations2/jakowski/lukasz/FocusTrees.smali
+M age/of/civilizations2/jakowski/lukasz/Game.smali
+M age/of/civilizations2/jakowski/lukasz/IndustryEvent.smali
+M age/of/civilizations2/jakowski/lukasz/IndustryRules.smali
+M age/of/civilizations2/jakowski/lukasz/LandingCombat.smali
+M age/of/civilizations2/jakowski/lukasz/Menu_Editor_Scenarios.smali
+M age/of/civilizations2/jakowski/lukasz/Province_Core.smali
+M age/of/civilizations2/jakowski/lukasz/Province_Cores_GameData.smali
+M age/of/civilizations2/jakowski/lukasz/Research$State.smali
+M age/of/civilizations2/jakowski/lukasz/SaveStore399s.smali
+M age/of/civilizations2/jakowski/lukasz/Save_Scenarios_Zetvl.smali
+M age/of/civilizations2/jakowski/lukasz/Tension390.smali
+M age/of/civilizations2/jakowski/lukasz/TimelapseManager.smali
+M age/of/civilizations2/jakowski/lukasz/TradeCargo9b.smali
+M age/of/civilizations2/jakowski/lukasz/TradeRoutes.smali
+M age/of/civilizations2/jakowski/lukasz/Vol340.smali
+M age/of/civilizations2/jakowski/lukasz/WarDiplomacyRules$ClaimState.smali
+M age/of/civilizations2/jakowski/lukasz/WarDiplomacyRules.smali

@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """检查实际发行的 Earth 剧本分片、可编辑目录和可选 APK 的语言包。"""
 import argparse
+import difflib
+import hashlib
+import uuid
 from collections import Counter
 import json
 import math
@@ -144,6 +147,10 @@ def check_definitions(report, rows, path, focus=False, local_atlas=True):
             report.check(target in ids and target != key, site, "引用缺失或自指 " + target)
         edges[key] = (set(dependencies), [set(g) for g in groups])
         if focus:
+            if "krDays" in r:
+                days = r["krDays"]
+                report.check(type(days) in (int, float) and 0 <= days <= 2147483647 and days == int(days),
+                             site + "/krDays", "国策天数必须是 0 至 2147483647 的整数")
             image = r.get("image", "")
             if image.startswith("focus392/"):
                 name, number = image.split("#")
@@ -234,6 +241,88 @@ def check_research_file(report, data, path):
             report.check(prior, site + "/prereq", "前置科研位置或种类不符 " + dep)
 
 
+def check_focus_rules(report, data, research, rules, path):
+    # 固定属性由同版 EventData.SPECS 导出。动态项目和分组取自实际要发布的剧本。
+    specs = {}
+    for line in (ROOT / 'scripts/event_stats.tsv').read_text(encoding='utf-8').splitlines():
+        key, writable, integer, bound = line.split('\t')
+        specs[key] = (writable == '1', integer == '1', float(bound))
+    for row in research.get('projects', []):
+        ident = row['id']
+        group = row.get('categoryId', '').strip()
+        if not group:
+            raw = row['category'].strip().encode('utf-8')
+            group = 'group_' + str(uuid.UUID(bytes=hashlib.md5(raw).digest(), version=3))
+        specs['tech.' + ident] = (True, True, 1)
+        specs['studying.' + ident] = (False, True, 1)
+        for alias in (group, ident):
+            specs['research.boost_' + alias] = (True, False, 1000)
+            specs['rate.research_' + alias] = (True, False, 200)
+
+    def expression(raw, site, condition):
+        fields = raw.split()
+        if len(fields) != 3:
+            report.check(False, site, '需要属性、操作、数值')
+            return
+        key, op, text = fields
+        try:
+            number = float(text)
+        except ValueError:
+            report.check(False, site, '数值无效 ' + text)
+            return
+        ops = ('>=', '<=', '==', '!=', '>', '<') if condition else ('set', 'add', 'percent')
+        report.check(op in ops and math.isfinite(number) and '_' not in text, site, '无效操作或数值 ' + raw)
+        if key.startswith(('party.', 'krx.')):
+            # 这些键由政党表和扩展脚本定义，不能按静态属性表判为未知。
+            return
+        if key not in specs:
+            report.check(False, site, '目标剧本没有该属性 ' + key)
+            return
+        writable, integer, bound = specs[key]
+        if condition:
+            return
+        report.check(writable, site, '只读属性 ' + key)
+        report.check(not integer or op == 'percent' or number.is_integer(), site, '需要整数 ' + raw)
+        if op == 'set':
+            minimum = 1 if key == 'research.slots' else 0
+            report.check(minimum <= number <= bound, site, '超出范围 ' + raw)
+        elif op == 'percent':
+            report.check(math.isfinite((1 + number/100) * bound), site, '运算溢出 ' + raw)
+
+    def gate(value, site, ids):
+        if not isinstance(value, list) or not value:
+            return
+        if value[0] in ('done', 'route', 'notRoute'):
+            report.check(len(value) == 2 and isinstance(value[1], str) and value[1] in ids,
+                         site, '条件引用不存在的国策 ' + str(value[1:]))
+        elif value[0] in ('all', 'any', 'not'):
+            for sub in value[1:]:
+                gate(sub, site, ids)
+
+    trees = {name.strip(JAVA_TRIM).lower(): rows for name, rows in data['trees'].items()}
+    old = {r['id'] for r in data.get('legacyFocuses', [])}
+    for ident in old.union(row['id'] for rows in trees.values() for row in rows):
+        specs['focus.done.' + ident] = (False, True, 1)
+    for name, rows in trees.items():
+        ids = old.union(r['id'] for r in rows)
+        for prev in list(rules.get('previousFocusTrees', {}).get(name, [])) + ['__v146_generic', '__v147_generic']:
+            ids.update(r['id'] for r in trees.get(prev, []))
+        for row in rows:
+            site = path + '/' + name + '/' + row['id']
+            for key in ('krGate', 'completionGate', 'bypassWhen'):
+                gate(row.get(key), site + '/' + key, ids)
+            for key in ('statEffects', 'statConditions'):
+                content = row.get(key, [])
+                if isinstance(content, str):
+                    content = [content] if content.strip() else []
+                if not isinstance(content, list) or not all(isinstance(v, str) for v in content):
+                    report.check(False, site, '需要表达式列表或字符串 ' + key)
+                    continue
+                for part in content:
+                    for statement in part.split(';'):
+                        expression(statement, site + '/' + key, key == 'statConditions')
+
+
 def check_focus_decisions(report, trees, rules, events, tags, path):
     """只对原生事件产生的决定键应用下标规则。自定义决定由对应脚本管理。"""
     native = {e.fields["sEventTag"]: e.fields for e in events if e.fields["sEventTag"]}
@@ -267,6 +356,11 @@ def check_focus_decisions(report, trees, rules, events, tags, path):
                 if value[0] == "decision":
                     event, _, index = key.rpartition("_")
                     if event not in native:
+                        # 自定义决定允许独立于原生事件。近似原生键提示作者复核。
+                        close = difflib.get_close_matches(event, native, n=1, cutoff=0.91)
+                        if close and index.isdecimal():
+                            report.check(False, site, "决定未绑定原生事件，疑似拼写错误 " + key +
+                                         "，请核对 " + close[0], "Warning/P1")
                         return
                     report.check(index in {str(i) for i in range(len(items(native[event]["lDecisions"])))},
                                  site, "原生事件不存在这个选项 " + key)
@@ -293,7 +387,11 @@ def check_focus_file(report, data, path, local_atlas=True):
     if not isinstance(data, dict) or not isinstance(data.get("trees"), dict):
         raise ValueError(path + " 的 trees 必须为国策树对象")
     trees = data["trees"]
+    original = {}
     for tag, rows in trees.items():
+        key = tag.strip(JAVA_TRIM).lower()
+        first = original.setdefault(key, tag)
+        report.check(first == tag, path + "/trees", "重复 ID %r 与 %r 归一化为 %r" % (first, tag, key))
         if not isinstance(rows, list):
             raise ValueError(path + "/" + tag + " 必须为国策列表")
         check_definitions(report, rows, path + "/" + tag, True, local_atlas)
@@ -615,6 +713,8 @@ def check_scenario(report, objects, docs, tag, local_atlas=True):
     if tag + "_FOCUSES.json" in docs:
         path = tag + "_FOCUSES.json"
         report.counts["scenario_focus_nodes"] = check_focus_file(report, docs[path], path, local_atlas)
+        check_focus_rules(report, docs[path], docs.get(tag + "_RESEARCH.json", {}),
+                          docs.get(tag + "_RULES.json", {}), path)
         check_focus_decisions(report, docs[path]["trees"], docs.get(tag + "_RULES.json", {}), definitions, tags, path)
 
 

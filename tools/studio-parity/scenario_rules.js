@@ -293,11 +293,37 @@ async function studioRuleFullExport(source, dialog) {
     files.set(eventPath, events);
     files.set(infoPath, studioSettingsData.patchMetadata(info, new Map([['iEventSize', count]])));
   }
+  // 等所有原生分片和元数据确定后再计算恢复清单，交接摘要必须覆盖更新后的清单本身。
+  const manifestPath = root + source.tag + '_OWNER_RECOVERY.json';
+  const donors = new Map();
+  let manifest, updated = false;
+  if (files.has(manifestPath)) {
+    const raw = await read(files.get(manifestPath));
+    manifest = globalPresetData.gameJSON(raw);
+    if (manifest.version !== 1 || manifest.tag !== source.tag || !studioHandoffObject(manifest.donorSha256))
+      throw Error('归属恢复清单与剧本不匹配 · ' + manifestPath);
+    for (const suffix of ['', '_PD', '_A', '_C', '_D', '_INFO.json', '_W']) {
+      if (!Object.hasOwn(manifest.donorSha256, source.tag + suffix))
+        throw Error('归属恢复清单缺少必需供体 · ' + source.tag + suffix);
+    }
+    for (const name of Object.keys(manifest.donorSha256)) {
+      const path = root + name;
+      if (!/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(name) ||
+          name.split('/').some(part => part === '.' || part === '..') || path === manifestPath)
+        throw Error('归属恢复供体路径无效 · ' + name);
+      if (!files.has(path)) throw Error('归属恢复清单缺少供体文件 · ' + name);
+      donors.set(path, name);
+    }
+    files.delete(manifestPath);
+    files.set(manifestPath, raw);
+  }
   let total = 0;
   const zip = new JSZip();
   const checksums = Object.create(null);
-  for (const [path, file] of files) {
+  for (const [path, entry] of files) {
     if (!dialog.open) return null;
+    const file = path === manifestPath && updated
+      ? studioEncoder.encode(JSON.stringify(manifest, null, 2) + '\n') : entry;
     if (path.split('/').some(part => !part || part === '.' || part === '..') || path.includes('\\')) {
       throw Error('剧本文件路径无效 · ' + path);
     }
@@ -312,7 +338,14 @@ async function studioRuleFullExport(source, dialog) {
     const bytes = file instanceof Uint8Array ? file : new Uint8Array(await file.async('uint8array'));
     if (bytes.length !== size) throw Error('剧本文件数据长度不符 · ' + path);
     zip.file(path, bytes);
-    if (intent) checksums[path] = await studioExchangeDigest(bytes);
+    if (intent || donors.has(path)) {
+      const digest = await studioExchangeDigest(bytes);
+      if (intent) checksums[path] = digest;
+      if (donors.has(path) && manifest.donorSha256[donors.get(path)] !== digest) {
+        manifest.donorSha256[donors.get(path)] = digest;
+        updated = true;
+      }
+    }
   }
   if (intent) zip.file(studioHandoffName, JSON.stringify({format:studioHandoffKind,version:1,map:source.map,
     tag:source.tag,intent,files:checksums},null,2));
@@ -354,6 +387,7 @@ async function studioFullScenarioExport(checked = false, options = {}) {
 
 function studioScenarioRules(panel) {
   const section = el('details', panel);
+  section.dataset.studioApply = '1';
   el('summary', section, '剧本规则文件');
   section.ontoggle = () => {
     if (!section.open) return;

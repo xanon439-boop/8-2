@@ -83,7 +83,20 @@ function studioCountryMapping(count, removed) {
   return current.map(id=>id===removed?0:id>removed?id-1:id);
 }
 
+function studioCountryScales(root, count) {
+  const entries = mapEntries(get(root,'initPopulations'));
+  for (const [key] of entries) {
+    if (key<0||key>count) fail('请先核对并移除越界的旧版人口倍率键 #'+key);
+  }
+  return entries;
+}
+
 function studioCountryAppend(graph, tags, ownersRoot, tag, capital) {
+  // 扩充国家槽前检查旧版按省号写入的倍率，避免越界键被新国家认领。
+  if (studioDoc('_Zetvl')) {
+    const root=studioCountryRoot('_Zetvl');
+    if (hasField(root,'initPopulations') && get(root,'initPopulations')) studioCountryScales(root,tags.length);
+  }
   const main = graph.root, id = tags.length+1, owners = of(ownersRoot,'lProvinceOwners');
   const previous = studioCountrySlots() || tags.map((_,index)=>index+1);
   for (const [field, fallback] of studioCountryLists) {
@@ -355,8 +368,7 @@ function studioCountryRemove(graph, ownersRoot, tag, id) {
     if (hasField(root,'initPopulations') && get(root,'initPopulations')) {
       const scales=get(root,'initPopulations'), retained=new Map();
       let maximum=0;
-      for (const [key,value] of mapEntries(scales)) {
-        if (key<0||key>count) fail('请先核对并移除越界的旧版人口倍率键 #'+key);
+      for (const [key,value] of studioCountryScales(root,count)) {
         if (key>=id) dirty=true;
         if (key===id) continue;
         retained.set(change(key),value);

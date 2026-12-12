@@ -34,10 +34,10 @@ function draftId() {
 }
 function hasVolatileEdits() { return Array.from(volatileProjects.values()).some(entry=>entry.record.dirty); }
 function draftNotice() { window.dispatchEvent(new Event('studio-projects-changed')); }
-function storageFailure(error) {
+function storageFailure(error,notify=true) {
   draftStorageError=error?.message||'浏览器拒绝访问草稿存储';
   say((draftLeaveBlocked?draftLeaveWarning+' ':'')+'自动草稿未保存 · '+draftStorageError+'；修改仍在此窗口，请及时导出。');
-  draftNotice();
+  if(notify)draftNotice();
 }
 function draftDo(action) {
   projectQueue=projectQueue.then(action,action);
@@ -131,6 +131,9 @@ async function draftCommit(data, record, {archive, select=false, saveContent=tru
   return {record:next,persisted,sourceWarning};
 }
 async function draftSaveCurrent(announce=true) {
+  // 只有取得保存快照时才消费定时器，文件任务失败不能取消待保存的修改。
+  clearTimeout(timer);
+  timer=null;
   const data=draftSnapshot();
   if (!activeProject&&!data.scope&&!data.e&&!data.df&&!data.de&&!data.docs.length) return true;
   const record=draftRecord(data,activeProject||{});
@@ -151,21 +154,39 @@ async function draftSaveCurrent(announce=true) {
   activeProject=saved.record;
   activeContent=data;
   if(draftLeaveBlocked&&!hasVolatileEdits())draftLeaveBlocked=false;
-  if(announce&&saved.persisted&&!draftLeaveBlocked) say(branched?'原草稿已由另一窗口修改，本窗口已另存为独立草稿。':
+  if(announce&&!timer&&saved.persisted&&!draftLeaveBlocked) say(branched?'原草稿已由另一窗口修改，本窗口已另存为独立草稿。':
     activeProject.source?.archiveSaved===false?'草稿已保存，原包未保留 · '+(saved.sourceWarning||'重开后请重新关联原包。'):
       '草稿已保存 · '+new Date(record.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));
   if(!saved.persisted&&draftStorageError) storageFailure(Error(draftStorageError));
   draftNotice();
   return saved.persisted;
 }
+async function draftFlush() {
+  try { return await draftSaveCurrent(); }
+  catch(error) { storageFailure(error); return false; }
+}
 function saveDraft() {
-  clearTimeout(timer);
-  if(!ready||busy) return Promise.resolve(false);
-  return draftDo(async()=>{
-    if(!ready||busy) return false;
-    try { return await draftSaveCurrent(); }
-    catch(error) { storageFailure(error); return false; }
-  });
+  if(!ready) return Promise.resolve(false);
+  return draftDo(draftFlush);
+}
+let draftLeaving=null;
+function draftSaveAndLeave() {
+  if(draftLeaving)return draftLeaving;
+  draftLeaving=draftDo(async()=>{
+    if(!ready||openOwner||exportOwner)return false;
+    activeBlur();
+    const saved=await draftFlush();
+    draftLeaveBlocked=hasVolatileEdits();
+    if(draftLeaveBlocked) {
+      if(draftStorageError)storageFailure(Error(draftStorageError));
+      else say(draftLeaveWarning);
+      return false;
+    }
+    if(!saved||timer||activeDialog()||openOwner||exportOwner)return false;
+    window.ScenarioDocuments?.leaveReady();
+    return true;
+  }).finally(()=>{draftLeaving=null;});
+  return draftLeaving;
 }
 async function draftDigest(blob) {
   if (!crypto.subtle) throw Error('当前浏览组件无法计算 ZIP 校验');
@@ -211,6 +232,7 @@ async function draftResolvedSource(record,data) {
   return resolved;
 }
 async function draftApply(record,data,source,restoring) {
+  api('events').resetProjectMap();
   activeProject=record;
   activeContent=null;
   window.workbench.scenarioRuleExportSource=null;
@@ -294,12 +316,11 @@ async function open(file,reportError=false) {
   if(!draftImportGuard())return false;
   return draftDo(async()=>{
     if(!draftImportGuard())return false;
-    activeBlur();clearTimeout(timer);busy=true;
+    activeBlur();busy=true;
     try {
+      await draftSaveCurrent(false);
       const selected=await api('focus').openZIP(file,chooseProject);
       if(!selected)return false;
-      activeBlur();
-      await draftSaveCurrent(false);
       const {draftSource,...data}=selected;
       let source=null, archive=null, sourceError='';
       if(draftSource) {
@@ -341,10 +362,10 @@ async function draftActivate(id) {
   return draftDo(async()=>{
     if(!draftImportGuard())throw Error('请先完成当前文件操作。');
     if(activeProject?.id===id)return true;
-    activeBlur();clearTimeout(timer);busy=true;
+    activeBlur();busy=true;
     try {
-      const {record,data}=draftRequireProject(await draftStoredProject(id));
       await draftSaveCurrent(false);
+      const {record,data}=draftRequireProject(await draftStoredProject(id));
       if(db&&record.token) {
         try { await draftTxn([projectStores.state],'readwrite',s=>s[projectStores.state].put(id,'active')); }
         catch(error) { storageFailure(error); }
@@ -374,11 +395,12 @@ async function draftRelink(id,file) {
   return draftDo(async()=>{
     if(!draftImportGuard())throw Error('请先完成当前文件操作。');
     if(!file||typeof file.arrayBuffer!=='function')throw Error('请选择原始剧本 ZIP');
-    activeBlur();clearTimeout(timer);busy=true;
+    activeBlur();busy=true;
     try {
-      if(activeProject?.id===id) {
+      const relinkCurrent=activeProject?.id===id;
+      if(relinkCurrent||timer) {
         await draftSaveCurrent(false);
-        if(activeProject?.id!==id)throw Error('本窗口的编辑已另存为独立草稿，请为该草稿关联原包。');
+        if(relinkCurrent&&activeProject?.id!==id)throw Error('本窗口的编辑已另存为独立草稿，请为该草稿关联原包。');
       }
       const {record,data}=draftRequireProject(await draftStoredProject(id));
       const archiveId=await draftDigest(file);
@@ -420,7 +442,7 @@ async function draftOpenDerived(w,state,intent) {
   return draftDo(async()=>{
     if(w!==frames.events?.contentWindow||!checkOwner(w)||!draftImportGuard())throw Error('请从当前剧本编辑器创建独立项目');
     if(!state?.scope?.tag||!state.docs?.length||!['copy','new-edited'].includes(intent?.mode))throw Error('派生剧本数据不完整');
-    activeBlur();clearTimeout(timer);busy=true;
+    activeBlur();busy=true;
     try {
       await draftSaveCurrent(false);
       const donor=activeProject?.source;
@@ -452,10 +474,11 @@ async function draftRemove(id) {
   return draftDo(async()=>{
     if(!draftImportGuard())throw Error('请先完成当前文件操作。');
     if(!id)return false;
-    activeBlur();clearTimeout(timer);busy=true;
+    activeBlur();busy=true;
     try {
       const target=projectIndex.get(id)||volatileProjects.get(id)?.record||null;
       const isActive=activeProject?.id===id;
+      if(!isActive&&timer)await draftSaveCurrent(false);
       if(db) {
         const {index,content,zip,state}=projectStores;
         await draftTxn([index,content,zip,state],'readwrite',s=>{
@@ -481,6 +504,9 @@ async function draftRemove(id) {
       sessionProjectSources.delete(id);
       try { await api('events').atlasForget?.(id); } catch {}
       if(isActive) {
+        clearTimeout(timer);
+        timer=null;
+        api('events').resetProjectMap();
         activeProject=null;
         activeContent=null;
         window.workbench.scenarioRuleExportSource=null;
@@ -505,7 +531,8 @@ const studioProjects={
     if(db)try {
       const rows=await draftAll(projectStores.index);
       for(const row of rows)if(!volatileProjects.has(row.id))projectIndex.set(row.id,row);
-    } catch(error) { storageFailure(error); }
+    // 此查询本身由 draftNotice 驱动，读失败只更新状态，不重复派发列表刷新。
+    } catch(error) { storageFailure(error,false); }
     const projects=[...projectIndex.values()].sort((a,b)=>b.time-a.time).map(projectSummary);
     const storageError=draftStorageError||(hasVolatileEdits()?'有项目修改只保留在此窗口，请及时导出。':'');
     return {currentId:activeProject?.id||null,projects,storageError};

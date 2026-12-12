@@ -402,6 +402,7 @@ function studioSettings(panel, section) {
     notices.className = error ? 'error' : '';
   }
   function action(p, caption, operation) {
+    p.dataset.studioApply = '1';
     const button = btn(p, caption, async () => {
       button.disabled = true;
       try {

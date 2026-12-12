@@ -337,7 +337,7 @@ def map_help_class():
 def check_manifest(tools, apk, env):
     aapt = standalone.executable(tools, "aapt2")
     badging = standalone.run(aapt, "dump", "badging", apk, env=env, capture=True)
-    for marker in (f"package: name='{PACKAGE}' versionCode='25' versionName='1.23'",
+    for marker in (f"package: name='{PACKAGE}' versionCode='26' versionName='1.24'",
                    f"launchable-activity: name='{standalone.ACTIVITY}'",
                    f"application: label='{LABEL}'", "targetSdkVersion:'34'"):
         if marker not in badging:

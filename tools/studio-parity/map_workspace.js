@@ -2731,10 +2731,14 @@ function studioOpenMapWorkspace(options = {}) {
     if (typeof options.onPickResult === 'function') options.onPickResult(result);
   }
 
-  function close(fromPopstate = false) {
+  function close(fromPopstate = false, replacing = false) {
     if (closed) return;
     clearPendingFill(true);
     closed = true;
+    gesture = null;
+    activePointers.clear();
+    strokeIds.clear();
+    previewOverrides.clear();
     adjJobId++;
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     if (draftObserver) draftObserver.disconnect();
@@ -2760,7 +2764,7 @@ function studioOpenMapWorkspace(options = {}) {
     } else {
       if (mwActiveInstance === instance) mwActiveInstance = null;
     }
-    if (typeof options.onClose === 'function') options.onClose(fromPopstate);
+    if (typeof options.onClose === 'function') options.onClose(fromPopstate, replacing);
   }
 
   if (isPickMode) {
@@ -2888,6 +2892,10 @@ function studioOpenMapWorkspace(options = {}) {
   return instance;
 }
 
+projectAPI.resetProjectMap = () => {
+  mwActivePicker?.cancel();
+  mwActiveInstance?.close(false, true);
+};
 projectAPI.openMapWorkspace = studioOpenMapWorkspace;
 projectAPI.closeMapWorkspace = (fromPopstate = false) => {
   if (mwActivePicker) {

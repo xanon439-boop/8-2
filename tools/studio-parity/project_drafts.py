@@ -32,16 +32,7 @@ def patch_host(html):
     html = replace_once(html, "return;say('草稿待保存');touch(w)",
                         "return;if(!draftStorageError&&!draftLeaveBlocked)say('草稿待保存');touch(w)")
     return replace_once(html, "window.saveAndLeave=async()=>{try{if(ready){activeBlur();await saveDraft()}}finally{window.ScenarioDocuments?.leaveReady()}};",
-                        """window.saveAndLeave=async()=>{
- if(ready){activeBlur();await saveDraft()}
- draftLeaveBlocked=hasVolatileEdits();
- if(draftLeaveBlocked){
-  if(draftStorageError)storageFailure(Error(draftStorageError));
-  else say(draftLeaveWarning);
-  return false;
- }
- window.ScenarioDocuments?.leaveReady();return true;
-};""")
+                        "window.saveAndLeave=draftSaveAndLeave;")
 
 
 def patch_frame(html, key):

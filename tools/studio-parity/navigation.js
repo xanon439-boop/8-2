@@ -246,7 +246,10 @@ function studioOpen(section, options={}) {
   const hasScenario=!!(projectScope && studioDoc('') && studioDoc('_PD'));
   const dialog=el('dialog',document.body);dialog.className='studio-parity';
   dialog.dataset.editorKind='scenario';
-  let dirty=false;
+  // 编辑器内同一页可以有多张独立提交的表单，隐藏的国家卡片也要保留未应用状态。
+  const dirty=new Set();
+  const editGroup=node=>node.closest('[data-studio-apply]')||node.closest('fieldset')||main;
+  let actionEvent;
   const sectionHistory=[];
   const MAX_HISTORY=20;
   const syncBackBtn=()=>{
@@ -258,7 +261,9 @@ function studioOpen(section, options={}) {
     if (sectionHistory.length>MAX_HISTORY) sectionHistory.shift();
     syncBackBtn();
   };
-  const clearDirty=()=>{dirty=false;};
+  const clearDirty=()=>{
+    if (actionEvent?.eventPhase) dirty.delete(editGroup(actionEvent.target));
+  };
   if (typeof studioDirtyHooks !== 'undefined') studioDirtyHooks.add(clearDirty);
   const head=el('div',dialog);head.className='studio-head';
   const backBtn=btn(head,'‹ 返回',()=>stepBack());
@@ -283,7 +288,7 @@ function studioOpen(section, options={}) {
   const headActions=el('div',head);headActions.className='studio-head-actions';
   const rawClose=dialog.close.bind(dialog);
   function confirmDiscard(proceed) {
-    if (!dirty) { proceed(); return; }
+    if (!dirty.size) { proceed(); return; }
     if (document.querySelector('dialog.studio-confirm[open]')) return;
     for (const open of document.querySelectorAll('dialog[open]:not(.studio-parity)')) open.close();
     const confirm=el('dialog',document.body);
@@ -293,7 +298,6 @@ function studioOpen(section, options={}) {
     const actions=el('div',confirm);
     actions.className='studio-confirm-actions';
     btn(actions,'放弃修改',()=>{
-      dirty=false;
       confirm.close();
       proceed();
     });
@@ -306,7 +310,7 @@ function studioOpen(section, options={}) {
   dialog.studioCloseThen=closeThen;
   dialog.close=value=>{
     if (!dialog.open) return;
-    if (dirty) { confirmDiscard(()=>rawClose(value)); return; }
+    if (dirty.size) { confirmDiscard(()=>rawClose(value)); return; }
     rawClose(value);
   };
   function stepBack() {
@@ -340,8 +344,9 @@ function studioOpen(section, options={}) {
     const target=event.target;
     if (!target || target.dataset?.studioNav==='1' || target.type==='search') return;
     if (!main.contains(target)) return;
-    dirty=true;
+    dirty.add(editGroup(target));
   }
+  main.addEventListener('click',event=>{actionEvent=event;},true);
   main.addEventListener('input',onFieldEdit);
   main.addEventListener('change',onFieldEdit);
   const active=new Map();
@@ -358,7 +363,7 @@ function studioOpen(section, options={}) {
   function renderSection(name) {
     const record=studioSections.find(([title])=>title===name);
     if (!record) throw Error('未知编辑项目 '+name);
-    dirty=false;
+    dirty.clear();
     for (const [label,b] of active) b.setAttribute('aria-current',label===name?'page':'false');
     main.replaceChildren();el('h2',main,name);
     const group=active.get(name).closest('details');
@@ -431,22 +436,21 @@ function studioOpen(section, options={}) {
   const footer=el('div',dialog);footer.className='studio-footer studio-footer-slim';
   const notice=el('output',footer);
   if (hasScenario) {
-    const undoBtn=btn(headActions,'撤销',()=>{
-      try {
-        const changed=studioUndo();
-        if(changed)renderSection(dialog.dataset.section);
-        notice.textContent=changed?'已撤销':'没有可撤销的编辑';
-      } catch(error) { notice.textContent=error.message; }
-    });
+    function editHistory(label,stack,apply) {
+      if(!stack.length) { notice.textContent='没有可'+label+'的编辑'; return; }
+      confirmDiscard(()=>{
+        try {
+          if(apply()) {
+            renderSection(dialog.dataset.section);
+            notice.textContent='已'+label;
+          }
+        } catch(error) { notice.textContent=error.message; }
+      });
+    }
+    const undoBtn=btn(headActions,'撤销',()=>editHistory('撤销',studioHistory,studioUndo));
     undoBtn.setAttribute('aria-label','撤销上次修改');
     undoBtn.title='撤销上次修改';
-    btn(headActions,'重做',()=>{
-      try {
-        const changed=studioRedo();
-        if(changed)renderSection(dialog.dataset.section);
-        notice.textContent=changed?'已重做':'没有可重做的编辑';
-      } catch(error) { notice.textContent=error.message; }
-    });
+    btn(headActions,'重做',()=>editHistory('重做',studioRedoHistory,studioRedo));
     btn(headActions,'查找',()=>{
       if (typeof parent?.creatorSearch === 'function') parent.creatorSearch({allowModal:true});
     });

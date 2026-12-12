@@ -1,0 +1,66 @@
+v399s9d · 2026-12-12 · 基线 6d5111a0
+最终整套 28 组回归退出码均为 0，另有 1.24 签名、对齐、内置地图和五项交互测试。
+首次合并回归的旧版编辑器探针按 1.23 行号提取 JS，脚本改版后截断了函数。改用两版对应代码块边界，保留旧断言，重跑通过。初次错误见 results/first-editor.log。
+损坏存档、无效日期、非法引用与作者手工修改冲突均为刻意的反向测试。日志保留预期异常。
+ART 主游戏包 8267 个类，0 个验证失败。两次完整构建的文件哈希不同，逐类反汇编比对相同。
+DEX 共 9585 个类，新增 7、修改 24、删除 0，方法引用 59828。无新增剧本数据。
+继承扫描无内部层级冲突或被标记的可执行引用。静态扫描中的 23 项 libGDX 抽象方法候选、9 项外部继承和 3 个合成构造器占位类型的 6 处引用与 v399s9c 相同。
+运行环境为 Android ART、JVM、Node 和 Chromium。未在用户手机上安装或执行。
+a9fc4d4156319d2b96bc1257e05fc96c0f86e3711d861781116f50cfde715ccc  /tmp/s9d/final/classes.dex
+cf6db496f6db7fb1627acf6491d1787460fe27a9dd4ce366782357ab67b054f5  /tmp/s9d/final/game.jar
+276c944567de8fedba686be7df4e5d1dd2206ccd97ae559a17ad26bd923b7c96  /workspace/8-2-s9/release/studio-1.24/KR-Studio-1.24.apk
+load9d EXIT 0
+trade9d EXIT 0
+army9d EXIT 0
+editor9d EXIT 0
+author9d EXIT 0
+dip9d EXIT 0
+load EXIT 0
+industry EXIT 0
+peace EXIT 0
+market EXIT 0
+politics EXIT 0
+parties EXIT 0
+army EXIT 0
+touch EXIT 0
+oldTouch EXIT 0
+oldEcon EXIT 0
+oldSaves EXIT 0
+oldNavy EXIT 0
+oldArmy EXIT 0
+rules9d EXIT 0
+earth9d EXIT 0
+editor EXIT 0
+catalog EXIT 0
+opening EXIT 0
+author EXIT 0
+manifest EXIT 0
+owner EXIT 0
+scenario EXIT 0
+
+d0de10cf8a8b2b83ce8ef9f63409b9ca48139500d2f0fecf9d5b07ea2e4cc0cf  /tmp/s9d/recheck/classes.dex
+a9fc4d4156319d2b96bc1257e05fc96c0f86e3711d861781116f50cfde715ccc  /tmp/s9d/final/classes.dex
+PASS clean build matches every disassembled class
+
+DEX a9fc4d4156319d2b96bc1257e05fc96c0f86e3711d861781116f50cfde715ccc · 方法 59828 · 字符串 57948 · 国策 1865 · 已知剧本内容命中 0
+
+{"active_capitals": 113, "country_slots": 186, "divisions": 1344, "events": 19, "hubs": 460, "provinces": 6596, "rails": 519, "resource_provinces": 406, "scenario_focus_nodes": 1865, "scenario_research": 72, "spirit_removals": 0, "templates": 860}
+未验证	完整 APK 的原生语言包、国家注册表、字体及安卓真机显示
+
+Studio KR-Studio-1.24.apk 276c944567de8fedba686be7df4e5d1dd2206ccd97ae559a17ad26bd923b7c96
+PASS 1.23 -> 1.24 同源草稿恢复，活动项目与人口 101001 保留
+PASS W01 同标签分项目 A=1，B=17→2，往返恢复，连续三次点地图可用
+PASS W04 仅应用省份倍率后保留资金提示，分别提交后可直接返回
+PASS W05 撤销和重做的取消均保留输入与栈，确认后各执行一次
+PASS W02 编辑后同一轮删除非活动项目、导入损坏 ZIP，分别保存 202002、303003
+PASS W03 忙时退出等到落盘，重复请求只回调一次，重开保留 404004，拒写不放行
+
+KR-Studio-1.23.apk b3d20d33847fa155fbf91b3a18d91bbe02752c33df7dd6b9aff5abf188eab47a
+package: name='studio.scenario.krstudio.creator' versionCode='25' versionName='1.23' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+PASS v2 + zipalign 5faecab8886e4c74ac5a69a07ae11713a2aac6d2f40455c63d6ae1c17c63ce63
+KR-Studio-1.24.apk 276c944567de8fedba686be7df4e5d1dd2206ccd97ae559a17ad26bd923b7c96
+package: name='studio.scenario.krstudio.creator' versionCode='26' versionName='1.24' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+PASS v2 + zipalign 5faecab8886e4c74ac5a69a07ae11713a2aac6d2f40455c63d6ae1c17c63ce63
+PASS 同包名、同证书、版本递增、DEX 未变、CRC 通过，内置 Earth SHA-256 4cd4ab40923a9b8745289f0f944cf5297ee910aeafd01ff97e6235db588e9cdc
+PASS 内置地图与指定 Earth 数据逐项一致 4
+PASS rebuilt studio.html from current merged source

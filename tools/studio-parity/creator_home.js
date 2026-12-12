@@ -548,12 +548,12 @@ function creatorOpenMapWorkspace() {
     }
   } catch {}
   api('events').openMapWorkspace({
-    onClose(fromPopstate) {
+    onClose(fromPopstate, replacing) {
       if (!fromPopstate && history.state?.studioMapWorkspace) {
         creatorMapIgnorePop = true;
         try { history.back(); } catch { creatorMapIgnorePop = false; }
       }
-      if (originTab && originTab !== 'events' && tab === 'events') {
+      if (!replacing && originTab && originTab !== 'events' && tab === 'events') {
         go(originTab);
       }
       creatorSyncHeaderState();
@@ -565,6 +565,9 @@ function creatorOpenMapWorkspace() {
 window.addEventListener('popstate', () => {
   if (creatorMapIgnorePop) {
     creatorMapIgnorePop = false;
+    if (api('events').isMapWorkspaceOpen() && !history.state?.studioMapWorkspace) {
+      history.pushState({ studioMapWorkspace: true }, '');
+    }
     return;
   }
   if (api('events')?.isMapWorkspaceOpen?.()) {
@@ -618,6 +621,7 @@ function creatorScheduleLanding() {
 
 const creatorBaseApplyProject = applyProject;
 applyProject = function(s, restoring) {
+  creatorLandingScheduled = false;
   creatorBaseApplyProject(s, restoring);
   if (!restoring && !creatorSuppressLanding && api('events')?.hasScenarioFiles?.()) {
     creatorScheduleLanding();
