@@ -5,8 +5,6 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 
-import java.util.ArrayList;
-
 public final class GameUiPolish399s9 {
     public static final String EXTRA_FONT_GLYPHS = "审夜灯毫迟阅昼霜雪气射藩畅锚寻扫乘析汇璀璨唯软父赔瓶颈嵌↓▸";
 
@@ -249,35 +247,29 @@ public final class GameUiPolish399s9 {
         }
     }
 
-    public static void openMetricShortcutMenu(String summary, final boolean isStability) {
-        ArrayList<String> items = new ArrayList<String>(3);
-        items.add("打开政治总览");
-        items.add("打开国家决议");
+    public static void openMetricShortcutMenu(String summary, boolean isStability) {
+        if (CFG.SPECTATOR_MODE || !DivisionTouch.inputReady() || FrontRoster.country() <= 0) return;
+        ModalGuard399s9.closeAll();
         if (isStability) {
-            int civ = FrontRoster.country();
-            if (civ > 0 && CountryPanelLive399s9.hasParties(PartyPolitics.state(civ))) {
-                items.add("查看执政党与政局");
-            }
+            if (!Board400.openPolitics()) DomesticDesk.open();
         } else {
-            items.add("法案与动员");
+            LawDesk400.openLaws();
         }
-        OrderMenu.show(summary == null ? "" : summary, items, new OrderMenu$Pick() {
-            @Override
-            public void choose(int index) {
-                if (index == 0) {
-                    if (!Board400.openPolitics()) DomesticDesk.open();
-                } else if (index == 1) {
-                    DecisionDesk.open();
-                } else if (index == 2) {
-                    if (isStability) {
-                        int civ = FrontRoster.country();
-                        if (CFG.game != null && civ > 0) PartyPanel399s9.open(CFG.game, civ);
-                    } else {
-                        LawDesk400.openLaws();
-                    }
-                }
-            }
-        }, null);
+    }
+
+    public static void openResourceShortageAlert() {
+        if (CFG.game == null || CFG.SPECTATOR_MODE || !DivisionTouch.inputReady()) return;
+        if (FrontRoster.country() <= 0) return;
+        ModalGuard399s9.closeAll();
+        Top397w.trade(false);
+    }
+
+    public static void openManpowerShortageAlert() {
+        if (CFG.game == null || CFG.SPECTATOR_MODE || !DivisionTouch.inputReady()) return;
+        int civId = FrontRoster.country();
+        if (civId <= 0) return;
+        ModalGuard399s9.closeAll();
+        BoardData400.openConscription(CFG.game, civId);
     }
 
     public static boolean handleTopBarClick(SliderMenu menu, int elementId) {
@@ -285,34 +277,10 @@ public final class GameUiPolish399s9 {
         MenuElement el = menu.getMenuElement(elementId);
         if (el instanceof ManpowerSupport$ManpowerTop) {
             if (el.getVisible() && !CFG.SPECTATOR_MODE && DivisionTouch.inputReady() && CFG.game != null) {
-                Civilization civ = CFG.game.getCurrentCiv();
                 int civId = FrontRoster.country();
-                if (civ != null && civId > 0) {
-                    int avail = ManpowerSupport.available(civ);
-                    long dep = ManpowerSupport.deployed(civ);
-                    int lawIdx = ManpowerSupport.law(civ);
-                    String lawName = (ManpowerSupport.LAWS != null && lawIdx >= 0
-                            && lawIdx < ManpowerSupport.LAWS.length && ManpowerSupport.LAWS[lawIdx] != null)
-                            ? ManpowerSupport.LAWS[lawIdx] : "";
-                    String title = "人力概览 · 可用 " + ManpowerSupport.fmt(avail)
-                            + " · 已部署 " + ManpowerSupport.fmt(dep)
-                            + (lawName.isEmpty() ? "" : " · " + lawName);
-                    ArrayList<String> items = new ArrayList<String>(3);
-                    items.add("调整征兵法案");
-                    items.add("管理集团军与兵池");
-                    items.add("打开政治总览");
-                    OrderMenu.show(title, items, new OrderMenu$Pick() {
-                        @Override
-                        public void choose(int index) {
-                            if (index == 0) {
-                                BoardData400.openConscription(CFG.game, civId);
-                            } else if (index == 1) {
-                                if (!ArmyDesk400.openPool()) Dept314.open(0xf);
-                            } else if (index == 2) {
-                                if (!Board400.openPolitics()) DomesticDesk.open();
-                            }
-                        }
-                    }, null);
+                if (civId > 0) {
+                    ModalGuard399s9.closeAll();
+                    BoardData400.openConscription(CFG.game, civId);
                 }
             }
             return true;
@@ -320,6 +288,7 @@ public final class GameUiPolish399s9 {
         if (elementId == 3 && menu instanceof Menu_InGame) {
             if (el != null && el.getVisible() && !CFG.SPECTATOR_MODE
                     && DivisionTouch.inputReady() && FrontRoster.country() > 0) {
+                ModalGuard399s9.closeAll();
                 Dept314.open(0xc);
             }
             return true;

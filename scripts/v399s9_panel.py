@@ -1915,6 +1915,116 @@ def patch_phase11_hoi4_signature_ui(root):
                 "add-int/lit8 p1, p1, 0x3"))
 
 
+def patch_phase12_hoi4_operation_logic(root):
+    guard = f"invoke-static {{}}, {P}ModalGuard399s9;->closeAll()V"
+    redraw = f"invoke-static {{v0}}, {P}CFG;->setRender_3(Z)V"
+
+    def block(*lines):
+        return "\n\n".join("    " + line for line in lines)
+
+    def patch(name, signature, *changes):
+        def replace(body):
+            for old, new in changes:
+                if body.count(new) == 1:
+                    continue
+                body = once(body, old, new)
+            return body
+
+        edit(root, name, lambda text: method(text, signature, replace))
+
+    def guarded(call):
+        return block(call), block(guard, call)
+
+    def allow_active_tab(body):
+        skip = "if-eq v2, v3, :cond_35"
+        front = f"invoke-static {{p0, p1}}, {P}Dept397y;->front(II)Z"
+        old = block(f"sget v3, {P}Dept397y;->activeTab:I", skip, front)
+        if old in body:
+            body = once(body, old, block(front))
+        if skip in body or body.count(block(front)) != 1:
+            raise ValueError("Batch 12B: unexpected Dept397y.up active-tab guard")
+        return body
+
+    edit(root, "Dept397y", lambda text: method(text, "up(III)Z", allow_active_tab))
+
+    # v0 holds the validated tab at :cond_f. v3 is free until production opens.
+    # Keep the underlying industry panel only when switching back to its tab.
+    patch("Dept397y", f"switchTo({MENU}I)V",
+          ("    :cond_f\n", "    :cond_f\n" + block("xor-int v3, v0, p1") + "\n\n"),
+          (block("if-ne v0, p1, :cond_33", "return-void"),
+           block("if-ne v0, p1, :cond_33", "if-eqz v3, :cond_33", "return-void")),
+          ("    :goto_50\n", "    :goto_50\n" + block(
+              "if-nez v3, :phase12_open", "const/4 v0, 0x1", redraw, "return-void"
+          ) + "\n\n    :phase12_open\n"),
+          guarded(f"invoke-static {{v2, v1}}, {P}Top397w;->industry(IZ)V"),
+          guarded(f"invoke-static {{}}, {P}Naval338;->open()V"))
+    patch("Dept314", "open(I)V", ("    :cond_7\n", "    :cond_7\n" + block(guard) + "\n\n"))
+
+    # v1 remains true for the shared handled-click return.
+    patch("Top397w", f"click({MENU}I)Z",
+          (block(f"invoke-static {{p0, v1}}, {P}Top397w;->industry(IZ)V"),
+           block("const/4 v0, 0x0", f"invoke-static {{p0, v0}}, {P}Top397w;->industry(IZ)V")),
+          (block(f"invoke-static {{}}, {P}Fuel391;->details()V"),
+           block("const/4 v0, 0x0", f"invoke-static {{v0}}, {P}Top397w;->trade(Z)V")))
+
+    industry = f"invoke-static {{v0, v1}}, {P}IndustryUi;->open(Z{P}IndustryEvent;)V"
+    for number, kind in ((6, "Resource"), (7, "Manpower")):
+        patch(f"Alert352${number}", "run()V",
+              (block(industry), block(f"invoke-static {{}}, {POLISH}open{kind}ShortageAlert()V")))
+    for name, call in (
+        ("Alert352$2", f"invoke-static {{v0}}, {P}Core357;->open(I)V"),
+        ("Alert352$3", f"invoke-static {{}}, {P}TechView;->open()V"),
+        ("Alert352$4", f"invoke-static {{}}, {P}ProductionDesk;->openShips()V"),
+        ("Alert352$5", f"invoke-static {{}}, {P}FuelHud;->details()V"),
+        ("Hoi4Hud$2", industry),
+        ("Hoi4Hud$3", f"invoke-static {{}}, {P}FocusTrees;->open()V"),
+        ("Hoi4Hud$4", f"invoke-static {{}}, {P}InventoryReport;->alert()V"),
+        ("Hoi4Hud$7", f"invoke-static {{}}, {P}Dept314;->claims()V"),
+    ):
+        patch(name, "run()V", guarded(call))
+
+    # Wrap only the collapsed and expanded tap sites, keeping release branch offsets intact.
+    open_group = f"invoke-static {{p0, p1}}, {P}FormationDockUi;->openGroup(J)V"
+    tap = f"invoke-static {{p0, p1}}, {P}FormationDockUi;->tapArmyCard(J)V"
+    helper = ".method private static tapArmyCard(J)V\n    .registers 6\n\n" + block(
+        "const-wide/16 v0, 0x0",
+        "cmp-long v2, p0, v0",
+        "if-lez v2, :open",
+        f"sget-wide v0, {P}ArmyDesk;->slot:J",
+        "cmp-long v2, p0, v0",
+        "if-nez v2, :open",
+        # ArmyDesk timestamps dock presses with nanoTime. Match TouchCommand's 320 ms hold.
+        "invoke-static {}, Ljava/lang/System;->nanoTime()J",
+        "move-result-wide v0",
+        f"sget-wide v2, {P}ArmyDesk;->pressedAt:J",
+        "sub-long/2addr v0, v2",
+        "const-wide/32 v2, 0x1312d000",
+        "cmp-long v0, v0, v2",
+        "if-gez v0, :open",
+        f"invoke-static {{}}, {P}FieldTouch;->refreshSelection()V",
+        f"sget-object v0, {P}FieldTouch;->units:Ljava/util/Set;",
+        "invoke-interface {v0}, Ljava/util/Set;->isEmpty()Z",
+        "move-result v0",
+        "if-eqz v0, :open",
+        "const-wide/16 v0, 0x0",
+        f"sput-wide v0, {P}ArmyDesk;->slot:J",
+        "const/4 v0, 0x1", redraw, "return-void",
+        ":open", open_group, "return-void",
+    ) + "\n.end method"
+
+    def army_taps(text):
+        def release(body):
+            if body.count(tap) == 2 and helper in text and open_group not in body:
+                return body
+            if body.count(open_group) != 2 or "tapArmyCard(" in text:
+                raise ValueError("Batch 12B: unexpected FormationDockUi tap sites")
+            return body.replace(open_group, tap) + "\n\n" + helper
+
+        return method(text, "release(II)V", release)
+
+    edit(root, "FormationDockUi", army_taps)
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "SliderMenu", slider_menu_scroll_helper)
@@ -2019,6 +2129,7 @@ def apply(tree, sources=None):
     patch_phase9_submenu_palettes(root)
     patch_phase10_chrome_and_polish(root)
     patch_phase11_hoi4_signature_ui(root)
+    patch_phase12_hoi4_operation_logic(root)
 
 
 def apply_post_overlay(smali):
