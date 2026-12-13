@@ -2741,6 +2741,20 @@ def patch_phase24_25_province_focus_tech(root: Path):
                 "return-void",
             ])
 
+        def clear_on_gesture(body):
+            suppress = re.escape(f"iput-boolean v3, v0, {panel}->suppressClick:Z")
+            clear = f"invoke-static {{}}, {POLISH}clear{kind}DoubleTap()V"
+            # Pinch entry and drag threshold, excluding the pinch-to-drag handoff.
+            for anchor in (re.escape(f"iput-boolean v14, v0, {panel}->dragging:Z"),
+                           r"if-lez v8, :\S+"):
+                pattern = anchor + r"\s+(?:\.line \d+\s+)?" + suppress
+                match, = re.finditer(pattern, body)
+                end = match.end()
+                if not body[end:].lstrip().startswith(clear):
+                    body = body[:end] + "\n\n    " + clear + body[end:]
+            return body
+
+        edit(root, f"{view}$Panel", lambda text: method(text, "handleTouch()V", clear_on_gesture))
         edit(root, f"{view}$Panel$11", lambda text: method(text, "run()V", run))
 
     patch_tap("FocusTrees", "Focus", f"invoke-static {{v3, v1}}, {LIVE}panelCanStart(I{node})Z")
@@ -2814,7 +2828,8 @@ def patch_phase28_night_map_visuals(root: Path):
     def tune(body, constants):
         # Match register and IEEE-754 bits, independent of baksmali comments.
         for reg, old, new, *context in constants:
-            before = "0x" + struct.pack(">f", old).hex()
+            originals = old if isinstance(old, tuple) else (old,)
+            before = "|".join("0x" + struct.pack(">f", value).hex() for value in originals)
             after = "0x" + struct.pack(">f", new).hex()
             pattern = (rf"(?m)^([ \t]*)const(?:/high16)? v{reg}, ({before}|{after})"
                        r"[ \t]*(?:#.*)?$" + "".join(context))
@@ -2822,7 +2837,7 @@ def patch_phase28_night_map_visuals(root: Path):
             if len(matches) != 1:
                 raise ValueError(f"Expected one v{reg} constant {old} or {new} in {body.splitlines()[0]}")
             match = matches[0]
-            if match[2] == before:
+            if match[2] != after:
                 opcode = "const/high16" if after.endswith("0000") else "const"
                 line = f"{match[1]}{opcode} v{reg}, {after}    # {new}f"
                 body = body[:match.start()] + line + body[match.end():]
@@ -2876,7 +2891,7 @@ def patch_phase28_night_map_visuals(root: Path):
 
     city_draw = f"draw({BATCH}Lcom/badlogic/gdx/graphics/Texture;FFFIF)V"
     edit(root, "Province", lambda text: method(
-        text, f"draw({BATCH}IIFI)V", lambda body: tune(body, [(1, 255.0, 384.0)])))
+        text, f"draw({BATCH}IIFI)V", lambda body: tune(body, [(1, (255.0, 384.0), 320.0)])))
     edit(root, "Light397", light)
     edit(root, "CityLights399a", lambda text: method(text, city_draw, city_lights))
     edit(root, "Menu_InGame_ProvinceAction", lambda text: method(

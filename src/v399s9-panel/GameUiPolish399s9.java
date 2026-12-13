@@ -11,6 +11,11 @@ public final class GameUiPolish399s9 {
     private static String lastTechTapId;
     private static long lastTechTapMs;
 
+    public static void clearFocusDoubleTap() {
+        lastFocusTapId = null;
+        lastFocusTapMs = 0L;
+    }
+
     public static boolean checkFocusDoubleTap(String prevSelectedId, String tappedId) {
         if (tappedId == null) {
             lastFocusTapId = null;
@@ -27,6 +32,11 @@ public final class GameUiPolish399s9 {
         lastFocusTapId = tappedId;
         lastFocusTapMs = now;
         return false;
+    }
+
+    public static void clearTechDoubleTap() {
+        lastTechTapId = null;
+        lastTechTapMs = 0L;
     }
 
     public static boolean checkTechDoubleTap(String prevSelectedId, String tappedId) {
