@@ -10,6 +10,13 @@ import java.util.ArrayList;
 public final class GameUiPolish399s9 {
     public static final String EXTRA_FONT_GLYPHS = "审夜灯毫迟阅昼霜雪气射藩畅锚寻扫乘析汇璀璨唯软父赔瓶颈嵌↓▸";
 
+    private static final Color BAR_SLATE = new Color(22f / 255f, 30f / 255f, 38f / 255f, 0.94f);
+    private static final Color BAR_HEADER = new Color(30f / 255f, 41f / 255f, 51f / 255f, 0.92f);
+    private static final Color BAR_STEEL = new Color(90f / 255f, 109f / 255f, 126f / 255f, 1f);
+    private static final Color BAR_BRASS = new Color(140f / 255f, 120f / 255f, 74f / 255f, 1f);
+    private static final Color BAR_GOLD = new Color(196f / 255f, 165f / 255f, 100f / 255f, 1f);
+    private static final Color CAMPAIGN_TRIM = new Color(196f / 255f, 165f / 255f, 100f / 255f, 0.65f);
+
     private static final Color BRASS = new Color(0.72f, 0.60f, 0.36f, 1f);
     private static final Color DARK_BRASS = new Color(0.42f, 0.34f, 0.22f, 1f);
     private static final Color GOLD = new Color(0.90f, 0.74f, 0.40f, 1f);
@@ -693,6 +700,106 @@ public final class GameUiPolish399s9 {
                 batch.setPackedColor(packed);
             }
         } catch (Throwable ignored) {}
+    }
+
+    public static void drawCampaignWindowChrome(SliderMenu menu, SpriteBatch oSB, int ox, int oy) {
+        if (menu == null || oSB == null || !oSB.isDrawing()) return;
+        int x = menu.getPosX() + ox;
+        int y = menu.getPosY() + oy;
+        int w = menu.getWidth();
+        int h = menu.getHeight();
+        if (w <= 0 || h <= 0) return;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            if (menu.getClass().getName().endsWith("CampaignWindow$Chrome")) {
+                rect(oSB, x + 1, y + Math.max(0, h - 2), w - 2, 1, BAR_BRASS);
+                return;
+            }
+            rect(oSB, x + 1, y, w - 2, Math.min(2, h), CAMPAIGN_TRIM);
+            int len = Math.min(10, (w - 2) / 2);
+            if (len > 0 && h >= 4) {
+                rect(oSB, x + 1, y + 1, len, 1, BAR_BRASS);
+                rect(oSB, x + w - 1 - len, y + 1, len, 1, BAR_BRASS);
+                rect(oSB, x + 1, y + h - 2, len, 1, BAR_BRASS);
+                rect(oSB, x + w - 1 - len, y + h - 2, len, 1, BAR_BRASS);
+            }
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
+    public static void drawFlagBotLeftChrome(SliderMenu menu, SpriteBatch oSB, int ox, int oy) {
+        if (menu == null || oSB == null || !oSB.isDrawing()) return;
+        int x = menu.getPosX() + ox;
+        int y = menu.getPosY() + oy;
+        int w = menu.getWidth();
+        int h = menu.getHeight();
+        if (w <= 0 || h <= 0) return;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            rect(oSB, x, y, w, h, BAR_SLATE);
+            rect(oSB, x + 1, y + 1, w - 2, Math.min(h / 3, CFG.BUTTON_HEIGHT), BAR_HEADER);
+            rect(oSB, x, y, 1, h, BAR_STEEL);
+            rect(oSB, x + w - 1, y, 1, h, BAR_STEEL);
+            rect(oSB, x, y + h - 1, w, 1, BAR_BRASS);
+            rect(oSB, x, y, w, Math.min(2, h), BAR_GOLD);
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
+    public static void drawFlagBotRightLeftChrome(SliderMenu menu, SpriteBatch oSB, int ox, int oy) {
+        drawFlagBotLeftChrome(menu, oSB, ox, oy);
+    }
+
+    public static void drawActionInfoBarChrome(SliderMenu menu, SpriteBatch oSB, int ox, int oy) {
+        if (menu == null || oSB == null || !oSB.isDrawing()) return;
+        int w = menu.getWidth();
+        int h = menu.getHeight();
+        if (w <= 0 || h <= 0) return;
+        int count = menu.getMenuElementsSize();
+        if (count > 0) {
+            MenuElement edge = menu.getMenuElement(0);
+            w = Math.max(1, Math.min(w, edge.getPosX() + edge.getWidth() + CFG.PADDING + 1));
+        }
+        int dy = (int) (h * (100f - CFG.fMOVE_MENU_PERCENTAGE) / 100f);
+        int x = menu.getPosX() + ox;
+        int y = menu.getPosY() + oy + dy;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            rect(oSB, x, y, w, h + 1, BAR_SLATE);
+            rect(oSB, x, y, 1, h, BAR_STEEL);
+            rect(oSB, x + w - 1, y, 1, h, BAR_STEEL);
+            if (dy < h) rect(oSB, x, y - dy + h - 1, w, 1, BAR_BRASS);
+            rect(oSB, x, y, w, 2, BAR_GOLD);
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
+    public static void drawProvinceSubActionBarChrome(SliderMenu menu, SpriteBatch oSB, int ox, int oy) {
+        if (menu == null || oSB == null || !oSB.isDrawing()) return;
+        int w = menu.getWidth();
+        int h = menu.getHeight();
+        if (w <= 0 || h <= 0) return;
+        int count = menu.getMenuElementsSize();
+        if (count > 0) {
+            MenuElement edge = menu.getMenuElement(count - 1);
+            w = Math.max(1, Math.min(w, edge.getPosX() + edge.getWidth() + CFG.PADDING + 1));
+        }
+        int dy = (int) (h * (100f - CFG.fMOVE_MENU_PERCENTAGE) / 100f);
+        int x = menu.getPosX() + ox;
+        int y = menu.getPosY() + oy + dy;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            rect(oSB, x, y, w, h + 1, BAR_SLATE);
+            rect(oSB, x, y, 1, h, BAR_STEEL);
+            rect(oSB, x + w - 1, y, 1, h, BAR_STEEL);
+            if (dy < h) rect(oSB, x, y - dy + h - 1, w, 1, BAR_BRASS);
+            rect(oSB, x, y, w, 2, BAR_GOLD);
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
     }
 
     public static void drawOptionsCardChrome(SliderMenu menu, SpriteBatch batch, int ox, int oy) {

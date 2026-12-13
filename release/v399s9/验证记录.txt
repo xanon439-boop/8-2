@@ -5,25 +5,25 @@ v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 �
 
 1. DEX 输出
    - 文件：release/v399s9/classes.dex
-   - 大小：13073140 字节
-   - SHA-256：032c0ef1cc803c887b6ef3372520d5a78aa3df4dbbe8ac58ffc801853d4e1dd9
+   - 大小：13071384 字节
+   - SHA-256：a31827f51013dc047fea904b0b02f13cb58306916539df53d01e0d13d3314230
    - prune_dead：删除 161 冗余类，无悬空引用
    - prune_dead_methods：删除 290 死方法，无悬空引用
 
 2. 全 DEX 字节码、字库与存档兼容性校验
    - 全游戏主包 8,240 个类 tools/resolve.py 全量扫描：318,331 项引用 missing 0
-   - 重点挂钩与新增类（138 个）：checked 27060 missing 0
+   - 重点挂钩与新增类（147 个）：checked 27862 missing 0
    - 181 处核心 smali 挂钩 + ShellSkin327 全局主配色底座 + 15 大原版局内按钮族 + 150+ 弹窗与全部 CampaignWindow/OrderMenu/Party/Intel/Spirit 子菜单九宫格金属板材覆盖 + 10 键 HOI4 顶栏与顶栏指标直达交互：全部精确命中
    - 全量 1,355 改动/新增方法 Dalvik 寄存器数据流校验（含完整非抛异常指令识别）：undefined_reg_uses=0、live_after_mismatches=0（彻底杜绝 ART VerifyError）
    - 全游戏主包 8,240 类字库扫描：缺失非 ASCII 字形 0 个
    - v399s9 合成 Lambda 类数量：0
    - 与 v399s8 全量 Serializable 类字段对比：漂移数为 0（100% 存档兼容）
 
-3. GPT-6.2-Sol 独立审查闭环记录
-   - Phase 1–8：全部独立审查复验 PASS（0 Blocker / 0 Major / 0 Minor）。
-   - Phase 9（点进去的子菜单大换血：10 张 PNG 全量金属板材 + 8 大共享子菜单绘制器 + Party/Intel/Spirit 三大子看板重做 + 战斗/战局/大纲配色清理）：
-     - 先与 GPT-6.2-Sol（codex_plan）共定视觉层级（铆钉板材用于标题与独立操作键、堆叠行保持收敛暗钢）、零分配九宫格重构与标题/国旗/徽章安全排版策略；
-     - 落地后双路独立审查（轨道 9-1：CountryPanelAssets399s9 / GameUiPolish399s9 / TradeDeskView400；轨道 9-2：PartyPanel399s9 / IntelPanel399s9 / SpiritPanel399s9 / v399s9_panel.py），逐一修复退出行回退绯红配色、贸易开启态按下回退保绿、三看板精确 RGBA8888 字节色值、政党关闭键象牙白字与三看板标题保底净宽，两路复验全部 PASS（0 Blocker / 0 Major / 0 Minor）。
+3. GPT 独立审查闭环记录
+   - Phase 1–9：全部独立审查复验 PASS（0 Blocker / 0 Major / 0 Minor）。
+   - Phase 10（剩余原版窗口与底栏全面收口 — `gpt-6.3-astra` 全权调研/实现/审查）：
+     - 统一 `CampaignWindow` 顶底黄铜饰边、`Menu_InGame_FlagAction_Bot_Left` / `Bot_Right_Left` 双态底栏、`Menu_InGame_CreateAVassal_Info` 附庸面板，以及 5 条动画操作底栏（`ActionInfo`、`ActionInfo_RegroupArmy`、`ProvinceAction_Colonize`、`NuclearAttack`、`Uncivilized`），完整保留 `CFG.fMOVE_MENU_PERCENTAGE` 动画、裁剪与 `invoke-super`；
+     - 独立 `gpt-6.3-astra` 审查（`medium`）给出 0 Blocker / 0 Major，并指出 5 条动画底栏底边黄铜线 1px 裁剪偏移（M1），已立即修复并重跑全套 3 项字节码校验（1,369 方法 Dalvik CFG `0/0`、全包 318,090 引用 `missing=0`、190 项钩子全通、0 缺字、0 合成 Lambda、0 存档漂移）。
 
 4. 尚未完成的验证
-   - Android 真机实测导入 10 张 PNG 后，点进决议/国策/科研/工业/编师/命令菜单/政党/情报/民族精神/战争/建造/暂停等全部子菜单的 HOI4 暗钢黄铜金属板材观感与触控体验（待用户在手机上用 MT 管理器装入验证）
+   - Android 真机实测导入 10 张 PNG 后，点进决议/国策/科研/工业/编师/命令菜单/政党/情报/民族精神/战争/建造/暂停/附庸/省份操作底栏等全部界面的 HOI4 暗钢黄铜金属板材观感与触控体验（待用户在手机上用 MT 管理器装入验证）

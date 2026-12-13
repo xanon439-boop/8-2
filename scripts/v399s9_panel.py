@@ -1753,6 +1753,64 @@ def patch_phase9_submenu_palettes(root):
         edit(root, owner, lambda text: method(text, clinit, lambda body: color_tail(body, owner, fields)))
 
 
+def patch_phase10_chrome_and_polish(root):
+    def patch(name, helper, pattern, count=1, signature=DRAW):
+        hook = f"    invoke-static/range {{p0 .. p3}}, {POLISH}{helper}({MENU}{BATCH}II)V"
+
+        def replace(body):
+            matches = list(re.finditer(pattern, body, re.M))
+            if body.count(hook) == count and not matches:
+                return body
+            if hook in body or len(matches) != count:
+                raise ValueError(f"Batch 10B {name}: expected {count} intact {helper} sites")
+            for match in reversed(matches):
+                start, end = match.span("legacy")
+                body = body[:start] + hook + "\n" + body[end:]
+            return body
+
+        edit(root, name, lambda text: method(text, signature, replace))
+
+    border = (f"    invoke-static/range {{v1 .. v6}}, {P}CampaignWindow;->border("
+              f"{BATCH}IIII{COLOR})V\n")
+    patch("CampaignWindow", "drawCampaignWindowChrome",
+          "^" + re.escape(border) + r"(?P<legacy>)(?:\n|    \.line \d+\n)*" + re.escape(BEGIN_CLIP),
+          signature=f"static draw({MENU}{BATCH}IIZ)V")
+
+    # Keep both WHITE calls around each hook. Only the left panel branches
+    # inside its decoration, so allow just its two pairs of local labels.
+    reset = f"    invoke-virtual {{v8, v12}}, {BATCH}->setColor({COLOR})V\n"
+    last_draw = f"    invoke-virtual/range {{v0 .. v5}}, {P}Image;->draw({BATCH}IIII)V\n"
+    debug = r"(?:\n|    \.line \d+\n)*"
+    for side, helper, first in (
+        ("Left", "drawFlagBotLeftChrome", f"    invoke-static {{}}, {P}CFG;->isAndroid()Z"),
+        ("Right_Left", "drawFlagBotRightLeftChrome",
+         f"    sget v0, {P}Images;->new_game_top_edge_line_horizontal:I"),
+    ):
+        lines = SMALI_INSTRUCTIONS
+        if side == "Left":
+            lines = r"(?:(?!    :)[^\n]*\n|    :(?:cond_e3|goto_112|cond_222|goto_251)\n)*?"
+        patch("Menu_InGame_FlagAction_Bot_" + side, helper,
+              "^" + re.escape(reset) + debug + "(?P<legacy>" + re.escape(first + "\n")
+              + lines + re.escape(last_draw) + ")" + debug + re.escape(reset), count=2)
+
+    def image_block(image, last):
+        first = f"    sget v0, {P}Images;->{image}:I\n"
+        return "^(?P<legacy>" + re.escape(first) + SMALI_INSTRUCTIONS + re.escape(last + "\n") + ")"
+
+    white = f"    sget-object v0, {COLOR}->WHITE:{COLOR}\n"
+    patch("Menu_InGame_CreateAVassal_Info", "drawLegacyPanelChromeTight",
+          image_block("new_game_top_edge",
+                      f"    invoke-virtual/range {{v1 .. v8}}, {P}Image;->draw({BATCH}IIIIZZ)V")
+          + debug + re.escape(white))
+
+    action = image_block("bg_game_action",
+                         f"    invoke-virtual/range {{v3 .. v10}}, {P}Image;->draw2({BATCH}IIIIZZ)V")
+    for suffix in ("ActionInfo", "ActionInfo_RegroupArmy"):
+        patch("Menu_InGame_" + suffix, "drawActionInfoBarChrome", action)
+    for suffix in ("Colonize", "NuclearAttack", "Uncivilized"):
+        patch("Menu_InGame_ProvinceAction_" + suffix, "drawProvinceSubActionBarChrome", action)
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "SliderMenu", slider_menu_scroll_helper)
@@ -1855,6 +1913,7 @@ def apply(tree, sources=None):
     patch_hoi4_command_bar(root)
     patch_phase8_unify_and_hoi4_ux(root)
     patch_phase9_submenu_palettes(root)
+    patch_phase10_chrome_and_polish(root)
 
 
 def apply_post_overlay(smali):
