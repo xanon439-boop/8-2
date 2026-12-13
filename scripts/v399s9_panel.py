@@ -2295,6 +2295,28 @@ def patch_phase14_subclasses_and_trade_drag(root):
     edit(root, "TradeDesk400", trade)
 
 
+def patch_phase15_hoi4_shortcuts(root):
+    def hold_tick(body):
+        old = "    const-wide/16 v2, 0x5f\n\n    div-long/2addr p3, v2"
+        new = old.replace("0x5f", "0x32")
+        return body if new in body else once(body, old, new)
+
+    edit(root, "Touch397s", lambda text: method(text, "allocation(IIIJ)I", hold_tick))
+
+    def reorder(text, registers, register, hook):
+        init = (f"    invoke-virtual/range {{{registers}}}, {MENU}->initMenu("
+                f"{P}SliderMenuTitle;IIIILjava/util/List;ZZ)V")
+        call = f"    invoke-static {{{register}}}, {POLISH}{hook}(Ljava/util/List;)V"
+        return text if call in text else once(text, init, call + "\n\n" + init)
+
+    edit(root, "Menu_InGame_FlagAction_Budget", lambda text: reorder(
+        text, "v3 .. v11", "v9", "reorderBudgetMenuElements"))
+    edit(root, "Menu_InGame_MapModes", lambda text: reorder(
+        text, "v2 .. v10", "v0", "reorderMapModesElements"))
+    edit(root, "Menu_InGame_Build", lambda text: reorder(
+        text, "v1 .. v9", "v7", "reorderBuildMenuElements"))
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "SliderMenu", slider_menu_scroll_helper)
@@ -2402,6 +2424,7 @@ def apply(tree, sources=None):
     patch_phase12_hoi4_operation_logic(root)
     patch_phase13_silky_sliders_and_flattening(root)
     patch_phase14_subclasses_and_trade_drag(root)
+    patch_phase15_hoi4_shortcuts(root)
 
 
 def apply_post_overlay(smali):

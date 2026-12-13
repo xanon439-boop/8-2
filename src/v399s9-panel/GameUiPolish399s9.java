@@ -6,6 +6,82 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 
 public final class GameUiPolish399s9 {
+    private static final class LayoutRow {
+        final java.util.ArrayList<MenuElement> members = new java.util.ArrayList<MenuElement>();
+        int height;
+        int tier = 5;
+    }
+
+    public static void reorderBudgetMenuElements(java.util.List<MenuElement> elems) {
+        if (elems == null || elems.size() <= 17) return;
+        reorderRows(elems, new int[] {11, 12, 13, 17}, 20);
+    }
+
+    public static void reorderMapModesElements(java.util.List<MenuElement> elems) {
+        if (elems == null || elems.size() < 23) return;
+        int landMode = 10;
+        for (int i = 0; i < elems.size(); i++) {
+            MenuElement e = elems.get(i);
+            if (!e.getVisible() || e.getHeight() <= 0
+                    || !e.getClass().getName().endsWith("Desk348$Mode")) continue;
+            try {
+                if (!e.getClass().getDeclaredField("sea").getBoolean(e)) {
+                    landMode = i;
+                    break;
+                }
+            } catch (NoSuchFieldException | IllegalAccessException | SecurityException unavailable) {
+                break; // Keep Buildings as the fallback.
+            }
+        }
+        reorderRows(elems, new int[] {0, 22, 15, landMode, 13}, -1);
+    }
+
+    public static void reorderBuildMenuElements(java.util.List<MenuElement> elems) {
+        if (elems == null || elems.isEmpty()) return;
+        reorderRows(elems, null, -1);
+    }
+
+    private static int buildingTier(String name) {
+        if (name.endsWith("Menu_InGame_Build$2") || name.endsWith("Menu_InGame_Build$3")) return 0;
+        if (name.endsWith("Menu_InGame_Build$8") || name.endsWith("Menu_InGame_Build$9")) return 1;
+        if (name.endsWith("Menu_InGame_Build$10") || name.endsWith("Menu_InGame_Build$11")) return 2;
+        if (name.endsWith("Menu_InGame_Build$14") || name.endsWith("Menu_InGame_Build$15")) return 3;
+        return name.contains("FactoryConstruction") ? 4 : 5;
+    }
+
+    private static void reorderRows(java.util.List<MenuElement> elems, int[] priorities, int background) {
+        java.util.TreeMap<Integer, LayoutRow> rows = new java.util.TreeMap<Integer, LayoutRow>();
+        for (int i = 0; i < elems.size(); i++) {
+            if (i == background) continue;
+            MenuElement e = elems.get(i);
+            if (!e.getVisible() || e.getHeight() <= 0) continue;
+            int y = e.getPosY();
+            LayoutRow row = rows.get(y);
+            if (row == null) {
+                row = new LayoutRow();
+                rows.put(y, row);
+            }
+            row.members.add(e);
+            row.height = Math.max(row.height, e.getHeight());
+            if (priorities == null) {
+                row.tier = Math.min(row.tier, buildingTier(e.getClass().getName()));
+            } else {
+                for (int tier = 0; tier < priorities.length; tier++) {
+                    if (priorities[tier] == i) row.tier = Math.min(row.tier, tier);
+                }
+            }
+        }
+        if (rows.isEmpty()) return;
+        int y = rows.firstKey();
+        for (int tier = 0; tier <= 5; tier++) {
+            for (LayoutRow row : rows.values()) {
+                if (row.tier != tier) continue;
+                for (MenuElement e : row.members) e.setPosY(y);
+                y += row.height + CFG.PADDING;
+            }
+        }
+    }
+
     private static Slider activeDragSlider;
     private static int activeDragPixelX;
     private static int activeDragLastVal;
