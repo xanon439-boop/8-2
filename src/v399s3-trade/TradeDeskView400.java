@@ -29,6 +29,7 @@ final class TradeDeskView400 {
     private static final Color BTN_SURE = new Color(0.420f, 0.318f, 0.125f, 1.0f);
     private static final Color EDGE = new Color(0.337f, 0.396f, 0.455f, 1.0f);
     private static final Color BRASS = new Color(0.722f, 0.604f, 0.384f, 1.0f);
+    private static final Color EMERALD = new Color(0.235f, 0.690f, 0.455f, 1.0f);
     private static final Color GOLD = new Color(0.902f, 0.773f, 0.471f, 1.0f);
     private static final Color TEXT = new Color(0.945f, 0.933f, 0.902f, 1.0f);
     private static final Color DIM = new Color(0.737f, 0.776f, 0.816f, 1.0f);
@@ -504,16 +505,20 @@ final class TradeDeskView400 {
         if (label) text(b, "自动进口预算 · " + budgetText(snap), cx, l.budgetLabelY, cw, TEXT, false);
         sign(b, hot(l, TradeDeskLayout400.HOT_BUDGET_MINUS, 0), false, true);
         sign(b, hot(l, TradeDeskLayout400.HOT_BUDGET_PLUS, 0), true, true);
-        int trackH = Math.max(4, l.sliderH / 8);
+        int trackH = Math.max(6, l.sliderH / 6);
         int ty2 = l.sliderY + (l.sliderH - trackH) / 2;
-        rect(b, l.sliderX, ty2, l.sliderW, trackH, RECESS);
+        frame(b, l.sliderX, ty2, l.sliderW, trackH, BRASS, RECESS);
         int steps = snap.budgetMax + 1;
         int kx = l.sliderCenter(pos, steps);
-        if (!unlimited) rect(b, l.sliderX, ty2, kx - l.sliderX, trackH, GOLD);
+        if (!unlimited) rect(b, l.sliderX + 1, ty2 + 1, kx - l.sliderX - 1, trackH - 2, EMERALD);
         int kw = l.sliderKnobW();
         int kh = l.sliderH * 3 / 4;
         int knobX = kx - kw / 2;
-        frame(b, knobX, l.sliderY + (l.sliderH - kh) / 2, kw, kh, unlimited ? GOLD : EDGE, unlimited ? BTN_ON : BTN);
+        int knobY = l.sliderY + (l.sliderH - kh) / 2;
+        frame(b, knobX, knobY, kw, kh, RECESS, BRASS);
+        rect(b, knobX + 1, knobY + 1, kw - 2, 1, GOLD);
+        rect(b, knobX + 1, knobY + kh - 2, kw - 2, 1, BTN_SURE);
+        rect(b, kx, knobY + kh / 4, 1, kh / 2, BTN_SURE);
     }
 
     private static void drawAuto(SpriteBatch b, TradeDeskLayout400.Layout l, TradeDeskData400$Snap snap, int tab) {

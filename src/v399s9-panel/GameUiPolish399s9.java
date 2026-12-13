@@ -6,6 +6,81 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 
 public final class GameUiPolish399s9 {
+    private static Slider activeDragSlider;
+    private static int activeDragPixelX;
+    private static int activeDragLastVal;
+    private static int activeDragLastDispatchedVal;
+    private static boolean activeDragChanged;
+    private static int tradeGrabOffsetX;
+
+    public static void beginSliderDrag(Slider s, int localX) {
+        if (s == null) {
+            endSliderDrag();
+            return;
+        }
+        activeDragSlider = s;
+        activeDragPixelX = Math.max(0, Math.min(localX, s.getWidth()));
+        activeDragLastDispatchedVal = s.getCurrent();
+        activeDragLastVal = activeDragLastDispatchedVal;
+        activeDragChanged = false;
+    }
+
+    public static int computeSmoothSliderValue(Slider s, int localX, int min, int max) {
+        if (s == null) {
+            return min;
+        }
+        int width = Math.max(1, s.getWidth());
+        int clampedX = Math.max(0, Math.min(localX, width));
+        int val;
+        if (max <= min || clampedX <= 0) {
+            val = min;
+        } else if (clampedX >= width) {
+            val = max;
+        } else {
+            val = (int) Math.max(min, Math.min(max, (long) min
+                    + Math.round(((double) ((long) max - (long) min) * (double) clampedX) / (double) width)));
+        }
+        activeDragChanged = s != activeDragSlider || val != activeDragLastVal;
+        if (s == activeDragSlider) {
+            activeDragPixelX = clampedX;
+            activeDragLastVal = val;
+        }
+        return val;
+    }
+
+    public static boolean shouldFireSliderMoveCallback(Slider s) {
+        if (s != activeDragSlider) {
+            return true;
+        }
+        if (activeDragLastVal != activeDragLastDispatchedVal) {
+            activeDragLastDispatchedVal = activeDragLastVal;
+            return true;
+        }
+        return false;
+    }
+
+    public static int getSmoothSliderPosX(Slider s, int quantizedPosX) {
+        return s != null && s == activeDragSlider ? activeDragPixelX : quantizedPosX;
+    }
+
+    public static void endSliderDrag() {
+        activeDragSlider = null;
+        activeDragChanged = false;
+    }
+
+    public static void beginTradeSliderDrag(int touchX, int knobCenterX, int knobHalfW) {
+        int offset = touchX - knobCenterX;
+        tradeGrabOffsetX = Math.abs(offset) <= Math.max(knobHalfW, 18) ? offset : 0;
+    }
+
+    public static int adjustTradeSliderTouchX(int touchX) {
+        return touchX - tradeGrabOffsetX;
+    }
+
+    public static void endTradeSliderDrag() {
+        tradeGrabOffsetX = 0;
+    }
+
     public static final String EXTRA_FONT_GLYPHS = "审夜灯毫迟阅昼霜雪气射藩畅锚寻扫乘析汇璀璨唯软父赔瓶颈嵌↓▸";
 
     private static final Color BAR_SLATE = new Color(22f / 255f, 30f / 255f, 38f / 255f, 0.94f);

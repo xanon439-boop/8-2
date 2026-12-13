@@ -2025,6 +2025,147 @@ def patch_phase12_hoi4_operation_logic(root):
     edit(root, "FormationDockUi", army_taps)
 
 
+def patch_phase13_silky_sliders_and_flattening(root):
+    slider = P + "Slider;"
+    element = P + "MenuElement;"
+    desk = P + "TradeDesk400;"
+    layout = P + "TradeDeskLayout400$Layout;"
+    snap = P + "TradeDeskData400$Snap;"
+
+    def block(*lines):
+        return "\n\n".join("    " + line for line in lines)
+
+    def patch(name, signature, *changes):
+        def replace(body):
+            for old, new in changes:
+                if body.count(new) != 1:
+                    body = once(body, old, new)
+            return body
+
+        edit(root, name, lambda text: method(text, signature, replace))
+
+    def update(body):
+        if "->computeSmoothSliderValue(" in body:
+            return body
+        # Negative X is the initialization/refresh sentinel. Always measure it.
+        start = body.index("    if-ltz p1, :cond_1e")
+        end = body.index("    :cond_1e\n", start)
+        body = body[:start] + block(
+            "const/4 v2, 0x1",
+            "if-ltz p1, :cond_1e",
+            f"invoke-virtual {{p0}}, {element}->getPosX()I",
+            "move-result v0",
+            "sub-int/2addr p1, v0",
+            f"iget v0, p0, {slider}->iMin:I",
+            f"iget v1, p0, {slider}->iMax:I",
+            f"invoke-static {{p0, p1, v0, v1}}, {POLISH}computeSmoothSliderValue({slider}III)I",
+            "move-result p1",
+            f"iget v2, p0, {slider}->iCurrent:I",
+            "xor-int/2addr v2, p1",
+            f"iput p1, p0, {slider}->iCurrent:I",
+            "goto :goto_2d",
+        ) + "\n\n" + body[end:]
+        measure = f"invoke-virtual {{p0}}, {slider}->updateTextWidth()V"
+        return once(body, block(measure), block(
+            "if-eqz v2, :phase13_reset_delta", measure, ":phase13_reset_delta"))
+
+    edit(root, "Slider", lambda text: method(text, "updateSlider(I)V", update))
+
+    def smooth_fill(body):
+        if "->getSmoothSliderPosX(" in body:
+            return body
+        pattern = rf"^    iget (p[345]), p0, {re.escape(slider)}->iCurrentPosX:I$"
+
+        def smooth(match):
+            reg = match[1]
+            return match[0] + "\n\n" + block(
+                f"invoke-static {{p0, {reg}}}, {POLISH}getSmoothSliderPosX({slider}I)I",
+                f"move-result {reg}")
+
+        body, count = re.subn(pattern, smooth, body, flags=re.M)
+        if count != 6:
+            raise ValueError("Unexpected Slider.drawSliderBG position reads")
+        return body
+
+    edit(root, "Slider", lambda text: method(text, f"drawSliderBG({BATCH}IIZZ)V", smooth_fill))
+
+    set_mode = f"iput-boolean p1, p0, {MANAGER}->sliderMode:Z"
+    patch("MenuManager", "setSliderMode(Z)V", (
+        block(set_mode, "return-void"),
+        block(set_mode, "if-nez p1, :phase13_mode_done",
+              f"invoke-static {{}}, {POLISH}endSliderDrag()V",
+              ":phase13_mode_done", "return-void")))
+
+    sample = f"invoke-virtual {{p2, p1}}, {element}->updateSlider(I)V"
+    patch("MenuManager", "actionDown(II)Z", (
+        block("sub-int/2addr p1, v2", sample),
+        block("sub-int/2addr p1, v2",
+              f"iput-boolean v0, p0, {MANAGER}->sliderMenuMode:Z",
+              f"check-cast p2, {slider}",
+              f"invoke-virtual {{p2}}, {element}->getPosX()I",
+              "move-result v2",
+              "sub-int v2, p1, v2",
+              f"invoke-static {{p2, v2}}, {POLISH}beginSliderDrag({slider}I)V",
+              sample)))
+
+    active = f"invoke-virtual {{p0}}, {MANAGER}->getActiveMenuElement(){element}"
+    render = f"invoke-static {{p1}}, {P}CFG;->setRender_3(Z)V"
+    patch("MenuManager", "actionMoveSlider(II)V", (
+        block(render),
+        block(render, active, "move-result-object p1", f"check-cast p1, {slider}",
+              f"invoke-static {{p1}}, {POLISH}shouldFireSliderMoveCallback({slider})Z",
+              "move-result p1", "if-eqz p1, :cond_ba")))
+
+    # Keep p1 (screen X) until the final sample and v2 for captureResult.
+    stop = f"iput-boolean v0, p0, {MANAGER}->sliderMode:Z"
+    clickable = f"invoke-virtual {{p1}}, {element}->getClickable()Z"
+    patch("MenuManager", "actionUp(II)Z", (
+        block(stop, active, "move-result-object p1", clickable, "move-result p1",
+              "if-eqz p1, :cond_176"),
+        block(stop, active, "move-result-object p2",
+              f"invoke-virtual {{p2}}, {element}->getClickable()Z",
+              "move-result v1", "if-eqz v1, :phase13_end_drag",
+              f"invoke-virtual {{p0}}, {MANAGER}->getActiveMenu()Ljava/util/List;",
+              "move-result-object v3",
+              f"iget v4, p0, {MANAGER}->activeSliderMenuID:I",
+              "invoke-interface {v3, v4}, Ljava/util/List;->get(I)Ljava/lang/Object;",
+              "move-result-object v3", f"check-cast v3, {MENU}",
+              f"invoke-virtual {{v3}}, {MENU}->getPosX()I", "move-result v3",
+              "sub-int/2addr p1, v3",
+              f"invoke-virtual {{p2}}, {element}->getPosX()I", "move-result v3",
+              "invoke-static {p1, v3}, Ljava/lang/Math;->max(II)I", "move-result p1",
+              sample, ":phase13_end_drag", f"invoke-static {{}}, {POLISH}endSliderDrag()V",
+              "if-eqz v1, :cond_176")))
+
+    adjust = f"invoke-static {{p0}}, {POLISH}adjustTradeSliderTouchX(I)I"
+    down = f"invoke-static {{p3, p0}}, {desk}->sliderAt({layout}I)I"
+    move = f"invoke-static {{p2, p0}}, {desk}->sliderAt({layout}I)I"
+    # Mirror sliderAt's unlimited position. v0/v1 are dead on this branch.
+    patch("TradeDesk400", "touchDown(IIII)V", (
+        block(down),
+        block(f"sget-object v0, {desk}->snap:{snap}",
+              f"iget v1, v0, {snap}->budgetMax:I", "add-int/lit8 v1, v1, 0x1",
+              f"iget v0, v0, {snap}->budget:I", "if-gez v0, :phase13_center",
+              "move v0, v1", ":phase13_center",
+              f"invoke-virtual {{p3, v0, v1}}, {layout}->sliderCenter(II)I",
+              "move-result v0", f"invoke-virtual {{p3}}, {layout}->sliderKnobW()I",
+              "move-result v1", "shr-int/lit8 v1, v1, 0x1",
+              f"invoke-static {{p0, v0, v1}}, {POLISH}beginTradeSliderDrag(III)V",
+              adjust, "move-result p0", down)))
+    patch("TradeDesk400", "touchMove(III)V", (
+        block(move), block(adjust, "move-result p0", move)))
+    # Capture adjusted X before resetTouch clears the offset.
+    reset = f"invoke-static {{}}, {desk}->resetTouch()V"
+    patch("TradeDesk400", "touchUp(IIII)V",
+          (block(reset), block("if-eqz v0, :phase13_reset_touch", adjust,
+                               "move-result p0", ":phase13_reset_touch", reset)))
+    patch("TradeDesk400", "resetTouch()V", (
+        block(".registers 1"),
+        block(".registers 1", f"invoke-static {{}}, {POLISH}endTradeSliderDrag()V")))
+    patch("Menu_InGame_ProvinceAction", "updateLanguage()V",
+          ('const-string v2, "More"', 'const-string v2, "Build"'))
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "SliderMenu", slider_menu_scroll_helper)
@@ -2130,6 +2271,7 @@ def apply(tree, sources=None):
     patch_phase10_chrome_and_polish(root)
     patch_phase11_hoi4_signature_ui(root)
     patch_phase12_hoi4_operation_logic(root)
+    patch_phase13_silky_sliders_and_flattening(root)
 
 
 def apply_post_overlay(smali):
