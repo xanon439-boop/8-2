@@ -27,7 +27,8 @@ public final class CountryPanelAssets399s9 {
         HOI4_TENSION_RING("hoi4_tension_ring.png"),
         HOI4_FLAG_FRAME("hoi4_flag_frame.png"),
         HOI4_ARMY_CARD("hoi4_army_card.png"),
-        HOI4_SPIRIT_MEDALLION("hoi4_spirit_medallion.png");
+        HOI4_SPIRIT_MEDALLION("hoi4_spirit_medallion.png"),
+        HOI4_NEWS_HEADER("hoi4_news_header.png");
 
         public final String file;
 

@@ -5,14 +5,14 @@ v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 �
 
 1. DEX 输出
    - 文件：release/v399s9/classes.dex
-   - 大小：13111916 字节
-   - SHA-256：d8356d4de66ee3afaa7af30b942854b5c43886fc9166f7599297f23c8c60fa1b
+   - 大小：13117964 字节
+   - SHA-256：9814d70729cfabd5d0cc599f9875bb45c29940bb3d73735c18e61c0706773d5c
    - prune_dead：删除 161 冗余类，无悬空引用
    - prune_dead_methods：删除 290 死方法，无悬空引用
 
 2. 全 DEX 字节码、字库与存档兼容性校验
    - 全游戏主包 8,240 个类 tools/resolve.py 全量扫描：318,331 项引用 missing 0
-   - 重点挂钩与新增类（164 个）：checked 29641 missing 0
+   - 重点挂钩与新增类（168 个）：checked 29945 missing 0
    - 181 处核心 smali 挂钩 + ShellSkin327 全局主配色底座 + 15 大原版局内按钮族 + 150+ 弹窗与全部 CampaignWindow/OrderMenu/Party/Intel/Spirit 子菜单九宫格金属板材覆盖 + 10 键 HOI4 顶栏与顶栏指标直达交互：全部精确命中
    - 全量 1,355 改动/新增方法 Dalvik 寄存器数据流校验（含完整非抛异常指令识别）：undefined_reg_uses=0、live_after_mismatches=0（彻底杜绝 ART VerifyError）
    - 全游戏主包 8,240 类字库扫描：缺失非 ASCII 字形 0 个
@@ -21,12 +21,20 @@ v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 �
 
 3. GPT 独立审查闭环记录
    - Phase 1–9：全部独立审查复验 PASS（0 Blocker / 0 Major / 0 Minor）。
-   - Phase 10–18 + `v399s9d` 终极合体版（100% 保留 `v399s9a–d` 全部 165 项底层修复 + 15 张自绘 HOI4 PNG + 全游戏零旧版棕色弹窗 + 全游戏 100% 丝滑滑轨 + HOI4 操作逻辑/首屏置顶 + 三大桌台与大纲精修 + 极简 HOI4 手机陆战与摘除元帅/集团军群）：
-     - Phase 18 彻底摘除「元帅 / 集团军群」与陆战系统极简化（`gpt-6.3-astra` 双路独立审查与复验通过，0 Blocker / 0 存档漂移）：
-       - `Command376` / `GroupStrip379a`：隐藏元帅悬浮栏、集团军群卡片与 `+ 集团军群（元帅）` 按钮并摘除群点击入口（完整保留 `Pick368` 选兵分发与单个集团军钢板卡片 `drawCard`，旧档零坏档）；
-       - `FormationDockUi`：移除溢出选军弹窗中重复的 `+ 新集团军` 按钮（全界面只留唯一底部 `+` 入口，回调索引 100% 对齐无错位，完整保留居中、B1 越界保护与 320ms 短按取消选中）；
-       - `Army378` / `Army378Detail`：将破坏性「解散」按钮从主作战命令条移出（保留 `详情 / 前线 / 进攻线 / 执行-暂停 / 撤销 / 返回` 零错位分发，解散仍可在「详情 → 调拨面板」二次确认安全执行）；
-     - 全包 `resolve.py` checked 318,360 missing 0；1,997 个方法 Dalvik CFG `0/0`；全包 0 缺字。
+   - Phase 10–22 + `v399s9d` 终极合体版（100% 保留 `v399s9a–d` 全部 165 项底层修复 + 16 张自绘 HOI4 PNG + 全游戏零旧版棕色弹窗 + 全游戏 100% 丝滑滑轨 + HOI4 操作逻辑/首屏置顶 + 三大桌台与大纲精修 + 极简 HOI4 手机陆战与摘除元帅/集团军群 + 五大标志性 HOI4 界面大焕新）：
+     - Phase 19 国策树四态金属框 & 科研蓝图卡片（`gpt-6.3-astra` 独立审查 PASS，0 Blocker / 0 Major / 0 Minor，含 63,504 组金框几何防越界验证）：
+       - `Focus398f`：四态金属框（已完成翡翠绿、进行中亮金边+进度条、可选黄铜斜角、锁定暗钢）与 1px 内嵌选中金框 + 亮金前置/后续与绯红互斥连线高亮；
+       - `TechView$Panel$3` / `TechView$NodeCard`：深蓝图工程网格科研槽位（空槽琥珀金边框、在研绿/金进度条）与严格裁剪的科技树节点状态装饰。
+     - Phase 20 地图战斗气泡 & 左右红蓝战报卡（`gpt-6.3-astra` 独立审查 PASS，0 Blocker / 0 Major / 0 Minor）：
+       - `BattleBubble397j`：零点击热区偏移的深色描边 + 古铜黄铜外框战斗气泡；
+       - `CombatPanel397q`：标题黄铜框架、左攻方翡翠/右守方绯红阵营色头与中央黄铜分割线、凹槽式拉锯战进度条。
+     - Phase 21 复古新闻报纸事件（`gpt-6.3-astra` 独立审查 PASS，0 Blocker / 0 Major / 0 Minor）：
+       - 新增第 16 张 Nano Banana Pro 自绘贴图 `hoi4_news_header.png`（`512×80` 复古报头横幅，无图自动回退暖羊皮纸双墨线）；
+       - `EventPaper282` 与 `Menu_InGame_Event`：双层碳墨报框与复古报纸报头，正文可读性与旧档零干扰。
+     - Phase 22 战争总览左右阵营分割 & 外交关系分组色带（`gpt-6.3-astra` 独立审查 PASS，0 Blocker / 0 Major / 0 Minor）：
+       - `Menu_InGame_WarDetails`：左攻方暗绯红、右守方钢蓝阵营顶条与淡色底晕 + 中央古铜黄铜竖线分割；
+       - `Menu_InGame_CivInfo_Stats_Diplomacy`：顶部四色外交关系图例色带（战争绯红 / 同盟翡翠 / 附庸条约黄铜 / 中立钢蓝）与暗钢面板精修，零战分/热区/存档改动。
+     - 全包 `resolve.py` checked 318,360+ missing 0；全量改动/新增方法 Dalvik CFG `0/0`；全包 0 缺字；0 `Serializable` 存档漂移。
 
 4. 尚未完成的验证
    - Android 真机实测导入 10 张 PNG 后，点进决议/国策/科研/工业/编师/命令菜单/政党/情报/民族精神/战争/建造/暂停/附庸/省份操作底栏等全部界面的 HOI4 暗钢黄铜金属板材观感与触控体验（待用户在手机上用 MT 管理器装入验证）

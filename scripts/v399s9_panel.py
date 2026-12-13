@@ -1,6 +1,7 @@
 """Wire the v399s9 country panel renderer into the game and spirit overlays."""
 
 import re
+from pathlib import Path
 
 from patch388 import P, method, once, public_in_package
 from v399s6b_dip import edit, font
@@ -2465,6 +2466,225 @@ def patch_phase18_simplified_land_warfare(root):
     patch("Army378", "static tap(I)V", (block("sub-int/2addr p0, v0"), mapped))
 
 
+def patch_phase19_focus_and_research_ui(root):
+    focus = P + "Focus398f"
+    node = P + "FocusTrees$Node;"
+    panel = P + "FocusTrees$Panel;"
+    state = P + "Research$State;"
+    research = P + "Research;->"
+    accent = f"invoke-static/range {{v2 .. v12}}, {P}UiPolish399b;->cardAccent({BATCH}IIIIIIIIII)V"
+    button = f"drawButtonBG({BATCH}IIZ)V"
+
+    def background(body):
+        chrome = f"{POLISH}drawFocusNodeChrome({BATCH}IIIIIFZ)V"
+        if chrome in body:
+            return body
+        # At the original accent call v8 is percent, v9..v12 are the clip bounds.
+        # Keep those intact until contains succeeds. v22/v23 hold panel/model.
+        return once(body, accent, f"""invoke-virtual {{v13, v3, v4, v5, v6}}, {focus}$Clip;->contains(IIII)Z
+    move-result v14
+    if-eqz v14, :phase19_clipped
+
+    if-nez v7, :phase19_state
+    move-object/from16 v10, v22
+    iget v10, v10, {panel}->cid:I
+    iget-object v11, v0, {focus}$Item;->n:{node}
+    invoke-static {{v10, v11}}, {LIVE}panelIsExcluded(I{node})Z
+    move-result v10
+    if-eqz v10, :phase19_state
+    const/4 v7, 0x4
+
+    :phase19_state
+    int-to-float v8, v8
+    const/high16 v10, 0x42c80000
+    div-float/2addr v8, v10
+    move-object/from16 v10, v23
+    iget-object v10, v10, {focus}$Model;->selected:{focus}$Item;
+    const/4 v9, 0x0
+    if-ne v0, v10, :phase19_draw
+    const/4 v9, 0x1
+
+    :phase19_draw
+    invoke-static/range {{v2 .. v9}}, {chrome}
+    goto :phase19_reset
+
+    :phase19_clipped
+    {accent}
+
+    :phase19_reset""")
+
+    def lines(body):
+        for old, new, count in (("BRIGHT", "GOLD", 2), ("ROSE", "RED", 1)):
+            load = f"sget-object v6, {focus};->"
+            before, after = (f"{load}{color}:{COLOR}" for color in (old, new))
+            if body.count(before) + body.count(after) != count:
+                raise ValueError("Unexpected Focus398f.lines connector loads for " + old)
+            body = body.replace(before, after)
+        return body
+
+    def patch_focus(text):
+        text = method(text, f"background({P}FocusTrees$NodeCard;{BATCH}IIZ)V", background)
+        return method(text, f"lines({panel}{BATCH}II)V", lines)
+
+    def slot(body):
+        chrome = f"{POLISH}drawResearchSlotBlueprintChrome({BATCH}IIIIZZF)V"
+        if chrome in body:
+            return body
+        body = once(body, ".registers 5", ".registers 13")
+        element = P + "MenuElement;"
+        card = f"invoke-static {{p0, p1, p2, p3, p4}}, {P}AdaptiveUi$Theme;->card({element}{BATCH}IIZ)V"
+        # Mirror ResearchUi.header's cursor lookup before filling v0..v4 with geometry.
+        body = once(body, "const/4 p4, 0x0", """const/4 v5, 0x0
+    const/4 v6, 0x1
+    const/4 v7, 0x0""")
+        return once(body, card, f"""iget-object v0, p0, {P}TechView$Panel$3;->this$1:{P}TechView$Panel;
+    if-eqz v0, :phase19_slot
+    iget v0, v0, {P}TechView$Panel;->cid:I
+    invoke-static {{v0}}, {research}state(I){state}
+    move-result-object v0
+    if-eqz v0, :phase19_slot
+    invoke-static {{v0}}, {research}slot({state})I
+    move-result v1
+    if-ltz v1, :phase19_slot
+    iget-object v2, v0, {state}->running:[Ljava/lang/String;
+    if-eqz v2, :phase19_slot
+    array-length v3, v2
+    if-ge v1, v3, :phase19_slot
+    aget-object v1, v2, v1
+    if-eqz v1, :phase19_slot
+    sget-object v2, {research}catalog:Ljava/util/Map;
+    if-eqz v2, :phase19_slot
+    invoke-interface {{v2, v1}}, Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;
+    move-result-object v2
+    check-cast v2, {P}Research$Project;
+    if-eqz v2, :phase19_slot
+    const/4 v5, 0x1
+    const/4 v6, 0x0
+    iget-object v2, v2, {P}Research$Project;->n:{node}
+    if-eqz v2, :phase19_slot
+    iget v2, v2, {node}->turns:I
+    if-lez v2, :phase19_slot
+    iget-object v3, v0, {state}->progress:Ljava/util/Map;
+    if-eqz v3, :phase19_slot
+    invoke-static {{v0, v1}}, {research}progress({state}Ljava/lang/String;)D
+    move-result-wide v3
+    double-to-float v7, v3
+    int-to-float v2, v2
+    div-float/2addr v7, v2
+
+    :phase19_slot
+    move-object v0, p1
+    invoke-virtual {{p0}}, {element}->getPosX()I
+    move-result v1
+    add-int/2addr v1, p2
+    invoke-virtual {{p0}}, {element}->getPosY()I
+    move-result v2
+    add-int/2addr v2, p3
+    invoke-virtual {{p0}}, {element}->getWidth()I
+    move-result v3
+    invoke-virtual {{p0}}, {element}->getHeight()I
+    move-result v4
+    invoke-static/range {{v0 .. v7}}, {chrome}""")
+
+    def node_accent(body):
+        call = f"invoke-static/range {{v2 .. v12}}, {POLISH}drawResearchNodeAccent({BATCH}IIIIIIIIII)V"
+        return body if call in body else once(body, accent, call)
+
+    edit(root, "Focus398f", patch_focus)
+    edit(root, "TechView$Panel$3", lambda text: method(text, button, slot))
+    edit(root, "TechView$NodeCard", lambda text: method(text, button, node_accent))
+
+
+def patch_phase20_combat_ui(root):
+    box = f"{P}CombatPanel397q;->box({BATCH}IIII{COLOR})V"
+    chrome = f"{POLISH}drawBattleCardChrome({BATCH}IIIII)V"
+
+    def after(anchor, call, setup=""):
+        def insert(body):
+            if call in body:
+                return body
+            return once(body, anchor, f"{anchor}\n\n    {setup}{call}")
+        return insert
+
+    def panel(text):
+        frame = f"invoke-static/range {{v0 .. v5}}, {box}"
+        draw = f"invoke-static/range {{v0 .. v5}}, {chrome}"
+        text = method(text, f"lambda$0(Ljava/lang/String;{BATCH}IIII)V",
+                      after(frame, draw, "const/4 v5, 0x0\n\n    "))
+        # p3 is v25, within the 8-bit source field of add-int/lit8.
+        text = method(text, f"side({BATCH}{P}CombatPanel397q$Side;ZIIII)V",
+                      after(f"invoke-static/range {{v1 .. v6}}, {box}",
+                            f"invoke-static/range {{v1 .. v6}}, {chrome}",
+                            "add-int/lit8 v6, p3, 0x1\n\n    "))
+        return method(text, f"lambda$6(ILjava/lang/String;Ljava/lang/String;{BATCH}IIII)V",
+                      after(frame, draw, "const/4 v5, 0x3\n\n    "))
+
+    def bubbles(text):
+        background = (f"sget-object v24, {P}BattleBubble397j;->BG_DARK:{COLOR}\n\n"
+                      "    move-object/from16 v19, p0\n\n"
+                      f"    invoke-static/range {{v19 .. v24}}, {P}IndustryUi$StockCard;->rect({BATCH}IIII{COLOR})V")
+        call = f"invoke-static/range {{v19 .. v23}}, {POLISH}drawCombatBubbleFrame({BATCH}IIII)V"
+        return method(text, f"drawPlannedBubbles({BATCH}F)V", after(background, call))
+
+    edit(root, "CombatPanel397q", panel)
+    edit(root, "BattleBubble397j", bubbles)
+
+
+def patch_phase21_22_news_war_diplo(root: Path):
+    signature = f"draw({BATCH}IIZ)V"
+    paper = f"{P}EventPaper282;->"
+    layout = f"{P}EventPaperLayout282;"
+
+    def newspaper(body):
+        if "drawEventNewspaperFrame" not in body:
+            gold = f"sget-object v7, {paper}GOLD:{COLOR}"
+            rect = f"invoke-static/range {{v2 .. v7}}, {paper}rect({BATCH}IIII{COLOR})V"
+            rules = "\n\n    ".join([
+                "add-int/lit8 v4, v11, 0x5",
+                "add-int/lit8 v8, v12, -0xa",
+                "const/4 v6, 0x1", gold,
+                "move-object/from16 v2, p1",
+                "move v3, v14", "move v5, v8", rect,
+                "add-int/2addr v13, v11",
+                "add-int/lit8 v4, v13, -0x6", gold, rect,
+            ])
+            frame = f"invoke-static {{v10, v0, v11, v12, v13}}, {POLISH}drawEventNewspaperFrame({BATCH}IIII)V"
+            body = once(body, rules, frame)
+
+        if "drawEventNewspaperMasthead" not in body:
+            # Both picture paths join here. v3/v9 hold the inner x/width,
+            # v11 still holds the paper top, and v2/v4/v6 are dead.
+            options = (f"iget-object v0, v1, {paper}box:{layout}\n\n"
+                       f"    iget v0, v0, {layout}->optionY:I")
+            body = once(body, options, "\n\n    ".join([
+                f"iget-object v2, v1, {paper}box:{layout}",
+                f"iget v4, v2, {layout}->titleY:I",
+                "add-int/2addr v4, v11",
+                f"iget v6, v2, {layout}->titleH:I",
+                f"invoke-static {{v10, v3, v4, v9, v6}}, {POLISH}drawEventNewspaperMasthead({BATCH}IIII)V",
+                f"sget-object v2, {COLOR}->WHITE:{COLOR}",
+                f"invoke-virtual {{v10, v2}}, {BATCH}->setColor({COLOR})V",
+                options,
+            ]))
+        return body
+
+    edit(root, "EventPaper282", lambda text: method(text, signature, newspaper))
+
+    def overlay(name, chrome, hook):
+        def insert(body):
+            if hook in body:
+                return body
+            args = f"({MENU}{BATCH}II)V"
+            anchor = chrome + args
+            call = f"invoke-static/range {{p0 .. p3}}, {POLISH}{hook}{args}"
+            return once(body, anchor, f"{anchor}\n\n    {call}")
+        edit(root, name, lambda text: method(text, signature, insert))
+
+    overlay("Menu_InGame_Event", POLISH + "drawLegacyPanelChrome", "drawLegacyEventNewspaperOverlay")
+    overlay("Menu_InGame_WarDetails", POLISH + "drawLegacyPanelChrome", "drawWarOverviewChrome")
+    overlay("Menu_InGame_CivInfo_Stats_Diplomacy", CHROME + "drawActionsChrome", "drawDiplomacyRelationChrome")
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "SliderMenu", slider_menu_scroll_helper)
@@ -2576,6 +2796,9 @@ def apply(tree, sources=None):
     patch_phase16_final_legacy_banners(root)
     patch_phase17_outliner_and_hud_polish(root)
     patch_phase18_simplified_land_warfare(root)
+    patch_phase19_focus_and_research_ui(root)
+    patch_phase20_combat_ui(root)
+    patch_phase21_22_news_war_diplo(root)
 
 
 def apply_post_overlay(smali):

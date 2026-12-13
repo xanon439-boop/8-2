@@ -341,6 +341,245 @@ public final class GameUiPolish399s9 {
         pix.draw(oSB, x, y - pix.getHeight(), w, h);
     }
 
+    private static final Color NODE_BLUE = new Color(90f / 255f, 139f / 255f, 184f / 255f, 1f);
+    private static final Color NODE_CRIMSON = new Color(184f / 255f, 68f / 255f, 68f / 255f, 1f);
+    private static final Color NODE_EMERALD = new Color(0.22f, 0.62f, 0.40f, 1f);
+    private static final Color BLUEPRINT_BG = new Color(16f / 255f, 27f / 255f, 41f / 255f, 1f);
+    private static final Color BLUEPRINT_GRID = new Color(27f / 255f, 46f / 255f, 69f / 255f, 1f);
+    private static final Color SLOT_AMBER = new Color(229f / 255f, 178f / 255f, 76f / 255f, 1f);
+
+    private static void chromeFrame(SpriteBatch oSB, int x, int y, int w, int h, int t, Color color) {
+        solidRect(oSB, x, y, w, t, color);
+        solidRect(oSB, x, y + h - t, w, t, color);
+        solidRect(oSB, x, y + t, t, h - 2 * t, color);
+        solidRect(oSB, x + w - t, y + t, t, h - 2 * t, color);
+    }
+
+    private static final Color NEWS_OUTER = new Color(38f / 255f, 34f / 255f, 28f / 255f, 1f);
+    private static final Color NEWS_INNER = new Color(78f / 255f, 70f / 255f, 58f / 255f, 1f);
+    private static final Color NEWS_PAPER = new Color(220f / 255f, 210f / 255f, 188f / 255f, 0.94f);
+    private static final Color NEWS_INK = new Color(43f / 255f, 38f / 255f, 31f / 255f, 1f);
+    private static final Color WAR_RED = new Color(154f / 255f, 51f / 255f, 51f / 255f, 1f);
+    private static final Color WAR_BLUE = new Color(53f / 255f, 96f / 255f, 136f / 255f, 1f);
+    private static final Color WAR_RED_WASH = new Color(154f / 255f, 51f / 255f, 51f / 255f, 0.10f);
+    private static final Color WAR_BLUE_WASH = new Color(53f / 255f, 96f / 255f, 136f / 255f, 0.10f);
+    private static final Color WAR_TRIM = new Color(201f / 255f, 164f / 255f, 92f / 255f, 0.55f);
+    private static final Color REL_GREEN = new Color(59f / 255f, 125f / 255f, 79f / 255f, 1f);
+    private static final Color REL_GOLD = new Color(201f / 255f, 164f / 255f, 92f / 255f, 1f);
+    private static final Color REL_STEEL = new Color(70f / 255f, 96f / 255f, 120f / 255f, 1f);
+    private static final Color REL_RECESS = new Color(17f / 255f, 24f / 255f, 32f / 255f, 0.24f);
+
+    public static void drawEventNewspaperFrame(SpriteBatch oSB, int x, int y, int w, int h) {
+        if (oSB == null || !oSB.isDrawing() || w <= 8 || h <= 8) return;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            chromeFrame(oSB, x, y, w, h, 1, NEWS_OUTER);
+            chromeFrame(oSB, x + 3, y + 3, w - 6, h - 6, 1, NEWS_INNER);
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
+    public static void drawEventNewspaperMasthead(SpriteBatch oSB, int x, int y, int w, int h) {
+        if (oSB == null || !oSB.isDrawing() || w <= 8 || h <= 6) return;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            Texture img = CountryPanelAssets399s9.get(Asset.HOI4_NEWS_HEADER);
+            if (img != null) {
+                oSB.setColor(1f, 1f, 1f, 1f);
+                oSB.draw(img, x, -(y + h), w, h);
+                return;
+            }
+            solidRect(oSB, x, y, w, h, NEWS_PAPER);
+            solidRect(oSB, x, y, w, 1, NEWS_INK);
+            solidRect(oSB, x, y + 2, w, 1, NEWS_INK);
+            solidRect(oSB, x, y + h - 3, w, 1, NEWS_INK);
+            solidRect(oSB, x, y + h - 1, w, 1, NEWS_INK);
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
+    public static void drawLegacyEventNewspaperOverlay(SliderMenu menu, SpriteBatch oSB, int ox, int oy) {
+        if (menu == null || oSB == null || !oSB.isDrawing()) return;
+        int x = menu.getPosX() + ox;
+        int y = menu.getPosY() + oy;
+        int w = menu.getWidth();
+        int h = menu.getHeight();
+        if (w <= 8 || h <= 8) return;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            drawEventNewspaperMasthead(oSB, x, y, w, Math.min(54, h / 6));
+            drawEventNewspaperFrame(oSB, x, y, w, h);
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
+    public static void drawWarOverviewChrome(SliderMenu menu, SpriteBatch oSB, int ox, int oy) {
+        if (menu == null || oSB == null || !oSB.isDrawing()) return;
+        int x = menu.getPosX() + ox;
+        int y = menu.getPosY() + oy;
+        int w = menu.getWidth();
+        int h = menu.getHeight();
+        if (w <= 8 || h <= 8) return;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            SliderMenuTitle title = menu.getTitle();
+            int titleH = title == null ? 0 : Math.max(0, title.getHeight());
+            int top = y - titleH;
+            int headerH = titleH > 0 ? titleH : Math.min(54, Math.max(5, h / 6));
+            int mid = w / 2;
+            solidRect(oSB, x, y, mid, h, WAR_RED_WASH);
+            solidRect(oSB, x + mid, y, w - mid, h, WAR_BLUE_WASH);
+            solidRect(oSB, x + mid, y, 1, h, WAR_TRIM);
+            solidRect(oSB, x, top + 1, mid, 3, WAR_RED);
+            solidRect(oSB, x + mid, top + 1, w - mid, 3, WAR_BLUE);
+            solidRect(oSB, x, top, w, 1, WAR_TRIM);
+            solidRect(oSB, x, top + headerH - 1, w, 1, WAR_TRIM);
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
+    public static void drawDiplomacyRelationChrome(SliderMenu menu, SpriteBatch oSB, int ox, int oy) {
+        if (menu == null || oSB == null || !oSB.isDrawing()) return;
+        int x = menu.getPosX() + ox;
+        int y = menu.getPosY() + oy;
+        int w = menu.getWidth();
+        int h = menu.getHeight();
+        if (w <= 8 || h <= 8) return;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            int segment = w / 4;
+            solidRect(oSB, x + 1, y + 4, w - 2, h - 5, REL_RECESS);
+            solidRect(oSB, x, y, w, 1, REL_STEEL);
+            solidRect(oSB, x, y + 1, segment, 3, WAR_RED);
+            solidRect(oSB, x + segment, y + 1, segment, 3, REL_GREEN);
+            solidRect(oSB, x + 2 * segment, y + 1, segment, 3, REL_GOLD);
+            solidRect(oSB, x + 3 * segment, y + 1, w - 3 * segment, 3, REL_STEEL);
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
+    private static final Color BATTLE_EMERALD = new Color(62f / 255f, 142f / 255f, 104f / 255f, 1f);
+    private static final Color BATTLE_RAIL = new Color(17f / 255f, 24f / 255f, 32f / 255f, 1f);
+    private static final Color BUBBLE_KEYLINE = new Color(24f / 255f, 18f / 255f, 12f / 255f, 1f);
+    private static final Color BUBBLE_BRASS = new Color(213f / 255f, 173f / 255f, 98f / 255f, 1f);
+
+    public static void drawBattleCardChrome(SpriteBatch oSB, int x, int y, int w, int h, int mode) {
+        if (oSB == null || !oSB.isDrawing() || w <= 2 || h <= 2) return;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            if (mode == 3) {
+                solidRect(oSB, x + 1, y + 1, w - 2, h - 2, BATTLE_RAIL);
+                chromeFrame(oSB, x, y, w, h, 1, BAR_BRASS);
+            } else if (mode >= 0 && mode <= 2) {
+                Color cap = mode == 0 ? BAR_GOLD : mode == 1 ? BATTLE_EMERALD : NODE_CRIMSON;
+                Color edge = mode == 0 ? BAR_STEEL : BAR_BRASS;
+                solidRect(oSB, x, y, w, 2, cap);
+                solidRect(oSB, x, y + h - 1, w, 1, BAR_BRASS);
+                if (mode != 1) solidRect(oSB, x, y + 2, 1, h - 3, edge);
+                if (mode != 2) solidRect(oSB, x + w - 1, y + 2, 1, h - 3, edge);
+            }
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
+    public static void drawCombatBubbleFrame(SpriteBatch oSB, int x, int y, int w, int h) {
+        if (oSB == null || !oSB.isDrawing() || w <= 2 || h <= 2) return;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            chromeFrame(oSB, x - 1, y - 1, w + 2, h + 2, 1, BUBBLE_KEYLINE);
+            chromeFrame(oSB, x, y, w, h, 1, BUBBLE_BRASS);
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
+    public static void drawFocusNodeChrome(SpriteBatch oSB, int x, int y, int w, int h, int state, float progress, boolean selected) {
+        if (oSB == null || !oSB.isDrawing() || w <= 4 || h <= 4) return;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            Color edge = state == 3 ? BAR_GOLD : state == 2 ? GOLD : state == 1 ? NODE_BLUE
+                    : state == 4 ? LOCKED_EDGE : BAR_STEEL;
+            chromeFrame(oSB, x, y, w, h, state >= 1 && state <= 3 ? 2 : 1, edge);
+            if (state == 3) {
+                int badgeW = Math.min(6, w - 4);
+                solidRect(oSB, x + w - 2 - badgeW, y + 2, badgeW, Math.min(4, h - 4), NODE_EMERALD);
+            } else if (state == 2) {
+                int barH = Math.min(4, h - 4);
+                int fill = Math.round((w - 4) * Math.max(0f, Math.min(1f, progress)));
+                solidRect(oSB, x + 2, y + h - 2 - barH, w - 4, barH, TAB_IDLE);
+                solidRect(oSB, x + 2, y + h - 2 - barH, fill, barH, NODE_EMERALD);
+            } else if (state == 4) {
+                int tw = Math.min(10, w);
+                int th = Math.min(10, h);
+                solidRect(oSB, x, y, tw, 1, NODE_CRIMSON);
+                solidRect(oSB, x, y, 1, th, NODE_CRIMSON);
+                solidRect(oSB, x + w - tw, y + h - 1, tw, 1, NODE_CRIMSON);
+                solidRect(oSB, x + w - 1, y + h - th, 1, th, NODE_CRIMSON);
+            }
+            if (selected) chromeFrame(oSB, x + 1, y + 1, w - 2, h - 2, 1, GOLD);
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
+    public static void drawResearchSlotBlueprintChrome(SpriteBatch oSB, int x, int y, int w, int h, boolean active, boolean empty, float progress) {
+        if (oSB == null || !oSB.isDrawing() || w <= 4 || h <= 4) return;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            solidRect(oSB, x, y, w, h, BLUEPRINT_BG);
+            for (int dx = 16; dx < w - 2; dx += 16) {
+                solidRect(oSB, x + dx, y + 2, 1, h - 4, BLUEPRINT_GRID);
+            }
+            for (int dy = 16; dy < h - 2; dy += 16) {
+                solidRect(oSB, x + 2, y + dy, w - 4, 1, BLUEPRINT_GRID);
+            }
+            chromeFrame(oSB, x, y, w, h, empty || active ? 2 : 1, empty ? SLOT_AMBER : active ? BAR_GOLD : BAR_STEEL);
+            if (!empty && progress > 0f) {
+                int fill = Math.max(1, Math.round((w - 4) * Math.min(1f, progress)));
+                int barH = Math.min(4, h - 4);
+                solidRect(oSB, x + 2, y + h - 2 - barH, fill, barH, NODE_EMERALD);
+                solidRect(oSB, x + 2, y + h - 2 - barH, fill, 1, BAR_GOLD);
+            }
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
+    private static void clippedSolidRect(SpriteBatch oSB, int rx, int ry, int rw, int rh,
+                                         int clipX, int clipY, int clipW, int clipH, Color color) {
+        int left = Math.max(rx, clipX);
+        int top = Math.max(ry, clipY);
+        int right = Math.min(rx + rw, clipX + clipW);
+        int bottom = Math.min(ry + rh, clipY + clipH);
+        if (right > left && bottom > top) solidRect(oSB, left, top, right - left, bottom - top, color);
+    }
+
+    public static void drawResearchNodeAccent(SpriteBatch oSB, int x, int y, int w, int h, int status, int pct, int clipX, int clipY, int clipW, int clipH) {
+        if (oSB == null || !oSB.isDrawing() || w <= 0 || h <= 0 || clipW <= 0 || clipH <= 0) return;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            Color edge = status == 3 ? BAR_GOLD : status == 2 ? GOLD : status == 1 ? NODE_BLUE : BAR_STEEL;
+            clippedSolidRect(oSB, x, y, w, Math.min(h, status == 0 ? 1 : 2), clipX, clipY, clipW, clipH, edge);
+            if (status == 2) {
+                int fill = Math.round(w * (Math.max(0, Math.min(100, pct)) / 100f));
+                int barH = Math.min(4, h);
+                clippedSolidRect(oSB, x, y + h - barH, fill, barH, clipX, clipY, clipW, clipH, NODE_EMERALD);
+            } else if (status == 3) {
+                int badgeW = Math.min(6, w);
+                clippedSolidRect(oSB, x + w - badgeW, y + 2, badgeW, Math.min(4, h - 2),
+                        clipX, clipY, clipW, clipH, NODE_EMERALD);
+            }
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
     public static void drawOutlinerTabTrim(SpriteBatch oSB, int x, int y, int w, int h) {
         if (oSB == null || !oSB.isDrawing() || w <= 2 || h <= 2) return;
         float prevPacked = oSB.getPackedColor();
