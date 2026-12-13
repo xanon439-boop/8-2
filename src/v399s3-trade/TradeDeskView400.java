@@ -253,6 +253,36 @@ final class TradeDeskView400 {
                 : "占用民工 本项 " + f.importHere + " / 进口合计 " + f.importFactories + " · 出口换 " + f.exportFactories;
     }
 
+    private static final Color PREVIEW_FILL = new Color(0.075f, 0.345f, 0.235f, 0.94f);
+    private static final String[] PREVIEW_LABELS = new String[257];
+    static {
+        for (int i = 0; i < PREVIEW_LABELS.length; i++) PREVIEW_LABELS[i] = String.valueOf(i);
+    }
+    private static int previewLots = -1;
+    private static String previewLabel;
+
+    private static String previewLotsLabel(int preview) {
+        if (preview < PREVIEW_LABELS.length) return PREVIEW_LABELS[preview];
+        if (preview != previewLots) {
+            previewLabel = String.valueOf(preview);
+            previewLots = preview;
+        }
+        return previewLabel;
+    }
+
+    private static void drawSellerPreview(SpriteBatch b, TradeDeskLayout400.Layout l, int y, int lots, int preview) {
+        int innerW = l.rowW - 4;
+        int innerH = l.rowH - 4;
+        if (innerW < 2 || innerH < 3) return;
+        int denom = Math.max(10, Math.max(lots, preview));
+        int width = Math.max(2, (int)((long) innerW * preview / denom));
+        rect(b, l.tableX + 2, y + 2, width, innerH, PREVIEW_FILL);
+        rect(b, l.tableX + 2, y + 2, width, 1, BRASS);
+        rect(b, l.tableX + 2, y + 1 + innerH, width, 1, BRASS);
+        rect(b, l.tableX + 2, y + 3, 1, innerH - 2, BRASS);
+        rect(b, l.tableX + 1 + width, y + 3, 1, innerH - 2, BRASS);
+    }
+
     private static void drawCompactSellers(SpriteBatch b, TradeDeskLayout400.Layout l, int tab, boolean orders) {
         List<?> rows = TradeDesk400.sellers;
         int pad = Math.max(2, CFG.PADDING);
@@ -268,10 +298,22 @@ final class TradeDeskView400 {
             TradeDeskData400$Seller s = (TradeDeskData400$Seller) rows.get(i);
             int y = l.listY + (i - first) * l.rowStep;
             rect(b, l.tableX, y, l.rowW, l.rowH, s.canPlus || s.mine > 0 ? ROW : ROW_OFF);
-            String second = Touch399s6b.compactLine(s, orders, l);
-            text(b, s.name, l.nameX, y + pad, l.nameW, TEXT, false);
-            if (l.rowH >= th * 2 + pad) text(b, second,
-                    l.nameX, y + th + pad, l.nameW, s.canPlus && !(s.limit != null && !s.limitSoft) ? DIM : LOW, false);
+            int preview = GameUiPolish399s9.tradeSellerDragPreview(s.civ, s.key);
+            if (preview >= 0) drawSellerPreview(b, l, y, s.mine, preview);
+            boolean twoLines = l.rowH >= th * 2 + pad;
+            int nameW = l.nameW;
+            if (preview >= 0 && !twoLines) {
+                String label = previewLotsLabel(preview);
+                int labelW = Math.min(l.nameW, CFG.frontTextWidth(label));
+                nameW = Math.max(0, l.nameW - labelW - pad);
+                text(b, label, l.nameX + l.nameW - labelW, y + pad, labelW, GOLD, false);
+            }
+            text(b, s.name, l.nameX, y + pad, nameW, TEXT, false);
+            if (twoLines) {
+                String second = preview >= 0 ? previewLotsLabel(preview) : Touch399s6b.compactLine(s, orders, l);
+                text(b, second, l.nameX, y + th + pad, l.nameW, preview >= 0 ? GOLD :
+                        s.canPlus && !(s.limit != null && !s.limitSoft) ? DIM : LOW, false);
+            }
             sign(b, hot(l, TradeDeskLayout400.HOT_MINUS, i), false, s.mine > 0);
             sign(b, hot(l, TradeDeskLayout400.HOT_PLUS, i), true, s.canPlus && s.mine < CampaignTrade.MAX_LOTS);
         }
@@ -397,7 +439,9 @@ final class TradeDeskView400 {
             int ry = l.listY + i * l.rowStep;
             boolean live = s.tradable && s.canPlus;
             frame(b, l.tableX, ry, l.rowW, l.rowH, EDGE, live || s.mine > 0 ? ROW : ROW_OFF);
-            if (s.mine > 0) rect(b, l.tableX + 1, ry + 1, l.dp2, l.rowH - 2, GOLD);
+            int preview = GameUiPolish399s9.tradeSellerDragPreview(s.civ, s.key);
+            if (preview >= 0) drawSellerPreview(b, l, ry, s.mine, preview);
+            else if (s.mine > 0) rect(b, l.tableX + 1, ry + 1, l.dp2, l.rowH - 2, GOLD);
             Color main = live ? TEXT : DIM;
             int fh = l.flagW * 2 / 3;
             flag(b, s.civ, l.nameX, ry + (l.rowH - fh) / 2, l.flagW, fh);
@@ -421,7 +465,8 @@ final class TradeDeskView400 {
             text(b, String.valueOf(s.influence), l.influenceX, cy, l.influenceW,
                     s.influence >= 250 ? GOOD : main, true);
             text(b, String.valueOf(s.offered), l.volumeX, cy, l.volumeW, main, true);
-            text(b, s.mine > 0 ? s.mine + "批" : "0", l.lotsX, cy, l.lotsW, s.mine > 0 ? GOLD : DIM, true);
+            text(b, preview >= 0 ? previewLotsLabel(preview) : s.mine > 0 ? s.mine + "批" : "0",
+                    l.lotsX, cy, l.lotsW, preview >= 0 || s.mine > 0 ? GOLD : DIM, true);
             sign(b, hot(l, TradeDeskLayout400.HOT_MINUS, first + i), false, s.mine > 0);
             sign(b, hot(l, TradeDeskLayout400.HOT_PLUS, first + i), true, s.canPlus && s.mine < CampaignTrade.MAX_LOTS);
         }

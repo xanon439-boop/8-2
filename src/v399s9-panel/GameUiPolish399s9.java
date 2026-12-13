@@ -13,6 +13,105 @@ public final class GameUiPolish399s9 {
     private static boolean activeDragChanged;
     private static int tradeGrabOffsetX;
 
+    private static final int IDLE = 0, PENDING = 1, HORIZONTAL = 2, VERTICAL = 3;
+    private static int sellerDragState = IDLE;
+    private static int sellerDragRow = -1;
+    private static int sellerDragCiv = -1;
+    private static String sellerDragKey;
+    private static int sellerDragTab = -1;
+    private static int sellerDragStartLots;
+    private static int sellerDragPreviewLots;
+    private static int sellerDragMax;
+    private static int sellerDragDownX;
+    private static int sellerDragDownY;
+
+    public static void beginTradeSellerDrag(int rowIdx, int civId, String sellerKey, int tab,
+            int startLots, boolean canPlus, int downX, int downY) {
+        sellerDragRow = rowIdx;
+        sellerDragCiv = civId;
+        sellerDragKey = sellerKey;
+        sellerDragTab = tab;
+        sellerDragStartLots = startLots;
+        sellerDragPreviewLots = Math.max(0, startLots);
+        sellerDragMax = canPlus ? 100000 : sellerDragPreviewLots;
+        sellerDragDownX = downX;
+        sellerDragDownY = downY;
+        sellerDragState = PENDING;
+    }
+
+    public static int moveTradeSellerDrag(int x, int y) {
+        if (sellerDragState == IDLE || sellerDragState == VERTICAL) {
+            return 0;
+        }
+        int dp10 = Math.max(10, Touch399s6b.dp(10));
+        int dp12 = Math.max(12, Touch399s6b.dp(12));
+        int dx = x - sellerDragDownX;
+        int dy = y - sellerDragDownY;
+        if (sellerDragState == PENDING) {
+            int ax = Math.abs(dx);
+            int ay = Math.abs(dy);
+            if (ax > dp10 && ax * 5 > ay * 7) {
+                sellerDragState = HORIZONTAL;
+            } else if (ay > dp10 && ay >= ax) {
+                sellerDragState = VERTICAL;
+                return 0;
+            } else {
+                return 1;
+            }
+        }
+        int effectiveDx = dx > 0 ? dx - dp10 : (dx < 0 ? dx + dp10 : 0);
+        long target = (long) sellerDragStartLots + (long) (effectiveDx / dp12);
+        sellerDragPreviewLots = (int) Math.max(0L, Math.min(sellerDragMax, target));
+        return 2;
+    }
+
+    public static boolean isTradeSellerDragHorizontal() {
+        return sellerDragState == HORIZONTAL;
+    }
+
+    public static int getTradeSellerDragRow() {
+        return sellerDragRow;
+    }
+
+    public static int getTradeSellerDragCiv() {
+        return sellerDragCiv;
+    }
+
+    public static String getTradeSellerDragKey() {
+        return sellerDragKey;
+    }
+
+    public static int getTradeSellerDragTab() {
+        return sellerDragTab;
+    }
+
+    public static int getTradeSellerDragStartLots() {
+        return sellerDragStartLots;
+    }
+
+    public static int getTradeSellerDragPreviewLots() {
+        return sellerDragPreviewLots;
+    }
+
+    public static int tradeSellerDragPreview(int civId, String sellerKey) {
+        return isTradeSellerDragHorizontal() && civId == sellerDragCiv
+                && (sellerDragKey == null ? sellerKey == null : sellerDragKey.equals(sellerKey))
+                ? sellerDragPreviewLots : -1;
+    }
+
+    public static void endTradeSellerDrag() {
+        sellerDragState = IDLE;
+        sellerDragRow = -1;
+        sellerDragCiv = -1;
+        sellerDragKey = null;
+        sellerDragTab = -1;
+        sellerDragStartLots = 0;
+        sellerDragPreviewLots = 0;
+        sellerDragMax = 0;
+        sellerDragDownX = 0;
+        sellerDragDownY = 0;
+    }
+
     public static void beginSliderDrag(Slider s, int localX) {
         if (s == null) {
             endSliderDrag();

@@ -2166,6 +2166,135 @@ def patch_phase13_silky_sliders_and_flattening(root):
           ('const-string v2, "More"', 'const-string v2, "Build"'))
 
 
+def patch_phase14_subclasses_and_trade_drag(root):
+    slider = P + "Slider;"
+    desk = P + "TradeDesk400;->"
+    layout = P + "TradeDeskLayout400$Layout;->"
+    seller = P + "TradeDeskData400$Seller;"
+    string = "Ljava/lang/String;"
+
+    def block(*lines):
+        return "\n\n".join("    " + line for line in lines)
+
+    draw = re.compile(r"^\.method [^\n]* (?:draw|drawSliderBG)\([^\n]*\n.*?^\.end method", re.M | re.S)
+    read = re.compile(r"^    iget ([vp]\d+), ([vp]\d+), " + re.escape(slider + "->iCurrentPosX:I")
+                      + r"(?!\s+invoke-static [^\n]*->getSmoothSliderPosX\()", re.M)
+
+    def smooth(match):
+        dest, receiver = match.groups()
+        return match.group() + "\n\n" + block(
+            f"invoke-static {{{receiver}, {dest}}}, {POLISH}getSmoothSliderPosX({slider}I)I",
+            f"move-result {dest}")
+
+    def guard(body):
+        if ":phase14_refresh" in body:
+            return body
+        body = body.replace(".registers 2", ".registers 4")
+        update = f"invoke-super {{p0, p1}}, {slider}->updateSlider(I)V"
+        current = f"invoke-virtual {{p0}}, {slider}->getCurrent()I"
+        return once(body, block(update), block(
+            current, "move-result v0", update, "if-ltz p1, :phase14_refresh",
+            current, "move-result v1", "if-ne v0, v1, :phase14_refresh",
+            "return-void", ":phase14_refresh"))
+
+    def subclass(text):
+        return draw.sub(lambda m: read.sub(smooth, m.group()), text)
+
+    for suffix in (
+        "Age", "BG_CNG", "CrossTheBorder", "Defensive", "FlagAction", "FlagAction_Clear",
+        "FlagAction_Clear_Flag", "FlagAction_Clear_Flag_Tribute", "FlagAction_Date",
+        "FlagAction_Gold", "FlagAction_Military", "FlagAction_Taxes", "Guarantee",
+        "MilitartAccess", "Pact", "Relations", "Relations2", "Truce",
+    ):
+        name = "Slider_" + suffix
+        edit(root, name, subclass)
+        if suffix in ("FlagAction_Date", "CrossTheBorder"):
+            edit(root, name, lambda text: method(text, "updateSlider(I)V", guard))
+
+    # Both paths resolve the absolute row in v0 against the current seller list.
+    def lookup(fail):
+        return (
+            f"if-ltz v0, {fail}", f"sget-object v1, {desk}sellers:Ljava/util/List;",
+            "invoke-interface {v1}, Ljava/util/List;->size()I", "move-result v2",
+            f"if-ge v0, v2, {fail}",
+            "invoke-interface {v1, v0}, Ljava/util/List;->get(I)Ljava/lang/Object;",
+            "move-result-object v1", f"check-cast v1, {seller}", f"if-eqz v1, {fail}")
+
+    def down(body):
+        if "->beginTradeSellerDrag(" in body:
+            return body
+        # The existing pressed, scrollbar and inList checks precede this branch.
+        body = once(body, ".registers 6", ".registers 12")
+        anchor = f".line 429\n    sput-boolean p2, {desk}listDrag:Z"
+        return once(body, block(anchor), block(
+            anchor, f"sget v6, {desk}downX:I", "move v7, p1",
+            f"iget v0, p3, {layout}tableX:I", f"iget v1, p3, {layout}rowW:I",
+            "add-int/2addr v0, v1", "if-ge v6, v0, :phase14_done",
+            f"iget v0, p3, {layout}listY:I", "sub-int v0, v7, v0",
+            f"iget v1, p3, {layout}rowStep:I", "if-lez v1, :phase14_done",
+            "rem-int v2, v0, v1", f"iget v3, p3, {layout}rowH:I",
+            "if-ge v2, v3, :phase14_done", "div-int/2addr v0, v1",
+            f"iget v1, p3, {layout}visibleRows:I", "if-ge v0, v1, :phase14_done",
+            f"iget v1, p3, {layout}firstRow:I", "add-int/2addr v0, v1",
+            *lookup(":phase14_done"),
+            f"iget-object v2, v1, {seller}->key:{string}", f"sget v3, {desk}tab:I",
+            f"iget v4, v1, {seller}->mine:I", f"iget-boolean v5, v1, {seller}->canPlus:Z",
+            f"iget v1, v1, {seller}->civ:I",
+            f"invoke-static/range {{v0 .. v7}}, {POLISH}beginTradeSellerDrag(II{string}IIZII)V",
+            ":phase14_done"))
+
+    def move(body):
+        if "->moveTradeSellerDrag(" in body:
+            return body
+        anchor = f"sget-boolean v2, {desk}dragged:Z"
+        return once(body, block(anchor), block(
+            f"invoke-static {{p0, p1}}, {POLISH}moveTradeSellerDrag(II)I", "move-result v2",
+            "if-eqz v2, :phase14_scroll", "if-eq v2, v1, :phase14_pending",
+            f"sput-boolean v1, {desk}dragged:Z", "const/4 v2, 0x0",
+            f"sput-boolean v2, {desk}listDrag:Z", f"invoke-static {{}}, {desk}redraw()V",
+            ":phase14_pending", "return-void", ":phase14_scroll", anchor))
+
+    def up(body):
+        if "->isTradeSellerDragHorizontal(" in body:
+            return body
+        anchor = f"sget-boolean p2, {desk}dragged:Z"
+        reset = f"invoke-static {{}}, {desk}resetTouch()V"
+        get = f"invoke-static {{}}, {POLISH}getTradeSellerDrag"
+        return once(body, block(anchor), block(
+            f"invoke-static {{}}, {POLISH}isTradeSellerDragHorizontal()Z",
+            "move-result v0", "if-eqz v0, :phase14_legacy",
+            get + "Tab()I", "move-result v0", f"sget v1, {desk}tab:I",
+            "if-ne v0, v1, :phase14_cancel", get + "Row()I", "move-result v0",
+            *lookup(":phase14_cancel"),
+            get + "Civ()I", "move-result v2", f"iget v3, v1, {seller}->civ:I",
+            "if-ne v2, v3, :phase14_cancel", get + "Key()" + string, "move-result-object v2",
+            f"iget-object v3, v1, {seller}->key:{string}",
+            "if-eq v2, v3, :phase14_key_ok", "if-eqz v2, :phase14_cancel",
+            "invoke-virtual {v2, v3}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z",
+            "move-result v2", "if-eqz v2, :phase14_cancel", ":phase14_key_ok",
+            get + "StartLots()I", "move-result v2", f"iget v3, v1, {seller}->mine:I",
+            "if-ne v2, v3, :phase14_cancel", get + "PreviewLots()I", "move-result v3",
+            "sub-int/2addr v3, v2", reset, "if-eqz v3, :phase14_return",
+            f"invoke-static {{v1, v3}}, {desk}setLots({seller}I)Z",
+            ":phase14_return", "return-void", ":phase14_cancel", reset, "return-void",
+            ":phase14_legacy", anchor))
+
+    def reset_touch(body):
+        if "->endTradeSellerDrag(" in body:
+            return body
+        return once(body, block(".registers 1"), block(
+            ".registers 1", f"invoke-static {{}}, {POLISH}endTradeSellerDrag()V"))
+
+    def trade(text):
+        for signature, change in (("touchDown(IIII)V", down), ("touchMove(III)V", move),
+                                  ("touchUp(IIII)V", up), ("resetTouch()V", reset_touch)):
+            # The added branches can put the original exit beyond an 8-bit goto.
+            text = method(text, signature, lambda body: change(body).replace("goto :", "goto/16 :"))
+        return text
+
+    edit(root, "TradeDesk400", trade)
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "SliderMenu", slider_menu_scroll_helper)
@@ -2272,6 +2401,7 @@ def apply(tree, sources=None):
     patch_phase11_hoi4_signature_ui(root)
     patch_phase12_hoi4_operation_logic(root)
     patch_phase13_silky_sliders_and_flattening(root)
+    patch_phase14_subclasses_and_trade_drag(root)
 
 
 def apply_post_overlay(smali):
