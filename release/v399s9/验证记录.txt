@@ -5,14 +5,14 @@ v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 �
 
 1. DEX 输出
    - 文件：release/v399s9/classes.dex
-   - 大小：13110512 字节
-   - SHA-256：c1fbb9749f6a5e872a47324e73a1b2ab7d8b354695553c8368eb6a8e64a84621
+   - 大小：13111908 字节
+   - SHA-256：3071d8655f44402a69fd52ec40eefd9a96759eb51140687ae3f6e9e621c905c9
    - prune_dead：删除 161 冗余类，无悬空引用
    - prune_dead_methods：删除 290 死方法，无悬空引用
 
 2. 全 DEX 字节码、字库与存档兼容性校验
    - 全游戏主包 8,240 个类 tools/resolve.py 全量扫描：318,331 项引用 missing 0
-   - 重点挂钩与新增类（163 个）：checked 29612 missing 0
+   - 重点挂钩与新增类（163 个）：checked 29631 missing 0
    - 181 处核心 smali 挂钩 + ShellSkin327 全局主配色底座 + 15 大原版局内按钮族 + 150+ 弹窗与全部 CampaignWindow/OrderMenu/Party/Intel/Spirit 子菜单九宫格金属板材覆盖 + 10 键 HOI4 顶栏与顶栏指标直达交互：全部精确命中
    - 全量 1,355 改动/新增方法 Dalvik 寄存器数据流校验（含完整非抛异常指令识别）：undefined_reg_uses=0、live_after_mismatches=0（彻底杜绝 ART VerifyError）
    - 全游戏主包 8,240 类字库扫描：缺失非 ASCII 字形 0 个
@@ -21,11 +21,11 @@ v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 �
 
 3. GPT 独立审查闭环记录
    - Phase 1–9：全部独立审查复验 PASS（0 Blocker / 0 Major / 0 Minor）。
-   - Phase 10–16 + `v399s9d` 终极收官合体版（100% 保留 `v399s9a–d` 全部 165 项底层修复 + 15 张自绘 HOI4 PNG + 全游戏零旧版棕色弹窗 + 全游戏 100% 丝滑滑轨 + 贸易卖家行横向滑轨 + HOI4 操作逻辑与首屏置顶）：
-     - Phase 16 最后 9 个原版复杂老弹窗全面收口统一 HOI4 暗钢黄铜（`gpt-6.3-astra` 独立审查一次 PASS，0 Blocker / 0 Major / 0 Minor）：
-       - 新增零分配带透明度像素补偿绘制助手 `GameUiPolish399s9.drawLegacyBannerRectAlpha`；
-       - 全部 9 个此前延期收口的老弹窗（`Menu_InGame_War`、`AllianceInfo`、`CapitalMoved`、`CityFounded`、`GameSaved`、`VassalReleased`、`Uncolonized_BorderOrArmy`、`UncolonizedJust`、`RTO_Bot2`）全部替换为 HOI4 暗钢黄铜横幅，精准重建全部下游活跃寄存器（`v9`/`v10`/`v11`/`v1=0.65f`）并完整保留淡入淡出、250ms 滑动与前景装饰；
-     - 全包 `resolve.py` checked 318,338 missing 0；1,982 个方法 Dalvik CFG `0/0`；全包 0 缺字。
+   - Phase 10–17 + `v399s9d` 终极合体版（100% 保留 `v399s9a–d` 全部 165 项底层修复 + 15 张自绘 HOI4 PNG + 全游戏零旧版棕色弹窗 + 全游戏 100% 丝滑滑轨 + 贸易卖家行横向滑轨 + HOI4 操作逻辑/首屏置顶 + 全屏桌台视觉层次与大纲防碰撞金属页签）：
+     - Phase 17 三大全屏桌台视觉层级统一与右侧大纲金属页签（`gpt-6.3-astra` `xhigh/high` 双路独立审查与复验全部 PASS，0 Blocker / 0 Major / 0 Minor）：
+       - `Board400` / `DipView400` / `LawView400`：统一全宽钢板顶栏与 2px 顶部古铜激活条、卡片与法律展开详情内嵌 `#111820` 深海暗钢凹槽、`Board400` 进度条升级黄铜镶边暗槽、页脚新增 1px 古铜上分隔线并垂直居中且自动监听字体重建失效缓存；
+       - `Outline340` 右侧「大纲」浮标新增 HOI4 黄铜金属页签饰边（`drawOutlinerTabTrim`）及垂直安全区防碰撞钳制（`clampOutlinerY`，绘图与点击命中区 100% 同步）；
+     - 全包 `resolve.py` checked 318,356 missing 0；1,985 个方法 Dalvik CFG `0/0`；全包 0 缺字。
 
 4. 尚未完成的验证
    - Android 真机实测导入 10 张 PNG 后，点进决议/国策/科研/工业/编师/命令菜单/政党/情报/民族精神/战争/建造/暂停/附庸/省份操作底栏等全部界面的 HOI4 暗钢黄铜金属板材观感与触控体验（待用户在手机上用 MT 管理器装入验证）

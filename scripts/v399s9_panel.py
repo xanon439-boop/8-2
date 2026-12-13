@@ -2363,6 +2363,23 @@ def patch_phase16_final_legacy_banners(root):
              lambda text, name=name: method(text, DRAW, lambda body: banner(body, name)))
 
 
+def patch_phase17_outliner_and_hud_polish(root):
+    def outliner(body):
+        store_y = f"    sput v4, {P}Outline340;->y:I"
+        clamp = f"    invoke-static {{v4, v6}}, {POLISH}clampOutlinerY(II)I"
+        if clamp not in body:
+            # The original tab setup loads v6 only after y is stored.
+            height = f"    sget v6, {P}Outline340;->h:I"
+            body = once(body, store_y, f"{height}\n\n{clamp}\n\n    move-result v4\n\n{store_y}")
+
+        tab = (f"    invoke-static/range {{v2 .. v8}}, {P}CommandHud326;->tab("
+               f"{BATCH}IIII{COLOR}Ljava/lang/String;)V")
+        trim = f"    invoke-static/range {{v2 .. v6}}, {POLISH}drawOutlinerTabTrim({BATCH}IIII)V"
+        return body if trim in body else once(body, tab, tab + "\n\n" + trim)
+
+    edit(root, "Outline340", lambda text: method(text, f"draw({BATCH})V", outliner))
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "SliderMenu", slider_menu_scroll_helper)
@@ -2472,6 +2489,7 @@ def apply(tree, sources=None):
     patch_phase14_subclasses_and_trade_drag(root)
     patch_phase15_hoi4_shortcuts(root)
     patch_phase16_final_legacy_banners(root)
+    patch_phase17_outliner_and_hud_polish(root)
 
 
 def apply_post_overlay(smali):

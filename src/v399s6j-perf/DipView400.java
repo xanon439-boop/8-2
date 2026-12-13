@@ -1,6 +1,5 @@
 package age.of.civilizations2.jakowski.lukasz;
 
-import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import java.util.ArrayList;
@@ -11,9 +10,9 @@ import java.util.List;
  */
 final class DipView400 {
     private static final Color SHADE = new Color(0.063f, 0.078f, 0.098f, 0.985f);
-    private static final Color HEAD = new Color(0.161f, 0.204f, 0.251f, 0.98f);
+    private static final Color HEAD = new Color(41f / 255f, 52f / 255f, 64f / 255f, 1f);
     private static final Color CARD = new Color(0.106f, 0.141f, 0.180f, 0.98f);
-    private static final Color TRACK = new Color(0.067f, 0.094f, 0.125f, 1.0f);
+    private static final Color TRACK = new Color(17f / 255f, 24f / 255f, 32f / 255f, 1f);
     private static final Color ROW = new Color(0.137f, 0.180f, 0.224f, 0.98f);
     private static final Color ROW_OFF = new Color(0.102f, 0.133f, 0.169f, 0.98f);
     private static final Color ROW_SEL = new Color(0.208f, 0.263f, 0.322f, 1.0f);
@@ -21,7 +20,7 @@ final class DipView400 {
     private static final Color BTN_DOWN = new Color(0.275f, 0.337f, 0.396f, 1.0f);
     private static final Color BTN_OFF = new Color(0.125f, 0.161f, 0.196f, 1.0f);
     private static final Color EDGE = new Color(0.337f, 0.396f, 0.455f, 1.0f);
-    private static final Color BRASS = new Color(0.722f, 0.604f, 0.384f, 1.0f);
+    private static final Color BRASS = new Color(184f / 255f, 154f / 255f, 98f / 255f, 1f);
     private static final Color GOLD = new Color(0.902f, 0.773f, 0.471f, 1.0f);
     private static final Color TEXT = new Color(0.945f, 0.933f, 0.902f, 1.0f);
     private static final Color DIM = new Color(0.737f, 0.776f, 0.816f, 1.0f);
@@ -38,8 +37,7 @@ final class DipView400 {
     }
 
     static void activeAccent(SpriteBatch b, DipLayout400.Hot h) {
-        int height = Math.min(h.h - 2, Math.max(1, Math.round(2f * Gdx.graphics.getDensity())));
-        rect(b, h.x + 1, h.y + h.h - 1 - height, h.w - 2, height, GOLD);
+        rect(b, h.x + 1, h.y, h.w - 2, 2, BRASS);
     }
 
     private static void frame(SpriteBatch b, int x, int y, int w, int h, Color edge, Color fill) {
@@ -149,7 +147,8 @@ final class DipView400 {
 
     private static void drawHeader(SpriteBatch b, DipLayout400.Layout l) {
         if (!GameUiPolish399s9.drawDeskHeaderPlate(b, 0, l.y0, CFG.GAME_WIDTH, l.headerH)) {
-            rect(b, l.titleX, l.y0 + l.headerH - 1, l.titleW, 1, BRASS);
+            rect(b, 0, l.y0, CFG.GAME_WIDTH, l.headerH, HEAD);
+            rect(b, 0, l.y0 + l.headerH - 1, CFG.GAME_WIDTH, 1, BRASS);
         }
         int ty = l.y0 + (l.headerH - CFG.TEXT_HEIGHT) / 2;
         String title = "外交" + (DipDesk400.target > 0 ? " · " + Dip345.name(DipDesk400.target) : "");
@@ -195,8 +194,10 @@ final class DipView400 {
             int relW = Math.min(h.w / 3, CFG.frontTextWidth(rel));
             int nameW = h.x + h.w - pad - relW - pad - tx;
             int ty = h.y + (h.h - CFG.TEXT_HEIGHT) / 2;
+            int relX = h.x + h.w - pad - relW;
+            rect(b, relX - pad / 2, h.y + pad, relW + pad, h.h - pad * 2, TRACK);
             text(b, fit(c.name, nameW), tx, ty, nameW, sel ? GOLD : TEXT, false);
-            text(b, rel, h.x + h.w - pad - relW, ty, relW,
+            text(b, rel, relX, ty, relW,
                     c.war ? BAD : c.relation >= 50 ? GOOD : c.relation <= -30 ? BAD : DIM, false);
         }
         scrollMark(b, l.listX + l.listW - 3, l.listY, l.listH, DipDesk400.countries.size(), l.visibleCountries,
@@ -257,6 +258,7 @@ final class DipView400 {
 
     private static void drawTable(SpriteBatch b, DipLayout400.Layout l) {
         int pad = l.pad;
+        rect(b, l.rightX, l.infoY, l.rightW, l.infoH, TRACK);
         text(b, fit(DipDesk400.target > 0 ? Perf400s6j.info() : "", l.rightW),
                 l.rightX, l.infoY + (l.infoH - CFG.TEXT_HEIGHT) / 2, l.rightW, GOLD, false);
         List<DipData400.Item> rows = DipDesk400.rows;
@@ -266,9 +268,9 @@ final class DipView400 {
         rect(b, l.rightX, l.headY, l.rightW, l.headH, HEAD);
         rect(b, l.rightX, l.headY + l.headH - 1, l.rightW, 1, BRASS);
         int hy = l.headY + (l.headH - CFG.TEXT_HEIGHT) / 2;
-        text(b, fit("行动 · 状态", c.aW), c.tx, hy, c.aW, DIM, false);
-        text(b, fit("代价 · 冷却", c.bW), c.bx, hy, c.bW, DIM, false);
-        text(b, fit("效果", rightEdge - c.cx), c.cx, hy, Math.max(0, rightEdge - c.cx), DIM, false);
+        text(b, fit("行动 · 状态", c.aW), c.tx, hy, c.aW, GOLD, false);
+        text(b, fit("代价 · 冷却", c.bW), c.bx, hy, c.bW, GOLD, false);
+        text(b, fit("效果", rightEdge - c.cx), c.cx, hy, Math.max(0, rightEdge - c.cx), GOLD, false);
         int shown = Math.min(l.visibleRows, rows.size() - l.rowFirst);
         int minEffect = CFG.frontTextWidth("效果");
         for (int k = 0; k < shown; k++) {
@@ -277,7 +279,7 @@ final class DipView400 {
             int y = l.rowY(k);
             if (!it.head || !GameUiPolish399s9.drawDeskCardHeaderPlate(b, l.rightX, y, l.rightW, l.rowH)) {
                 frame(b, l.rightX, y, l.rightW, l.rowH, it.head ? BRASS : EDGE,
-                        !it.head && it.tone == DipData400.TONE_DIM ? ROW_OFF : ROW);
+                        it.head ? HEAD : it.tone == DipData400.TONE_DIM ? ROW_OFF : ROW);
             }
             int y1 = y + pad;
             int y2 = y1 + CFG.TEXT_HEIGHT + l.lineGap;
@@ -288,7 +290,7 @@ final class DipView400 {
             boolean wide = l.lines >= 3 && it.status != null && CFG.frontTextWidth(it.status) > c.aW;
             if (wide) text(b, fit(it.status, fullW), c.tx, y3, fullW, tone(it.tone), false);
             else text(b, fit(it.status, c.aW), c.tx, y2, c.aW, tone(it.tone), false);
-            text(b, fit(it.cost, c.bW), c.bx, y1, c.bW, TEXT, false);
+            text(b, fit(it.cost, c.bW), c.bx, y1, c.bW, it.head ? GOLD : TEXT, false);
             text(b, fit(it.cool, c.bW), c.bx, y2, c.bW, DIM, false);
             int ew = limit(l, index) - c.cx;
             if (ew < minEffect) continue;
@@ -355,13 +357,18 @@ final class DipView400 {
 
     private static void drawFooter(SpriteBatch b, DipLayout400.Layout l) {
         frame(b, l.noticeX, l.noticeY, l.noticeW, l.noticeH, EDGE, CARD);
+        rect(b, l.noticeX, l.noticeY, l.noticeW, 1, BRASS);
         int pad = l.pad;
         int w = l.noticeW - pad * 2;
-        List<String> lines = wrap(status(), w, DipLayout400.NOTICE_LINES);
-        int y = l.noticeY + pad;
-        for (String s : lines) {
-            text(b, s, l.noticeX + pad, y, w, TEXT, false);
-            y += CFG.TEXT_HEIGHT + pad;
+        String message = status();
+        Color color = message == DipDesk400.notice ? TEXT : DipDesk400.confirmLive() ? GOLD : DIM;
+        List<String> lines = wrap(message, w, DipLayout400.NOTICE_LINES);
+        int step = CFG.TEXT_HEIGHT + pad;
+        int textH = lines.size() * step - pad;
+        int y = l.noticeY + 1 + (l.noticeH - 1 - textH) / 2;
+        for (int i = 0; i < lines.size(); i++) {
+            text(b, lines.get(i), l.noticeX + pad, y, w, color, false);
+            y += step;
         }
     }
 }

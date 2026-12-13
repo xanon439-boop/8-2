@@ -341,6 +341,28 @@ public final class GameUiPolish399s9 {
         pix.draw(oSB, x, y - pix.getHeight(), w, h);
     }
 
+    public static void drawOutlinerTabTrim(SpriteBatch oSB, int x, int y, int w, int h) {
+        if (oSB == null || !oSB.isDrawing() || w <= 2 || h <= 2) return;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            solidRect(oSB, x, y, w, 2, BAR_GOLD);
+            solidRect(oSB, x, y + 2, 1, h - 3, BAR_BRASS);
+            solidRect(oSB, x, y + h - 1, w, 1, BAR_BRASS);
+            solidRect(oSB, x + 1, y + 2, 1, h - 3, BAR_STEEL);
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
+    public static int clampOutlinerY(int rawY, int tabH) {
+        int minY = CFG.BUTTON_HEIGHT * 2 + CFG.PADDING * 2;
+        int maxY = CFG.GAME_HEIGHT - CFG.BUTTON_HEIGHT * 3 - CFG.PADDING * 2 - Math.max(0, tabH);
+        if (maxY < minY) {
+            return Math.max(0, Math.min(rawY, Math.max(0, CFG.GAME_HEIGHT - Math.max(0, tabH))));
+        }
+        return Math.max(minY, Math.min(rawY, maxY));
+    }
+
     public static boolean drawArmyCardPlate(SpriteBatch oSB, int x, int y, int w, int h, Color accent) {
         if (oSB == null || !oSB.isDrawing() || w <= 0 || h <= 0) return false;
         float prevPacked = oSB.getPackedColor();

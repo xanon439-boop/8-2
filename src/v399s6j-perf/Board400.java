@@ -24,7 +24,7 @@ final class Board400 {
 
     private static final Color SHADE = new Color(0.063f, 0.078f, 0.098f, 0.985f);
     private static final Color EDGE = new Color(0.337f, 0.396f, 0.455f, 1.0f);
-    private static final Color HEAD = new Color(0.161f, 0.204f, 0.251f, 0.98f);
+    private static final Color HEAD = new Color(41f / 255f, 52f / 255f, 64f / 255f, 1f);
     private static final Color CARD = new Color(0.106f, 0.141f, 0.180f, 0.98f);
     private static final Color LINE = new Color(0.137f, 0.180f, 0.224f, 0.98f);
     private static final Color BTN = new Color(0.204f, 0.255f, 0.306f, 1.0f);
@@ -35,8 +35,8 @@ final class Board400 {
     private static final Color GOLD = new Color(0.902f, 0.773f, 0.471f, 1.0f);
     private static final Color GOOD = new Color(0.639f, 0.812f, 0.533f, 1.0f);
     private static final Color BAD = new Color(0.961f, 0.541f, 0.506f, 1.0f);
-    private static final Color RECESS = new Color(0.067f, 0.094f, 0.125f, 1.0f);
-    private static final Color BRASS = new Color(0.722f, 0.604f, 0.384f, 1.0f);
+    private static final Color RECESS = new Color(17f / 255f, 24f / 255f, 32f / 255f, 1f);
+    private static final Color BRASS = new Color(184f / 255f, 154f / 255f, 98f / 255f, 1f);
     private static final Color CLOSE = new Color(0.510f, 0.176f, 0.231f, 1.0f);
     private static final Color CLOSE_DOWN = new Color(0.380f, 0.125f, 0.173f, 1.0f);
     private static final Color CLOSE_EDGE = new Color(0.792f, 0.471f, 0.502f, 1.0f);
@@ -50,6 +50,13 @@ final class Board400 {
     static BoardData400.Page data;
     static String notice;
     static long noticeAt;
+    private static String footerText;
+    private static int footerWidth;
+    private static int footerMaxLines;
+    private static int footerTextHeight;
+    private static float footerDensity;
+    private static Object footerFont;
+    private static List<String> footerLines;
     static BoardLayout400.Hot pressed;
     static int builds;
     private static long builtAt;
@@ -587,16 +594,18 @@ final class Board400 {
     }
 
     private static void drawHeader(SpriteBatch b, BoardLayout400.Layout l) {
-        int headerW = l.x1 - l.x0;
-        boolean textured = GameUiPolish399s9.drawDeskHeaderPlate(b, l.x0, l.y0, headerW, l.headerH);
-        if (!textured) rect(b, l.x0, l.y0, headerW, l.headerH, HEAD);
-        for (BoardLayout400.Hot h : l.hots) {
+        if (!GameUiPolish399s9.drawDeskHeaderPlate(b, 0, l.y0, CFG.GAME_WIDTH, l.headerH)) {
+            rect(b, 0, l.y0, CFG.GAME_WIDTH, l.headerH, HEAD);
+            rect(b, 0, l.y0 + l.headerH - 1, CFG.GAME_WIDTH, 1, BRASS);
+        }
+        for (int i = 0; i < l.hots.size(); i++) {
+            BoardLayout400.Hot h = l.hots.get(i);
             if (h.id == BoardLayout400.HOT_TAB) {
                 boolean on = h.arg == page;
                 if (!GameUiPolish399s9.drawHoi4SteelButton(b, h.x, h.y, h.w, h.h, isDown(h), on, true)) {
                     frame(b, h.x, h.y, h.w, h.h, EDGE, on ? TAB_ON : isDown(h) ? BTN_DOWN : BTN);
                 }
-                if (on) rect(b, h.x + 1, h.y + 1, h.w - 2, l.tabAccentH, GOLD);
+                if (on) rect(b, h.x + 1, h.y, h.w - 2, 2, BRASS);
                 text(b, BoardLayout400.TABS[h.arg], h.x + 2, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - 4,
                         on ? GOLD : TEXT, true);
             } else if (h.id == BoardLayout400.HOT_CLOSE) {
@@ -611,7 +620,6 @@ final class Board400 {
         int statsTextW = l.statsW - l.pad * 2;
         text(b, BoardLayout400.fit(stats, statsTextW, MEASURE), l.statsX + l.pad,
                 l.y0 + (l.headerH - CFG.TEXT_HEIGHT) / 2, statsTextW, TEXT, false);
-        if (!textured) rect(b, l.x0, l.y0 + l.headerH - 1, headerW, 1, BRASS);
     }
 
     /** 卡片按正文可见范围裁切：框和底色按交集画，文字只画完整露出的行。 */
@@ -626,11 +634,15 @@ final class Board400 {
             int cy = l.bodyY + pc.y - l.scroll;
             if (cy >= bottom || cy + pc.h <= top) continue;
             clipFrame(b, pc.x, cy, pc.w, pc.h, top, bottom, EDGE, CARD);
+            clipFrame(b, pc.x + 2, cy + pc.headH + 2, pc.w - 4, pc.h - pc.headH - 4,
+                    top, bottom, EDGE, RECESS);
             if (cy < top || cy + pc.headH > bottom
                     || !GameUiPolish399s9.drawDeskCardHeaderPlate(b, pc.x + 1, cy, pc.w - 2, pc.headH)) {
                 clipRect(b, pc.x + 1, cy + 1, pc.w - 2, pc.headH - 1, top, bottom, HEAD);
                 clipRect(b, pc.x + 1, cy + pc.headH - 1, pc.w - 2, 1, top, bottom, BRASS);
             }
+            int capRight = pc.buttonW > 0 ? pc.buttonX : pc.x + pc.w - 1;
+            clipRect(b, pc.x + 1, cy, capRight - pc.x - 1, 2, top, bottom, BRASS);
             if (inside(cy, CFG.TEXT_HEIGHT, (pc.headH - CFG.TEXT_HEIGHT) / 2, top, bottom)) {
                 int titleW = (pc.buttonW > 0 ? pc.buttonX - l.pad : pc.x + pc.w - l.pad * 2) - (pc.x + l.pad * 2);
                 text(b, pc.title, pc.x + l.pad * 2, cy + (pc.headH - CFG.TEXT_HEIGHT) / 2, titleW, GOLD, false);
@@ -681,7 +693,7 @@ final class Board400 {
         }
         if (pl.barH > 0 && ly + pl.barY >= top && ly + pl.barY + pl.barH <= bottom) {
             int by = ly + pl.barY;
-            frame(b, x, by, inner, pl.barH, EDGE, RECESS);
+            frame(b, x, by, inner, pl.barH, BRASS, RECESS);
             int fillW = Math.max(0, inner - 2);
             int fillH = pl.barH - 2;
             if (line.segs != null && line.segTones != null) {
@@ -735,7 +747,9 @@ final class Board400 {
 
     private static void drawFooter(SpriteBatch b, BoardLayout400.Layout l) {
         rect(b, l.x0, l.footY, l.x1 - l.x0, l.footH, HEAD);
-        for (BoardLayout400.Hot h : l.hots) {
+        rect(b, l.x0, l.footY, l.x1 - l.x0, 1, BRASS);
+        for (int i = 0; i < l.hots.size(); i++) {
+            BoardLayout400.Hot h = l.hots.get(i);
             if (h.id != BoardLayout400.HOT_QUICK) continue;
             if (!GameUiPolish399s9.drawHoi4SteelButton(b, h.x, h.y, h.w, h.h, isDown(h), false, true)) {
                 frame(b, h.x, h.y, h.w, h.h, BRASS, isDown(h) ? BTN_DOWN : BTN);
@@ -750,7 +764,29 @@ final class Board400 {
         }
         if (s == null) s = "上下拖动查看全部卡片；点卡片右上角或带“›”的行打开详细界面。";
         int textW = l.noticeW - l.pad * 4;
-        text(b, BoardLayout400.fit(s, textW, MEASURE), l.noticeX + l.pad * 2,
-                l.footY + (l.footH - CFG.TEXT_HEIGHT) / 2, textW, notice != null ? GOLD : DIM, false);
+        int gap = l.pad / 2;
+        int step = l.th + gap;
+        int maxLines = (l.footH - 1 + gap) / step;
+        if (textW <= 0 || maxLines <= 0) return;
+        // 折行结果只随文字和可用空间、字体变化，滚动卡片时复用。
+        Object font = CFG.fontMain;
+        if (footerFont != font || !s.equals(footerText) || textW != footerWidth || maxLines != footerMaxLines
+                || l.th != footerTextHeight || CFG.DENSITY != footerDensity) {
+            // 共享折行缓存的键不含字体引用。
+            if (footerFont != font && footerText != null) DipView400.clearTextCache();
+            footerLines = Perf400s6j.wrap(s, textW, maxLines);
+            footerFont = font;
+            footerText = s;
+            footerWidth = textW;
+            footerMaxLines = maxLines;
+            footerTextHeight = l.th;
+            footerDensity = CFG.DENSITY;
+        }
+        int textH = footerLines.size() * step - gap;
+        int y = l.footY + 1 + (l.footH - 1 - textH) / 2;
+        for (int i = 0; i < footerLines.size(); i++) {
+            text(b, footerLines.get(i), l.noticeX + l.pad * 2, y, textW, notice != null ? GOLD : DIM, false);
+            y += step;
+        }
     }
 }

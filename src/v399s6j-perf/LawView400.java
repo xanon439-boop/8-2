@@ -13,9 +13,9 @@ import java.util.List;
  */
 final class LawView400 {
     private static final Color SHADE = new Color(0.063f, 0.078f, 0.098f, 0.985f);
-    private static final Color HEAD = new Color(0.161f, 0.204f, 0.251f, 0.98f);
+    private static final Color HEAD = new Color(41f / 255f, 52f / 255f, 64f / 255f, 1f);
     private static final Color CARD = new Color(0.106f, 0.141f, 0.180f, 0.98f);
-    private static final Color TRACK = new Color(0.067f, 0.094f, 0.125f, 1.0f);
+    private static final Color TRACK = new Color(17f / 255f, 24f / 255f, 32f / 255f, 1f);
     private static final Color ROW = new Color(0.137f, 0.180f, 0.224f, 0.98f);
     private static final Color ROW_OFF = new Color(0.102f, 0.133f, 0.169f, 0.98f);
     private static final Color ROW_SEL = new Color(0.208f, 0.263f, 0.322f, 1.0f);
@@ -23,7 +23,7 @@ final class LawView400 {
     private static final Color BTN_DOWN = new Color(0.275f, 0.337f, 0.396f, 1.0f);
     private static final Color BTN_OFF = new Color(0.125f, 0.161f, 0.196f, 1.0f);
     private static final Color EDGE = new Color(0.337f, 0.396f, 0.455f, 1.0f);
-    private static final Color BRASS = new Color(0.722f, 0.604f, 0.384f, 1.0f);
+    private static final Color BRASS = new Color(184f / 255f, 154f / 255f, 98f / 255f, 1f);
     private static final Color GOLD = new Color(0.902f, 0.773f, 0.471f, 1.0f);
     private static final Color TEXT = new Color(0.945f, 0.933f, 0.902f, 1.0f);
     private static final Color DIM = new Color(0.737f, 0.776f, 0.816f, 1.0f);
@@ -79,7 +79,8 @@ final class LawView400 {
 
     private static void drawHeader(SpriteBatch b, DipLayout400.Layout l) {
         if (!GameUiPolish399s9.drawDeskHeaderPlate(b, 0, l.y0, CFG.GAME_WIDTH, l.headerH)) {
-            rect(b, l.titleX, l.y0 + l.headerH - 1, l.titleW, 1, BRASS);
+            rect(b, 0, l.y0, CFG.GAME_WIDTH, l.headerH, HEAD);
+            rect(b, 0, l.y0 + l.headerH - 1, CFG.GAME_WIDTH, 1, BRASS);
         }
         int ty = l.y0 + (l.headerH - CFG.TEXT_HEIGHT) / 2;
         String title = "法律与政党 · " + Law400.CATEGORY_NAMES[LawDesk400.category];
@@ -97,7 +98,8 @@ final class LawView400 {
     private static void drawCategories(SpriteBatch b, DipLayout400.Layout l) {
         List<LawData400.Cat> list = LawDesk400.cats;
         int pad = l.pad;
-        for (DipLayout400.Hot h : l.hots) {
+        for (int i = 0; i < l.hots.size(); i++) {
+            DipLayout400.Hot h = l.hots.get(i);
             if (h.id != LawLayout400.HOT_CATEGORY || h.arg >= list.size()) continue;
             LawData400.Cat c = list.get(h.arg);
             boolean sel = h.arg == LawDesk400.category;
@@ -257,7 +259,7 @@ final class LawView400 {
             if (y < 0) continue;
             if (!it.head || !GameUiPolish399s9.drawDeskCardHeaderPlate(b, l.rightX, y, l.rightW, h)) {
                 frame(b, l.rightX, y, l.rightW, h, it.head ? BRASS : EDGE,
-                        !it.head && it.tone == LawData400.TONE_DIM ? ROW_OFF : ROW);
+                        it.head ? HEAD : it.tone == LawData400.TONE_DIM ? ROW_OFF : ROW);
             }
             int y1 = y + pad;
             int y2 = y + pad * 2 + CFG.TEXT_HEIGHT;
@@ -278,6 +280,10 @@ final class LawView400 {
             if (d == null) d = detail(l, c, index, it);
             int dw = rightEdge - c.tx;
             int dy = y + l.rowH;
+            if (h > l.rowH && !d.lines.isEmpty()) {
+                rect(b, l.rightX + 1, dy - 1, l.rightW - 2, 1, EDGE);
+                rect(b, l.rightX + 1, dy, l.rightW - 2, h - l.rowH - 1, TRACK);
+            }
             for (int i = 0; i < d.lines.size(); i++) {
                 text(b, d.lines.get(i), c.tx, dy, dw, kindColor(it, d.kinds.get(i)), false);
                 dy += CFG.TEXT_HEIGHT + pad;
@@ -342,13 +348,16 @@ final class LawView400 {
 
     private static void drawFooter(SpriteBatch b, DipLayout400.Layout l) {
         frame(b, l.noticeX, l.noticeY, l.noticeW, l.noticeH, EDGE, CARD);
+        rect(b, l.noticeX, l.noticeY, l.noticeW, 1, BRASS);
         int pad = l.pad;
         int w = l.noticeW - pad * 2;
         List<String> lines = DipView400.wrap(status(), w, DipLayout400.NOTICE_LINES);
-        int y = l.noticeY + pad;
-        for (String s : lines) {
-            text(b, s, l.noticeX + pad, y, w, TEXT, false);
-            y += CFG.TEXT_HEIGHT + pad;
+        int step = CFG.TEXT_HEIGHT + pad;
+        int textH = lines.size() * step - pad;
+        int y = l.noticeY + 1 + (l.noticeH - 1 - textH) / 2;
+        for (int i = 0; i < lines.size(); i++) {
+            text(b, lines.get(i), l.noticeX + pad, y, w, TEXT, false);
+            y += step;
         }
     }
 }
