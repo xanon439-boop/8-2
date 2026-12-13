@@ -1,6 +1,7 @@
 """Wire the v399s9 country panel renderer into the game and spirit overlays."""
 
 import re
+import struct
 from pathlib import Path
 
 from patch388 import P, method, once, public_in_package
@@ -2810,55 +2811,78 @@ def patch_phase27_math_fixes(root: Path):
 
 
 def patch_phase28_night_map_visuals(root: Path):
-    map_draw = f"drawMap({BATCH}II)V"
+    def tune(body, constants):
+        # Match register and IEEE-754 bits, independent of baksmali comments.
+        for reg, old, new, *context in constants:
+            before = "0x" + struct.pack(">f", old).hex()
+            after = "0x" + struct.pack(">f", new).hex()
+            pattern = (rf"(?m)^([ \t]*)const(?:/high16)? v{reg}, ({before}|{after})"
+                       r"[ \t]*(?:#.*)?$" + "".join(context))
+            matches = list(re.finditer(pattern, body))
+            if len(matches) != 1:
+                raise ValueError(f"Expected one v{reg} constant {old} or {new} in {body.splitlines()[0]}")
+            match = matches[0]
+            if match[2] == before:
+                opcode = "const/high16" if after.endswith("0000") else "const"
+                line = f"{match[1]}{opcode} v{reg}, {after}    # {new}f"
+                body = body[:match.start()] + line + body[match.end():]
+        return body
 
-    def tint(body):
-        call = f"invoke-interface {{v0, p1, p2, p3}}, {P}Map_BG$WorldMap_Shaders;->{map_draw}"
-        wrapped = (
-            f"invoke-static {{p1}}, {POLISH}beginNightMapTint({BATCH})F\n"
-            f"    move-result v1\n\n    {call}\n\n"
-            f"    invoke-static {{p1, v1}}, {POLISH}endNightMapTint({BATCH}F)V"
-        )
-        if "->beginNightMapTint(" in body or "->endNightMapTint(" in body:
-            # Baksmali may insert blank lines between invoke and move-result.
-            def instructions(source):
-                return "\n" + "\n".join("".join(line.split()) for line in source.splitlines()
-                                        if line.strip()) + "\n"
+    def light(text):
+        # FRAG field and the inlined shader must agree with rebuild's CPU path.
+        for old, new in (
+            ("shadowA=nightAmt*0.38;", "shadowA=nightAmt*0.62;"),
+            ("vec3(0.006,0.015,0.044)*nightAmt", "vec3(0.009,0.022,0.055)*nightAmt"),
+        ):
+            if text.count(old) + text.count(new) != 2:
+                raise ValueError(f"Expected two Light397 shader sites for {old}")
+            text = text.replace(old, new)
+        return method(text, "rebuild(IFFFF)V", lambda body: tune(body, (
+            (5, 0.38, 0.62), (17, 0.006, 0.009), (18, 0.015, 0.022), (17, 0.044, 0.055),
+        )))
 
-            if (not re.search(r"(?m)^[ \t]*\.registers[ \t]+6[ \t]*$", body)
-                    or body.count("->beginNightMapTint(") != 1
-                    or body.count("->endNightMapTint(") != 1
-                    or instructions(wrapped) not in instructions(body)):
-                raise ValueError("Invalid night map tint wrapper in Map_BG.drawMap")
+    def city_lights(body):
+        return tune(body, (
+            (16, 1.85, 2.0), (17, 0.34, 0.40),
+            (16, 1.60, 1.75), (17, 0.25, 0.30),
+            (16, 1.38, 1.48), (17, 0.16, 0.19),
+            # Another v2 already holds 0.72 earlier in draw.
+            (2, 0.62, 0.72, r"(?=\s+const v12, )"), (12, 0.20, 0.28),
+            (19, 0.62, 0.69), (21, 0.86, 0.98), (8, 0.84, 0.91),
+        ))
+
+    def remove_pre_layout_width(body):
+        width = (f"    sget v1, {P}CFG;->PADDING:I\n\n"
+                 f"    sget v2, {P}CFG;->BUTTON_WIDTH:I\n\n"
+                 f"    invoke-virtual {{p0, v0, v1, v2}}, {MENU}->updateButtonWidth(III)I\n\n")
+        layout = (f"    sget v0, {P}CFG;->PADDING:I\n\n"
+                  f"    sget v1, {P}CFG;->BUTTON_WIDTH:I\n\n"
+                  f"    invoke-static {{p0, v0, v1}}, {P}ProvinceBox389;->layout({MENU}II)V")
+        if "->updateButtonWidth(" not in body and body.count(layout) == 1:
             return body
-        # Keep the packed color in a second local across the shader call.
-        body = once(body, ".registers 5\n", ".registers 6\n")
-        return once(body, call, wrapped)
+        return once(body, width + layout, layout)
 
-    def translucent(body):
-        old = "const/high16 v1, 0x437f0000    # 255.0f"
-        new = "const/high16 v1, 0x43c00000    # 384.0f"
-        return body if new in body else once(body, old, new)
+    def inset_planned_accent(body):
+        setup = (f"sget-object v24, {P}BattleBubble397j;->PLANNED_ACCENT:{COLOR}\n\n"
+                 "    const/16 v23, 0x2\n\n"
+                 "    move-object/from16 v19, p0\n\n    ")
+        rect = f"invoke-static/range {{v19 .. v24}}, {P}IndustryUi$StockCard;->rect({BATCH}IIII{COLOR})V"
+        # Restore the original Y before v4 copies it and plannedBar reads it.
+        inset = ("add-int/lit8 v21, v21, 0x2\n\n    " + rect
+                 + "\n\n    add-int/lit8 v21, v21, -0x2")
+        if setup + inset in body:
+            return body
+        return once(body, setup + rect, setup + inset)
 
-    def city(text):
-        def glow(body, marker, x, y):
-            draw = f"invoke-virtual {{{marker}, p1, {x}, {y}}}, {P}Image;->draw({BATCH}II)V"
-            hook = (
-                f"invoke-static {{p0, p1, {marker}, {x}, {y}}}, "
-                f"{POLISH}drawCityGlow({P}City;{BATCH}{P}Image;II)V"
-            )
-            return body if hook in body else once(body, draw, hook + "\n\n    " + draw)
-
-        text = method(text, f"draw({BATCH}IFLcom/badlogic/gdx/graphics/Color;I)V",
-                      lambda body: glow(body, "p4", "p2", "p3"))
-        text = method(text, f"drawCityImage_Level({BATCH}IF)V",
-                      lambda body: glow(body, "v0", "p2", "p3"))
-        return method(text, f"drawInLine({BATCH}IFLcom/badlogic/gdx/graphics/Color;I)V",
-                      lambda body: glow(body, "v0", "v1", "v2"))
-
-    edit(root, "Map_BG", lambda text: method(text, map_draw, tint))
-    edit(root, "Province", lambda text: method(text, f"draw({BATCH}IIFI)V", translucent))
-    edit(root, "City", city)
+    city_draw = f"draw({BATCH}Lcom/badlogic/gdx/graphics/Texture;FFFIF)V"
+    edit(root, "Province", lambda text: method(
+        text, f"draw({BATCH}IIFI)V", lambda body: tune(body, [(1, 255.0, 384.0)])))
+    edit(root, "Light397", light)
+    edit(root, "CityLights399a", lambda text: method(text, city_draw, city_lights))
+    edit(root, "Menu_InGame_ProvinceAction", lambda text: method(
+        text, "updateLanguage()V", remove_pre_layout_width))
+    edit(root, "BattleBubble397j", lambda text: method(
+        text, f"drawPlannedBubbles({BATCH}F)V", inset_planned_accent))
 
 
 def patch_phase27_data_fixes(root: Path):

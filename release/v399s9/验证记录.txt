@@ -5,14 +5,14 @@ v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 �
 
 1. DEX 输出
    - 文件：release/v399s9/classes.dex
-   - 大小：13120636 字节
-   - SHA-256：1914b0390706fd7899c00255b461ae694611f049e342dbde5b9c28f2dc40e5b5
+   - 大小：13119760 字节
+   - SHA-256：b63aad3dfcd8e9fab61e7970cebb219f227e45e84e61317c71968c664b3dcf07
    - prune_dead：删除 161 冗余类，无悬空引用
    - prune_dead_methods：删除 290 死方法，无悬空引用
 
 2. 全 DEX 字节码、字库与存档兼容性校验
    - 全游戏主包 8,240 个类 tools/resolve.py 全量扫描：318,331 项引用 missing 0
-   - 重点挂钩与新增类（174 个）：checked 33004 missing 0
+   - 重点挂钩与新增类（174 个）：checked 32537 missing 0
    - 181 处核心 smali 挂钩 + ShellSkin327 全局主配色底座 + 15 大原版局内按钮族 + 150+ 弹窗与全部 CampaignWindow/OrderMenu/Party/Intel/Spirit 子菜单九宫格金属板材覆盖 + 10 键 HOI4 顶栏与顶栏指标直达交互：全部精确命中
    - 全量 1,355 改动/新增方法 Dalvik 寄存器数据流校验（含完整非抛异常指令识别）：undefined_reg_uses=0、live_after_mismatches=0（彻底杜绝 ART VerifyError）
    - 全游戏主包 8,240 类字库扫描：缺失非 ASCII 字形 0 个
@@ -43,10 +43,10 @@ v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 �
        - `BoardData400`：彻底修复民用工厂总数与进度条分母重复累加消费品民工（`l.total + l.consumer` → `l.total`），修复「占领区产能」写死 `40%` 改为按 `Occ340` 与只读 `IndustryRules.INDEX` 动态加权计算真实占领区产能（零状态副作用）；
        - `Slider` / `TradeDesk400` / `GameUiPolish399s9`：修复滑轨反算大范围整数溢出与松手 1px 截断跳动、`setMin/setMax` 后坐标滞后、反转区间震荡，以及贸易预算滑轨 `1/999` 端点碰撞无法精准拉到 `0/1000`；
        - `DipData400` / `Board400` / `DipView400` / `CountryPanelLayout399s9`：修复 `-0.1..-0.9` 负外交点数丢失负号、滚轮/滚动条极端乘法溢出、极窄列宽超预算与国家面板次要按钮零宽边界。
-     - Phase 28 HOI4 电影感暗夜地图视觉大升级（`gpt-6.3-astra` 独立审查复验 PASS，0 Blocker / 0 Major / 0 Minor）：
-       - `Map_BG`：安全包裹世界地图底图渲染为深午夜海蓝冷调（`0.42 / 0.49 / 0.65`），渲染后立即恢复原色，零 UI/小地图串色；
-       - `Province`：单常量调整政治填色透明度（`255.0f` → `384.0f`），让国家色彩呈现深沉半透明质感并清晰透出底层暗色地形起伏，零额外指令开销；
-       - `City` + 第 17 张自绘贴图 `hoi4_city_glow.png`（`128×128` 32 位 RGBA 暖金城市光晕簇）：在 3 处城市图标绘制前零寄存器扩张挂载暖金色城市灯光辉光（按城市等级/首都自动缩放并精确居中，缺图自动静默回退，零每帧堆分配）。
+     - Phase 28–29 原生暗夜地图引擎精调 & 全仓去重清理（4 路去重审计 + `gpt-6.3-astra` 独立审查复验 13/13 PASS，0 Blocker / 0 Major / 0 Minor）：
+       - 彻底移除重复的 `Map_BG` 滤镜与 `City` 光晕挂钩及冗余贴图，改为直接精调底座原生的 `Light397` 动态昼夜引擎（GPU GLSL 着色器 + CPU 64×36 回退双路同步：`shadowA 0.38→0.62`、`nightEmit (0.009, 0.022, 0.055)`，完美保活昼夜循环、战时灯火管制、铁路灯光且零小地图/编辑器串色）与 `CityLights399a` 原生金色城市灯光簇（外晕/星团亮度与暖金色调强化，零额外绘制调用）；
+       - 保留 `Province` 单常量政治填色透明度（`255.0f→384.0f`）清晰透出底层地形起伏；
+       - 同步清理 `GameUiPolish399s9` 死字段 `activeDragChanged`、`Menu_InGame_ProvinceAction` 冗余 `updateButtonWidth(5)`、以及 `BattleBubble397j` 规划条下移 2px 防压黄铜顶边。
      - 全包 `resolve.py` checked 318,360+ missing 0；全量改动/新增方法 Dalvik CFG `0/0`；全包 0 缺字；0 `Serializable` 存档漂移。
 
 4. 尚未完成的验证

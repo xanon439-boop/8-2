@@ -28,8 +28,7 @@ public final class CountryPanelAssets399s9 {
         HOI4_FLAG_FRAME("hoi4_flag_frame.png"),
         HOI4_ARMY_CARD("hoi4_army_card.png"),
         HOI4_SPIRIT_MEDALLION("hoi4_spirit_medallion.png"),
-        HOI4_NEWS_HEADER("hoi4_news_header.png"),
-        HOI4_CITY_GLOW("hoi4_city_glow.png");
+        HOI4_NEWS_HEADER("hoi4_news_header.png");
 
         public final String file;
 
@@ -61,7 +60,6 @@ public final class CountryPanelAssets399s9 {
     private static final Object MISS = new Object();
     private static final HashMap<Asset, Object> CACHE = new HashMap<Asset, Object>();
     private static Loader loader = new Real();
-    private static Image cityGlow;
 
     private CountryPanelAssets399s9() {}
 
@@ -79,16 +77,6 @@ public final class CountryPanelAssets399s9 {
         return result == MISS ? null : (Texture) result;
     }
 
-    static synchronized Image getCityGlow() {
-        if (cityGlow == null) {
-            Texture texture = get(Asset.HOI4_CITY_GLOW);
-            if (texture != null) {
-                cityGlow = new Image(texture);
-            }
-        }
-        return cityGlow;
-    }
-
     /** Replaces the loader for tests. Pass null to restore the LibGDX loader. */
     public static synchronized void setLoaderForTesting(Loader replacement) {
         clear();
@@ -104,7 +92,6 @@ public final class CountryPanelAssets399s9 {
             }
         }
         CACHE.clear();
-        cityGlow = null;
         RuntimeException firstFailure = null;
         for (Texture texture : owned) {
             try {

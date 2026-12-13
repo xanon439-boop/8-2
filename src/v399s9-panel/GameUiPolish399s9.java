@@ -11,47 +11,6 @@ public final class GameUiPolish399s9 {
     private static String lastTechTapId;
     private static long lastTechTapMs;
 
-    public static float beginNightMapTint(SpriteBatch oSB) {
-        if (oSB == null) {
-            return Color.WHITE.toFloatBits();
-        }
-        float prev = oSB.getPackedColor();
-        oSB.setColor(0.42f, 0.49f, 0.65f, 1.0f);
-        return prev;
-    }
-
-    public static void endNightMapTint(SpriteBatch oSB, float prevPacked) {
-        if (oSB != null) {
-            oSB.setPackedColor(prevPacked);
-        }
-    }
-
-    public static void drawCityGlow(City city, SpriteBatch oSB, Image marker, int x, int y) {
-        if (oSB == null || marker == null) {
-            return;
-        }
-        Image glow = CountryPanelAssets399s9.getCityGlow();
-        if (glow == null) {
-            return;
-        }
-        int width = marker.getWidth();
-        int lvl = city != null ? city.getCityLevel() : 0;
-        int base = Math.max(24, width * 3);
-        int size = Math.min(64, base + (lvl <= 1 ? 14 : 6));
-        int cx = x + width / 2;
-        int cy = y + marker.getHeight() / 2;
-        int gx = cx - size / 2;
-        // Scaled Image.draw uses batch Y = -gy - size - native height.
-        int gy = cy - size / 2 - glow.getHeight();
-        float prev = oSB.getPackedColor();
-        try {
-            oSB.setColor(1.0f, 0.92f, 0.72f, 0.78f);
-            glow.draw(oSB, gx, gy, size, size);
-        } finally {
-            oSB.setPackedColor(prev);
-        }
-    }
-
     public static boolean checkFocusDoubleTap(String prevSelectedId, String tappedId) {
         if (tappedId == null) {
             lastFocusTapId = null;
@@ -193,7 +152,6 @@ public final class GameUiPolish399s9 {
     private static int activeDragPixelX;
     private static int activeDragLastVal;
     private static int activeDragLastDispatchedVal;
-    private static boolean activeDragChanged;
     private static int tradeGrabOffsetX;
 
     private static final int IDLE = 0, PENDING = 1, HORIZONTAL = 2, VERTICAL = 3;
@@ -304,7 +262,6 @@ public final class GameUiPolish399s9 {
         activeDragPixelX = Math.max(0, Math.min(localX, s.getWidth()));
         activeDragLastDispatchedVal = s.getCurrent();
         activeDragLastVal = activeDragLastDispatchedVal;
-        activeDragChanged = false;
     }
 
     public static int computeSliderPosX(int iCurrent, int iMin, int iMax, int width) {
@@ -377,7 +334,6 @@ public final class GameUiPolish399s9 {
             val = (int) Math.max(min, Math.min(max, (long) min
                     + Math.round(((double) ((long) max - (long) min) * (double) clampedX) / (double) width)));
         }
-        activeDragChanged = s != activeDragSlider || val != activeDragLastVal;
         if (s == activeDragSlider) {
             activeDragPixelX = clampedX;
             activeDragLastVal = val;
@@ -402,7 +358,6 @@ public final class GameUiPolish399s9 {
 
     public static void endSliderDrag() {
         activeDragSlider = null;
-        activeDragChanged = false;
     }
 
     public static void beginTradeSliderDrag(int touchX, int knobCenterX, int knobHalfW) {
