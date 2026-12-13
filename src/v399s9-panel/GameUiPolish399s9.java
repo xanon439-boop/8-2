@@ -11,6 +11,47 @@ public final class GameUiPolish399s9 {
     private static String lastTechTapId;
     private static long lastTechTapMs;
 
+    public static float beginNightMapTint(SpriteBatch oSB) {
+        if (oSB == null) {
+            return Color.WHITE.toFloatBits();
+        }
+        float prev = oSB.getPackedColor();
+        oSB.setColor(0.42f, 0.49f, 0.65f, 1.0f);
+        return prev;
+    }
+
+    public static void endNightMapTint(SpriteBatch oSB, float prevPacked) {
+        if (oSB != null) {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
+    public static void drawCityGlow(City city, SpriteBatch oSB, Image marker, int x, int y) {
+        if (oSB == null || marker == null) {
+            return;
+        }
+        Image glow = CountryPanelAssets399s9.getCityGlow();
+        if (glow == null) {
+            return;
+        }
+        int width = marker.getWidth();
+        int lvl = city != null ? city.getCityLevel() : 0;
+        int base = Math.max(24, width * 3);
+        int size = Math.min(64, base + (lvl <= 1 ? 14 : 6));
+        int cx = x + width / 2;
+        int cy = y + marker.getHeight() / 2;
+        int gx = cx - size / 2;
+        // Scaled Image.draw uses batch Y = -gy - size - native height.
+        int gy = cy - size / 2 - glow.getHeight();
+        float prev = oSB.getPackedColor();
+        try {
+            oSB.setColor(1.0f, 0.92f, 0.72f, 0.78f);
+            glow.draw(oSB, gx, gy, size, size);
+        } finally {
+            oSB.setPackedColor(prev);
+        }
+    }
+
     public static boolean checkFocusDoubleTap(String prevSelectedId, String tappedId) {
         if (tappedId == null) {
             lastFocusTapId = null;
@@ -266,14 +307,69 @@ public final class GameUiPolish399s9 {
         activeDragChanged = false;
     }
 
+    public static int computeSliderPosX(int iCurrent, int iMin, int iMax, int width) {
+        if (width <= 0 || iMax <= iMin) return 0;
+        long cur = Math.max((long) iMin, Math.min((long) iMax, (long) iCurrent));
+        double ratio = (double) (cur - (long) iMin) / (double) ((long) iMax - (long) iMin);
+        return Math.max(0, Math.min(width, (int) Math.round(ratio * (double) width)));
+    }
+
+    public static String formatDipTenths(int v) {
+        long av = Math.abs((long) v);
+        String prefix = (v < 0) ? "-" : "";
+        return prefix + (av / 10L) + "." + (av % 10L);
+    }
+
+    public static String formatOccupiedProductivity(int civId) {
+        if (civId <= 0 || CFG.game == null) return "--";
+        try {
+            Civilization civ = CFG.game.getCiv(civId);
+            if (civ == null) return "--";
+            String pkg = "age.of.civilizations2.jakowski.lukasz.";
+            Class<?> occ = Class.forName(pkg + "Occ340");
+            java.lang.reflect.Method occupied = occ.getDeclaredMethod("occupied", Province.class);
+            java.lang.reflect.Method factor = occ.getDeclaredMethod("factor", Province.class, int.class);
+            // IndustryRules.site(id) creates missing sites and marks control dirty.
+            java.lang.reflect.Field index = Class.forName(pkg + "IndustryRules").getDeclaredField("INDEX");
+            java.util.Map<?, ?> sites = (java.util.Map<?, ?>) index.get(null);
+            java.lang.reflect.Field factories = Class.forName(pkg + "IndustryRules$Site").getDeclaredField("factories");
+            factories.setAccessible(true);
+            double sum = 0.0, weighted = 0.0;
+            long totalFactories = 0;
+            int count = 0;
+            for (int i = 0; i < civ.getNumOfProvinces(); i++) {
+                int id = civ.getProvinceID(i);
+                Province p = CFG.game.getProvince(id);
+                if (p == null || p.getCivID() != civId || !Boolean.TRUE.equals(occupied.invoke(null, p))) continue;
+                double value = ((Number) factor.invoke(null, p, civId)).doubleValue();
+                Object s = sites.get(Integer.valueOf(id));
+                java.util.Collection<?> list = s == null ? null : (java.util.Collection<?>) factories.get(s);
+                int weight = list == null ? 0 : list.size();
+                sum += value;
+                count++;
+                weighted += value * weight;
+                totalFactories += weight;
+            }
+            if (count == 0) return "--";
+            // With no factories, show the mean potential productivity of occupied provinces.
+            double average = totalFactories == 0 ? sum / count : weighted / totalFactories;
+            return Math.round(average * 100.0) + "%";
+        } catch (Exception ex) {
+            return "--";
+        } catch (LinkageError ex) {
+            return "--";
+        }
+    }
+
     public static int computeSmoothSliderValue(Slider s, int localX, int min, int max) {
+        if (max <= min) return min;
         if (s == null) {
             return min;
         }
         int width = Math.max(1, s.getWidth());
         int clampedX = Math.max(0, Math.min(localX, width));
         int val;
-        if (max <= min || clampedX <= 0) {
+        if (clampedX <= 0) {
             val = min;
         } else if (clampedX >= width) {
             val = max;

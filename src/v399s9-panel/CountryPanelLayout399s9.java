@@ -75,7 +75,7 @@ public final class CountryPanelLayout399s9 {
             spiritRowHeight = 48f * pxPerDp;
             float powerHeight = (isWide ? 108f : 128f) * scale;
             actionSize = 48f * pxPerDp;
-            actionGap = Math.min(6f * scale, width);
+            actionGap = Math.min(6f * scale, Math.max(0f, width - 2f));
             float managementHeight = 3f * actionSize + 2f * actionGap;
             float remaining = maxHeight - y;
             float visibleFocus = Math.min(focusHeight, remaining);

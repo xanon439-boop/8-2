@@ -437,7 +437,7 @@ final class Board400 {
         if (!stillValid()) return true;
         BoardLayout400.Layout l = layout();
         int step = Math.max(1, l.touch);
-        scroll = Math.max(0, Math.min(l.maxScroll, scroll + Math.round(amount * step)));
+        scroll = (int) Math.max(0L, Math.min(l.maxScroll, (long) scroll + Math.round(amount * step)));
         redraw();
         return true;
     }
@@ -763,8 +763,8 @@ final class Board400 {
         if (l.maxScroll <= 0 || l.bodyH <= 0) return;
         int x = l.bodyX + l.bodyW + Math.max(1, l.gap / 2) - 2;
         rect(b, x, l.bodyY, 3, l.bodyH, RECESS);
-        int th = Math.max(6, l.bodyH * l.bodyH / Math.max(1, l.contentH));
-        int ty = l.bodyY + (l.bodyH - th) * l.scroll / Math.max(1, l.maxScroll);
+        int th = (int) Math.max(6L, (long) l.bodyH * l.bodyH / Math.max(1, l.contentH));
+        int ty = l.bodyY + (int) ((long) (l.bodyH - th) * l.scroll / Math.max(1, l.maxScroll));
         rect(b, x, ty, 3, th, GOLD);
     }
 

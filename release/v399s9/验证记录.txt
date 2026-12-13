@@ -5,14 +5,14 @@ v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 �
 
 1. DEX 输出
    - 文件：release/v399s9/classes.dex
-   - 大小：13118648 字节
-   - SHA-256：f60115e842d7ca727b67bbafb7d48b26ce8e036d5071bea6fc975642c5a5850c
+   - 大小：13120636 字节
+   - SHA-256：1914b0390706fd7899c00255b461ae694611f049e342dbde5b9c28f2dc40e5b5
    - prune_dead：删除 161 冗余类，无悬空引用
    - prune_dead_methods：删除 290 死方法，无悬空引用
 
 2. 全 DEX 字节码、字库与存档兼容性校验
    - 全游戏主包 8,240 个类 tools/resolve.py 全量扫描：318,331 项引用 missing 0
-   - 重点挂钩与新增类（171 个）：checked 30013 missing 0
+   - 重点挂钩与新增类（174 个）：checked 33004 missing 0
    - 181 处核心 smali 挂钩 + ShellSkin327 全局主配色底座 + 15 大原版局内按钮族 + 150+ 弹窗与全部 CampaignWindow/OrderMenu/Party/Intel/Spirit 子菜单九宫格金属板材覆盖 + 10 键 HOI4 顶栏与顶栏指标直达交互：全部精确命中
    - 全量 1,355 改动/新增方法 Dalvik 寄存器数据流校验（含完整非抛异常指令识别）：undefined_reg_uses=0、live_after_mismatches=0（彻底杜绝 ART VerifyError）
    - 全游戏主包 8,240 类字库扫描：缺失非 ASCII 字形 0 个
@@ -39,6 +39,14 @@ v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 �
        - Phase 24 省份主操作条高频置前（`ProvinceBox389` / `Menu_InGame_ProvinceAction$4–7`）：在不改任何 `actionElement(I)` 索引的前提下重排为「征兵 → 建造 → 省份概览 → 战线 → 迁移 → 掠夺 → 解散」，4 个匿名按钮改走父类权威 X 坐标保证渲染与点击热区 100% 同轴；
        - Phase 25 国策树 & 科研树双击直启（`FocusTrees$Panel$11` / `TechView$Panel$11` / `GameUiPolish399s9`）：单击仍预览详情，450ms 内双击已选中的可执行节点直接启动国策或自动填入首个空闲科研槽（严格保活拖动抑制、他国禁点、观战与空槽预检）；
        - Phase 26 国家面板矮屏保底与统一返回键分层（`CountryPanelTabs399s9` / `CountryPanelLayout399s9` / `CountryPanelInput399s9` / `ModalGuard399s9`）：他国页签清晰化（`国情 / 外交行动 / 关系`）、矮屏优先保底 48dp 民族精神行与底栏页签+可点行、滚屏到边自动释放不截死、返回键优先让权系统弹窗与软键盘且每次仅关闭最顶层看板。
+     - Phase 27 全游戏数据与数值计算专项修复（5 路 `gpt-6.3-astra` 数学审计 + 独立审查 PASS，0 Blocker / 0 Major / 0 Minor）：
+       - `BoardData400`：彻底修复民用工厂总数与进度条分母重复累加消费品民工（`l.total + l.consumer` → `l.total`），修复「占领区产能」写死 `40%` 改为按 `Occ340` 与只读 `IndustryRules.INDEX` 动态加权计算真实占领区产能（零状态副作用）；
+       - `Slider` / `TradeDesk400` / `GameUiPolish399s9`：修复滑轨反算大范围整数溢出与松手 1px 截断跳动、`setMin/setMax` 后坐标滞后、反转区间震荡，以及贸易预算滑轨 `1/999` 端点碰撞无法精准拉到 `0/1000`；
+       - `DipData400` / `Board400` / `DipView400` / `CountryPanelLayout399s9`：修复 `-0.1..-0.9` 负外交点数丢失负号、滚轮/滚动条极端乘法溢出、极窄列宽超预算与国家面板次要按钮零宽边界。
+     - Phase 28 HOI4 电影感暗夜地图视觉大升级（`gpt-6.3-astra` 独立审查复验 PASS，0 Blocker / 0 Major / 0 Minor）：
+       - `Map_BG`：安全包裹世界地图底图渲染为深午夜海蓝冷调（`0.42 / 0.49 / 0.65`），渲染后立即恢复原色，零 UI/小地图串色；
+       - `Province`：单常量调整政治填色透明度（`255.0f` → `384.0f`），让国家色彩呈现深沉半透明质感并清晰透出底层暗色地形起伏，零额外指令开销；
+       - `City` + 第 17 张自绘贴图 `hoi4_city_glow.png`（`128×128` 32 位 RGBA 暖金城市光晕簇）：在 3 处城市图标绘制前零寄存器扩张挂载暖金色城市灯光辉光（按城市等级/首都自动缩放并精确居中，缺图自动静默回退，零每帧堆分配）。
      - 全包 `resolve.py` checked 318,360+ missing 0；全量改动/新增方法 Dalvik CFG `0/0`；全包 0 缺字；0 `Serializable` 存档漂移。
 
 4. 尚未完成的验证

@@ -2746,6 +2746,160 @@ def patch_phase24_25_province_focus_tech(root: Path):
     patch_tap("TechView", "Tech", f"invoke-static {{v3, v2}}, {POLISH}canDoubleTapStartTech(ILjava/lang/String;)Z")
 
 
+def patch_phase27_math_fixes(root: Path):
+    slider = P + "Slider;->"
+    layout = P + "TradeDeskLayout400$Layout;"
+    snap = P + "TradeDeskData400$Snap;"
+
+    def refresh(body):
+        call = f"invoke-direct {{p0}}, {slider}updateCurrentPosX()V"
+        tail = call + "\n\n    return-void"
+        return body if tail in body else once(body, "return-void", tail)
+
+    def patch_slider(text):
+        text = method(text, "updateCurrentPosX()V", lambda body: replace_body(body, 5, [
+            f"iget v0, p0, {slider}iCurrent:I",
+            f"iget v1, p0, {slider}iMin:I",
+            f"iget v2, p0, {slider}iMax:I",
+            f"invoke-virtual {{p0}}, {P}MenuElement;->getWidth()I",
+            "move-result v3",
+            f"invoke-static {{v0, v1, v2, v3}}, {POLISH}computeSliderPosX(IIII)I",
+            "move-result v0",
+            f"iput v0, p0, {slider}iCurrentPosX:I",
+            "return-void",
+        ]))
+        # The rebuilt setters accept longs and clamp them to int fields.
+        for signature in ("setMin(J)V", "setMax(J)V"):
+            text = method(text, signature, refresh)
+        return text
+
+    def slider_at(body):
+        # Rounded interior centers can coincide with either track endpoint.
+        return replace_body(body, 5, [
+            f"sget-object v1, {P}TradeDesk400;->snap:{snap}",
+            f"iget v0, v1, {snap}->budgetMax:I",
+            "add-int/lit8 v0, v0, 0x1",
+            "const/4 v2, 0x0",
+            f"invoke-virtual {{p0, v2, v0}}, {layout}->sliderCenter(II)I",
+            "move-result v2",
+            "if-gt p1, v2, :check_right",
+            "const/4 v2, 0x0",
+            "return v2",
+            ":check_right",
+            f"invoke-virtual {{p0, v0, v0}}, {layout}->sliderCenter(II)I",
+            "move-result v2",
+            "if-lt p1, v2, :interior",
+            "return v0",
+            ":interior",
+            f"iget v1, v1, {snap}->budget:I",
+            "if-gez v1, :check_center",
+            "move v1, v0",
+            ":check_center",
+            f"invoke-virtual {{p0, v1, v0}}, {layout}->sliderCenter(II)I",
+            "move-result v2",
+            "if-ne p1, v2, :position",
+            "return v1",
+            ":position",
+            f"invoke-virtual {{p0, p1, v0}}, {layout}->sliderPosition(II)I",
+            "move-result v2",
+            "return v2",
+        ])
+
+    edit(root, "Slider", patch_slider)
+    edit(root, "TradeDesk400", lambda text: method(text, f"sliderAt({layout}I)I", slider_at))
+
+
+def patch_phase28_night_map_visuals(root: Path):
+    map_draw = f"drawMap({BATCH}II)V"
+
+    def tint(body):
+        call = f"invoke-interface {{v0, p1, p2, p3}}, {P}Map_BG$WorldMap_Shaders;->{map_draw}"
+        wrapped = (
+            f"invoke-static {{p1}}, {POLISH}beginNightMapTint({BATCH})F\n"
+            f"    move-result v1\n\n    {call}\n\n"
+            f"    invoke-static {{p1, v1}}, {POLISH}endNightMapTint({BATCH}F)V"
+        )
+        if "->beginNightMapTint(" in body or "->endNightMapTint(" in body:
+            # Baksmali may insert blank lines between invoke and move-result.
+            def instructions(source):
+                return "\n" + "\n".join("".join(line.split()) for line in source.splitlines()
+                                        if line.strip()) + "\n"
+
+            if (not re.search(r"(?m)^[ \t]*\.registers[ \t]+6[ \t]*$", body)
+                    or body.count("->beginNightMapTint(") != 1
+                    or body.count("->endNightMapTint(") != 1
+                    or instructions(wrapped) not in instructions(body)):
+                raise ValueError("Invalid night map tint wrapper in Map_BG.drawMap")
+            return body
+        # Keep the packed color in a second local across the shader call.
+        body = once(body, ".registers 5\n", ".registers 6\n")
+        return once(body, call, wrapped)
+
+    def translucent(body):
+        old = "const/high16 v1, 0x437f0000    # 255.0f"
+        new = "const/high16 v1, 0x43c00000    # 384.0f"
+        return body if new in body else once(body, old, new)
+
+    def city(text):
+        def glow(body, marker, x, y):
+            draw = f"invoke-virtual {{{marker}, p1, {x}, {y}}}, {P}Image;->draw({BATCH}II)V"
+            hook = (
+                f"invoke-static {{p0, p1, {marker}, {x}, {y}}}, "
+                f"{POLISH}drawCityGlow({P}City;{BATCH}{P}Image;II)V"
+            )
+            return body if hook in body else once(body, draw, hook + "\n\n    " + draw)
+
+        text = method(text, f"draw({BATCH}IFLcom/badlogic/gdx/graphics/Color;I)V",
+                      lambda body: glow(body, "p4", "p2", "p3"))
+        text = method(text, f"drawCityImage_Level({BATCH}IF)V",
+                      lambda body: glow(body, "v0", "p2", "p3"))
+        return method(text, f"drawInLine({BATCH}IFLcom/badlogic/gdx/graphics/Color;I)V",
+                      lambda body: glow(body, "v0", "v1", "v2"))
+
+    edit(root, "Map_BG", lambda text: method(text, map_draw, tint))
+    edit(root, "Province", lambda text: method(text, f"draw({BATCH}IIFI)V", translucent))
+    edit(root, "City", city)
+
+
+def patch_phase27_data_fixes(root: Path):
+    """Reapply after Pass 2 restores BoardData400 and DipData400."""
+    labor = P + "IndustryRules$Labor;"
+    card = P + "BoardLayout400$Card;"
+
+    def civilian(body):
+        # Both the denominator and the displayed total already include consumer labor.
+        for total, consumer, following in (
+            ("v1", "v3", "const-wide v3,"),
+            ("v8", "v10", f"invoke-static {{v8, v9}}, {P}BoardData400;->num(D)"),
+        ):
+            load = f"iget-wide {total}, p1, {labor}->total:D"
+            extra = (f"\n\n    iget-wide {consumer}, p1, {labor}->consumer:D"
+                     f"\n\n    add-double/2addr {total}, {consumer}")
+            tail = "\n\n    " + following
+            if load + tail not in body:
+                body = once(body, load + extra + tail, load + tail)
+        return body
+
+    def stocks(body):
+        value = (f"invoke-static {{p0}}, {POLISH}formatOccupiedProductivity(I)Ljava/lang/String;"
+                 "\n\n    move-result-object v4")
+        return body if value in body else once(body, 'const-string v4, "40%"', value)
+
+    def board(text):
+        text = method(text, f"civilian(I{labor}){card}", civilian)
+        return method(text, f"stocks(I){card}", stocks)
+
+    def tenths(body):
+        return replace_body(body, 1, [
+            f"invoke-static {{p0}}, {POLISH}formatDipTenths(I)Ljava/lang/String;",
+            "move-result-object p0",
+            "return-object p0",
+        ])
+
+    edit(root, "BoardData400", board)
+    edit(root, "DipData400", lambda text: method(text, "tenths(I)Ljava/lang/String;", tenths))
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "SliderMenu", slider_menu_scroll_helper)
@@ -2861,6 +3015,9 @@ def apply(tree, sources=None):
     patch_phase20_combat_ui(root)
     patch_phase21_22_news_war_diplo(root)
     patch_phase24_25_province_focus_tech(root)
+    patch_phase27_math_fixes(root)
+    patch_phase28_night_map_visuals(root)
+    patch_phase27_data_fixes(root)
 
 
 def apply_post_overlay(smali):

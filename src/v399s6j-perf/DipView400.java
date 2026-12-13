@@ -245,11 +245,11 @@ final class DipView400 {
     static Cols tableColumns(DipLayout400.Layout l, int width) {
         Cols c = new Cols();
         c.tx = l.rightX + 2 * l.pad;
-        c.minTW = Math.max(1, width);
+        c.minTW = Math.max(0, width);
         int gap = Math.min(l.pad, c.minTW / 6);
         int usable = c.minTW - 2 * gap;
-        c.aW = Math.max(1, usable * 40 / 100);
-        c.bW = Math.max(1, usable * 30 / 100);
+        c.aW = Math.min(usable, Math.max(1, usable * 40 / 100));
+        c.bW = Math.min(usable - c.aW, Math.max(1, usable * 30 / 100));
         c.bx = c.tx + c.aW + gap;
         c.cx = c.bx + c.bW + gap;
         return c;
