@@ -2380,6 +2380,91 @@ def patch_phase17_outliner_and_hud_polish(root):
     edit(root, "Outline340", lambda text: method(text, f"draw({BATCH})V", outliner))
 
 
+def patch_phase18_simplified_land_warfare(root):
+    def block(*lines):
+        return "\n\n".join("    " + line for line in lines)
+
+    def patch(name, signature, *changes):
+        def transform(body):
+            for old, new in changes:
+                if new in body:
+                    continue
+                # Baksmali renumbers labels. Repeated targets must still agree.
+                labels = {}
+
+                def match_label(match):
+                    label = match.group()
+                    if label in labels:
+                        return rf"(?P={labels[label]})"
+                    name = labels[label] = f"target{len(labels)}"
+                    return rf"(?P<{name}>:\w+)\b"
+
+                pattern = re.sub(r":(?:cond|phase18)_\w+", match_label, re.escape(new))
+                if not re.search(pattern, body):
+                    body = once(body, old, new)
+            return body
+
+        edit(root, name, lambda text: method(text, signature, transform))
+
+    bounds = P + "FormationDockUi$Bounds;"
+    reset = f"sput-object v10, {P}Command376;->drawn:{bounds}"
+    patch("Command376", f"static draw({BATCH})V",
+          (block(reset), block(reset, "return-void")))
+    for name in ("down", "move", "pinch", "up"):
+        signature = name + ("()Z" if name == "pinch" else "(III)Z")
+        args = "" if name == "pinch" else "p0, p1, p2"
+        pick = block(f"invoke-static {{{args}}}, {P}Pick368;->{signature}", "move-result v0")
+        patch("Command376", "static " + signature, (pick, pick + "\n\n    return v0"))
+
+    # Army379 falls back to its normal command hint for an empty group name.
+    empty = 'const-string v1, ""'
+    patch("GroupStrip379a", "static groupName(J)Ljava/lang/String;",
+          (block(empty), block(empty, "return-object v1")))
+    group = (f"invoke-static {{v12, v0, v1}}, {P}Command375;->groupOfArmy("
+             f"{P}Command375$State;J){P}Command375$Group;")
+    patch("Army378Detail", f"static draw({BATCH}JI)V",
+          (block(group, "move-result-object v12", "new-instance v14, Ljava/lang/StringBuilder;"),
+           block("const/4 v12, 0x0", "new-instance v14, Ljava/lang/StringBuilder;")))
+
+    # Lambda7 -> lambda$5 runs v2.get(index) directly. Remove both parallel
+    # entries and retain only the roster pair from Command375.dock.
+    create = P + "FormationDockUi$$ExternalSyntheticLambda4;"
+    add = "Ljava/util/List;->add(Ljava/lang/Object;)Z"
+    page = "if-lez p1, :cond_39"
+    patch("FormationDockUi", f"private static showGroups({bounds}I)V",
+          (block("if-lt v3, v0, :cond_59", r'const-string v3, "+ \u65b0\u96c6\u56e2\u519b"',
+                 f"invoke-interface {{v1, v3}}, {add}", f"new-instance v3, {create}",
+                 f"invoke-direct {{v3}}, {create}-><init>()V", f"invoke-interface {{v2, v3}}, {add}", page),
+           block("if-lt v3, v0, :cond_59", page)),
+          (block(f"invoke-static {{v1, v2}}, {P}Command375;->dock(Ljava/util/List;Ljava/util/List;)V"),
+           block(r'const-string v3, "\u5c06\u9886\u540d\u518c \u203a"',
+                 f"invoke-interface {{v1, v3}}, {add}", f"new-instance v3, {P}Command375$2;",
+                 f"invoke-direct {{v3}}, {P}Command375$2;-><init>()V",
+                 f"invoke-interface {{v2, v3}}, {add}")))
+
+    # In command view, Details at index 0 replaces the space taken by
+    # Disband at SlotStrip.count()-1. Return keeps its original desk ID.
+    army = P + "Army378;->"
+    extra = f"sget v3, {army}extra:I"
+    key = f"invoke-static {{p0}}, {army}actionKey(I)I"
+    mapped = block(key, "move-result p0")
+    patch("Army378", "static actionKey(I)I",
+          (block("sub-int/2addr p0, v0", "return p0"),
+           block("sub-int/2addr p0, v0", "if-eqz v0, :phase18_key",
+                 f"invoke-static {{}}, {P}SlotStrip;->count()I", "move-result v0",
+                 "add-int/lit8 v0, v0, -0x1", "if-lt p0, v0, :phase18_key",
+                 "add-int/lit8 p0, p0, 0x1", ":phase18_key\n    return p0")))
+    patch("Army378", "static prepareDesk()V",
+          (block("move-result v1", extra, "add-int/2addr v1, v3", "if-lt v1, v2, :cond_159"),
+           block("move-result v1", "if-lt v1, v2, :cond_159")),
+          (block("sub-int v4, v3, v4"),
+           block(f"invoke-static {{v3}}, {army}actionKey(I)I", "move-result v4")))
+    for signature in ("static actionLabel(I)Ljava/lang/String;", "private static lit(I)Z"):
+        patch("Army378", signature,
+              (block(f"sget v0, {army}extra:I", "sub-int/2addr p0, v0"), mapped))
+    patch("Army378", "static tap(I)V", (block("sub-int/2addr p0, v0"), mapped))
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "SliderMenu", slider_menu_scroll_helper)
@@ -2490,6 +2575,7 @@ def apply(tree, sources=None):
     patch_phase15_hoi4_shortcuts(root)
     patch_phase16_final_legacy_banners(root)
     patch_phase17_outliner_and_hud_polish(root)
+    patch_phase18_simplified_land_warfare(root)
 
 
 def apply_post_overlay(smali):
