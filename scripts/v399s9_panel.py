@@ -2317,6 +2317,52 @@ def patch_phase15_hoi4_shortcuts(root):
         text, "v1 .. v9", "v7", "reorderBuildMenuElements"))
 
 
+def patch_phase16_final_legacy_banners(root):
+    fading = ("War", "AllianceInfo", "CapitalMoved", "CityFounded", "GameSaved",
+              "VassalReleased")
+    hook = f"{POLISH}drawLegacyBannerRectAlpha({BATCH}IIIIF)V"
+
+    def banner(body, name):
+        fade = name in fading
+        rto = name == "RTO_Bot2"
+        first = 1 if fade else 0
+        getter = f"invoke-virtual {{p0}}, {MENU}->" if rto else (
+            f"invoke-direct {{p0}}, {P}Menu_InGame_{name};->")
+        lines = [f"move-object/from16 v{first}, p1"]
+        for i, field in enumerate(("PosX", "PosY", "Width", "Height"), 1):
+            reg = f"v{first + i}"
+            lines.extend((f"{getter}get{field}{'' if rto else '2'}()I", f"move-result {reg}"))
+            if i <= 2:
+                lines.append(f"add-int {reg}, {reg}, p{i + 1}")
+        lines.append("move v6, v8" if fade else "const/high16 v5, 0x3f800000    # 1.0f")
+        lines.append(f"invoke-static/range {{v{first} .. v{first + 5}}}, {hook}")
+        if fade:
+            # The foreground still uses these values from the old background.
+            lines.extend(("const/high16 v9, 0x3f800000    # 1.0f",
+                          "mul-float v10, v8, v9", "const/4 v11, 0x1"))
+        elif name == "Uncolonized_BorderOrArmy":
+            lines.append("const v1, 0x3f266666    # 0.65f")
+        replacement = "    " + "\n\n    ".join(lines)
+        if replacement in body:
+            return body
+
+        if rto:
+            start = body.index(f"    sget v0, {P}Images;->new_game_box:I")
+            last = f"{P}Image;->draw({BATCH}III)V"
+            anchor = start
+        else:
+            color = "v1" if fade else "p4"
+            start = body.index(f"    new-instance {color}, Lcom/badlogic/gdx/graphics/Color;")
+            anchor = body.rindex(f"{P}Images;->line_32_off1:I", start)
+            last = f"{P}Image;->draw({BATCH}IIII)V"
+        end = body.index(last, anchor) + len(last)
+        return once(body, body[start:end], replacement)
+
+    for name in (*fading, "Uncolonized_BorderOrArmy", "UncolonizedJust", "RTO_Bot2"):
+        edit(root, "Menu_InGame_" + name,
+             lambda text, name=name: method(text, DRAW, lambda body: banner(body, name)))
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "SliderMenu", slider_menu_scroll_helper)
@@ -2425,6 +2471,7 @@ def apply(tree, sources=None):
     patch_phase13_silky_sliders_and_flattening(root)
     patch_phase14_subclasses_and_trade_drag(root)
     patch_phase15_hoi4_shortcuts(root)
+    patch_phase16_final_legacy_banners(root)
 
 
 def apply_post_overlay(smali):

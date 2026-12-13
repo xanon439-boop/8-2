@@ -966,6 +966,37 @@ public final class GameUiPolish399s9 {
         }
     }
 
+    public static void drawLegacyBannerRectAlpha(SpriteBatch oSB, int x, int y, int w, int h, float alpha) {
+        if (oSB == null || !oSB.isDrawing() || w <= 0 || h <= 0) return;
+        float a = Math.max(0f, Math.min(1f, alpha));
+        if (a <= 0.001f) return;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            Image pix = ImageManager.getImage(Images.pix255_255_255);
+            int drawY = y - pix.getHeight();
+            Color c = BAR_SLATE;
+            oSB.setColor(c.r, c.g, c.b, c.a * a);
+            pix.draw(oSB, x, drawY, w, h);
+            if (w > 2 && h > 2) {
+                c = BAR_HEADER;
+                oSB.setColor(c.r, c.g, c.b, c.a * a);
+                pix.draw(oSB, x + 1, drawY + 1, Math.max(0, w - 2), Math.min(h / 3, CFG.BUTTON_HEIGHT));
+            }
+            c = BAR_STEEL;
+            oSB.setColor(c.r, c.g, c.b, c.a * a);
+            pix.draw(oSB, x, drawY, 1, h);
+            pix.draw(oSB, x + w - 1, drawY, 1, h);
+            c = BAR_BRASS;
+            oSB.setColor(c.r, c.g, c.b, c.a * a);
+            pix.draw(oSB, x, drawY + h - 1, w, 1);
+            c = BAR_GOLD;
+            oSB.setColor(c.r, c.g, c.b, c.a * a);
+            pix.draw(oSB, x, drawY, w, Math.min(2, h));
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
     public static void drawCampaignWindowChrome(SliderMenu menu, SpriteBatch oSB, int ox, int oy) {
         if (menu == null || oSB == null || !oSB.isDrawing()) return;
         int x = menu.getPosX() + ox;
