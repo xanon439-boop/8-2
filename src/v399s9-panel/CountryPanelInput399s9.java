@@ -76,14 +76,14 @@ public final class CountryPanelInput399s9 {
             return false;
         }
         if (layout.spiritScrollMaxY > 0f && layout.spiritViewport.contains(x, y)) {
-            scroll.spiritScrollY = clamp(clamp(scroll.spiritScrollY, layout.spiritScrollMaxY)
-                    + deltaY, layout.spiritScrollMaxY);
-            return true;
+            float before = clamp(scroll.spiritScrollY, layout.spiritScrollMaxY);
+            scroll.spiritScrollY = clamp(before + deltaY, layout.spiritScrollMaxY);
+            return scroll.spiritScrollY != before;
         }
         if (layout.managementScrollMaxY > 0f && layout.management.contains(x, y)) {
-            scroll.managementScrollY = clamp(clamp(scroll.managementScrollY, layout.managementScrollMaxY)
-                    + deltaY, layout.managementScrollMaxY);
-            return true;
+            float before = clamp(scroll.managementScrollY, layout.managementScrollMaxY);
+            scroll.managementScrollY = clamp(before + deltaY, layout.managementScrollMaxY);
+            return scroll.managementScrollY != before;
         }
         return false;
     }

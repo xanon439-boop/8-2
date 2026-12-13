@@ -9,7 +9,7 @@ import java.util.Map;
 
 public final class CountryPanelTabs399s9 {
     private static final String[] OWN_LABELS = {"国情与外交", "国家管理"};
-    private static final String[] FOREIGN_LABELS = {"国情与盟友", "外交行动", "关系评价"};
+    private static final String[] FOREIGN_LABELS = {"国情", "外交行动", "关系"};
     private static final Color DARK_BRASS = new Color(0.42f, 0.34f, 0.22f, 1f);
     private static final Color BRASS = new Color(0.72f, 0.60f, 0.36f, 1f);
     private static final Color GOLD = new Color(0.93f, 0.77f, 0.42f, 1f);
@@ -152,30 +152,19 @@ public final class CountryPanelTabs399s9 {
             int sectionGap = 2;
             int minStatsFloor = Math.max(Touch399s6b.dp(112), polMin + spiritMin);
             int wantStatsH = Math.max(minStatsFloor, wantPolH + spiritMin);
-            int statsBudget = totalAvail - compactTabFloor - minBodyH - sectionGap * 2;
-            boolean showLower = activeBody != null && statsBudget >= minStatsFloor;
-            int statsH = totalAvail >= minStatsFloor
-                    ? Math.min(wantStatsH, showLower ? statsBudget : totalAvail) : 0;
-            if (statsH <= 0) {
-                if (stats.getVisible()) stats.setVisible(false);
-                tabBar.actionClose();
-                closeInactive(diplomacy, null);
-                closeInactive(decisions, null);
-                closeInactive(actions, null);
-                closeInactive(opinions, null);
-                mm.INGAME_CIV_INFO_ACTIONS_VISIBLE = false;
-                return;
-            }
-            if (!stats.getVisible()) stats.setVisible(true);
-            if (stats.getHeight() != statsH) {
+            // Reserve the tabs and a row first. Omit stats if their controls cannot fit.
+            int lowerFloor = compactTabFloor + minBodyH;
+            boolean showLower = activeBody != null && totalAvail >= lowerFloor;
+            int statsBudget = showLower ? totalAvail - lowerFloor - sectionGap * 2 : totalAvail;
+            int statsH = statsBudget >= polMin + spiritMin ? Math.min(wantStatsH, statsBudget) : 0;
+            if (stats.getVisible() != (statsH > 0)) stats.setVisible(statsH > 0);
+            if (statsH > 0 && stats.getHeight() != statsH) {
                 stats.setHeight(statsH);
                 stats.updateMenuElements_IsInView();
             }
-            int tabY = stats.getPosY() + stats.getHeight() + sectionGap;
-            int avail = limit - tabY - sectionGap;
-            int tabH = avail >= preferredTabH + minBodyH ? preferredTabH
-                    : Math.max(compactTabFloor, avail - minBodyH);
-            if (!showLower || avail < compactTabFloor + minBodyH) {
+            int tabY = stats.getPosY() + (statsH > 0 ? stats.getHeight() + sectionGap : 0);
+            int avail = limit - tabY;
+            if (!showLower || avail < lowerFloor) {
                 tabBar.actionClose();
                 closeInactive(diplomacy, null);
                 closeInactive(decisions, null);
@@ -184,6 +173,8 @@ public final class CountryPanelTabs399s9 {
                 mm.INGAME_CIV_INFO_ACTIONS_VISIBLE = false;
                 return;
             }
+            sectionGap = Math.min(sectionGap, avail - lowerFloor);
+            int tabH = Math.min(preferredTabH, avail - sectionGap - minBodyH);
             int bodyY = tabY + tabH + sectionGap;
 
             if (diplomacy != null && diplomacy != activeBody && diplomacy.getPosY() < bodyY) {

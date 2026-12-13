@@ -73,9 +73,15 @@ public final class ModalGuard399s9 {
         if (!isAnyOpen(mm)) {
             return false;
         }
-        closeAll();
+        if ((mm.getDialogMenu() != null && mm.getDialogMenu().getVisible())
+                || (mm.getKeyboard() != null && mm.getKeyboard().getVisible())) {
+            interruptGestures();
+            return false;
+        }
+        SliderMenu panel = activePanel;
+        clearActive();
+        panel.setVisible(false);
         CFG.setRender_3(true);
-        Touch.resetAllModes();
         return true;
     }
 

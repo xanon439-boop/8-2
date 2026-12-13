@@ -126,38 +126,13 @@ final class LawView400 {
         rect(b, x, ty, 3, th, GOLD);
     }
 
-    /**
-     * 选项表三列的位置：对本类别的全部行测宽（与滚动位置无关，行高因此稳定）。名称列放名称和不长的状态，
-     * 代价列放不长的代价与冷却，效果列拿剩下的；放不进列里的状态、代价、冷却和效果整段移到该行下方的详情区。
-     */
+    /** Reserve action space before splitting the remaining width. */
     static DipView400.Cols columns(DipLayout400.Layout l, List<LawData400.Item> rows) {
-        DipView400.Cols c = new DipView400.Cols();
-        int pad = l.pad;
-        c.tx = l.rightX + pad * 2;
-        int minTW = l.rightX + l.rightW - pad * 2 - c.tx;
-        for (int i = 0; i < rows.size(); i++) minTW = Math.min(minTW, DipView400.limit(l, i) - c.tx);
-        minTW = Math.max(1, minTW);
-        c.minTW = minTW;
-        int capA = Math.max(1, minTW * 30 / 100);
-        int capB = Math.max(1, minTW * 35 / 100);
-        int needA = 0;
-        int needB = 0;
-        for (LawData400.Item it : rows) {
-            needA = Math.max(needA, CFG.frontTextWidth(it.name));
-            int status = CFG.frontTextWidth(it.status);
-            if (status <= capA) needA = Math.max(needA, status);
-            int cost = CFG.frontTextWidth(it.cost);
-            if (cost <= capB) needB = Math.max(needB, cost);
-            int cool = CFG.frontTextWidth(it.cool);
-            if (cool <= capB) needB = Math.max(needB, cool);
+        int right = l.rightX + l.rightW - 2 * l.pad;
+        for (int i = 0; i < rows.size(); i++) {
+            right = Math.min(right, DipView400.limit(l, i));
         }
-        int gap = pad;
-        int aMin = Math.min(needA, capA);
-        c.bW = Math.max(1, Math.min(needB, minTW - gap - aMin));
-        c.aW = Math.max(1, Math.min(needA, minTW - gap - c.bW));
-        c.bx = c.tx + c.aW + gap;
-        c.cx = c.bx + c.bW + gap;
-        return c;
+        return DipView400.tableColumns(l, right - l.rightX - 2 * l.pad);
     }
 
     static boolean statusInline(DipView400.Cols c, LawData400.Item it) {

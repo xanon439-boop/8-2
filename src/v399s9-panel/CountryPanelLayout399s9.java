@@ -72,20 +72,28 @@ public final class CountryPanelLayout399s9 {
             float upperHeight = (isWide ? 180f : 188f) * scale;
             float focusHeight = Math.max(64f * scale, 48f * pxPerDp);
             float spiritHeaderHeight = 30f * scale;
-            spiritRowHeight = (isWide ? 63f : 58f) * scale;
+            spiritRowHeight = 48f * pxPerDp;
             float powerHeight = (isWide ? 108f : 128f) * scale;
-            actionSize = Math.max(64f * scale, 48f * pxPerDp);
+            actionSize = 48f * pxPerDp;
             actionGap = Math.min(6f * scale, width);
             float managementHeight = 3f * actionSize + 2f * actionGap;
             float remaining = maxHeight - y;
             float visibleFocus = Math.min(focusHeight, remaining);
+            // Reserve diplomacy and one spirit row before expanding management.
             float minimumManagement = Math.min(actionSize, remaining - visibleFocus);
+            float minimumSpirit = spiritCount > 0
+                    ? Math.min(spiritRowHeight, remaining - visibleFocus - minimumManagement) : 0f;
+            float sectionBudget = remaining - visibleFocus - minimumManagement - minimumSpirit;
+            if (managementActionCount > 1) {
+                float extra = Math.min(actionSize + actionGap, sectionBudget * 0.25f);
+                minimumManagement += extra;
+                sectionBudget -= extra;
+            }
             float sectionHeight = headerHeight + upperHeight + spiritHeaderHeight + powerHeight;
-            float flexibleHeight = 2f * spiritRowHeight + managementHeight - minimumManagement
+            float flexibleSpirit = 2f * spiritRowHeight - minimumSpirit;
+            float flexibleHeight = flexibleSpirit + managementHeight - minimumManagement
                     + 4f * gap + 2f * padding;
-            float sectionBudget = remaining - visibleFocus - minimumManagement;
-            // Keep part of the spirit viewport usable when the fixed sections must also shrink.
-            float sectionFit = clamp(sectionBudget / (sectionHeight + spiritRowHeight), 0f, 1f);
+            float sectionFit = clamp(sectionBudget / (sectionHeight + spiritRowHeight - minimumSpirit), 0f, 1f);
             float flexibleFit = clamp((sectionBudget - sectionHeight * sectionFit) / flexibleHeight, 0f, 1f);
 
             gap *= flexibleFit;
@@ -119,7 +127,7 @@ public final class CountryPanelLayout399s9 {
             spiritHeader = section(x, politics.bottom() + gap, width,
                     spiritHeaderHeight * sectionFit, maxHeight);
             spiritViewport = section(x, spiritHeader.bottom(), width,
-                    2f * spiritRowHeight * flexibleFit, maxHeight);
+                    minimumSpirit + flexibleSpirit * flexibleFit, maxHeight);
             spirits = new Rect(x, spiritHeader.y, width, spiritViewport.bottom() - spiritHeader.y);
             spiritContentHeight = rows(spiritCount, spiritColumns) * spiritRowHeight;
             spiritScrollMaxY = Math.max(0f, spiritContentHeight - spiritViewport.height);

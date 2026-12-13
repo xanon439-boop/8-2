@@ -212,7 +212,7 @@ final class DipView400 {
         rect(b, x, ty, 3, th, GOLD);
     }
 
-    /** 行动表三列的位置：按当前可见行的内容测宽后分配，名称列和代价列优先，效果列拿剩下的。 */
+    /** Stable column positions independent of the visible rows. */
     static final class Cols {
         int tx;
         int aW;
@@ -228,29 +228,28 @@ final class DipView400 {
     }
 
     static Cols columns(DipLayout400.Layout l, List<DipData400.Item> rows) {
-        Cols c = new Cols();
-        int pad = l.pad;
-        c.tx = l.rightX + pad * 2;
-        int shown = Math.max(0, Math.min(l.visibleRows, rows.size() - l.rowFirst));
-        int needA = 0;
-        int needCost = 0;
-        int needCool = 0;
-        int minTW = l.rightX + l.rightW - pad * 2 - c.tx;
-        for (int k = 0; k < shown; k++) {
-            DipData400.Item it = rows.get(l.rowFirst + k);
-            needA = Math.max(needA, Math.max(CFG.frontTextWidth(it.name), CFG.frontTextWidth(it.status)));
-            needCost = Math.max(needCost, CFG.frontTextWidth(it.cost));
-            needCool = Math.max(needCool, CFG.frontTextWidth(it.cool));
-            minTW = Math.min(minTW, limit(l, l.rowFirst + k) - c.tx);
+        // Reserve the widest button group across the list, including offscreen rows.
+        float density = CFG.DENSITY * MenuSurface.tradeScale400();
+        int reserve = 2 * l.pad;
+        for (int i = 0; i < rows.size(); i++) {
+            DipData400.Item item = rows.get(i);
+            int width = 0;
+            for (int k = 0; k < item.buttons.size(); k++) {
+                width += DipLayout400.dp(density, item.buttons.get(k).widthDp()) + l.dp8;
+            }
+            reserve = Math.max(reserve, width);
         }
-        minTW = Math.max(1, minTW);
-        c.minTW = minTW;
-        int gap = pad;
-        // 名称列至少保住三成；代价取整个代价串的宽度（冷却串放不下才截断），名称放不下时用省略号。
-        int aMin = Math.min(needA, Math.max(1, minTW * 30 / 100));
-        int bFull = Math.max(needCost, Math.min(needCool, Math.max(1, minTW * 28 / 100)));
-        c.bW = Math.max(1, Math.min(bFull, minTW - gap - aMin));
-        c.aW = Math.max(1, Math.min(needA, minTW - gap - c.bW));
+        return tableColumns(l, l.rightW - 2 * l.pad - reserve);
+    }
+
+    static Cols tableColumns(DipLayout400.Layout l, int width) {
+        Cols c = new Cols();
+        c.tx = l.rightX + 2 * l.pad;
+        c.minTW = Math.max(1, width);
+        int gap = Math.min(l.pad, c.minTW / 6);
+        int usable = c.minTW - 2 * gap;
+        c.aW = Math.max(1, usable * 40 / 100);
+        c.bW = Math.max(1, usable * 30 / 100);
         c.bx = c.tx + c.aW + gap;
         c.cx = c.bx + c.bW + gap;
         return c;

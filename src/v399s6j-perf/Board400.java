@@ -47,6 +47,8 @@ final class Board400 {
     static int turn;
     private static Object gameRef;
     static int scroll;
+    private static final int[] TAB_SCROLL = new int[4];
+    private static int LAST_TAB = -1;
     static BoardData400.Page data;
     static String notice;
     static long noticeAt;
@@ -212,6 +214,8 @@ final class Board400 {
     private static boolean clearView() {
         boolean was = open;
         open = false;
+        LAST_TAB = -1;
+        java.util.Arrays.fill(TAB_SCROLL, 0);
         data = null;
         cached = null;
         key = null;
@@ -438,10 +442,35 @@ final class Board400 {
         return true;
     }
 
+    private static void switchTab(int target, boolean back) {
+        int outgoing = page;
+        int offset = scroll;
+        if (target == outgoing) {
+            scroll = 0;
+            TAB_SCROLL[target] = 0;
+        } else {
+            try {
+                // Layout clamps the restored offset before registering hits.
+                rebuild(target, me, TAB_SCROLL[target]);
+                TAB_SCROLL[outgoing] = offset;
+                LAST_TAB = back ? -1 : outgoing;
+            } catch (RuntimeException | LinkageError ex) {
+                log(ex);
+                notice("这一页暂时无法读取");
+                return;
+            }
+        }
+        resetTouch();
+        redraw();
+    }
+
     static boolean keyDown(int keycode) {
         if (!open) return false;
         capturedKeys.set(Math.max(0, keycode));
-        if (keycode == KEY_BACK || keycode == KEY_ESCAPE) close();
+        if (keycode == KEY_BACK || keycode == KEY_ESCAPE) {
+            if (LAST_TAB < 0) close();
+            else if (stillValid()) switchTab(LAST_TAB, true);
+        }
         return true;
     }
 
@@ -493,13 +522,7 @@ final class Board400 {
             return;
         }
         if (h.id == BoardLayout400.HOT_TAB) {
-            if (h.arg == page) return;
-            try {
-                rebuild(h.arg, me, 0);
-            } catch (RuntimeException | LinkageError ex) {
-                log(ex);
-                notice("这一页暂时无法读取");
-            }
+            switchTab(h.arg, false);
             return;
         }
         BoardData400.Page p = data;

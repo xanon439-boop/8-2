@@ -2685,6 +2685,67 @@ def patch_phase21_22_news_war_diplo(root: Path):
     overlay("Menu_InGame_CivInfo_Stats_Diplomacy", CHROME + "drawActionsChrome", "drawDiplomacyRelationChrome")
 
 
+def patch_phase24_25_province_focus_tech(root: Path):
+    def reorder(body):
+        def payload(order):
+            values = "".join(f"        {value:#x}\n" for value in order)
+            return f"    .array-data 4\n{values}    .end array-data"
+
+        old = payload([0, 1, 2, 7, 3, 4, 5, 6])
+        new = payload([1, 2, 7, 0, 5, 6, 3, 4])
+        return body if new in body else once(body, old, new)
+
+    edit(root, "ProvinceBox389", lambda text: method(text, "<clinit>()V", reorder))
+
+    def button_position(text):
+        superclass, = re.findall(r"^\.super (L\S+;)$", text, re.M)
+        return method(text, "getPosX()I", lambda body: replace_body(body, 2, [
+            f"invoke-super {{p0}}, {superclass}->getPosX()I",
+            "move-result v0",
+            "return v0",
+        ]))
+
+    for index in range(4, 8):
+        edit(root, f"Menu_InGame_ProvinceAction${index}", button_position)
+
+    node = P + "FocusTrees$Node;"
+
+    def patch_tap(view, kind, eligibility):
+        panel = f"{P}{view}$Panel;"
+        tap = f"{P}{view}$Panel$11;"
+        start = f"{P}{view}$Panel$9;"
+        selected = f"{panel}->selectedId:Ljava/lang/String;"
+
+        def run(body):
+            # Keep the panel, node and tapped ID live across both checks.
+            return replace_body(body, 5, [
+                f"iget-object v0, p0, {tap}->this$1:{panel}",
+                f"iget-object v1, p0, {tap}->val$n:{node}",
+                f"iget-object v2, v1, {node}->id:Ljava/lang/String;",
+                f"iget-object v3, v0, {selected}",
+                f"invoke-static {{v3, v2}}, {POLISH}check{kind}DoubleTap(Ljava/lang/String;Ljava/lang/String;)Z",
+                "move-result v3",
+                "if-eqz v3, :select_node",
+                f"iget v3, v0, {panel}->cid:I",
+                eligibility,
+                "move-result v3",
+                "if-eqz v3, :select_node",
+                f"new-instance v3, {start}",
+                f"invoke-direct {{v3, v0, v1}}, {start}-><init>({panel}{node})V",
+                f"invoke-virtual {{v3}}, {start}->run()V",
+                "return-void",
+                ":select_node",
+                f"iput-object v2, v0, {selected}",
+                f"invoke-virtual {{v0}}, {panel}->rebuild()V",
+                "return-void",
+            ])
+
+        edit(root, f"{view}$Panel$11", lambda text: method(text, "run()V", run))
+
+    patch_tap("FocusTrees", "Focus", f"invoke-static {{v3, v1}}, {LIVE}panelCanStart(I{node})Z")
+    patch_tap("TechView", "Tech", f"invoke-static {{v3, v2}}, {POLISH}canDoubleTapStartTech(ILjava/lang/String;)Z")
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "SliderMenu", slider_menu_scroll_helper)
@@ -2799,6 +2860,7 @@ def apply(tree, sources=None):
     patch_phase19_focus_and_research_ui(root)
     patch_phase20_combat_ui(root)
     patch_phase21_22_news_war_diplo(root)
+    patch_phase24_25_province_focus_tech(root)
 
 
 def apply_post_overlay(smali):

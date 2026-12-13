@@ -6,6 +6,72 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 
 public final class GameUiPolish399s9 {
+    private static String lastFocusTapId;
+    private static long lastFocusTapMs;
+    private static String lastTechTapId;
+    private static long lastTechTapMs;
+
+    public static boolean checkFocusDoubleTap(String prevSelectedId, String tappedId) {
+        if (tappedId == null) {
+            lastFocusTapId = null;
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        long elapsed = now - lastFocusTapMs;
+        if (prevSelectedId != null && prevSelectedId.equals(tappedId)
+                && tappedId.equals(lastFocusTapId) && elapsed >= 0L && elapsed <= 450L) {
+            lastFocusTapId = null;
+            lastFocusTapMs = 0L;
+            return true;
+        }
+        lastFocusTapId = tappedId;
+        lastFocusTapMs = now;
+        return false;
+    }
+
+    public static boolean checkTechDoubleTap(String prevSelectedId, String tappedId) {
+        if (tappedId == null) {
+            lastTechTapId = null;
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        long elapsed = now - lastTechTapMs;
+        if (prevSelectedId != null && prevSelectedId.equals(tappedId)
+                && tappedId.equals(lastTechTapId) && elapsed >= 0L && elapsed <= 450L) {
+            lastTechTapId = null;
+            lastTechTapMs = 0L;
+            return true;
+        }
+        lastTechTapId = tappedId;
+        lastTechTapMs = now;
+        return false;
+    }
+
+    public static boolean canDoubleTapStartTech(int civId, String projectId) {
+        try {
+            if (CFG.SPECTATOR_MODE || projectId == null) return false;
+            // The API stubs omit the InnerClasses metadata for the research types.
+            java.lang.reflect.Method stateMethod = Research.class.getDeclaredMethod("state", int.class);
+            Object state = stateMethod.invoke(null, civId);
+            Object project = Research.catalog.get(projectId);
+            if (state == null || project == null) return false;
+
+            Class<?> stateType = stateMethod.getReturnType();
+            Class<?> projectType = Class.forName(Research.class.getName() + "$Project");
+            java.lang.reflect.Method eligible = Research.class.getDeclaredMethod("eligible", stateType, projectType);
+            if (!Boolean.TRUE.equals(eligible.invoke(null, state, project))) return false;
+
+            int slots = stateType.getDeclaredField("slots").getInt(state);
+            String[] running = (String[]) stateType.getDeclaredField("running").get(state);
+            for (int i = 0; i < slots; i++) {
+                if (running[i] == null) return true;
+            }
+            return false;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     private static final class LayoutRow {
         final java.util.ArrayList<MenuElement> members = new java.util.ArrayList<MenuElement>();
         int height;
