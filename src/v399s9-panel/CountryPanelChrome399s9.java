@@ -348,17 +348,17 @@ public final class CountryPanelChrome399s9 {
         if (w <= 0 || h <= 0) return;
         if (batch == null || !batch.isDrawing()) return;
         try {
-            Color color = batch.getColor();
-            float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
+            float prevPacked = batch.getPackedColor();
             try {
-                if (asset(batch, Asset.SPIRIT_SLOT, x, y, w, h)) {
+                if (asset(batch, Asset.HOI4_SPIRIT_MEDALLION, x, y, w, h)
+                        || asset(batch, Asset.SPIRIT_SLOT, x, y, w, h)) {
                     if (active) outline(batch, x + 1, y + 1, w - 2, h - 2, GOLD);
                 } else {
                     frame(batch, x, y, w, h, active ? SpiritTile400s7.EDGE_ON : SpiritTile400s7.EDGE,
                             active ? COPPER_LIT : COPPER);
                 }
             } finally {
-                batch.setColor(oldR, oldG, oldB, oldA);
+                batch.setPackedColor(prevPacked);
             }
         } catch (Throwable ignored) {}
     }
@@ -376,7 +376,8 @@ public final class CountryPanelChrome399s9 {
 
     public static void drawSpiritLetterTile(SpriteBatch batch, int x, int y, int w, int h,
                                             boolean active, CivBonus_GameData bonus, int line, int room) {
-        boolean hasSlot = CountryPanelAssets399s9.get(Asset.SPIRIT_SLOT) != null;
+        boolean hasSlot = CountryPanelAssets399s9.get(Asset.HOI4_SPIRIT_MEDALLION) != null
+                || CountryPanelAssets399s9.get(Asset.SPIRIT_SLOT) != null;
         int pad = hasSlot ? Math.max(line + 2, Math.min(w, h) * 15 / 100) : line;
         int iw = w - 2 * pad, ih = h - 2 * pad;
         int side = Math.min(iw, ih);
@@ -543,15 +544,14 @@ public final class CountryPanelChrome399s9 {
         try {
             Texture tex = CountryPanelAssets399s9.get(asset);
             if (tex == null || tex.getWidth() <= 0 || tex.getHeight() <= 0) return false;
-            Color color = batch.getColor();
-            float r = color.r, g = color.g, b = color.b, a = color.a;
+            float prevPacked = batch.getPackedColor();
             try {
                 batch.setColor(1f, 1f, 1f, 1f);
                 batch.draw(tex, x, (float) (-y - h), w, h, 0, 0,
                         tex.getWidth(), tex.getHeight(), false, false);
                 return true;
             } finally {
-                batch.setColor(r, g, b, a);
+                batch.setPackedColor(prevPacked);
             }
         } catch (Throwable ignored) {
             return false;

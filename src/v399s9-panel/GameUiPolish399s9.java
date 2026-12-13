@@ -84,6 +84,82 @@ public final class GameUiPolish399s9 {
         return drawNinePatchAsset(batch, Asset.HOI4_BTN_ACCEPT, x, y, w, h, 20, 12, 1.0f, 1.0f, 1.0f, 1.0f);
     }
 
+    private static final Color ARMY_SLATE = new Color(22f / 255f, 30f / 255f, 38f / 255f, 1f);
+
+    private static void solidRect(SpriteBatch oSB, int x, int y, int w, int h, Color c) {
+        if (w <= 0 || h <= 0) return;
+        Image pix = ImageManager.getImage(Images.pix255_255_255);
+        oSB.setColor(c);
+        pix.draw(oSB, x, y - pix.getHeight(), w, h);
+    }
+
+    public static boolean drawArmyCardPlate(SpriteBatch oSB, int x, int y, int w, int h, Color accent) {
+        if (oSB == null || !oSB.isDrawing() || w <= 0 || h <= 0) return false;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            if (!drawNinePatchAsset(oSB, Asset.HOI4_ARMY_CARD, x, y, w, h, 14, 12, 1f, 1f, 1f, 1f)) {
+                solidRect(oSB, x, y, w, h, BAR_BRASS);
+                solidRect(oSB, x + 1, y + 1, w - 2, h - 2, ARMY_SLATE);
+            }
+            solidRect(oSB, x + 1, y, w - 2, Math.min(2, h), accent != null ? accent : BAR_GOLD);
+            return true;
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
+    public static void drawTensionRingOverlay(SpriteBatch oSB, int x, int y, int w, int h, float tensionFrac) {
+        if (oSB == null || !oSB.isDrawing() || w <= 0 || h <= 0) return;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            float t = Math.max(0f, Math.min(1f, tensionFrac));
+            Texture img = CountryPanelAssets399s9.get(Asset.HOI4_TENSION_RING);
+            if (img == null) return;
+            if (t < 0.5f) {
+                oSB.setColor(1f, 0.96f - 0.24f * t, 0.88f - 0.64f * t, 1f);
+            } else {
+                oSB.setColor(1f, 0.84f - 0.52f * (t - 0.5f), 0.56f - 0.24f * (t - 0.5f), 1f);
+            }
+            oSB.draw(img, x, -(y + h), w, h);
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
+    public static void drawTopFlagFrameOverlay(SpriteBatch oSB, int x, int y, int w, int h) {
+        if (oSB == null || !oSB.isDrawing() || w <= 0 || h <= 0) return;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            Texture img = CountryPanelAssets399s9.get(Asset.HOI4_FLAG_FRAME);
+            if (img != null) {
+                oSB.setColor(1f, 1f, 1f, 1f);
+                oSB.draw(img, x, -(y + h), w, h);
+                return;
+            }
+            for (int i = 0; i < 2 && w > 2 * i && h > 2 * i; i++) {
+                Color edge = i == 0 ? BAR_GOLD : BAR_BRASS;
+                solidRect(oSB, x + i, y + i, w - 2 * i, 1, edge);
+                solidRect(oSB, x + i, y + h - 1 - i, w - 2 * i, 1, edge);
+                solidRect(oSB, x + i, y + i + 1, 1, h - 2 * i - 2, edge);
+                solidRect(oSB, x + w - 1 - i, y + i + 1, 1, h - 2 * i - 2, edge);
+            }
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
+    public static void drawAlertHookChrome(SpriteBatch oSB, int x, int y, int w, int h, boolean ready) {
+        if (oSB == null || !oSB.isDrawing() || w <= 0 || h <= 0) return;
+        float prevPacked = oSB.getPackedColor();
+        try {
+            Color trim = ready ? BAR_GOLD : BAR_STEEL;
+            solidRect(oSB, x, y, w, Math.min(2, h), trim);
+            if (h > 2) solidRect(oSB, x, y + h - 1, w, 1, trim);
+        } finally {
+            oSB.setPackedColor(prevPacked);
+        }
+    }
+
     private static boolean drawNinePatchAsset(SpriteBatch batch, Asset asset, int x, int y, int w, int h,
                                               int srcEdge, int dstEdge, float r, float g, float b, float a) {
         if (batch == null || !batch.isDrawing() || asset == null || srcEdge <= 0 || dstEdge <= 0

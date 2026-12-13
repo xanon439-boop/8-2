@@ -1811,6 +1811,110 @@ def patch_phase10_chrome_and_polish(root):
         patch("Menu_InGame_ProvinceAction_" + suffix, "drawProvinceSubActionBarChrome", action)
 
 
+def patch_phase11_hoi4_signature_ui(root):
+    plate = f"{POLISH}drawArmyCardPlate({BATCH}IIII{COLOR})Z"
+    rect = f"invoke-static/range {{v1 .. v6}}, {P}Command376;->rect({BATCH}IIII{COLOR})V"
+
+    def block(*lines):
+        return "\n\n".join("    " + line for line in lines)
+
+    def patch(name, signature, *changes):
+        def replace(body):
+            for old, new, count in changes:
+                if body.count(new) == count:
+                    continue
+                if new in body or body.count(old) != count:
+                    raise ValueError(f"Batch 11C {name}.{signature}: expected {count} sites for {old[:80]}")
+                body = body.replace(old, new)
+            return body
+
+        edit(root, name, lambda text: method(text, signature, replace))
+
+    def after(anchor, *lines):
+        return block(anchor), block(anchor, *lines), 1
+
+    def box(start):
+        return (f"invoke-static/range {{v{start} .. v{start + 6}}}, "
+                f"{P}ArmyDesk;->box({BATCH}IIII{COLOR}Ljava/lang/String;)V")
+
+    # Wait for the original group/army accent in v19. The plate owns the top stripe.
+    patch("Command376", f"static drawCard({BATCH}JIII)V",
+          (block(box(2)), "    # Phase 11: draw after resolving the accent", 1),
+          (block("add-int/lit8 v15, p3, 0x1", "add-int/lit8 v16, p4, 0x1",
+                 "add-int/lit8 v17, v10, -0x2", "const/16 v18, 0x2",
+                 "move-object/from16 v14, p0",
+                 f".line 112\n    invoke-static/range {{v14 .. v19}}, {P}Command376;->rect({BATCH}IIII{COLOR})V"),
+           block("move-object/from16 v14, p0", "move/from16 v15, p3", "move/from16 v16, p4",
+                 "move/from16 v17, v10", "move/from16 v18, p5",
+                 f"invoke-static/range {{v14 .. v19}}, {plate}"), 1))
+
+    # Keep the inset coordinates for the separate vertical group-color marker.
+    tab = f"sget-object v6, {P}Command376;->TAB:{COLOR}"
+    group_plate = block("const/4 v6, 0x0", f"invoke-static/range {{v1 .. v6}}, {plate}")
+    patch("Command376", f"static draw({BATCH})V",
+          (block(rect, "add-int/lit8 v17, v21, 0x1", "add-int/lit8 v18, v14, 0x1",
+                 "add-int/lit8 v4, v22, -0x2", "add-int/lit8 v19, v15, -0x2",
+                 ".line 211\n    " + tab, "move-object/from16 v1, p0", "move/from16 v2, v17",
+                 "move/from16 v3, v18", "move/from16 v5, v19", rect),
+           group_plate + "\n\n" + block("add-int/lit8 v17, v21, 0x1", "add-int/lit8 v18, v14, 0x1",
+                                       "add-int/lit8 v19, v15, -0x2"), 1),
+          (block("move/from16 v5, v25", rect, "add-int/lit8 v2, v14, 0x1",
+                 "add-int/lit8 v3, v10, 0x1", "add-int/lit8 v4, v16, -0x2",
+                 "add-int/lit8 v5, v25, -0x2", ".line 225\n    " + tab, "move-object/from16 v1, p0", rect),
+           block("move/from16 v5, v25") + "\n\n" + group_plate, 1))
+
+    for name, start in (("drawEmpty", 0), ("paint", 1)):
+        patch("FormationDockUi", f"private static {name}({BATCH}IIIIIII)V",
+              (block(box(start)), block(f"const/4 v{start + 5}, 0x0",
+                                       f"invoke-static/range {{v{start} .. v{start + 5}}}, {plate}"), 1))
+
+    # The compact add button can span multiple card widths but owns only slots[count].
+    bounds = P + "FormationDockUi$Bounds;"
+    index = block("div-int/2addr p1, p2", f"iget p2, p0, {bounds}->count:I")
+    branch = block("if-ge p1, p2, :cond_77")
+    patch("FormationDockUi", f"private static find({bounds}II)I",
+          (index + "\n\n" + branch,
+           index + "\n\n" + block("invoke-static {p1, p2}, Ljava/lang/Math;->min(II)I",
+                                  "move-result p1") + "\n\n" + branch, 1))
+
+    # Height and total are in v5/v7. Reuse p1 for occupied width and p3 for the offset.
+    # Pass occupied width as v8 so Placement cannot apply a second screen-center shift.
+    placement = P + "FormationDockUi$Placement;"
+    init = f"invoke-direct/range {{v0 .. v8}}, {placement}-><init>(IIIIIIII)V"
+    patch("FormationDockUi", f"private static bottomRow(IIIILjava/util/List;){placement}",
+          (block("move v7, p3", init),
+           block("move v7, p3", "const/4 p1, 0x0", "invoke-static {p1, v6}, Ljava/lang/Math;->max(II)I",
+                 "move-result p1", "mul-int/2addr p1, v3", "add-int/2addr p1, v4",
+                 "sub-int p3, v8, p1", "div-int/lit8 p3, p3, 0x2", "add-int/2addr v1, p3",
+                 "move v8, p1", init), 4))
+
+    # SpriteBatch uses -(y + h). Recover the UI rectangle before the helper flips it.
+    patch("Tension358", f"static draw({BATCH}IIII)V",
+          after(f"invoke-virtual/range {{v1 .. v12}}, {BATCH}->draw(Lcom/badlogic/gdx/graphics/Texture;FFFFIIIIZZ)V",
+                "move-object v2, v13", "float-to-int v3, v3", "float-to-int v4, v4",
+                "float-to-int v5, v5", "float-to-int v6, v6", "neg-int v4, v4", "sub-int/2addr v4, v6",
+                "int-to-float v7, v0", "const/high16 v8, 0x42c80000", "div-float/2addr v7, v8",
+                f"invoke-static/range {{v2 .. v7}}, {POLISH}drawTensionRingOverlay({BATCH}IIIIF)V"))
+
+    patch("Button_Flag_JustFrame", f"protected drawButtonBG({BATCH}IIZ)V",
+          after(":goto_102", f"instance-of v1, p0, {P}Menu_InGame$4;", "if-eqz v1, :phase11_flag_done",
+                f"invoke-virtual {{p4}}, {P}Image;->getWidth()I", "move-result v1",
+                f"invoke-virtual {{p4}}, {P}Image;->getHeight()I", "move-result v2",
+                f"invoke-static {{p1, v0, p2, v1, v2}}, {POLISH}drawTopFlagFrameOverlay({BATCH}IIII)V",
+                ":phase11_flag_done"))
+
+    # Save the item before borrowing v1 for the batch, while v2 still holds the left edge.
+    patch("Alert397x", f"static draw({P}Alert352;{BATCH}II)V",
+          after(f"invoke-virtual/range {{p0 .. p0}}, {P}Alert352;->getHeight()I\n\n    move-result v5",
+                "move-object v7, v1", "move-object/from16 v1, p1",
+                f"iget-boolean v6, v0, {P}Alert352;->inputReady:Z",
+                f"invoke-static/range {{v1 .. v6}}, {POLISH}drawAlertHookChrome({BATCH}IIIIZ)V",
+                "move-object v1, v7"))
+    patch("HeaderRows", f"static messages({MENU}I)V",
+          after("invoke-static {v0, p1}, Ljava/lang/Math;->max(II)I\n\n    move-result p1",
+                "add-int/lit8 p1, p1, 0x3"))
+
+
 def apply(tree, sources=None):
     root = tree / PACKAGE
     edit(root, "SliderMenu", slider_menu_scroll_helper)
@@ -1914,6 +2018,7 @@ def apply(tree, sources=None):
     patch_phase8_unify_and_hoi4_ux(root)
     patch_phase9_submenu_palettes(root)
     patch_phase10_chrome_and_polish(root)
+    patch_phase11_hoi4_signature_ui(root)
 
 
 def apply_post_overlay(smali):

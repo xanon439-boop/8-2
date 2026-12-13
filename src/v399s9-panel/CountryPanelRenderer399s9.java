@@ -186,6 +186,9 @@ public final class CountryPanelRenderer399s9 {
         float side = Math.min(portrait.width, portrait.height) * 0.72f;
         ui.icon(model.portrait, model.leaderName, portrait.x + (portrait.width - side) / 2,
                 portrait.y + (portrait.height - side) / 2, side);
+        if (!ui.asset(Asset.HOI4_LEADER_FRAME, portrait)) {
+            ui.portraitBorder(portrait);
+        }
         Rect party = layout.partyIdeology;
         ui.line(party, "政治", 0.08f, 0.20f, 19, ui.brass, false);
         ui.line(party, "执政党  " + display(model.cabinetName), 0.33f, 0.21f, 17, ui.paper, false);
@@ -344,7 +347,8 @@ public final class CountryPanelRenderer399s9 {
             // Keep the original slot size at the viewport edges. ScissorStack clips the artwork.
             float x = viewport.x + (i % columns) * cellWidth + (cellWidth - size) / 2;
             float y = viewport.y + (i / columns) * rowHeight - scroll.spiritScrollY + (rowHeight - size) / 2;
-            if (!ui.asset(Asset.SPIRIT_SLOT, x, y, size, size)) {
+            if (!ui.asset(Asset.HOI4_SPIRIT_MEDALLION, x, y, size, size)
+                    && !ui.asset(Asset.SPIRIT_SLOT, x, y, size, size)) {
                 ui.frame(x, y, size, size, ui.brass, COPPER);
             }
             if (i == scroll.hoveredSpiritIndex) {
@@ -564,6 +568,22 @@ public final class CountryPanelRenderer399s9 {
                 } catch (RuntimeException | LinkageError unavailable) {
                     // The game's solid-fill primitive can be unavailable during UI teardown.
                 }
+            }
+        }
+
+        void portraitBorder(Rect r) {
+            try {
+                // Theme.rect forwards Y to Image.draw, which adds the source image height.
+                int offset = ImageManager.getImage(Images.pix255_255_255).getHeight();
+                int left = Math.round(r.x), top = Math.round(r.y) - offset;
+                int width = Math.round(r.x + r.width) - left;
+                int height = Math.round(r.bottom()) - Math.round(r.y);
+                rect(left, top, width, 2, brass);
+                rect(left, top + height - 2, width, 2, brass);
+                rect(left, top, 2, height, brass);
+                rect(left + width - 2, top, 2, height, brass);
+            } catch (RuntimeException | LinkageError unavailable) {
+                // The pixel image can be unavailable during UI teardown.
             }
         }
 

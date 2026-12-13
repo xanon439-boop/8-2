@@ -22,7 +22,12 @@ public final class CountryPanelAssets399s9 {
         DESK_CARD_HEADER("desk_card_header.png"),
         HOI4_BTN_STEEL("hoi4_btn_steel.png"),
         HOI4_BTN_CLOSE("hoi4_btn_close.png"),
-        HOI4_BTN_ACCEPT("hoi4_btn_accept.png");
+        HOI4_BTN_ACCEPT("hoi4_btn_accept.png"),
+        HOI4_LEADER_FRAME("hoi4_leader_frame.png"),
+        HOI4_TENSION_RING("hoi4_tension_ring.png"),
+        HOI4_FLAG_FRAME("hoi4_flag_frame.png"),
+        HOI4_ARMY_CARD("hoi4_army_card.png"),
+        HOI4_SPIRIT_MEDALLION("hoi4_spirit_medallion.png");
 
         public final String file;
 
