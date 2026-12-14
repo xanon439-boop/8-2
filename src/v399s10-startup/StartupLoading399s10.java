@@ -96,7 +96,8 @@ public final class StartupLoading399s10 {
             int fw = Math.min(left / 3, (h - 4 * pad) * 3 / 2);
             int fh = fw * 2 / 3;
             int fy = y + (h - fh) / 2;
-            country.getFlag().draw(b, textX, fy, fw, fh);
+            Image flag = country.getFlag();
+            flag.draw(b, textX, fy - flag.getHeight(), fw, fh);
             GameUiPolish399s9.drawTopFlagFrameOverlay(b, textX, fy, fw, fh);
             textX += fw + pad;
         }

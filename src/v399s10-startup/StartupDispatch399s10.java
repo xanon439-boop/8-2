@@ -10,6 +10,7 @@ public final class StartupDispatch399s10 {
     private static boolean visible = false;
     private static boolean suppressSession = false;
     private static final Color SHADE = new Color(.02f, .03f, .04f, .66f);
+    private static final Color STEEL = new Color(0x1A232DFF);
     private static final Color INK = new Color(.15f, .11f, .07f, 1f);
     private static final Color RULE = new Color(.39f, .26f, .13f, .78f);
     private static final Color WASH = new Color(.32f, .19f, .06f, .13f);
@@ -125,9 +126,8 @@ public final class StartupDispatch399s10 {
     }
 
     private static void fill(SpriteBatch b, int x, int y, int w, int h, Color color) {
-        b.setColor(color);
-        ImageManager.getImage(Images.pix255_255_255).draw(b, x, y, w, h);
-        b.setColor(Color.WHITE);
+        Image pixel = ImageManager.getImage(Images.pix255_255_255);
+        AdaptiveUi$Theme.rect(b, x, y - (pixel != null ? pixel.getHeight() : 0), w, h, color);
     }
 
     private static void ink(SpriteBatch b, String text, int x, int y, int w, int h) {
@@ -139,6 +139,7 @@ public final class StartupDispatch399s10 {
         float saved = oSB.getPackedColor();
         try {
             layout();
+            if (lines == null) return;
             scroll = Math.min(scroll, Math.max(0, lines.length - rows));
             fill(oSB, 0, 0, CFG.GAME_WIDTH, CFG.GAME_HEIGHT, SHADE);
             StartupAssets399s10.drawVignette(oSB, CFG.GAME_WIDTH, CFG.GAME_HEIGHT, .85f);
@@ -147,7 +148,12 @@ public final class StartupDispatch399s10 {
                     height / 3, "最高统帅部开局简报", dateText);
             StartupAssets399s10.drawDispatchPaper(oSB, left + 14, paperY, width - 28, footer - paperY - 5);
             int x = left + 30, w = width - 60;
-            if (civ.getFlag() != null) civ.getFlag().draw(oSB, x, paperY + 12, 58, 38);
+            if (civ != null && !civ.getFlag_IsNull() && civ.getFlag() != null) {
+                Image flag = civ.getFlag();
+                flag.draw(oSB, x, paperY + 12 - flag.getHeight(), 58, 38);
+            } else {
+                fill(oSB, x, paperY + 12, 58, 38, STEEL);
+            }
             GameUiPolish399s9.drawTopFlagFrameOverlay(oSB, x, paperY + 12, 58, 38);
             ink(oSB, country, x + 68, paperY + 10, w - 146, 22);
             ink(oSB, leader, x + 68, paperY + 33, w - 146, 17);
@@ -193,6 +199,10 @@ public final class StartupDispatch399s10 {
         return 0;
     }
 
+    public static void cancelTouch() {
+        capture = 0;
+    }
+
     public static boolean touchDown(int x, int y) {
         if (!visible) return false;
         capture = hit(x, y);
@@ -203,7 +213,7 @@ public final class StartupDispatch399s10 {
 
     public static boolean touchDragged(int x, int y) {
         if (!visible) return false;
-        if (capture == BODY) {
+        if (capture == BODY && lines != null) {
             int target = startRow + Math.round((startY - y) / (float)rowH);
             scroll = Math.max(0, Math.min(lines.length - rows, target));
         } else if (hit(x, y) != capture) capture = 0;

@@ -6,8 +6,7 @@ v399s10 《钢铁雄心4 × 凯撒世界》游戏启动全流程大改版 验证
 
 1. DEX 与新增 UI 贴图输出
    - DEX 文件：release/v399s10/classes.dex
-   - 大小：13,178,112 字节
-   - SHA-256：de5f90d7c5e05105c4d969944cc6c7baa9c578f19ff90ca48f38d7525389bf42
+   - SHA-256：57d39eb056cd9415ef865acdea3f6ad9dbbfb66ca7066b05c1fe182794b23716
    - 新增 4 张无字游戏贴图（assets/UI/v399s9_panel/，缺失时 100% 无痕回退程序绘制）：
      * hoi4_startup_crest.png   (512x128 RGBA, 29,767 B, SHA-256: 06a670c310e81621c8d5c3448a905ea98054ae7d1110cb97d4feb5cebaa41a76)
      * hoi4_menu_panel.png      (512x512 RGBA, 403,425 B, SHA-256: 71d98b8c40198097d03c2cc9aef4ba18114b5f34f3050285d7655cfc9fcfcf98)
@@ -35,14 +34,14 @@ v399s10 《钢铁雄心4 × 凯撒世界》游戏启动全流程大改版 验证
      * `StartupDispatch399s10` 挂接 `Menu_StartTheGame.done()` + `AoCGame.render()` + `AoCGame.keyUp()`，严格仅在新开局非观战有效玩家时一次性弹出凯撒世界八国定制/通用战报电报（读档绝不误弹，支持系统弹窗/返回键让权与「本次不再提示」）。
 
 3. 字节码、字库、序列化与独立双路审查结论
-   - `tools/resolve.py`（18 个新增/修改核心类全量扫描）：checked 9,997 missing 0
+   - `tools/resolve.py`（18 个新增/修改核心类全量扫描）：checked 9,985 missing 0
    - 新增 `Startup*399s10` 合成 Lambda 数量：0
    - 全新增中文文案对 `LanguageManager.smali` 字库差集：缺失非 ASCII 字形 0 个（自动经 `v399s6b_dip.font` 补全）
    - 改动类 `Serializable` 漂移数：0（100% 存档兼容）
-   - 全部 16 处 smali 挂钩幂等校验 + 寄存器类型静态核查：16/16 PASS
-   - `gpt-6.3-astra` 独立审查复验：
-     * Part A（Smali 寄存器 + Phase 1 + 路由 + 资源释放 + 弹窗让权）：**PASS（0 Blocker / 0 Major / 0 Minor）**
-     * Part B（Phase 2–4 多分辨率 800x480~2800x1260 布局几何 + 触摸同轴 + 空安全 + 零堆分配）：**PASS（0 Blocker / 0 Major / 0 Minor）**
+   - 全部 smali 挂钩幂等校验 + 寄存器类型静态核查：全部 PASS
+   - `gpt-6.3-astra` 独立代码审查 + 老旧排布专项冲突审计复验：
+     * 主流程审查 Part A & Part B：**PASS（0 Blocker / 0 Major / 0 Minor）**
+     * 老旧排布冲突审计 A & B（修复 5 处国旗/领袖头像 `Image.draw` 原图高度 Y 偏移、2 处 `fill()` 1px 偏移、移除 `Kr373.draw()` BOOKMARK 旧 `< 游戏菜单` 双返回按钮叠画、清除 `Menu_StartTheGame.draw()` 352..918 旧渐变与双 Logo 残留、电报图层前移至 `Board400.draw` 之后且触摸/取消/滚轮前移至 HUD 与全部 Desk 之前、放宽 `Kr373.currentPage()` 实现子菜单 100% 同源避让与 `Pick368.active()` 保护、补齐 `Pick368.pinch()` 与电报多指位掩码隔离）：**全部 PASS（0 Blocker / 0 Major / 0 Minor）**
 
 4. 尚待真机验证项
    - Android 真机使用 MT 管理器替换 `classes.dex` 并放入新增 4 张 PNG 到 `assets/UI/v399s9_panel/` 后，实机走查「主菜单 → 继续/单人 → 剧本档案 → 选国大厅 → 加载过场 → 开局电报 → 图5战情地图」完整闭环手感。

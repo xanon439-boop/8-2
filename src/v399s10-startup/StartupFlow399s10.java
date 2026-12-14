@@ -19,29 +19,67 @@ public final class StartupFlow399s10 {
         return (dialog != null && dialog.getVisible()) || (keyboard != null && keyboard.getVisible());
     }
 
-    private static boolean canPick(int pointer) {
-        if (pointer != 0 || !Pick368.active() || Pick368.classic || Pick368.details) return false;
-        MenuManager manager = CFG.menuManager;
-        if (manager == null || systemModal(manager)) return false;
-        try {
-            return !manager.getVisible_CreateNewGame_Options();
-        } catch (IndexOutOfBoundsException | NullPointerException uninitialized) {
-            return false;
+    private static int pickUiPointers = 0;
+    private static boolean pickPinchBlocked = false;
+    private static int dispatchPointers = 0;
+
+    private static int bit(int p) {
+        return p >= 0 && p < 31 ? 1 << p : 1 << 30;
+    }
+
+    private static void cancelPickTouch() {
+        StartupScenario399s10.cancelTouch();
+        StartupLobby399s10.cancelTouch();
+    }
+
+    private static int pickPage() {
+        if (!Pick368.active()) return 0;
+        return Kr373.currentPage();
+    }
+
+    public static boolean interceptPinch() {
+        int page = pickPage();
+        if (dispatchVisible() || dispatchPointers != 0 || page == 2 || pickPinchBlocked
+                || (page == 3 && (pickUiPointers != 0 || StartupLobby399s10.isCapturing()))) {
+            if ((page == 2 || page == 3) && pickUiPointers != 0) pickPinchBlocked = true;
+            cancelPickTouch();
+            return true;
         }
+        return false;
     }
 
     public static boolean pickDown(int x, int y, int pointer) {
-        if (!canPick(pointer)) return false;
-        return Pick368.bookmark ? StartupScenario399s10.down(x, y) : StartupLobby399s10.down(x, y);
+        int page = pickPage();
+        if (page != 2 && page != 3) return false;
+        boolean captured = pickUiPointers != 0 || (page == 3 && StartupLobby399s10.isCapturing());
+        if (page == 3 && !captured && !StartupLobby399s10.down(x, y)) return false;
+        pickUiPointers |= bit(pointer);
+        if (pickPinchBlocked || (pickUiPointers & (pickUiPointers - 1)) != 0
+                || (pointer != 0 && (captured || page == 3))) {
+            pickPinchBlocked = true;
+            cancelPickTouch();
+            return true;
+        }
+        if (page == 2 && pointer == 0) return StartupScenario399s10.down(x, y);
+        return true;
     }
 
     public static boolean pickMove(int x, int y, int pointer) {
-        if (!canPick(pointer)) return false;
+        if ((pickUiPointers & bit(pointer)) == 0) return false;
+        if (pickPinchBlocked || pointer != 0) return true;
         return Pick368.bookmark ? StartupScenario399s10.move(x, y) : StartupLobby399s10.move(x, y);
     }
 
+    private static void releasePick(int pointer) {
+        pickUiPointers &= ~bit(pointer);
+        if (pickUiPointers == 0) pickPinchBlocked = false;
+    }
+
     public static boolean pickUp(int x, int y, int pointer) {
-        if (!canPick(pointer)) return false;
+        if ((pickUiPointers & bit(pointer)) == 0) return false;
+        boolean blocked = pickPinchBlocked;
+        releasePick(pointer);
+        if (blocked || pointer != 0) return true;
         return Pick368.bookmark ? StartupScenario399s10.up(x, y) : StartupLobby399s10.up(x, y);
     }
 
@@ -58,6 +96,46 @@ public final class StartupFlow399s10 {
         MenuManager manager = CFG.menuManager;
         return manager != null && manager.getInGameView()
                 && StartupDispatch399s10.isVisible() && !systemModal(manager);
+    }
+
+    public static boolean interceptDispatchDown(int x, int y, int pointer) {
+        boolean visible = dispatchVisible();
+        if (!visible && dispatchPointers == 0) return false;
+        dispatchPointers |= bit(pointer);
+        if (pointer == 0 && visible) StartupDispatch399s10.touchDown(x, y);
+        return true;
+    }
+
+    public static boolean interceptDispatchMove(int x, int y, int pointer) {
+        boolean visible = dispatchVisible();
+        if (!visible && (dispatchPointers & bit(pointer)) == 0) return false;
+        if (pointer == 0 && visible) StartupDispatch399s10.touchDragged(x, y);
+        return true;
+    }
+
+    public static boolean interceptDispatchUp(int x, int y, int pointer) {
+        boolean visible = dispatchVisible();
+        if (!visible && (dispatchPointers & bit(pointer)) == 0) return false;
+        dispatchPointers &= ~bit(pointer);
+        if (pointer == 0 && visible) StartupDispatch399s10.touchUp(x, y);
+        return true;
+    }
+
+    public static boolean interceptDispatchCancel(int pointer) {
+        if (pointer == 0) StartupDispatch399s10.cancelTouch();
+        int mask = bit(pointer);
+        boolean consumed = (dispatchPointers & mask) != 0 || dispatchVisible();
+        dispatchPointers &= ~mask;
+        if ((pickUiPointers & mask) != 0) {
+            releasePick(pointer);
+            cancelPickTouch();
+            return true;
+        }
+        return consumed;
+    }
+
+    public static boolean isDispatchBlocking() {
+        return dispatchVisible();
     }
 
     public static void drawInGameOverlay(SpriteBatch oSB) {

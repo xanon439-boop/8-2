@@ -11,6 +11,7 @@ public final class StartupScenario399s10 {
 
     private static final Color VEIL = new Color(0x061322EB), GRID = new Color(0xC29C5426);
     private static final Color GOLD = new Color(0xFFDB8CFF), LIGHT = new Color(0xF2E8CCFF);
+    private static final Color STEEL = new Color(0x1A232DFF);
     private static final Color INK = new Color(0x352719FF), BROWN = new Color(0x70492CFF);
     private static final Color BRASS = new Color(0xB58B48FF), WHITE = new Color();
     private static final String[] TAGS = {"ger", "fra", "can", "rus"};
@@ -176,14 +177,17 @@ public final class StartupScenario399s10 {
             if (!valid(civ)) continue;
             StartupAssets399s10.drawBrassBox(b, x, cy, w, row, preferredCivId == civ, pressed == id);
             int fh = Math.min(row - 2 * p, w / 6), fw = fh * 3 / 2, fy = cy + (row - fh) / 2;
-            Image flag = CFG.game.getCiv(civ).getFlag();
-            if (flag != null) {
-                WHITE.set(b.getColor());
-                b.setColor(Color.WHITE);
-                flag.draw(b, x + p, fy, fw, fh);
-                GameUiPolish399s9.drawTopFlagFrameOverlay(b, x + p, fy, fw, fh);
-                b.setColor(WHITE);
+            Civilization c = CFG.game.getCiv(civ);
+            WHITE.set(b.getColor());
+            b.setColor(Color.WHITE);
+            if (c != null && !c.getFlag_IsNull() && c.getFlag() != null) {
+                Image flag = c.getFlag();
+                flag.draw(b, x + p, fy - flag.getHeight(), fw, fh);
+            } else {
+                AdaptiveUi$Theme.rect(b, x + p, fy, fw, fh, STEEL);
             }
+            GameUiPolish399s9.drawTopFlagFrameOverlay(b, x + p, fy, fw, fh);
+            b.setColor(WHITE);
             int tx = x + fw + 3 * p, tw = w - fw - 5 * p;
             if (kr) pair(b, names[i], NOTES[i], tx, cy, tw, row, false);
             else text(b, names[i], tx, cy, tw, row, 1.15f, GOLD, false);
@@ -202,6 +206,16 @@ public final class StartupScenario399s10 {
     private static boolean inside(int id, int x, int y) {
         int[] r = bounds[id];
         return x >= r[0] && y >= r[1] && x < r[0] + r[2] && y < r[1] + r[3];
+    }
+
+    public static void cancelTouch() {
+        pressed = -1;
+        dragging = false;
+        speed = 0;
+    }
+
+    public static boolean isCapturing() {
+        return Pick368.bookmark;
     }
 
     public static boolean down(int x, int y) {

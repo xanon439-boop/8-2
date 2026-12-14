@@ -111,10 +111,28 @@ def pick(text):
     for action, count in (("Down", 6), ("Move", 5), ("Up", 7)):
         code = intercept("pick" + action, "p0, p1, p2", "III")
         text = inject(text, f"{action.lower()}(III)Z", count, 3, code, flags="static")
-    return text
+    return inject(text, "pinch()Z", 2, 0, intercept("interceptPinch", "", ""), flags="static")
 
 
 def lobby(text):
+    page = ".method static currentPage()I\n"
+    text = text.replace(".method private static currentPage()I\n", page)
+    at(page)(text)
+
+    start = at(f".method static draw({SB})V\n")(text)
+    end = text.index(".end method", start)
+    body = text[start:end]
+    bookmark = f"    invoke-static {{p0}}, {P}Pick368;->drawBookmark({SB})V\n"
+    back = f"    invoke-static {{p0}}, {P}Kr373;->drawMenuBack({SB})V\n"
+    pos = at(bookmark, after=True)(body)
+    legacy = "\n    .line 85\n" + back
+    if body.startswith(legacy, pos):
+        at(back)(body)
+        body = body[:pos] + body[pos + len(legacy):]
+    if not body.startswith("\n    goto :goto_6a\n", pos) or back in body:
+        raise ValueError("Unexpected BOOKMARK branch")
+    text = text[:start] + body + text[end:]
+
     # p0 is v34.
     return inject(text, f"drawScreen({SB})V", 35, 1, f"""
     invoke-static/range {{p0 .. p0}}, {P}StartupLobby399s10;->draw({SB})V
@@ -135,19 +153,25 @@ def loading(text):
     start = text.index(".method protected " + signature + "\n")
     end = text.index(".end method", start)
     body = text[start:end]
-    if "->drawText(" in body:
-        # Remove both font-scale users together. Keep the outer try, its
-        # completion branch and handlers, and the jump over those handlers.
-        first = at(f"    iget-object v0, p0, {P}Menu_StartTheGame;->s1:Ljava/lang/String;")(body)
-        base = at(f"    invoke-super {{p0, p1, p2, p3, p4}}, {P}SliderMenu;->{signature}")(body)
+    color = "Lcom/badlogic/gdx/graphics/Color;"
+    first = at("    :try_start_0\n", after=True)(body)
+    base = at(f"    invoke-super {{p0, p1, p2, p3, p4}}, {P}SliderMenu;->{signature}")(body)
+    white = (f"    sget-object v0, {color}->WHITE:{color}\n"
+             f"    invoke-virtual {{p1, v0}}, {SB}->setColor({color})V\n\n")
+    visuals = body[first:base]
+    if visuals != white:
+        # Also upgrade trees where the previous hook already removed s1/s2.
+        if (not visuals.startswith(f"    new-instance v0, {color}\n")
+                or visuals.count("->draw2(") != 2 or re.search(r"(?m)^\s*:", visuals)):
+            raise ValueError("Unexpected loading visuals or label")
+        body = body[:first] + white + body[base:]
+    if "    :try_start_231\n" in body:
         numbers = at("    :try_start_231\n")(body)
         resume = body.index("    goto :goto_285\n", numbers)
-        if not (first < base < numbers < resume and "->s2:" in body[first:base]
-                and "->DONE_CIVS:I" in body[numbers:resume]
-                and body.count("->drawText(") == 3):
+        if "->DONE_CIVS:I" not in body[numbers:resume] or body.count("->drawText(") != 1:
             raise ValueError("Unexpected loading text layout")
-        body = body[:first] + body[base:numbers] + body[resume:]
-        text = text[:start] + body + text[end:]
+        body = body[:numbers] + body[resume:]
+    text = text[:start] + body + text[end:]
 
     # p1 (v11) is still the batch at setColor, then becomes boolean true.
     tail = (f"    invoke-virtual {{p1, p2}}, {SB}->setColor(Lcom/badlogic/gdx/graphics/Color;)V\n\n"
@@ -167,9 +191,27 @@ def game(text):
     text = inject(text, "dispose()V", 5, 1,
                   f"    invoke-static {{}}, {FLOW}->dispose()V\n",
                   at("    :goto_f0\n", after=True), flags="public")
-    text = inject(text, "render()V", 19, 1,
-                  f"\n    invoke-static {{v6}}, {FLOW}->drawInGameOverlay({SB})V\n",
-                  at(f"    invoke-static {{v6}}, {P}Kr373;->draw({SB})V\n", after=True),
+    overlay = f"\n    invoke-static {{v6}}, {FLOW}->drawInGameOverlay({SB})V\n"
+    old = f"    invoke-static {{v6}}, {P}Kr373;->draw({SB})V\n"
+    board = f"    invoke-static {{v6}}, {P}Board400;->draw({SB})V\n"
+    text = text.replace(old + overlay, old, 1)
+    text = inject(text, "render()V", 19, 1, overlay, at(board, after=True), flags="public")
+    at(board + overlay)(text)
+
+    # HUD uses raw p1/p2/p3. Intercept before it initializes the action in v0.
+    for method, action, count in (("touchDown", "Down", 7), ("touchDragged", "Move", 10),
+                                  ("touchUp", "Up", 10)):
+        types = "III" if action == "Move" else "IIII"
+        args = "p1, p2, p3" if action == "Move" else "p1, p2, p3, p4"
+        call = f"    invoke-static {{{args}}}, {P}Board400;->{action.lower()}({types})Z"
+        code = intercept("interceptDispatch" + action, "p1, p2, p3", "III")
+        # Remove the previous pre-Board hook when upgrading a patched tree.
+        text = text.replace(code + call, call, 1)
+        text = inject(text, f"{method}({types})Z", count, len(types) + 1, code,
+                      flags="public")
+    text = inject(text, "touchCancelled(IIII)Z", 6, 5,
+                  intercept("interceptDispatchCancel", "p3", "I"), flags="public")
+    text = inject(text, "scrolled(FF)Z", 4, 3, intercept("isDispatchBlocking", "", ""),
                   flags="public")
     return inject(text, "keyUp(I)Z", 18, 2, intercept("handleBackKey", "", ""),
                   at(f"    invoke-static {{}}, {P}GameUiPolish399s9;->handleOrderMenuBack()Z"),

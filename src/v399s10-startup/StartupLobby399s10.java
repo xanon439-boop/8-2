@@ -126,7 +126,7 @@ public final class StartupLobby399s10 {
         text(sb, StartupLobbyData399s10.tierText, x + 3, leftY + 90, portraitX - x - 8, GOLD);
         StartupAssets399s10.drawBrassBox(sb, portraitX, leftY + 8, 82, 100, false, false);
         if (CFG.activeCivLeader != null) {
-            CFG.activeCivLeader.draw(sb, portraitX + 5, leftY + 13, 72, 70);
+            CFG.activeCivLeader.draw(sb, portraitX + 5, leftY + 13 - CFG.activeCivLeader.getHeight(), 72, 70);
         }
         fill(sb, portraitX + 4, leftY + 84, 74, 20, STEEL);
         text(sb, StartupLobbyData399s10.leaderName, portraitX + 6, leftY + 85, 70, GOLD);
@@ -159,8 +159,12 @@ public final class StartupLobby399s10 {
     private static void drawSafeFlag(SpriteBatch sb, int civId, int x, int y, int w, int h) {
         Civilization c = CFG.game != null && civId > 0 && civId < CFG.game.getCivsSize()
                 ? CFG.game.getCiv(civId) : null;
-        if (c != null && !c.getFlag_IsNull() && c.getFlag() != null) c.getFlag().draw(sb, x, y, w, h);
-        else fill(sb, x, y, w, h, STEEL);
+        if (c != null && !c.getFlag_IsNull() && c.getFlag() != null) {
+            Image flag = c.getFlag();
+            flag.draw(sb, x, y - flag.getHeight(), w, h);
+        } else {
+            fill(sb, x, y, w, h, STEEL);
+        }
         GameUiPolish399s9.drawTopFlagFrameOverlay(sb, x, y, w, h);
     }
 
@@ -301,6 +305,16 @@ public final class StartupLobby399s10 {
         return NONE;
     }
 
+    public static void cancelTouch() {
+        capture = NONE;
+        dragged = false;
+        scrollTray = false;
+    }
+
+    public static boolean isCapturing() {
+        return capture != NONE;
+    }
+
     public static boolean down(int x, int y) {
         layout();
         downX = x;
@@ -365,9 +379,8 @@ public final class StartupLobby399s10 {
 
     private static void fill(SpriteBatch sb, int x, int y, int w, int h, Color color) {
         if (w <= 0 || h <= 0) return;
-        sb.setColor(color);
-        ImageManager.getImage(Images.pix255_255_255).draw(sb, x, y, w, h);
-        sb.setColor(Color.WHITE);
+        Image pixel = ImageManager.getImage(Images.pix255_255_255);
+        AdaptiveUi$Theme.rect(sb, x, y - (pixel != null ? pixel.getHeight() : 0), w, h, color);
     }
 
     private static void text(SpriteBatch sb, String label, int x, int y, int w, Color color) {
