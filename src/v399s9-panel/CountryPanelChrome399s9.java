@@ -7,6 +7,9 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import java.util.List;
 
 public final class CountryPanelChrome399s9 {
+    private static final Color CABINET = new Color(16 / 255f, 24 / 255f, 32 / 255f, 1f);
+    private static final Color EMPTY_SLOT = new Color(0.72f, 0.60f, 0.36f, 0.20f);
+    private static final Color SHADOW = new Color(0.025f, 0.035f, 0.045f, 1f);
     private static final Color STEEL = new Color(0.13f, 0.15f, 0.17f, 1f);
     private static final Color DARK = new Color(0.08f, 0.09f, 0.10f, 1f);
     private static final Color BRASS = new Color(0.72f, 0.60f, 0.36f, 1f);
@@ -367,6 +370,30 @@ public final class CountryPanelChrome399s9 {
         }
     }
 
+    public static void drawSpiritCabinet(SpriteBatch oSB, int x, int y, int w, int h,
+                                         int cols, int slotSize, int gap) {
+        if (oSB == null || !oSB.isDrawing() || w <= 0 || h <= 0) return;
+        float saved = oSB.getPackedColor();
+        try {
+            frame(oSB, x, y, w, h, WELL_EDGE, CABINET);
+            rect(oSB, x, y, w, 1, SHADOW);
+            int cap = Math.min(2, w / 2);
+            rect(oSB, x, y, cap, h, BRASS);
+            rect(oSB, x + w - cap, y, cap, h, BRASS);
+            if (cols <= 0 || slotSize <= 0 || slotSize > h || gap < 0) return;
+            long stride = (long) slotSize + gap;
+            long gridW = cols * stride - gap;
+            if (gridW > w) return;
+            int left = x + (w - (int) gridW) / 2;
+            int top = y + (h - slotSize) / 2;
+            for (int col = 0; col < cols; col++) {
+                outline(oSB, left + (int) (col * stride), top, slotSize, slotSize, EMPTY_SLOT);
+            }
+        } finally {
+            oSB.setPackedColor(saved);
+        }
+    }
+
     public static void drawSpiritSlotBg(SpriteBatch batch, int x, int y, int w, int h, boolean active) {
         if (w <= 0 || h <= 0) return;
         if (batch == null || !batch.isDrawing()) return;
@@ -481,7 +508,9 @@ public final class CountryPanelChrome399s9 {
             try {
                 int h = Math.max(6, Math.min(12, w / 42));
                 if (!asset(batch, Asset.SECTION_RULE, x, y - h / 2, w, h)) {
-                    rect(batch, x, y, w, 1, SpiritTile400s7.EDGE);
+                    rect(batch, x, y + 1, w, 1, SHADOW);
+                    rect(batch, x, y, w, 1, BRASS);
+                    rect(batch, x, y - 1, w, 1, WELL_EDGE);
                 }
             } finally {
                 batch.setColor(oldR, oldG, oldB, oldA);
@@ -500,6 +529,11 @@ public final class CountryPanelChrome399s9 {
                 int w = menu.getWidth(), h = menu.getHeight();
                 if (w <= 0 || h <= 0) return;
                 frame(batch, x, y, w, h, DARK_BRASS, STEEL);
+                if (w > 6 && h > 6) {
+                    outline(batch, x + 2, y + 2, w - 4, h - 4, WELL_EDGE);
+                    rect(batch, x + 2, y + 2, w - 4, 1, SHADOW);
+                    rect(batch, x + 2, y + 3, 1, h - 6, SHADOW);
+                }
                 drawSpiritRule(batch, x, y, w);
             } finally {
                 batch.setColor(oldR, oldG, oldB, oldA);

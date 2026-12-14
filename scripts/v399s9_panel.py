@@ -2845,15 +2845,18 @@ def patch_phase28_night_map_visuals(root: Path):
 
     def light(text):
         # FRAG field and the inlined shader must agree with rebuild's CPU path.
-        for old, new in (
-            ("shadowA=nightAmt*0.38;", "shadowA=nightAmt*0.62;"),
-            ("vec3(0.006,0.015,0.044)*nightAmt", "vec3(0.009,0.022,0.055)*nightAmt"),
+        for old, previous, new in (
+            ("shadowA=nightAmt*0.38;", "shadowA=nightAmt*0.62;", "shadowA=nightAmt*0.46;"),
+            ("vec3(0.006,0.015,0.044)*nightAmt", "vec3(0.009,0.022,0.055)*nightAmt",
+             "vec3(0.014,0.028,0.068)*nightAmt"),
         ):
+            text = text.replace(previous, new)
             if text.count(old) + text.count(new) != 2:
                 raise ValueError(f"Expected two Light397 shader sites for {old}")
             text = text.replace(old, new)
         return method(text, "rebuild(IFFFF)V", lambda body: tune(body, (
-            (5, 0.38, 0.62), (17, 0.006, 0.009), (18, 0.015, 0.022), (17, 0.044, 0.055),
+            (5, (0.38, 0.62), 0.46), (17, (0.006, 0.009), 0.014),
+            (18, (0.015, 0.022), 0.028), (17, (0.044, 0.055), 0.068),
         )))
 
     def city_lights(body):
@@ -3249,6 +3252,8 @@ def apply(tree, sources=None):
     patch_phase32_ai_fixes(root)
     patch_phase33_hoi4_top_hud(root)
     patch_phase36_interaction_polish(root)
+    patch_phase37_hoi4_map_and_chrome(root)
+    patch_phase38_decisions_merge_and_drawer(root)
     patch_phase27_data_fixes(root)
 
 
@@ -3425,6 +3430,158 @@ def patch_phase36_interaction_polish(root: Path):
     edit(root, "AoCGame", lambda text: method(text, "keyUp(I)Z", back))
     edit(root, "FocusTrees", lambda text: panel(text, "FocusTrees", polish + "clearFocusDoubleTap()V"))
     edit(root, "TechView", lambda text: panel(text, "TechView", polish + "clearTechDoubleTap()V"))
+
+
+def patch_phase37_hoi4_map_and_chrome(root: Path):
+    def constants(name, signature, changes):
+        def update(body):
+            for reg, old, new in changes:
+                pattern = rf"(?m)^([ \t]*const v{reg}, )0x(?:{old}|{new})[ \t]*(?:#.*)?$"
+                body, count = re.subn(pattern, rf"\g<1>0x{new}", body)
+                if count != 1:
+                    raise ValueError(f"Expected one v{reg} 0x{old}/0x{new} in {name}.{signature}")
+            return body
+        edit(root, name, lambda text: method(text, signature, update))
+
+    constants("Tilt381", "target(F)F", [(0, "3ebd70a4", "3e6b851f")])
+    constants("Map382", f"tintName({COLOR})V", [
+        (1, "3f47ae14", "3f6b851f"),
+        (1, "3dcccccd", "3f5cdcdd"),
+        (2, "3db851ec", "3f66e6e7"),
+        (3, "3da3d70a", "3f72f2f3"),
+    ])
+    constants("Map382", f"drawGlow({BATCH}F)V", [
+        (14, "3e4ccccd", "3e99999a"), (0, "3eae147b", "3f051eb8"),
+    ])
+    constants("Map382", f"borders({BATCH}Z)V", [
+        (2, "3f6147ae", "3ee147ae"), (2, "3df5c28f", "3d75c28f"),
+    ])
+    constants("CFG", "<clinit>()V", [(2, "3d8f5c29", "3d23d70a")])
+
+    def action_color(text):
+        signature = f"getColor(Z){COLOR}"
+        if re.search(rf"(?m)^\.method .* {re.escape(signature)}[ \t]*$", text):
+            return text
+        return text.rstrip() + f"""
+
+.method protected {signature}
+    .locals 2
+
+    invoke-virtual {{p0}}, {P}MenuElement;->getClickable()Z
+    move-result v0
+
+    invoke-virtual {{p0}}, {P}MenuElement;->getIsHovered()Z
+    move-result v1
+
+    invoke-static {{v0, v1, p1}}, {P}GameUiPolish399s9;->provinceActionTextColor(ZZZ){COLOR}
+    move-result-object v0
+    return-object v0
+.end method
+"""
+
+    for index in range(1, 8):
+        edit(root, f"Menu_InGame_ProvinceAction${index}", action_color)
+    edit(root, "ProvinceBox389", action_color)
+
+
+def patch_phase38_decisions_merge_and_drawer(root: Path):
+    def replace_once(body, old, new):
+        if body.count(new) == 1:
+            return body
+        if body.count(old) != 1 or new in body:
+            raise ValueError(f"Unexpected phase 38 anchor: {old}")
+        return body.replace(old, new)
+
+    def logical(reg):
+        return (f"invoke-static {{{reg}}}, {P}Dept397y;->logicalTab(I)I\n"
+                f"    move-result {reg}")
+
+    def has_mapping(body, reg):
+        target = re.escape(f"{P}Dept397y;->logicalTab(I)I")
+        return re.search(rf"(?m)^\s*invoke-static\s+\{{\s*{reg}\s*\}}\s*,\s*{target}\b", body)
+
+    def hit(body):
+        if has_mapping(body, "p1"):
+            return body
+        body = replace_once(body, "mul-int/lit8 p1, p1, 0xa", "mul-int/lit8 p1, p1, 0x9")
+        body = replace_once(body, "div-int/lit8 v0, v0, 0xa", "div-int/lit8 v0, v0, 0x9")
+        return replace_once(body, "move v1, p1", logical("p1") + "\n    move v1, p1")
+
+    def title(body):
+        if has_mapping(body, "v0"):
+            return body
+        body = replace_once(body, "const/16 v13, 0xa", "const/16 v13, 0x9")
+        # Keep the original strip width. v8 already holds the next visual slot.
+        end = "add-int/2addr v1, v2"
+        return replace_once(body, end, end + "\n    " + logical("v0"))
+
+    def department(text):
+        text = method(text, "at(II)I", hit)
+        text = method(text, f"title({BATCH}Ljava/lang/String;IIII{COLOR}Z)V", title)
+        if ".method static logicalTab(I)I" in text:
+            return text
+        return text.rstrip() + """
+
+.method static logicalTab(I)I
+    .locals 0
+    if-lez p0, :done
+    add-int/lit8 p0, p0, 0x1
+    :done
+    return p0
+.end method
+"""
+
+    def labels(body):
+        # MapRail sizes, paints and hit-tests using its private LABELS array.
+        store = f"sput-object v0, {P}MapRail;->LABELS:[Ljava/lang/String;"
+        init = f"""const/16 v1, 0x9
+    new-array v1, v1, [Ljava/lang/String;
+    const/4 v2, 0x0
+    aget-object v3, v0, v2
+    aput-object v3, v1, v2
+    const/4 v2, 0x2
+    const/4 v3, 0x1
+    const/16 v4, 0x8
+    invoke-static {{v0, v2, v1, v3, v4}}, Ljava/lang/System;->arraycopy(Ljava/lang/Object;ILjava/lang/Object;II)V
+    sput-object v1, {P}MapRail;->LABELS:[Ljava/lang/String;"""
+        if "".join(init.split()) in "".join(body.split()):
+            return body
+        body = replace_once(body, ".registers 1", ".registers 5")
+        return replace_once(body, store, init)
+
+    def dispatch(body):
+        if has_mapping(body, "p1"):
+            return body
+        code = f"invoke-static {{p1}}, {P}CommandHud326;->code(I)I"
+        return replace_once(body, code, logical("p1") + "\n    " + code)
+
+    def rail(text):
+        text = method(text, "<clinit>()V", labels)
+        return method(text, "apply(I)V", dispatch)
+
+    def drawer(body):
+        # Page.w feeds both cell() and finish(). Scale the cap with game text.
+        if f"instance-of v2, v6, {P}DecisionDesk;" in body:
+            return body
+        store = f"iput p1, p0, {P}PolicyCards$Page;->w:I"
+        return replace_once(body, store, f"""instance-of v2, v6, {P}DecisionDesk;
+    if-eqz v2, :phase38_width
+    sget v2, {P}CFG;->GAME_WIDTH:I
+    mul-int/lit8 v2, v2, 0x30
+    div-int/lit8 v2, v2, 0x64
+    sget v3, {P}CFG;->TEXT_HEIGHT:I
+    mul-int/lit8 v3, v3, 0x20
+    invoke-static {{v2, v3}}, Ljava/lang/Math;->min(II)I
+    move-result v2
+    invoke-static {{p1, v2}}, Ljava/lang/Math;->max(II)I
+    move-result p1
+    :phase38_width
+    {store}""")
+
+    edit(root, "Dept397y", department)
+    edit(root, "MapRail", rail)
+    init = f"<init>({P}SliderMenu;Ljava/lang/Runnable;)V"
+    edit(root, "PolicyCards$Page", lambda text: method(text, init, drawer))
 
 
 def apply_post_overlay(smali):

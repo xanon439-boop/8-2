@@ -6,10 +6,21 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 
 public final class GameUiPolish399s9 {
+    private static final Color ACTION_NORMAL = new Color(242 / 255f, 233 / 255f, 213 / 255f, 1f);
+    private static final Color ACTION_HOVER = new Color(1f, 227 / 255f, 160 / 255f, 1f);
+    private static final Color ACTION_PRESSED = new Color(1f, 212 / 255f, 121 / 255f, 1f);
+    private static final Color ACTION_DISABLED = new Color(164 / 255f, 169 / 255f, 173 / 255f, 1f);
+
     private static String lastFocusTapId;
     private static long lastFocusTapMs;
     private static String lastTechTapId;
     private static long lastTechTapMs;
+
+    public static Color provinceActionTextColor(boolean clickable, boolean hovered, boolean pressed) {
+        if (!clickable) return ACTION_DISABLED;
+        if (pressed) return ACTION_PRESSED;
+        return hovered ? ACTION_HOVER : ACTION_NORMAL;
+    }
 
     public static double sanitizePercent(double v) {
         if (Double.isNaN(v) || Double.isInfinite(v)) {

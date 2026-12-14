@@ -12,12 +12,14 @@ public final class CountryPanelTabs399s9 {
     private static final String[] FOREIGN_LABELS = {"国情", "外交行动", "关系"};
     private static final Color DARK_BRASS = new Color(0.42f, 0.34f, 0.22f, 1f);
     private static final Color BRASS = new Color(0.72f, 0.60f, 0.36f, 1f);
-    private static final Color GOLD = new Color(0.93f, 0.77f, 0.42f, 1f);
+    private static final Color GOLD = new Color(1f, 0.84f, 0.45f, 1f);
+    private static final Color IVORY = new Color(1f, 0.97f, 0.87f, 1f);
+    private static final Color BEVEL_SHADOW = new Color(0.18f, 0.12f, 0.06f, 1f);
     private static final Color PAPER = new Color(0.94f, 0.89f, 0.77f, 1f);
-    private static final Color IDLE = new Color(0.10f, 0.12f, 0.14f, 1f);
+    private static final Color IDLE = new Color(24 / 255f, 33 / 255f, 41 / 255f, 1f);
     private static final Color IDLE_HOVER = new Color(0.13f, 0.15f, 0.17f, 1f);
-    private static final Color SELECTED = new Color(0.19f, 0.23f, 0.27f, 1f);
-    private static final Color SELECTED_HOVER = new Color(0.22f, 0.26f, 0.30f, 1f);
+    private static final Color SELECTED = new Color(89 / 255f, 67 / 255f, 34 / 255f, 1f);
+    private static final Color SELECTED_HOVER = new Color(0.40f, 0.30f, 0.16f, 1f);
 
     private static final Map<Long, MenuElement_Hover_v2[]> TAB_HOVERS = new HashMap<>();
 
@@ -333,6 +335,12 @@ public final class CountryPanelTabs399s9 {
         rect(batch, x + 1, y + 1, w - 2, h - (selected ? 1 : 2), fill);
         if (selected) {
             rect(batch, x, y, w, Math.min(2, h), GOLD);
+            if (w > 4 && h > 4) {
+                rect(batch, x + 1, y + 2, w - 2, 1, BRASS);
+                rect(batch, x + 1, y + 3, 1, h - 4, BRASS);
+                rect(batch, x + w - 2, y + 3, 1, h - 4, BEVEL_SHADOW);
+                rect(batch, x + 1, y + h - 1, w - 2, 1, BEVEL_SHADOW);
+            }
         } else {
             rect(batch, x, y + h - 1, w, 1, BRASS);
         }
@@ -341,12 +349,12 @@ public final class CountryPanelTabs399s9 {
         if (safeW <= 0 || safeH <= 0) return;
         int textH = Math.max(1, CFG.TEXT_HEIGHT);
         int textW = Math.max(1, CFG.frontTextWidth(label));
-        float scale = Math.min(0.78f, Math.min(safeW / (float) textW, safeH / (float) textH));
+        float scale = Math.min(0.86f, Math.min(safeW / (float) textW, safeH / (float) textH));
         String fitted = UiLayout.fit(label, safeW, scale);
         int labelW = Math.round(CFG.frontTextWidth(fitted) * scale);
         int labelH = Math.round(textH * scale);
         UiLayout.label(batch, fitted, x + (w - labelW) / 2, y + (h - labelH) / 2,
-                selected ? GOLD : PAPER, scale);
+                selected ? IVORY : PAPER, scale);
     }
 
     private static void rect(SpriteBatch batch, int x, int y, int w, int h, Color color) {
