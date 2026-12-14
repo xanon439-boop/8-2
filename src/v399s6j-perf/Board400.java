@@ -372,7 +372,9 @@ final class Board400 {
         boolean moved = !dragged && beyondSlop(x, y);
         if (moved && bodyGesture) {
             dragged = true;
-            downY = y;
+            int slop = Touch399s6b.slop(FieldTouch.slop());
+            int dy = y - downY;
+            downY += Math.max(-slop, Math.min(slop, dy));
             baseScroll = scroll;
         }
         if (pressed != null && (moved || !pressed.contains(x, y))) {
@@ -429,7 +431,7 @@ final class Board400 {
         if (!open && AssignBar400.cancel(pointer)) return true;
         boolean mine = capturedPointers.get(Math.max(0, pointer));
         capturedPointers.clear(Math.max(0, pointer));
-        if (open) resetTouch();
+        if (open && owned && pointer == 0) resetTouch();
         return open || mine;
     }
 

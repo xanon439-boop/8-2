@@ -3248,6 +3248,7 @@ def apply(tree, sources=None):
     patch_phase31_gameplay_logic_fixes(root)
     patch_phase32_ai_fixes(root)
     patch_phase33_hoi4_top_hud(root)
+    patch_phase36_interaction_polish(root)
     patch_phase27_data_fixes(root)
 
 
@@ -3376,6 +3377,54 @@ def patch_phase33_hoi4_top_hud(root: Path):
         text, f"tab({batch}IIII{color}Ljava/lang/String;)V", tab))
     for name in ("StabilityTop", "AdaptiveUi$WarTop", "ManpowerSupport$ManpowerTop", "IndustryUi$Top"):
         edit(root, name, lambda text: method(text, f"draw({batch}IIZZ)V", lambda body: metric(body, name)))
+
+
+def patch_phase36_interaction_polish(root: Path):
+    import re
+
+    polish = f"{P}GameUiPolish399s9;->"
+
+    def back(body):
+        handler = polish + "handleOrderMenuBack()Z"
+        if handler in body:
+            return body
+        touch = f"{P}Touch399s6b;->keyUp(I)Z"
+        anchor = re.search(
+            re.escape(touch) + r"\s+move-result v0\s+if-eqz v0, (:\S+)\s+return v0\s+"
+            r"\1\s+move-object/from16 v1, p0\s+move/from16 v2, p1(?=\s+const/4 v3, 0x1\b)",
+            body)
+        if not anchor:
+            raise ValueError("Missing Touch399s6b keyUp fallback")
+        # v2 holds p1. The original next instruction initializes v3 on both paths.
+        code = (
+            "\n    const/4 v3, 0x4\n"
+            "    if-ne v2, v3, :phase36_continue\n"
+            f"    invoke-static {{}}, {handler}\n"
+            "    move-result v0\n"
+            "    if-eqz v0, :phase36_continue\n"
+            "    return v0\n"
+            "    :phase36_continue"
+        )
+        return body[:anchor.end()] + code + body[anchor.end():]
+
+    def panel(text, name, clear):
+        target = re.escape(f"{P}{name}$Panel;->setVisible(Z)V")
+        save = f"invoke-static {{v0}}, {P}UiControls397p;->save({P}{name}$Panel;)V"
+        for regs, anchor in (("v0, v1", save), ("v1, v2", "const/4 v2, 0x1")):
+            pattern = (
+                rf"{re.escape(anchor)}\s+"
+                rf"(?:invoke-static(?:/range)? \{{\}}, {re.escape(clear)}\s+)?"
+                rf"(invoke-virtual \{{{regs}\}}, {target})"
+            )
+            match, = re.finditer(pattern, text)
+            if clear not in match[0]:
+                pos = match.start(1)
+                text = text[:pos] + f"invoke-static {{}}, {clear}\n    " + text[pos:]
+        return text
+
+    edit(root, "AoCGame", lambda text: method(text, "keyUp(I)Z", back))
+    edit(root, "FocusTrees", lambda text: panel(text, "FocusTrees", polish + "clearFocusDoubleTap()V"))
+    edit(root, "TechView", lambda text: panel(text, "TechView", polish + "clearTechDoubleTap()V"))
 
 
 def apply_post_overlay(smali):

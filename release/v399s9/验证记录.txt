@@ -5,14 +5,14 @@ v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 �
 
 1. DEX 输出
    - 文件：release/v399s9/classes.dex
-   - 大小：13124556 字节
-   - SHA-256：dfaf839b0e6f1492a75a89f11ba777e47524b857dec83ade9016d853899ba061
+   - 大小：13124948 字节
+   - SHA-256：50fa45878fdb12e1158622f1a3cc6633b738f39aa6cac05fb0aba4f7ef3f4991
    - prune_dead：删除 161 冗余类，无悬空引用
    - prune_dead_methods：删除 290 死方法，无悬空引用
 
 2. 全 DEX 字节码、字库与存档兼容性校验
    - 全游戏主包 8,240 个类 tools/resolve.py 全量扫描：318,331 项引用 missing 0
-   - 重点挂钩与新增类（187 个）：checked 34765 missing 0
+   - 重点挂钩与新增类（190 个）：checked 35782 missing 0
    - 181 处核心 smali 挂钩 + ShellSkin327 全局主配色底座 + 15 大原版局内按钮族 + 150+ 弹窗与全部 CampaignWindow/OrderMenu/Party/Intel/Spirit 子菜单九宫格金属板材覆盖 + 10 键 HOI4 顶栏与顶栏指标直达交互：全部精确命中
    - 全量 1,355 改动/新增方法 Dalvik 寄存器数据流校验（含完整非抛异常指令识别）：undefined_reg_uses=0、live_after_mismatches=0（彻底杜绝 ART VerifyError）
    - 全游戏主包 8,240 类字库扫描：缺失非 ASCII 字形 0 个
@@ -60,6 +60,11 @@ v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 �
        - Phase 33 主图顶栏与底栏 HOI4 化（`CommandHud326` / `StabilityTop` / `AdaptiveUi$WarTop` / `ManpowerSupport$ManpowerTop` / `IndustryUi$Top` / `GameUiPolish399s9`）：4 大核心顶栏指标升级为暗钢凹槽仪表格、10 键命令栏强化为 3px 亮金激活底线与微金顶线、底部省份卡与 6 格资源区升级为独立凹槽资源仪表格（含 6 槽稳态零分配缓存）；
        - Phase 34 国家政治面板 HOI4 大升级（`CountryPanelLive399s9` / `CountryPanelChrome399s9` / `CountryPanelTabs399s9`）：实机领袖肖像上限由 22% 扩至 28%（保纵横比）、国策横幅升至 54dp、决议卡与页签升至 40dp 优选高度（800×480 矮屏自动保底零碰撞）、稳定度/战争支持度双柱与民族精神勋章格统一暗钢凹槽底座；
        - Phase 35 四大全屏战情台 HOI4 统一升级（`TradeDeskView400` / `Board400` / `DipView400` / `LawView400`）：贸易台 6 资源页签（含紧凑模式）升级为红/绿/钢三色 3px 供需仪表卡（文字间距 0 重叠）、`Board400` 底部 6 键军事指挥台升级暗钢凹槽控制台与 `#0E141C` 卡片深槽、`DipView400`/`LawView400` 顶栏外交点/政治点包裹暗钢黄铜数值盒。
+     - Phase 36 手机交互手感与手势细节精修（4 路交互深度审计 + `gpt-6.3-astra` 独立仿真审查 PASS，0 Blocker / 0 Major / 0 Minor）：
+       - `GameUiPolish399s9.moveTradeSellerDrag`：彻底消除贸易卖家列表斜向拖拽（`dx=120, dy=100`）永久僵死死区，超过二次阈值平滑释放为竖向滚屏，同时完整保留刻意横拖加减批次；
+       - `AoCGame.keyUp` + `GameUiPolish399s9.handleOrderMenuBack`：修复独立 `OrderMenu`（如「部门」抽屉与指令弹窗）按安卓返回键无响应的问题，严格保活系统弹窗/软键盘优先级与归属校验，一键干脆关闭不穿透暂停菜单；
+       - `Board400`：修复多指触摸时取消副指（pointer 1）意外中断主指（pointer 0）滚动，并保留越过拖拽阈值（slop）的首帧滑动位移，实现跟手即滑且抬手零误触；
+       - `FocusTrees` / `TechView`：在打开与关闭两个节点均自动清空双击状态，彻底杜绝“关闭→重开→450ms 内单击”误启国策或科研。
      - 全包 `resolve.py` checked 318,360+ missing 0；全量改动/新增方法 Dalvik CFG `0/0`；全包 0 缺字；0 `Serializable` 存档漂移。
 
 4. 尚未完成的验证

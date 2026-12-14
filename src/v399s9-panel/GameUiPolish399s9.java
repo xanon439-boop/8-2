@@ -18,6 +18,29 @@ public final class GameUiPolish399s9 {
         return Math.max(0.0, Math.min(100.0, v));
     }
 
+    public static boolean handleOrderMenuBack() {
+        try {
+            MenuManager mm = CFG.menuManager;
+            if (mm == null || (mm.getDialogMenu() != null && mm.getDialogMenu().getVisible())
+                    || (mm.getKeyboard() != null && mm.getKeyboard().getVisible())) {
+                return false;
+            }
+            OrderMenu order = OrderMenu.active;
+            if (order == null || !order.open || OrderMenu.owner != mm
+                    || OrderMenu.group < 0 || mm.getViewID() != OrderMenu.group || !order.getVisible()) {
+                return false;
+            }
+            java.util.List<?> menus = mm.getActiveMenu();
+            if (menus == null || !menus.contains(order)) {
+                return false;
+            }
+            order.onBackPressed();
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     public static void clearFocusDoubleTap() {
         lastFocusTapId = null;
         lastFocusTapMs = 0L;
@@ -201,23 +224,24 @@ public final class GameUiPolish399s9 {
         if (sellerDragState == IDLE || sellerDragState == VERTICAL) {
             return 0;
         }
-        int dp10 = Math.max(10, Touch399s6b.dp(10));
+        int slop = Math.max(10, Touch399s6b.dp(10));
         int dp12 = Math.max(12, Touch399s6b.dp(12));
         int dx = x - sellerDragDownX;
         int dy = y - sellerDragDownY;
         if (sellerDragState == PENDING) {
             int ax = Math.abs(dx);
             int ay = Math.abs(dy);
-            if (ax > dp10 && ax * 5 > ay * 7) {
+            int resolveThreshold = Math.max(slop * 2, 24);
+            if (ax >= slop && ax * 5 > ay * 7) {
                 sellerDragState = HORIZONTAL;
-            } else if (ay > dp10 && ay >= ax) {
+            } else if (ay >= slop || ax + ay >= resolveThreshold) {
                 sellerDragState = VERTICAL;
                 return 0;
             } else {
                 return 1;
             }
         }
-        int effectiveDx = dx > 0 ? dx - dp10 : (dx < 0 ? dx + dp10 : 0);
+        int effectiveDx = dx > 0 ? dx - slop : (dx < 0 ? dx + slop : 0);
         long target = (long) sellerDragStartLots + (long) (effectiveDx / dp12);
         sellerDragPreviewLots = (int) Math.max(0L, Math.min(sellerDragMax, target));
         return 2;
