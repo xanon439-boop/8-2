@@ -11,3 +11,7 @@
 | `focus_strip.png` | `512×64` | B 区下层通栏国策进度条底槽 | `assets/UI/v399s9_panel/focus_strip.png` |
 | `spirit_slot.png` | `96×96` | C 区统一搪瓷黄铜民族精神徽章槽 | `assets/UI/v399s9_panel/spirit_slot.png` |
 | `section_rule.png` | `256×16` | 透明背景黄铜菱形压纹分隔线 | `assets/UI/v399s9_panel/section_rule.png` |
+| `hoi4_startup_crest.png` | `512×128` | 启动流程双翼雄鹰黄铜金属标题徽章（透明底无字） | `assets/UI/v399s9_panel/hoi4_startup_crest.png` |
+| `hoi4_menu_panel.png` | `512×512` | 启动流程重型冷灰蓝拉丝钢板与黄铜铆钉九宫格主面板 | `assets/UI/v399s9_panel/hoi4_menu_panel.png` |
+| `hoi4_dispatch_paper.png` | `512×512` | 剧本档案与开局电报做旧羊皮纸内衬（右上红火漆印） | `assets/UI/v399s9_panel/hoi4_dispatch_paper.png` |
+| `hoi4_loading_bar.png` | `512×64` | 战史名言加载页铆钉钢板黄铜进度条空槽 | `assets/UI/v399s9_panel/hoi4_loading_bar.png` |

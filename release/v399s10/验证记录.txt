@@ -1,0 +1,48 @@
+v399s10 《钢铁雄心4 × 凯撒世界》游戏启动全流程大改版 验证记录
+=============================================================================
+构建基线：release/v399s9/classes.dex (SHA-256: 5e3cb43927256433e0586deccf889b3dc397d1b4a8de78044a888e516ab9729d)
+构建命令：python -B scripts/build_v399s10.py --base release/v399s9/classes.dex --tools ../aoc2-toolchain --jdk ../aoc2_tools/jdk-17.0.21.1+2 --output release/v399s10/classes.dex
+工具链：JDK 17 + R8/D8 8.5.35 (min-api 19) + smali/baksmali 3.0.4
+
+1. DEX 与新增 UI 贴图输出
+   - DEX 文件：release/v399s10/classes.dex
+   - 大小：13,178,112 字节
+   - SHA-256：de5f90d7c5e05105c4d969944cc6c7baa9c578f19ff90ca48f38d7525389bf42
+   - 新增 4 张无字游戏贴图（assets/UI/v399s9_panel/，缺失时 100% 无痕回退程序绘制）：
+     * hoi4_startup_crest.png   (512x128 RGBA, 29,767 B, SHA-256: 06a670c310e81621c8d5c3448a905ea98054ae7d1110cb97d4feb5cebaa41a76)
+     * hoi4_menu_panel.png      (512x512 RGBA, 403,425 B, SHA-256: 71d98b8c40198097d03c2cc9aef4ba18114b5f34f3050285d7655cfc9fcfcf98)
+     * hoi4_dispatch_paper.png  (512x512 RGBA, 429,807 B, SHA-256: 543109a69453746b443895d7e45e98cb69f36302d5341c1f7b91d4e6eec26735)
+     * hoi4_loading_bar.png     (512x64 RGBA, 6,737 B, SHA-256: fc3b72210984d64dbd204aa1a810ff1bb5f190071206b949707b12c00b25f04c)
+
+2. 全流程重制内容（Phase 0 ~ Phase 4）
+   - Phase 0：制作 4 张 HOI4 启动流程专属无字 UI 贴图资产，统一材质为与游戏内 HUD 一致的冷灰蓝拉丝钢板 + 做旧黄铜铆钉 + 祖母绿主按钮 + 做旧羊皮纸。
+   - Phase 1（战情主菜单 + 彻底砍掉旧二级菜单）：
+     * `StartupAssets399s10`、`StartupMusic399s10`、`StartupSave399s10`、`StartupMenu399s10`、`StartupFlow399s10`
+     * `Menu_Main` / `Menu_TNOMain` 保留原 Kaiserreich 立绘底图并叠加左侧重型钢板主面板与双翼雄鹰徽章；
+     * `MenuManager.setViewID` / `setViewIDWithoutAnimation` 彻底将 `Menu.eGAMES` 重定向回 `Menu.eMAINMENU`；
+     * 支持内存续战 + 冷启动扫描 `SaveStore399s` 最新磁盘存档（展示真实国旗、国家名与日期，一键直达）；
+     * 左下角军乐切歌胶囊（上一首历史栈 / 下一首 / 当前曲名）与右下角版本印章。
+   - Phase 2（战史剧本档案）：
+     * `StartupScenario399s10` 接管 `Pick368.drawBookmark()` 与触摸，替换旧左下泥褐色纯文本盒与“翻页 1/3”；
+     * 居中钢板大模态窗 + 顶部 3 剧本/沙盒卡片（收编原二级菜单切换地图入口）+ 左栏做旧羊皮纸惯性拖拽滚动简报 + 右栏四大阵营火药桶格局卡（点击预选阵营核心国）。
+   - Phase 3（大战略选国大厅）：
+     * `StartupLobbyData399s10`、`StartupLobby399s10` 接管 `Kr373.drawScreen()` 与选国交互；
+     * 顶栏双翼铭牌 + 真实难度切换 (`CFG.DIFFICULTY`) + 真实战争迷雾切换 (`CFG.FOG_OF_WAR`) + 游戏规则直达；
+     * 左侧深蓝钢板情报卡（真实国旗安全绘制、黄铜画框领袖立绘、实时 2D 意识形态饼图、2x3 彩色顶条国力仪表格、4 页签、民族精神圆盾陈列柜与分类徽记、开局国策连线预览、800x480 矮屏自适应与政党/军事/介绍滚屏）；
+     * 底部单排可切换托盘（主要列强 / 特色国家 / 自由选国折叠模式）+ 右下角祖母绿「开始游戏」按钮，开放地图区域触摸 100% 透传不阻断缩放选国。
+   - Phase 4（战史名言加载过场 + 最高统帅部开局电报）：
+     * `StartupLoading399s10` 接管 `Menu_StartTheGame.draw()` 跳过旧重影文字，呈现顶部历史名言横幅 + 底部单调平滑铆钉进度条底座；
+     * `StartupDispatch399s10` 挂接 `Menu_StartTheGame.done()` + `AoCGame.render()` + `AoCGame.keyUp()`，严格仅在新开局非观战有效玩家时一次性弹出凯撒世界八国定制/通用战报电报（读档绝不误弹，支持系统弹窗/返回键让权与「本次不再提示」）。
+
+3. 字节码、字库、序列化与独立双路审查结论
+   - `tools/resolve.py`（18 个新增/修改核心类全量扫描）：checked 9,997 missing 0
+   - 新增 `Startup*399s10` 合成 Lambda 数量：0
+   - 全新增中文文案对 `LanguageManager.smali` 字库差集：缺失非 ASCII 字形 0 个（自动经 `v399s6b_dip.font` 补全）
+   - 改动类 `Serializable` 漂移数：0（100% 存档兼容）
+   - 全部 16 处 smali 挂钩幂等校验 + 寄存器类型静态核查：16/16 PASS
+   - `gpt-6.3-astra` 独立审查复验：
+     * Part A（Smali 寄存器 + Phase 1 + 路由 + 资源释放 + 弹窗让权）：**PASS（0 Blocker / 0 Major / 0 Minor）**
+     * Part B（Phase 2–4 多分辨率 800x480~2800x1260 布局几何 + 触摸同轴 + 空安全 + 零堆分配）：**PASS（0 Blocker / 0 Major / 0 Minor）**
+
+4. 尚待真机验证项
+   - Android 真机使用 MT 管理器替换 `classes.dex` 并放入新增 4 张 PNG 到 `assets/UI/v399s9_panel/` 后，实机走查「主菜单 → 继续/单人 → 剧本档案 → 选国大厅 → 加载过场 → 开局电报 → 图5战情地图」完整闭环手感。
