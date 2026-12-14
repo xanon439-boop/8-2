@@ -35,7 +35,12 @@ final class TradeDeskView400 {
     private static final Color DIM = new Color(0.737f, 0.776f, 0.816f, 1.0f);
     private static final Color GOOD = new Color(0.639f, 0.812f, 0.533f, 1.0f);
     private static final Color LOW = new Color(0.961f, 0.541f, 0.506f, 1.0f);
-    private static final Color LOW_TINT = new Color(0.235f, 0.106f, 0.133f, 0.98f);
+    private static final Color WELL = new Color(14 / 255f, 20 / 255f, 28 / 255f, 1f);
+    private static final Color WELL_EDGE = new Color(52 / 255f, 67 / 255f, 84 / 255f, 1f);
+    private static final Color ACTIVE_EDGE = new Color(230 / 255f, 197 / 255f, 120 / 255f, 1f);
+    private static final Color DEFICIT = new Color(184 / 255f, 59 / 255f, 68 / 255f, 1f);
+    private static final Color SURPLUS = new Color(62 / 255f, 142 / 255f, 90 / 255f, 1f);
+    private static final Color BALANCED = new Color(74 / 255f, 92 / 255f, 112 / 255f, 1f);
     private static final Color CLOSE = new Color(0.510f, 0.176f, 0.231f, 1.0f);
     private static final Color CLOSE_DOWN = new Color(0.380f, 0.125f, 0.173f, 1.0f);
     private static final Color CLOSE_EDGE = new Color(0.792f, 0.471f, 0.502f, 1.0f);
@@ -55,6 +60,26 @@ final class TradeDeskView400 {
     private static void frame(SpriteBatch b, int x, int y, int w, int h, Color edge, Color fill) {
         rect(b, x, y, w, h, edge);
         rect(b, x + 1, y + 1, w - 2, h - 2, fill);
+    }
+
+    static void paintRecess(SpriteBatch oSB, int x, int y, int w, int h) {
+        if (w <= 0 || h <= 0) return;
+        float saved = oSB.getPackedColor();
+        try {
+            frame(oSB, x, y, w, h, WELL_EDGE, WELL);
+        } finally {
+            oSB.setPackedColor(saved);
+        }
+    }
+
+    static void paintActiveEdge(SpriteBatch oSB, int x, int y, int w, int h) {
+        if (w <= 0 || h <= 0) return;
+        float saved = oSB.getPackedColor();
+        try {
+            rect(oSB, x, y, w, Math.min(ACTIVE_H, h), ACTIVE_EDGE);
+        } finally {
+            oSB.setPackedColor(saved);
+        }
     }
 
     private static void text(SpriteBatch b, String s, int x, int y, int w, Color c, boolean center) {
@@ -142,6 +167,19 @@ final class TradeDeskView400 {
         }
     }
 
+    private static final String[] COMPACT_PAGES = {"卖家", "自动", "预算", "概况", "报价"};
+    private static final String[][] COMPACT_TITLES = new String[Res322.N][COMPACT_PAGES.length];
+    private static final int ACTIVE_H = 2;
+    private static final int BAR_H = 3;
+
+    private static void paintGauge(SpriteBatch b, TradeDeskLayout400.Hot h, boolean active, int net) {
+        paintRecess(b, h.x, h.y, h.w, h.h);
+        if (active) paintActiveEdge(b, h.x, h.y, h.w, h.h);
+        int barH = Math.min(BAR_H, h.h - (active ? ACTIVE_H : 0));
+        if (barH > 0) rect(b, h.x, h.y + h.h - barH, h.w, barH,
+                net < 0 ? DEFICIT : net > 0 ? SURPLUS : BALANCED);
+    }
+
     private static void drawCompact(SpriteBatch b, TradeDeskLayout400.Layout l, TradeDeskData400$Snap snap, int tab) {
         int subpage = TradeDesk400.subpage;
         int tabs = TradeDeskLayout400.TABS;
@@ -153,8 +191,11 @@ final class TradeDeskView400 {
             page = "贸易法 " + (subpage + 1) + "/" + Law341.TRADE.length;
             drawLawCard(b, l, (TradeDeskData400$Law) snap.laws.get(subpage));
         } else {
-            String[] pages = {"卖家", "自动", "预算", "概况", "报价"};
-            page = CampaignTrade.NAMES[tab] + " · " + pages[subpage];
+            page = COMPACT_TITLES[tab][subpage];
+            if (page == null) {
+                page = CampaignTrade.NAMES[tab] + " · " + COMPACT_PAGES[subpage] + " ›";
+                COMPACT_TITLES[tab][subpage] = page;
+            }
             if (subpage == 0 || subpage == 4) drawCompactSellers(b, l, tab, subpage == 0);
             else if (subpage == 1) {
                 drawAuto(b, l, snap, tab);
@@ -162,7 +203,7 @@ final class TradeDeskView400 {
                         TradeDesk400.sortMode == 0 ? "按余量" : "按影响", true, false);
             } else if (subpage == 2) {
                 if (l.sliderY - l.bodyY < CFG.TEXT_HEIGHT) {
-                    page = CampaignTrade.NAMES[tab] + " · " + budgetText(snap);
+                    page = CampaignTrade.NAMES[tab] + " · " + budgetText(snap) + " ›";
                 }
                 drawBudget(b, l, snap, l.x0, l.x1 - l.x0, l.sliderY - l.bodyY >= CFG.TEXT_HEIGHT);
             } else {
@@ -170,7 +211,15 @@ final class TradeDeskView400 {
             }
         }
         TradeDeskLayout400.Hot current = hot(l, TradeDeskLayout400.HOT_COMPACT_PAGE, 0);
-        if (current != null) {
+        if (current != null && tab < Res322.N) {
+            paintGauge(b, current, true, snap.net[tab]);
+            int available = current.h - ACTIVE_H - BAR_H;
+            int lineH = Math.min(CFG.TEXT_HEIGHT, available);
+            if (lineH > 0 && current.w > 4) {
+                UiLayout.text(b, page, current.x + 2, current.y + ACTIVE_H + (available - lineH) / 2,
+                        current.w - 4, lineH, GOLD, true);
+            }
+        } else if (current != null) {
             int inset = Math.max(2, l.dp2);
             frame(b, current.x, current.y, current.w, current.h, GOLD, down(current) ? BTN_DOWN : TAB_ON);
             rect(b, current.x + inset, current.y + inset, current.w - inset * 2,
@@ -382,24 +431,32 @@ final class TradeDeskView400 {
             TradeDeskLayout400.Hot h = hot(l, TradeDeskLayout400.HOT_TAB, i);
             if (h == null) continue;
             boolean active = i == tab;
-            boolean lack = i < Res322.N && snap.net[i] < 0;
-            Color fill = down(h) ? BTN_DOWN : active ? TAB_ON : lack ? LOW_TINT : ROW;
-            frame(b, h.x, h.y, h.w, h.h, active ? GOLD : lack ? LOW : EDGE, fill);
-            if (active) rect(b, h.x + l.dp2, h.y + l.dp2, h.w - l.dp2 * 2, l.dp2, GOLD);
-            int blockH = th * 2 + pad;
-            int y1 = h.y + Math.max(pad, (h.h - blockH) / 2);
-            int y2 = y1 + th + pad;
             if (i < Res322.N) {
+                int net = snap.net[i];
+                paintGauge(b, h, active, net);
+                int top = active ? ACTIVE_H : 0;
+                int available = h.h - top - BAR_H;
+                if (available < th) continue;
+                boolean twoLines = available >= 2 * th;
+                int gap = twoLines ? Math.min(pad, available - 2 * th) : 0;
+                int blockH = twoLines ? 2 * th + gap : th;
+                int y1 = h.y + top + (available - blockH) / 2;
                 String name = CampaignTrade.NAMES[i];
                 int icon = Math.min(th, Math.max(1, (h.w - pad * 2) / 2));
                 int nameW = Math.min(CFG.frontTextWidth(name), Math.max(0, h.w - pad * 3 - icon));
                 int x = h.x + (h.w - icon - pad - nameW) / 2;
                 ResourceUi.draw(b, i, x, y1 + (th - icon) / 2, icon);
                 text(b, name, x + icon + pad, y1, nameW, active ? GOLD : TEXT, true);
-                int net = snap.net[i];
+                if (!twoLines) continue;
+                int y2 = y1 + th + gap;
                 String s = net > 0 ? "+" + net : net < 0 ? "-" + (-net) : "0";
                 text(b, snap.result == null ? "-" : s, h.x + pad, y2, h.w - pad * 2, net < 0 ? LOW : GOOD, true);
             } else {
+                int y1 = h.y + Math.max(pad, (h.h - th * 2 - pad) / 2);
+                int y2 = y1 + th + pad;
+                Color fill = down(h) ? BTN_DOWN : active ? TAB_ON : ROW;
+                frame(b, h.x, h.y, h.w, h.h, active ? GOLD : EDGE, fill);
+                if (active) rect(b, h.x + l.dp2, h.y + l.dp2, h.w - l.dp2 * 2, l.dp2, GOLD);
                 text(b, "贸易法", h.x + pad, y1, h.w - pad * 2, active ? GOLD : TEXT, true);
                 int cur = Law341.trade(snap.civ);
                 text(b, Law341.TRADE[cur], h.x + pad, y2, h.w - pad * 2, TEXT, true);
@@ -516,7 +573,7 @@ final class TradeDeskView400 {
                 int row = i / 2;
                 int y = gridY + gridH * row / 4;
                 int cellH = gridY + gridH * (row + 1) / 4 - y;
-                frame(b, x, y, cellW, cellH, EDGE, RECESS);
+                paintRecess(b, x, y, cellW, cellH);
                 int innerW = cellW - pad * 2;
                 int labelW = Math.min(innerW * 3 / 5, CFG.frontTextWidth(names[i]));
                 int textY = y + (cellH - th) / 2;
@@ -524,12 +581,14 @@ final class TradeDeskView400 {
                 Color valueColor = i == 7 ? (f.net < 0 ? LOW : GOOD) : TEXT;
                 right(b, values[i], x + cellW - pad, textY, innerW - labelW - pad, valueColor);
             }
-            frame(b, cx, workerY, cw, workerH, EDGE, RECESS);
+            paintRecess(b, cx, workerY, cw, workerH);
             String workers = values[values.length - 1];
             if (CFG.frontTextWidth(workers) > cw - pad * 2) workers = workersText(f, true);
             text(b, workers, cx + pad, workerY + 1, cw - pad * 2, DIM, false);
         }
-        rect(b, cx, statsBottom + (l.budgetLabelY - statsBottom) / 2, cw, 1, BRASS);
+        int dividerY = statsBottom + (l.budgetLabelY - statsBottom) / 2;
+        rect(b, cx, dividerY, cw, 1, BRASS);
+        if (dividerY + 1 < l.budgetLabelY) rect(b, cx, dividerY + 1, cw, 1, WELL);
         drawBudget(b, l, snap, cx, cw, true);
         drawAuto(b, l, snap, tab);
     }

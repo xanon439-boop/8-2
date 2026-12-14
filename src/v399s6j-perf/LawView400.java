@@ -85,7 +85,7 @@ final class LawView400 {
         int ty = l.y0 + (l.headerH - CFG.TEXT_HEIGHT) / 2;
         String title = "法律与政党 · " + Law400.CATEGORY_NAMES[LawDesk400.category];
         text(b, DipView400.fit(title, l.titleW), l.titleX, ty, l.titleW, GOLD, false);
-        text(b, DipView400.fit(LawData400.points(LawDesk400.me), l.statsW), l.statsX, ty, l.statsW, TEXT, false);
+        DipView400.statTile(b, l, LawData400.points(LawDesk400.me), ty);
         DipLayout400.Hot close = find(l, LawLayout400.HOT_CLOSE);
         if (close != null) {
             if (!GameUiPolish399s9.drawHoi4CloseButton(b, close.x, close.y, close.w, close.h, down(close))) {
@@ -103,7 +103,7 @@ final class LawView400 {
             if (h.id != LawLayout400.HOT_CATEGORY || h.arg >= list.size()) continue;
             LawData400.Cat c = list.get(h.arg);
             boolean sel = h.arg == LawDesk400.category;
-            frame(b, h.x, h.y, h.w, h.h, sel ? BRASS : EDGE, down(h) ? BTN_DOWN : sel ? ROW_SEL : ROW);
+            frame(b, h.x, h.y, h.w, h.h, sel ? GOLD : EDGE, down(h) ? BTN_DOWN : sel ? ROW_SEL : ROW);
             if (sel) DipView400.activeAccent(b, h);
             int tx = h.x + pad * 2;
             int w = h.w - pad * 4;
@@ -219,7 +219,7 @@ final class LawView400 {
         List<LawData400.Item> rows = LawDesk400.rows;
         DipView400.Cols c = LawDesk400.columns();
         int rightEdge = l.rightX + l.rightW - pad * 2;
-        rect(b, l.rightX, l.headY, l.rightW, l.headH, HEAD);
+        frame(b, l.rightX, l.headY, l.rightW, l.headH, EDGE, HEAD);
         rect(b, l.rightX, l.headY + l.headH - 1, l.rightW, 1, BRASS);
         int hy = l.headY + (l.headH - CFG.TEXT_HEIGHT) / 2;
         text(b, DipView400.fit("选项 · 状态", c.aW), c.tx, hy, c.aW, DIM, false);
@@ -236,6 +236,7 @@ final class LawView400 {
                 frame(b, l.rightX, y, l.rightW, h, it.head ? BRASS : EDGE,
                         it.head ? HEAD : it.tone == LawData400.TONE_DIM ? ROW_OFF : ROW);
             }
+            if (it.head) rect(b, l.rightX + 1, y, l.rightW - 2, 2, BRASS);
             int y1 = y + pad;
             int y2 = y + pad * 2 + CFG.TEXT_HEIGHT;
             text(b, DipView400.fit(it.name, c.aW), c.tx, y1, c.aW, it.head ? GOLD : TEXT, false);

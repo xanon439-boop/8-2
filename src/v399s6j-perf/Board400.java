@@ -35,7 +35,8 @@ final class Board400 {
     private static final Color GOLD = new Color(0.902f, 0.773f, 0.471f, 1.0f);
     private static final Color GOOD = new Color(0.639f, 0.812f, 0.533f, 1.0f);
     private static final Color BAD = new Color(0.961f, 0.541f, 0.506f, 1.0f);
-    private static final Color RECESS = new Color(17f / 255f, 24f / 255f, 32f / 255f, 1f);
+    private static final Color RECESS = new Color(14f / 255f, 20f / 255f, 28f / 255f, 1f);
+    private static final Color RIM = new Color(52f / 255f, 67f / 255f, 84f / 255f, 1f);
     private static final Color BRASS = new Color(184f / 255f, 154f / 255f, 98f / 255f, 1f);
     private static final Color CLOSE = new Color(0.510f, 0.176f, 0.231f, 1.0f);
     private static final Color CLOSE_DOWN = new Color(0.380f, 0.125f, 0.173f, 1.0f);
@@ -658,14 +659,14 @@ final class Board400 {
             if (cy >= bottom || cy + pc.h <= top) continue;
             clipFrame(b, pc.x, cy, pc.w, pc.h, top, bottom, EDGE, CARD);
             clipFrame(b, pc.x + 2, cy + pc.headH + 2, pc.w - 4, pc.h - pc.headH - 4,
-                    top, bottom, EDGE, RECESS);
+                    top, bottom, RIM, RECESS);
             if (cy < top || cy + pc.headH > bottom
                     || !GameUiPolish399s9.drawDeskCardHeaderPlate(b, pc.x + 1, cy, pc.w - 2, pc.headH)) {
                 clipRect(b, pc.x + 1, cy + 1, pc.w - 2, pc.headH - 1, top, bottom, HEAD);
-                clipRect(b, pc.x + 1, cy + pc.headH - 1, pc.w - 2, 1, top, bottom, BRASS);
             }
+            clipRect(b, pc.x + 1, cy + pc.headH - 1, pc.w - 2, 1, top, bottom, BRASS);
             int capRight = pc.buttonW > 0 ? pc.buttonX : pc.x + pc.w - 1;
-            clipRect(b, pc.x + 1, cy, capRight - pc.x - 1, 2, top, bottom, BRASS);
+            clipRect(b, pc.x + 1, cy, capRight - pc.x - 1, 2, top, bottom, GOLD);
             if (inside(cy, CFG.TEXT_HEIGHT, (pc.headH - CFG.TEXT_HEIGHT) / 2, top, bottom)) {
                 int titleW = (pc.buttonW > 0 ? pc.buttonX - l.pad : pc.x + pc.w - l.pad * 2) - (pc.x + l.pad * 2);
                 text(b, pc.title, pc.x + l.pad * 2, cy + (pc.headH - CFG.TEXT_HEIGHT) / 2, titleW, GOLD, false);
@@ -769,14 +770,22 @@ final class Board400 {
     }
 
     private static void drawFooter(SpriteBatch b, BoardLayout400.Layout l) {
-        rect(b, l.x0, l.footY, l.x1 - l.x0, l.footH, HEAD);
+        frame(b, l.x0, l.footY, l.x1 - l.x0, l.footH, RIM, RECESS);
         rect(b, l.x0, l.footY, l.x1 - l.x0, 1, BRASS);
         for (int i = 0; i < l.hots.size(); i++) {
             BoardLayout400.Hot h = l.hots.get(i);
             if (h.id != BoardLayout400.HOT_QUICK) continue;
-            if (!GameUiPolish399s9.drawHoi4SteelButton(b, h.x, h.y, h.w, h.h, isDown(h), false, true)) {
-                frame(b, h.x, h.y, h.w, h.h, BRASS, isDown(h) ? BTN_DOWN : BTN);
+            boolean pressed = isDown(h);
+            if (!GameUiPolish399s9.drawHoi4SteelButton(b, h.x, h.y, h.w, h.h, pressed, false, true)) {
+                frame(b, h.x, h.y, h.w, h.h, EDGE, pressed ? BTN_DOWN : BTN);
             }
+            Color light = pressed ? RECESS : BRASS;
+            Color shadow = pressed ? BRASS : SHADE;
+            rect(b, h.x, h.y, h.w, 1, light);
+            rect(b, h.x, h.y + 1, 1, h.h - 2, light);
+            rect(b, h.x + 1, h.y + 1, h.w - 2, 1, pressed ? RIM : EDGE);
+            rect(b, h.x + h.w - 1, h.y + 1, 1, h.h - 2, shadow);
+            rect(b, h.x, h.y + h.h - 1, h.w, 1, shadow);
             text(b, BoardLayout400.QUICK_LABELS[h.arg2], h.x + l.pad * 2,
                     h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - l.pad * 4, TEXT, true);
         }

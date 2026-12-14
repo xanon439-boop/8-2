@@ -15,7 +15,6 @@ public final class CountryPanelLive399s9 {
     private static final Color GOLD = new Color(0.93f, 0.77f, 0.42f, 1f);
     private static final Color WHITE = new Color(1f, 1f, 1f, 1f);
     private static final Color MUTED = new Color(0.62f, 0.62f, 0.62f, 1f);
-    private static final Color SLOT = new Color(0.08f, 0.09f, 0.10f, 1f);
     private static final Color GREEN = new Color(0.35f, 0.69f, 0.38f, 1f);
     private static final Color AMBER = new Color(0.91f, 0.55f, 0.24f, 1f);
     private static final Color STEEL = new Color(0.15f, 0.19f, 0.23f, 1f);
@@ -178,8 +177,7 @@ public final class CountryPanelLive399s9 {
             int pad = politicsPadding(), gap = politicsGap();
             int upperFloor = politicsUpperFloor();
             int badgeMin = focusBadgeMinHeight();
-            int badgeWanted = Math.max(badgeMin, Math.min(Touch399s6b.dp(44),
-                    Math.max(CFG.TEXT_HEIGHT + 2 * pad, Touch399s6b.dp(34))));
+            int badgeWanted = Math.max(badgeMin, Touch399s6b.dp(54));
             int innerH = Math.max(0, polH - pad * 2);
             int badgeBudget = innerH - gap - upperFloor;
             int badgeH = 0;
@@ -192,7 +190,10 @@ public final class CountryPanelLive399s9 {
             int badgeY = Math.min(uy + upperH + badgeGap, my + polH);
             badgeH = Math.min(badgeH, my + polH - badgeY);
             int columnsW = Math.max(0, mw - 2 * pad - 2 * gap);
-            int pw = Math.min(columnsW, Math.min(mw * 22 / 100, Math.max(24, upperH * 72 / 100)));
+            int rightReserve = Math.min(mw * 43 / 100, Math.max(114, columnsW - 88));
+            int portraitBudget = Math.max(mw * 22 / 100, columnsW - rightReserve - 88);
+            int pw = Math.min(columnsW, Math.min(portraitBudget,
+                    Math.min(mw * 28 / 100, Math.max(24, upperH * 72 / 100))));
             int px = mx + pad;
             int rightW = Math.min(columnsW - pw,
                     Math.min(mw * 43 / 100, Math.max(114, mw - pw - 3 * pad - 88)));
@@ -292,7 +293,7 @@ public final class CountryPanelLive399s9 {
         if (intelCard == null) return originalHeight;
 
         int pad = Math.max(4, CFG.PADDING);
-        int cardH = Math.max(CFG.TEXT_HEIGHT * 3 + CFG.PADDING * 5, Touch399s6b.dp(60));
+        int cardH = Math.max(CFG.TEXT_HEIGHT + CFG.PADDING * 3, Touch399s6b.dp(32));
         intelCard.setPosY(pad);
         intelCard.setHeight(cardH);
         int cursorY = pad + cardH + pad;
@@ -354,7 +355,12 @@ public final class CountryPanelLive399s9 {
             if (elements.get(i) instanceof MenuElement) count++;
         }
         int pad = Math.max(6, CFG.PADDING + 2), gap = Math.max(5, CFG.PADDING);
-        int cardH = Math.max(CFG.TEXT_HEIGHT + CFG.PADDING * 3, Touch399s6b.dp(32));
+        int preferredH = Touch399s6b.dp(40);
+        if (CFG.GAME_HEIGHT <= Touch399s6b.dp(480)) {
+            // Fit one padded row in the compact tab body's 48dp reserve.
+            preferredH = Math.min(preferredH, Math.max(Touch399s6b.dp(32), Touch399s6b.dp(48) - 2 * pad));
+        }
+        int cardH = Math.max(CFG.TEXT_HEIGHT + CFG.PADDING * 3, preferredH);
         int fullW = Math.max(0, menuWidth - 2 * pad), colW = Math.max(0, (fullW - gap) / 2);
         int first = count % 2, index = 0;
         for (int i = 0; i < elements.size(); i++) {
@@ -518,9 +524,7 @@ public final class CountryPanelLive399s9 {
             }
             drawLabel(batch, label, x, y, labelW, textH, BRASS, 0.66f, 0);
             drawLabel(batch, PERCENT[Math.round(value * 100)], x + w - valueW, y, valueW, textH, WHITE, 0.78f, 2);
-            rect(batch, x, y + textH, w, 7, DARK_BRASS);
-            rect(batch, x + 1, y + textH + 1, w - 2, 5, SLOT);
-            rect(batch, x + 1, y + textH + 1, Math.round((w - 2) * value), 5, fill);
+            CountryPanelChrome399s9.drawGauge(batch, x, y + textH, w, value, fill);
         } catch (Throwable ignored) {}
     }
 

@@ -37,7 +37,22 @@ final class DipView400 {
     }
 
     static void activeAccent(SpriteBatch b, DipLayout400.Hot h) {
-        rect(b, h.x + 1, h.y, h.w - 2, 2, BRASS);
+        rect(b, h.x + 1, h.y, h.w - 2, 2, GOLD);
+        rect(b, h.x + 1, h.y + 2, h.w - 2, 1, BRASS);
+        rect(b, h.x + 1, h.y + 2, 2, h.h - 3, GOLD);
+    }
+
+    private static final Color RIM = new Color(52f / 255f, 67f / 255f, 84f / 255f, 1f);
+    private static final Color WELL = new Color(14f / 255f, 20f / 255f, 28f / 255f, 1f);
+
+    static void statTile(SpriteBatch b, DipLayout400.Layout l, String value, int ty) {
+        int pad = Math.min(l.pad + 1, l.statsW / 4);
+        int width = l.statsW - 2 * pad;
+        if (width <= 0) return;
+        frame(b, l.statsX, l.y0 + 1, l.statsW, l.headerH - 2, RIM, WELL);
+        rect(b, l.statsX + 1, l.y0 + 1, l.statsW - 2, 1, BRASS);
+        rect(b, l.statsX + 1, l.y0 + l.headerH - 2, l.statsW - 2, 1, BRASS);
+        text(b, fit(value, width), l.statsX + pad, ty, width, TEXT, false);
     }
 
     private static void frame(SpriteBatch b, int x, int y, int w, int h, Color edge, Color fill) {
@@ -154,7 +169,7 @@ final class DipView400 {
         String title = "外交" + (DipDesk400.target > 0 ? " · " + Dip345.name(DipDesk400.target) : "");
         text(b, fit(title, l.titleW), l.titleX, ty, l.titleW, GOLD, false);
         // v399s6j：头部点数串走 DipDesk400 的缓存，不再每帧扫描全世界师团。
-        text(b, fit(Perf400s6j.stats(), l.statsW), l.statsX, ty, l.statsW, TEXT, false);
+        statTile(b, l, Perf400s6j.stats(), ty);
         DipLayout400.Hot close = find(l, DipLayout400.HOT_CLOSE);
         if (close != null) {
             if (!GameUiPolish399s9.drawHoi4CloseButton(b, close.x, close.y, close.w, close.h, down(close))) {
@@ -184,7 +199,7 @@ final class DipView400 {
             if (h.id != DipLayout400.HOT_COUNTRY || h.arg >= list.size()) continue;
             DipData400.Country c = list.get(h.arg);
             boolean sel = c.civ == DipDesk400.target;
-            frame(b, h.x, h.y, h.w, h.h, sel ? BRASS : EDGE, down(h) ? BTN_DOWN : sel ? ROW_SEL : ROW);
+            frame(b, h.x, h.y, h.w, h.h, sel ? GOLD : EDGE, down(h) ? BTN_DOWN : sel ? ROW_SEL : ROW);
             if (sel) activeAccent(b, h);
             int fh = Math.max(8, h.h - pad * 4);
             int fw = Math.max(l.flagW, fh * 3 / 2);
@@ -264,7 +279,7 @@ final class DipView400 {
         // v399s6j：三列宽度随布局缓存（布局、行表不变时复用），不再每帧对可见行逐个测宽。
         Cols c = Perf400s6j.dipColumns(l, rows);
         int rightEdge = l.rightX + l.rightW - pad * 2;
-        rect(b, l.rightX, l.headY, l.rightW, l.headH, HEAD);
+        frame(b, l.rightX, l.headY, l.rightW, l.headH, EDGE, HEAD);
         rect(b, l.rightX, l.headY + l.headH - 1, l.rightW, 1, BRASS);
         int hy = l.headY + (l.headH - CFG.TEXT_HEIGHT) / 2;
         text(b, fit("行动 · 状态", c.aW), c.tx, hy, c.aW, GOLD, false);
@@ -280,6 +295,7 @@ final class DipView400 {
                 frame(b, l.rightX, y, l.rightW, l.rowH, it.head ? BRASS : EDGE,
                         it.head ? HEAD : it.tone == DipData400.TONE_DIM ? ROW_OFF : ROW);
             }
+            if (it.head) rect(b, l.rightX + 1, y, l.rightW - 2, 2, BRASS);
             int y1 = y + pad;
             int y2 = y1 + CFG.TEXT_HEIGHT + l.lineGap;
             int y3 = y2 + CFG.TEXT_HEIGHT + l.lineGap;

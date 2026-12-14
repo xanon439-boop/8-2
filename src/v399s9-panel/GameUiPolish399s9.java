@@ -1180,6 +1180,12 @@ public final class GameUiPolish399s9 {
                 Math.max(Touch399s6b.dp(46), CFG.TEXT_HEIGHT * 3 + pad * 3));
     }
 
+    private static int cachedResProvId = -1;
+    private static final int[] cachedResVals = new int[6];
+    private static final String[] cachedResStrs = new String[6];
+    // Reuse the boxed map key even for province IDs outside the Integer cache.
+    private static Integer cachedResKey;
+
     public static void drawProvinceResourcesBar(SliderMenu menu, SpriteBatch batch, int ox,
                                                int oy, int provId) {
         if (menu == null || batch == null || !batch.isDrawing()
@@ -1228,11 +1234,28 @@ public final class GameUiPolish399s9 {
             int cellH = gridH / 2;
             if (cellW < 4 || cellH < 4) return;
             int iconS = Math.min(cellH - 2, Math.min(cellW / 2, Math.max(4, cellW * 34 / 100)));
+            if (cachedResProvId != provId || cachedResKey == null) {
+                cachedResKey = Integer.valueOf(provId);
+                cachedResProvId = provId;
+                java.util.Arrays.fill(cachedResStrs, null);
+            }
+            int[] yields = null;
+            try {
+                Object data = ResourceYield.perTurn(CFG.game).get(cachedResKey);
+                if (data instanceof int[]) yields = (int[]) data;
+            } catch (RuntimeException ignored) {
+                // Match Res322.provText's zero fallback for unavailable yields.
+            }
             for (int i = 0; i < 6; i++) {
                 int row = i / 3;
                 int col = i % 3;
                 int cx = x + innerPad + col * cellW;
                 int cy = gridY + row * cellH;
+                if (cellW >= 14 && cellH >= 14) {
+                    solidRect(batch, cx, cy, cellW - 1, cellH - 1, RESOURCE_EDGE);
+                    solidRect(batch, cx + 1, cy + 1, cellW - 3, cellH - 3, RESOURCE_WELL);
+                    solidRect(batch, cx + 1, cy + 1, cellW - 3, 1, PROVINCE_METAL);
+                }
                 if (iconS >= 4) {
                     batch.setColor(Color.WHITE);
                     ResourceUi.draw(batch, i, cx + 2, cy + (cellH - iconS) / 2, iconS);
@@ -1240,8 +1263,18 @@ public final class GameUiPolish399s9 {
                 int tx = cx + (iconS >= 4 ? iconS + 4 : 2);
                 int tw = (cx + cellW - 2) - tx;
                 if (tw >= 4) {
-                    String val = Res322.provText(provId, i);
-                    boolean nonZero = val != null && !val.isEmpty() && !"0".equals(val.trim());
+                    int value = yields != null && i < yields.length ? Math.max(0, yields[i]) : 0;
+                    String val = cachedResStrs[i];
+                    if (val == null || cachedResVals[i] != value) {
+                        try {
+                            val = CFG.getNumber_SHORT(value);
+                            cachedResStrs[i] = val;
+                            cachedResVals[i] = value;
+                        } catch (RuntimeException ignored) {
+                            val = "0";
+                        }
+                    }
+                    boolean nonZero = value > 0 && !"0".equals(val);
                     batch.setPackedColor(packed);
                     drawBoundedText(batch, val, tx, cy + 1, tw, cellH - 2,
                             nonZero ? GOLD : PAPER, false);
@@ -1286,6 +1319,39 @@ public final class GameUiPolish399s9 {
         return Math.max(CFG.TEXT_HEIGHT + CFG.PADDING * 2, Touch399s6b.dp(28));
     }
 
+    private static final Color RESOURCE_WELL = new Color(14f / 255f, 20f / 255f, 28f / 255f, 1f);
+    private static final Color RESOURCE_EDGE = new Color(52f / 255f, 67f / 255f, 84f / 255f, 1f);
+    private static final Color PROVINCE_METAL = new Color(24f / 255f, 32f / 255f, 40f / 255f, 1f);
+    private static final Color PROVINCE_RAIL = new Color(184f / 255f, 154f / 255f, 98f / 255f, 1f);
+    private static final Color METRIC_WELL = new Color(15f / 255f, 21f / 255f, 29f / 255f, 1f);
+    private static final Color METRIC_EDGE = new Color(56f / 255f, 72f / 255f, 90f / 255f, 1f);
+
+    public static void drawTopMetricCell(SpriteBatch oSB, int x, int y, int w, int h) {
+        if (oSB == null || !oSB.isDrawing() || w < 3 || h < 3) return;
+        float packed = oSB.getPackedColor();
+        try {
+            solidRect(oSB, x, y, w, h, METRIC_EDGE);
+            solidRect(oSB, x + 1, y + 1, w - 2, h - 2, METRIC_WELL);
+            solidRect(oSB, x + 1, y + 1, w - 2, 1, WAR_TRIM);
+        } finally {
+            oSB.setPackedColor(packed);
+        }
+    }
+
+    public static void drawTopMetricDividers(SpriteBatch oSB, int x, int y, int w, int h,
+                                             int split1X, int split2X) {
+        if (oSB == null || !oSB.isDrawing() || w < 4 || h < 4) return;
+        float packed = oSB.getPackedColor();
+        try {
+            if (split1X > x && split1X < x + w - 1)
+                solidRect(oSB, split1X, y + 2, 1, h - 3, DARK_BRASS);
+            if (split2X > x && split2X < x + w - 1)
+                solidRect(oSB, split2X, y + 2, 1, h - 3, DARK_BRASS);
+        } finally {
+            oSB.setPackedColor(packed);
+        }
+    }
+
     public static void drawProvinceBarChrome(SliderMenu menu, SpriteBatch batch, int ox,
                                              int oy, int maxWidth) {
         if (menu == null || batch == null || !batch.isDrawing() || maxWidth <= 0) return;
@@ -1296,9 +1362,10 @@ public final class GameUiPolish399s9 {
         if (w <= 0 || h <= 0) return;
         float packed = batch.getPackedColor();
         try {
-            rect(batch, x, y, w, h, DARK_BRASS);
-            rect(batch, x + 1, y + 1, w - 2, h - 2, STEEL);
-            rect(batch, x, y, w, Math.min(2, h), BRASS);
+            solidRect(batch, x, y, w, h, DARK_BRASS);
+            solidRect(batch, x + 1, y + 2, w - 2, h - 3, RESOURCE_WELL);
+            solidRect(batch, x + 2, y + 3, w - 4, h - 5, PROVINCE_METAL);
+            solidRect(batch, x, y, w, Math.min(2, h), PROVINCE_RAIL);
         } finally {
             batch.setPackedColor(packed);
         }

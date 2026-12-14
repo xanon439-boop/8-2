@@ -146,7 +146,7 @@ public final class CountryPanelTabs399s9 {
             int polMin = CountryPanelLive399s9.minPoliticsHeight();
             int wantPolH = CountryPanelLive399s9.fixedPoliticsHeight();
             int totalAvail = Math.max(0, limit - stats.getPosY());
-            int preferredTabH = Math.max(Touch399s6b.dp(32), CFG.TEXT_HEIGHT + CFG.PADDING * 2);
+            int preferredTabH = Math.max(Touch399s6b.dp(40), CFG.TEXT_HEIGHT + CFG.PADDING * 2);
             int compactTabFloor = Math.max(Touch399s6b.dp(24), CFG.TEXT_HEIGHT + CFG.PADDING);
             int minBodyH = Math.max(Touch399s6b.dp(48), CFG.TEXT_HEIGHT * 2 + CFG.PADDING * 2);
             int sectionGap = 2;

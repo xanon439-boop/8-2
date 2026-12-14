@@ -15,7 +15,8 @@ public final class CountryPanelChrome399s9 {
     private static final Color PAPER = new Color(0.94f, 0.89f, 0.77f, 1f);
     private static final Color MUTED = new Color(0.51f, 0.53f, 0.55f, 1f);
     private static final Color COPPER = new Color(0.14f, 0.10f, 0.07f, 1f);
-    private static final Color COPPER_LIT = new Color(0.22f, 0.16f, 0.10f, 1f);
+    private static final Color WELL = new Color(14 / 255f, 20 / 255f, 28 / 255f, 1f);
+    private static final Color WELL_EDGE = new Color(52 / 255f, 67 / 255f, 84 / 255f, 1f);
     private static final Color PROGRESS_LIGHT = new Color(0.90f - 0.28f / 3, 0.74f - 0.25f / 3,
             0.40f - 0.14f / 3, 1f);
     private static final Color PROGRESS_MIDDLE = new Color(0.76f, 0.615f, 0.33f, 1f);
@@ -145,20 +146,35 @@ public final class CountryPanelChrome399s9 {
         } catch (Throwable ignored) {}
     }
 
+    private static void drawWell(SpriteBatch batch, int x, int y, int w, int h) {
+        frame(batch, x, y, w, h, WELL_EDGE, WELL);
+        rect(batch, x, y, w, 1, DARK_BRASS);
+    }
+
+    static void drawGauge(SpriteBatch batch, int x, int y, int w, float value, Color fill) {
+        float saved = batch.getPackedColor();
+        try {
+            drawWell(batch, x, y, w, 7);
+            rect(batch, x + 1, y + 1, Math.round((w - 2) * value), 5, fill);
+        } finally {
+            batch.setPackedColor(saved);
+        }
+    }
+
     public static void drawFocusBadge(MenuElement element, SpriteBatch batch, int x, int y, int civId) {
         if (element == null) return;
         if (batch == null || !batch.isDrawing()) return;
         try {
-            Color color = batch.getColor();
-            float oldR = color.r, oldG = color.g, oldB = color.b, oldA = color.a;
+            float saved = batch.getPackedColor();
             try {
                 int w = element.getWidth(), h = element.getHeight();
                 if (w <= 0 || h <= 0) return;
                 boolean hovered = element.getIsHovered();
-                if (patch(batch, Asset.FOCUS_STRIP, x, y, w, h, 14, 10)) {
-                    if (hovered) outline(batch, x + 1, y + 1, w - 2, h - 2, GOLD);
-                } else {
-                    frame(batch, x, y, w, h, hovered ? GOLD : BRASS, DARK);
+                patch(batch, Asset.FOCUS_STRIP, x, y, w, h, 14, 10);
+                outline(batch, x, y, w, h, hovered ? GOLD : BRASS);
+                if (w > 4 && h > 4) {
+                    drawWell(batch, x + 2, y + 2, w - 4, h - 4);
+                    rect(batch, x + 1, y + 1, w - 2, 1, hovered ? GOLD : BRASS);
                 }
                 if (isPlayerCiv(civId)) {
                     try {
@@ -170,7 +186,7 @@ public final class CountryPanelChrome399s9 {
                     drawForeignFocus(batch, x, y, w, h, civId);
                 }
             } finally {
-                batch.setColor(oldR, oldG, oldB, oldA);
+                batch.setPackedColor(saved);
             }
         } catch (Throwable ignored) {}
     }
@@ -212,13 +228,20 @@ public final class CountryPanelChrome399s9 {
         int contentX = x + 2 * pad + iconSize;
         int contentW = w - 3 * pad - iconSize;
         if (contentW <= 0) return;
-        int barH = Math.min(4, h / 6);
+        int barH = Math.min(8, h / 5);
         int textH = h - 2 * pad - barH;
         int labelW = Math.min(contentW / 2, Math.max(0, CFG.frontTextWidth(label)));
         drawFocusTitle(batch, node.name, contentX, y + pad, contentW - labelW - pad, textH);
         drawText(batch, label, contentX + contentW - labelW, y + pad, labelW, textH, GOLD);
         int barY = y + h - pad - barH;
-        rect(batch, contentX, barY, contentW, barH, DARK);
+        if (barH <= 0) return;
+        drawWell(batch, contentX, barY, contentW, barH);
+        if (barH > 2 && contentW > 2) {
+            contentX++;
+            contentW -= 2;
+            barY++;
+            barH -= 2;
+        }
         int filled = Math.round(contentW * progress);
         for (int row = 0; row < barH && filled > 0; row++) {
             Color tint = GOLD;
@@ -350,13 +373,11 @@ public final class CountryPanelChrome399s9 {
         try {
             float prevPacked = batch.getPackedColor();
             try {
-                if (asset(batch, Asset.HOI4_SPIRIT_MEDALLION, x, y, w, h)
-                        || asset(batch, Asset.SPIRIT_SLOT, x, y, w, h)) {
-                    if (active) outline(batch, x + 1, y + 1, w - 2, h - 2, GOLD);
-                } else {
-                    frame(batch, x, y, w, h, active ? SpiritTile400s7.EDGE_ON : SpiritTile400s7.EDGE,
-                            active ? COPPER_LIT : COPPER);
+                drawWell(batch, x, y, w, h);
+                if (!asset(batch, Asset.HOI4_SPIRIT_MEDALLION, x, y, w, h)) {
+                    asset(batch, Asset.SPIRIT_SLOT, x, y, w, h);
                 }
+                outline(batch, x, y, w, h, active ? GOLD : DARK_BRASS);
             } finally {
                 batch.setPackedColor(prevPacked);
             }

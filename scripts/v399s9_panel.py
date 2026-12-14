@@ -3247,6 +3247,7 @@ def apply(tree, sources=None):
     patch_phase28_night_map_visuals(root)
     patch_phase31_gameplay_logic_fixes(root)
     patch_phase32_ai_fixes(root)
+    patch_phase33_hoi4_top_hud(root)
     patch_phase27_data_fixes(root)
 
 
@@ -3322,6 +3323,59 @@ def patch_phase32_ai_fixes(root: Path):
     edit(root, "Army333", distribute)
     edit(root, "TradeBudget399s", lambda text: method(text, f"buy({P}CampaignTrade$Market;I)V", buy))
     edit(root, "PeaceTreaty_Data", candidates)
+
+
+def patch_phase33_hoi4_top_hud(root: Path):
+    import re
+
+    batch = "Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;"
+    color = "Lcom/badlogic/gdx/graphics/Color;"
+    cell = f"{P}GameUiPolish399s9;->drawTopMetricCell({batch}IIII)V"
+
+    def tab(body):
+        brass = f"    sget-object v0, {P}CommandHud326;->BRASS:{color}"
+        if re.search(r"const/4 v4, 0x3\s+" + re.escape(brass.strip()), body):
+            return body
+        bottom = "    add-int/lit8 v2, v0, -0x2"
+        start = body.index(bottom)
+        active = body.index(brass, start)
+        height = "    const/4 v4, 0x1"
+        shared = body.index(height, active)
+        # Keep the shared bottom rect and the inactive inset. Only the
+        # BRASS branch paints a thin top edge and moves the underline up.
+        highlight = (
+            "    move-object/from16 v0, p0\n"
+            "    move v1, v15\n"
+            "    add-int/lit8 v2, p2, 0x1\n"
+            "    move/from16 v3, v16\n"
+            f"    sget-object v5, {P}CommandHud326;->EDGE:{color}\n"
+            f"    invoke-static/range {{v0 .. v5}}, {P}IndustryUi$StockCard;->rect({batch}IIII{color})V\n"
+            "    add-int v2, p2, v8\n"
+            "    add-int/lit8 v2, v2, -0x4\n"
+            "    const/4 v4, 0x3\n"
+        )
+        return (body[:start] + height + "\n" + body[start:active] + highlight
+                + body[active:shared] + body[shared + len(height):])
+
+    def metric(body, name):
+        if cell in body:
+            return body
+        # At entry only parameters are live. Manpower has just one local.
+        frame = re.search(r"(?m)^    \.(registers|locals) (\d+)", body)
+        size = max(int(frame[2]), 11 if frame[1] == "registers" else 5)
+        code = ["    move-object/from16 v0, p1"]
+        for i, getter in enumerate(("getPosX", "getPosY", "getWidth", "getHeight"), 1):
+            code.append(f"    invoke-virtual/range {{p0 .. p0}}, {P}{name};->{getter}()I")
+            code.append(f"    move-result v{i}")
+            if i <= 2:
+                code.append(f"    add-int v{i}, v{i}, p{i + 1}")
+        code.append(f"    invoke-static/range {{v0 .. v4}}, {cell}")
+        return body[:frame.start(2)] + str(size) + "\n\n" + "\n".join(code) + body[frame.end():]
+
+    edit(root, "CommandHud326", lambda text: method(
+        text, f"tab({batch}IIII{color}Ljava/lang/String;)V", tab))
+    for name in ("StabilityTop", "AdaptiveUi$WarTop", "ManpowerSupport$ManpowerTop", "IndustryUi$Top"):
+        edit(root, name, lambda text: method(text, f"draw({batch}IIZZ)V", lambda body: metric(body, name)))
 
 
 def apply_post_overlay(smali):
