@@ -1,0 +1,36 @@
+{
+  "combat": {
+    "enabled": true,
+    "supply_overload_weight": 0.55,
+    "supply_overload_max_penalty": 0.55,
+    "oos_base_penalty": 0.12,
+    "oos_per_turn_penalty": 0.08,
+    "oos_max_penalty": 0.72,
+    "oos_min_shortage_floor": 0.35,
+    "combined_supply_max_loss": 0.85,
+    "overwidth_grace_ratio": 1.20,
+    "overwidth_slope": 0.35,
+    "overwidth_floor": 0.65,
+    "stability_shock_floor": 0.40,
+    "reserve_reinforce_enabled": true,
+    "reserve_max_per_day_normal": 3,
+    "reserve_max_per_day_overloaded": 1,
+    "reserve_overload_threshold": 0.18,
+    "reserve_min_stability_ratio": 0.25,
+    "ai_recruit_enabled": true,
+    "ai_recruit_peace_cap": 2,
+    "ai_recruit_war_cap": 6,
+    "ai_recruit_emergency_cap": 12,
+    "ai_recruit_emergency_min_divs": 10,
+    "ai_recruit_pause_equip_ratio": 0.85,
+    "ai_recruit_min_divs_before_pause": 12
+  },
+  "night_visual": {
+    "enabled": true,
+    "shadow_alpha": 0.16,
+    "moon_r": 0.016,
+    "moon_g": 0.032,
+    "moon_b": 0.064,
+    "vignette_alpha": 0.04
+  }
+}
