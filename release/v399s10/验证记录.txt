@@ -1,4 +1,4 @@
-v399s10 《钢铁雄心4 × 凯撒世界》游戏启动全流程大改版 验证记录（冷启动加载迁移 + 实机精修版）
+v399s10 《钢铁雄心4 × 凯撒世界》游戏启动全流程大改版 验证记录（原生钢4冷启动加载页重构版）
 =============================================================================
 构建基线：release/v399s9/classes.dex (SHA-256: 5e3cb43927256433e0586deccf889b3dc397d1b4a8de78044a888e516ab9729d)
 构建命令：python -B scripts/build_v399s10.py --base release/v399s9/classes.dex --tools ../aoc2-toolchain --jdk ../aoc2_tools/jdk-17.0.21.1+2 --output release/v399s10/classes.dex
@@ -6,9 +6,9 @@ v399s10 《钢铁雄心4 × 凯撒世界》游戏启动全流程大改版 验证
 
 1. DEX、补丁包、UI 贴图与可编辑 JSON 输出
    - DEX 文件：release/v399s10/classes.dex
-     * SHA-256：617ac5a99252856b41548c1532b48ef4a3a82f895842f6246a18aeaf39e52d84
-   - 一键补丁包：release/v399s10/AoC2_v399s10_启动大改补丁.zip (5,602,500 B)
-     * SHA-256：20e59ea55fc9cfc69992aaee363f97d8e21b35436888ea5b5f42246a48672dd8
+     * SHA-256：66f0314c3c3dee6ccd2bd01e51a85dc2087c9c4a2d92c97dc1ce3e13a173cb07
+   - 一键补丁包：release/v399s10/AoC2_v399s10_启动大改补丁.zip (5,604,373 B)
+     * SHA-256：a8767f7f3c302fd2beff6b026668e4dbd05337a271890e5b6d316d7c42a05479
    - 新增 4 张无字游戏贴图（assets/UI/v399s9_panel/，缺失时 100% 无痕回退程序绘制）：
      * hoi4_startup_crest.png   (512x128 RGBA, 29,767 B, SHA-256: 06a670c310e81621c8d5c3448a905ea98054ae7d1110cb97d4feb5cebaa41a76)
      * hoi4_menu_panel.png      (512x512 RGBA, 403,425 B, SHA-256: 71d98b8c40198097d03c2cc9aef4ba18114b5f34f3050285d7655cfc9fcfcf98)
@@ -19,17 +19,16 @@ v399s10 《钢铁雄心4 × 凯撒世界》游戏启动全流程大改版 验证
      * loading_quotes.json      (SHA-256: 3f79c0f4b197c2304b0b7d6dd1fc79de5297050e7bd1b496c62851a03985c46c)
      * opening_dispatch.json    (SHA-256: 493572d7b61254913a0de67eddbaae3b7d7c2291c1fb7a1b81ae130cd34dbe88)
 
-2. 本次专项改动（HOI4 加载页迁移至 APK 冷启动阶段）
-   - 彻底移除 `Menu_StartTheGame.draw()` 上的 HOI4 加载名言与底部进度条，选国点「开始游戏」进地图恢复 s9 原版干净过渡；仅保留 `Menu_StartTheGame.done()` 内的 `StartupDispatch399s10.onEnterGame()` 挂钩确保开局电报正常弹出。
-   - 将 HOI4 战史名言横幅 + 铆钉进度条底座迁移至点击 APK 刚进游戏的 `Menu_InitGame.draw()` 冷启动加载阶段：
-     * 完整保留 `Zetvl_loadAssets()`、`Gdx.app.postRunnable()`、两条 `load_configuration.Enable` 分支的 Kaiserreich 全屏插画背景与 5 秒轮播、`CFG.setRender_3(true)` 以及末尾 `StartupLoad.drawFailure()` 错误页；
-     * 精准清除原版旧进度条、上下渐变、旧品牌/版本文字与旧 `drawTNOLoadingscreen()`；
-     * 使用真实冷启动进度 `iStepID / (3 * N + 33)` 单调平滑推进，冷启动期间每 5.5 秒自动轮播 `loading_quotes.json` 战史名言，左牌展示 `KAISERREICH 1.7 / 世界大战的遗产`，右牌展示 `正在载入 + 百分比`；
-     * 补齐冷启动早期帧全量防御（`Gdx.files == null` / `Gdx.gl == null` / `CFG.fontMain == null` / `CFG.map == null` / 临时 IO 异常退避重试 / 失败态 `iStepID < 0` 立即让权）。
+2. 本次专项重构（借鉴原版 `Zetvl_Exclusive` 升级为正宗《钢铁雄心4》冷启动加载页）
+   - 彻底废弃之前的厚重双矩形盒 + 橙绿分段电池格，直接复刻并升级端游钢4经典构图与 APK 内置 6 张原生钢4贴图（`Zetvl_Exclusive_ImageManager.getImage(Zetvl_Exclusive_Images.*)`）：
+     * **顶部贴边（`y = 0`）**：复用原生 `LoadingScreen_loadingStatus` 顶牌与 `LoadingScreen_Progress_1` / `LoadingScreen_Progress_2` 双层进度条，按贴图原比例自适应缩放（不拉伸变形），GPU UV 严格互斥裁剪零重叠；顶牌中显示 `阶段文案 + 百分比`；缺失贴图时无痕降级为 HOI4 梯形切角暗钢顶牌 + 连续拉丝暗金进度条。
+     * **中央 80% 画面通透**：暗角降至极轻 `0.22f`，完整展示凯撒世界全屏精绘插画与 5 秒轮播。
+     * **底部贴边（`y = h - tipH`）**：复用原生 `LoadingScreen_loadingTip` 底牌，接入 `loading_quotes.json` 战史名言，新增中文 1~2 行自动换行缓存与居中淡金出处（修复原版不换行溢出问题），每 5.5 秒自动轮播。
+     * **左下 / 右下角标**：复用原生 `clausewitz_logo` 与 `pdx_dev_logo` 等比缩放，自动扣除安全净宽确保在 800×480 ~ 2400×1080 与 `ui_scale 0.75~1.40` 下与底部名言牌零重叠。
 
 3. 字节码、字库、序列化与独立审查结论
-   - `tools/resolve.py`（全量扫描）：checked 10,185 missing 0
+   - `tools/resolve.py`（全量扫描）：checked 10,213 missing 0
    - 新增 `Startup*399s10` 合成 Lambda 数量：0
    - 全新增 Java + JSON 中文文案对 `LanguageManager.smali` 字库差集：缺失非 ASCII 字形 0 个
    - 改动类 `Serializable` 漂移数：0（100% 存档兼容）
-   - `gpt-6.3-astra` 独立代码与实际编译产物 smali diff 终审复验（thread_id=01a27451-516f-7d23-9ab3-3dd72035a272）：**PASS（0 Blocker / 0 Major / 0 Minor）**
+   - `gpt-6.3-astra` 独立复验（含 6,180 组进度条 UV 互斥裁剪验算与 800×480 `ui_scale=0.75` 防叠字验算，thread_id=01a27467-7777-7d71-9d48-18e2861b1580）：**0 Blocker / 0 Major（PASS WITH MINOR）**
