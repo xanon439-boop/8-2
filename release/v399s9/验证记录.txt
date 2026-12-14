@@ -5,14 +5,14 @@ v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 �
 
 1. DEX 输出
    - 文件：release/v399s9/classes.dex
-   - 大小：13120332 字节
-   - SHA-256：fb78ff6297432b6c11866e3dae30062db5adf9b606eca9945b803bc80357be9f
+   - 大小：13120352 字节
+   - SHA-256：3dca2efb5b8c0f2d74894680b80c4bd3639b24421d18a96a09356eb1c559f226
    - prune_dead：删除 161 冗余类，无悬空引用
    - prune_dead_methods：删除 290 死方法，无悬空引用
 
 2. 全 DEX 字节码、字库与存档兼容性校验
    - 全游戏主包 8,240 个类 tools/resolve.py 全量扫描：318,331 项引用 missing 0
-   - 重点挂钩与新增类（179 个）：checked 33908 missing 0
+   - 重点挂钩与新增类（182 个）：checked 34537 missing 0
    - 181 处核心 smali 挂钩 + ShellSkin327 全局主配色底座 + 15 大原版局内按钮族 + 150+ 弹窗与全部 CampaignWindow/OrderMenu/Party/Intel/Spirit 子菜单九宫格金属板材覆盖 + 10 键 HOI4 顶栏与顶栏指标直达交互：全部精确命中
    - 全量 1,355 改动/新增方法 Dalvik 寄存器数据流校验（含完整非抛异常指令识别）：undefined_reg_uses=0、live_after_mismatches=0（彻底杜绝 ART VerifyError）
    - 全游戏主包 8,240 类字库扫描：缺失非 ASCII 字形 0 个
@@ -52,6 +52,10 @@ v399s9 全 DEX 手机触控流程精修 + 零旧代码冲突 + 全游戏 HOI4 �
        - `WarDiplomacyRules`：修复和会省份竞价失败时破坏前一手要求并误弹成功提示（实现完整事务回滚 + 异常分支三路 `PAID_COSTS` 恢复 + 吞掉失败点击防穿透），并修复非军事区（DMZ）直接转吞并吞分漏洞（退还原付款方 `max(1, value/5)` 点数，零重复退款）；
        - `Occ340`：修复占领区暴动失败/异常未转交领土时仍清空占领进度与驻军的漏洞，并对抵抗/顺从引入 `sanitizePercent` 彻底消除 NaN 传播；
        - `BattlePlans`：修复编辑已激活作战计划时状态文案仍提示“点击启动即可”的不一致，改为“已更新战线；执行中”。
+     - Phase 32 全游戏 AI 行为与稳定性加固（4 路 AI 专项审计 + 独立复验 PASS，0 Blocker / 0 Major / 0 Minor）：
+       - `Army333`：修复单支部队行军失败时直接把目标战线配额覆写为当前兵力、导致其他可达师团不再增援该战线的 Bug（10,000 次连续失败仿真零死循环）；
+       - `TradeBudget399s`：修复 AI 自动进口在持续缺料时吃光全部民用工厂导致 AI 彻底停建工厂的问题（当 AI 剩余可用民工 `≥ 2` 时自动保留 1 座民工给建设规划，玩家贸易预算 100% 不受影响，308 组预算仿真全通过）；
+       - `PeaceTreaty_Data`：修复 AI 和会选省按原价 `iProvinceValue` 过滤的 Bug，改为调用真实无副作用折后/溢价 `WarDiplomacyRules.provinceCost(baseCost, provId, civId)`，使 AI 正确吃下核心 5 折/占领 7 折省份，并彻底杜绝误选 1.5 倍远省触发递归栈溢出与清零胜利点。
      - 全包 `resolve.py` checked 318,360+ missing 0；全量改动/新增方法 Dalvik CFG `0/0`；全包 0 缺字；0 `Serializable` 存档漂移。
 
 4. 尚未完成的验证

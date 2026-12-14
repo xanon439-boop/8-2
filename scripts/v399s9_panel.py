@@ -3246,7 +3246,82 @@ def apply(tree, sources=None):
     patch_phase27_math_fixes(root)
     patch_phase28_night_map_visuals(root)
     patch_phase31_gameplay_logic_fixes(root)
+    patch_phase32_ai_fixes(root)
     patch_phase27_data_fixes(root)
+
+
+def patch_phase32_ai_fixes(root: Path):
+    import re
+
+    # allies already passes the rounded 40% to quota. distribute takes
+    # only the context, that quota map and the source set.
+    def distribute(text):
+        march = f"{P}Army333$Ctx;->march({P}DivisionModel$Division;I)Z"
+        failure = re.compile(
+            "(" + re.escape(march) + r"\s+move-result v2\s+if-eqz v2, (:\w+)"
+            r"(?:(?!\.end method).)*?goto/16 (:\w+)\s+(?:\.line \d+\s+)?\2\s+)"
+            r"invoke-static \{v4\}, Ljava/lang/Integer;->valueOf\(I\)"
+            r"(?:(?!\.end method).)*?invoke-interface \{p1, v1, v2\}, Ljava/util/Map;->put[^\n]+\s+"
+            r"goto/16 \3", re.S,
+        )
+        return failure.sub(r"\1goto/16 \3", text, count=1)
+
+    def candidates(text):
+        cost = f"{P}WarDiplomacyRules;->provinceCost(III)I"
+        call = f"    invoke-static {{v7, v9, p1}}, {cost}"
+        text = text.replace(f"    invoke-static {{p1, v9, v7}}, {cost}", call)
+        raw = f"    iget v7, v7, {P}PeaceTreaty_DrawData;->iProvinceValue:I"
+        prefix = "    invoke-interface {v7, v9}, Ljava/util/List;->get(I)Ljava/lang/Object;\n\n"
+        prefix += f"    move-result-object v7\n\n    check-cast v7, {P}PeaceTreaty_DrawData;\n\n"
+        anchor = prefix + raw + "\n\n    if-lt p2, v7,"
+        return text.replace(anchor, (
+            prefix + raw + "\n\n"
+            f"{call}\n\n"
+            "    move-result v7\n\n"
+            "    if-lt p2, v7,"
+        ), 1)
+
+    def buy(body):
+        if (f"{P}Civilization;->getControlledByPlayer()Z" in body
+                and "add-int/lit8 v0, v1, -0x1" in body):
+            return body
+        market = f"{P}CampaignTrade$Market;"
+        default = f"    invoke-virtual {{p0, p1}}, {market}->autoBeforeBudget399s(I)V"
+        limit = "    sub-int v0, v1, v0"
+        # Unlimited imports bypass the budget path. Route only eligible AI
+        # through the existing temporary reservation and catchall restore.
+        player = (
+            f"    sget-object v2, {P}CFG;->game:{P}Game;\n"
+            f"    invoke-virtual {{v2, p1}}, {P}Game;->getCiv(I){P}Civilization;\n"
+            "    move-result-object v2\n"
+            f"    invoke-virtual {{v2}}, {P}Civilization;->getControlledByPlayer()Z\n"
+            "    move-result v2\n"
+        )
+        body = body.replace(default, (
+            f"    iget-object v1, p0, {market}->factories:[I\n"
+            "    aget v1, v1, p1\n"
+            "    const/4 v2, 0x2\n"
+            "    if-lt v1, v2, :phase32_default\n"
+            + player +
+            "    if-nez v2, :phase32_default\n"
+            "    move v0, v1\n"
+            "    goto :phase32_reserve\n"
+            "    :phase32_default\n" + default
+        ), 1)
+        return body.replace(limit, (
+            "    if-lt v0, v1, :phase32_allowance\n"
+            "    const/4 v2, 0x2\n"
+            "    if-lt v1, v2, :phase32_allowance\n"
+            + player +
+            "    if-nez v2, :phase32_allowance\n"
+            "    :phase32_reserve\n"
+            "    add-int/lit8 v0, v1, -0x1\n"
+            "    :phase32_allowance\n" + limit
+        ), 1)
+
+    edit(root, "Army333", distribute)
+    edit(root, "TradeBudget399s", lambda text: method(text, f"buy({P}CampaignTrade$Market;I)V", buy))
+    edit(root, "PeaceTreaty_Data", candidates)
 
 
 def apply_post_overlay(smali):
