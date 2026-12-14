@@ -1,47 +1,45 @@
-v399s10 《钢铁雄心4 × 凯撒世界》游戏启动全流程大改版 验证记录
+v399s10 《钢铁雄心4 × 凯撒世界》游戏启动全流程大改版 验证记录（实机调优 + JSON 配置化版）
 =============================================================================
 构建基线：release/v399s9/classes.dex (SHA-256: 5e3cb43927256433e0586deccf889b3dc397d1b4a8de78044a888e516ab9729d)
 构建命令：python -B scripts/build_v399s10.py --base release/v399s9/classes.dex --tools ../aoc2-toolchain --jdk ../aoc2_tools/jdk-17.0.21.1+2 --output release/v399s10/classes.dex
 工具链：JDK 17 + R8/D8 8.5.35 (min-api 19) + smali/baksmali 3.0.4
 
-1. DEX 与新增 UI 贴图输出
+1. DEX、补丁包、UI 贴图与可编辑 JSON 输出
    - DEX 文件：release/v399s10/classes.dex
-   - SHA-256：57d39eb056cd9415ef865acdea3f6ad9dbbfb66ca7066b05c1fe182794b23716
+     * SHA-256：6eef7500c9aedfbec7f187336f00d87a2c45d157498b70a41ccd704fd3700db9
+   - 一键补丁包：release/v399s10/AoC2_v399s10_启动大改补丁.zip (5,583,235 B)
+     * SHA-256：9c51ea0617eff5eeb52d12ac07d7cea08bb611b40789644935f327367ee527d4
    - 新增 4 张无字游戏贴图（assets/UI/v399s9_panel/，缺失时 100% 无痕回退程序绘制）：
      * hoi4_startup_crest.png   (512x128 RGBA, 29,767 B, SHA-256: 06a670c310e81621c8d5c3448a905ea98054ae7d1110cb97d4feb5cebaa41a76)
      * hoi4_menu_panel.png      (512x512 RGBA, 403,425 B, SHA-256: 71d98b8c40198097d03c2cc9aef4ba18114b5f34f3050285d7655cfc9fcfcf98)
      * hoi4_dispatch_paper.png  (512x512 RGBA, 429,807 B, SHA-256: 543109a69453746b443895d7e45e98cb69f36302d5341c1f7b91d4e6eec26735)
      * hoi4_loading_bar.png     (512x64 RGBA, 6,737 B, SHA-256: fc3b72210984d64dbd204aa1a810ff1bb5f190071206b949707b12c00b25f04c)
+   - 新增 3 份可热改外部 JSON 配置文件（assets/UI/v399s10_startup/，支持 local 热覆盖 -> internal -> 内置兜底）：
+     * startup_config.json      (SHA-256: a05a033c7abd2e7031ddca9e0aaf295003cd525ea2ac01ac4ee41a19b605f40c)
+     * loading_quotes.json      (SHA-256: 17e7f50725ea883a3a15c4f7ff6f953e4812a9d18aa482cf4811d4ebf0b618e4)
+     * opening_dispatch.json    (SHA-256: 493572d7b61254913a0de67eddbaae3b7d7c2291c1fb7a1b81ae130cd34dbe88)
 
-2. 全流程重制内容（Phase 0 ~ Phase 4）
-   - Phase 0：制作 4 张 HOI4 启动流程专属无字 UI 贴图资产，统一材质为与游戏内 HUD 一致的冷灰蓝拉丝钢板 + 做旧黄铜铆钉 + 祖母绿主按钮 + 做旧羊皮纸。
-   - Phase 1（战情主菜单 + 彻底砍掉旧二级菜单）：
-     * `StartupAssets399s10`、`StartupMusic399s10`、`StartupSave399s10`、`StartupMenu399s10`、`StartupFlow399s10`
-     * `Menu_Main` / `Menu_TNOMain` 保留原 Kaiserreich 立绘底图并叠加左侧重型钢板主面板与双翼雄鹰徽章；
-     * `MenuManager.setViewID` / `setViewIDWithoutAnimation` 彻底将 `Menu.eGAMES` 重定向回 `Menu.eMAINMENU`；
-     * 支持内存续战 + 冷启动扫描 `SaveStore399s` 最新磁盘存档（展示真实国旗、国家名与日期，一键直达）；
-     * 左下角军乐切歌胶囊（上一首历史栈 / 下一首 / 当前曲名）与右下角版本印章。
-   - Phase 2（战史剧本档案）：
-     * `StartupScenario399s10` 接管 `Pick368.drawBookmark()` 与触摸，替换旧左下泥褐色纯文本盒与“翻页 1/3”；
-     * 居中钢板大模态窗 + 顶部 3 剧本/沙盒卡片（收编原二级菜单切换地图入口）+ 左栏做旧羊皮纸惯性拖拽滚动简报 + 右栏四大阵营火药桶格局卡（点击预选阵营核心国）。
-   - Phase 3（大战略选国大厅）：
-     * `StartupLobbyData399s10`、`StartupLobby399s10` 接管 `Kr373.drawScreen()` 与选国交互；
-     * 顶栏双翼铭牌 + 真实难度切换 (`CFG.DIFFICULTY`) + 真实战争迷雾切换 (`CFG.FOG_OF_WAR`) + 游戏规则直达；
-     * 左侧深蓝钢板情报卡（真实国旗安全绘制、黄铜画框领袖立绘、实时 2D 意识形态饼图、2x3 彩色顶条国力仪表格、4 页签、民族精神圆盾陈列柜与分类徽记、开局国策连线预览、800x480 矮屏自适应与政党/军事/介绍滚屏）；
-     * 底部单排可切换托盘（主要列强 / 特色国家 / 自由选国折叠模式）+ 右下角祖母绿「开始游戏」按钮，开放地图区域触摸 100% 透传不阻断缩放选国。
-   - Phase 4（战史名言加载过场 + 最高统帅部开局电报）：
-     * `StartupLoading399s10` 接管 `Menu_StartTheGame.draw()` 跳过旧重影文字，呈现顶部历史名言横幅 + 底部单调平滑铆钉进度条底座；
-     * `StartupDispatch399s10` 挂接 `Menu_StartTheGame.done()` + `AoCGame.render()` + `AoCGame.keyUp()`，严格仅在新开局非观战有效玩家时一次性弹出凯撒世界八国定制/通用战报电报（读档绝不误弹，支持系统弹窗/返回键让权与「本次不再提示」）。
+2. 全流程重制与实机反馈专项精修
+   - 全屏等比放大与排版修正（解决真机 2400x1080 偏小、底部留空与文本叠字）：
+     * 选国大厅左侧情报卡放大至 732x955，2x3 指标卡（民工/军工/船坞/稳定/战支/人口）增至 161x115，民族精神圆盾陈列柜与国策区块铺满面板；底部大国旗卡与「开始游戏」按钮水平齐平且 800x480 零重叠；
+     * 开局电报放大至 68% 宽 x 80% 高，动态行高按字体实际高度撑开，彻底消除正文与建议区叠行；
+     * 加载界面横幅与进度底座改为纯屏幕比例自适应；
+     * 支持在 `startup_config.json` 中直接微调 `ui_scale`（0.75~1.40）。
+   - 主菜单左下角防重合修复：
+     * 军乐电台切歌胶囊移至屏幕右上角，彻底避开背景图左下角自带的「文明时代2 世界大战的遗产」水印；同时主面板顶徽加宽至 1.06 倍避免贴边。
+   - 顶栏格式与开局数据口径 100% 统一：
+     * 民族精神直接读取 `civ.civGameData.scenarioInitialSetup.spirits`（`Event_Outcome_AddNationalSpirit` 真实名称、描述与系统修正），开局即可展示德意志帝国 4 个民族精神并点选看说明；
+     * 选国大厅稳定度（基础 + 开局民族精神 `systemStability` 修正 -> 70.0%）、战争支持度（基础 + `systemWarSupport*100` -> 25.0%）、船坞数（`persistedNaval.dockyards` -> 12）与局内 HUD / 开局电报完全统一；
+     * 顶栏按钮统一为「难度: 常规」「迷雾: 探索」「游戏规则」格式。
+   - 制作者友好外部 JSON 化：
+     * 主菜单标题/版本/按钮文案、剧本卡与四大阵营、大厅页签与标签、加载语录与阶段文案、各国开局电报与占位符模板（`{civ_fac}`/`{mil_fac}`/`{focus}` 等）全部抽离至 3 个 JSON 文件，修改 JSON 即可热改文案，无需重新反编译或编译 DEX。
 
-3. 字节码、字库、序列化与独立双路审查结论
-   - `tools/resolve.py`（18 个新增/修改核心类全量扫描）：checked 9,985 missing 0
+3. 字节码、字库、序列化与独立审查结论
+   - `tools/resolve.py`（全量扫描）：checked 10,132 missing 0
    - 新增 `Startup*399s10` 合成 Lambda 数量：0
-   - 全新增中文文案对 `LanguageManager.smali` 字库差集：缺失非 ASCII 字形 0 个（自动经 `v399s6b_dip.font` 补全）
+   - 全新增 Java + JSON 中文文案对 `LanguageManager.smali` 字库差集：缺失非 ASCII 字形 0 个（自动经 `v399s6b_dip.font` 补全）
    - 改动类 `Serializable` 漂移数：0（100% 存档兼容）
-   - 全部 smali 挂钩幂等校验 + 寄存器类型静态核查：全部 PASS
-   - `gpt-6.3-astra` 独立代码审查 + 老旧排布专项冲突审计复验：
-     * 主流程审查 Part A & Part B：**PASS（0 Blocker / 0 Major / 0 Minor）**
-     * 老旧排布冲突审计 A & B（修复 5 处国旗/领袖头像 `Image.draw` 原图高度 Y 偏移、2 处 `fill()` 1px 偏移、移除 `Kr373.draw()` BOOKMARK 旧 `< 游戏菜单` 双返回按钮叠画、清除 `Menu_StartTheGame.draw()` 352..918 旧渐变与双 Logo 残留、电报图层前移至 `Board400.draw` 之后且触摸/取消/滚轮前移至 HUD 与全部 Desk 之前、放宽 `Kr373.currentPage()` 实现子菜单 100% 同源避让与 `Pick368.active()` 保护、补齐 `Pick368.pinch()` 与电报多指位掩码隔离）：**全部 PASS（0 Blocker / 0 Major / 0 Minor）**
+   - `gpt-6.3-astra` 独立代码与几何复验（含 13,200 组分辨率/缩放/字号矩阵仿真，thread_id=01a2742d-68fa-7a02-9e18-dd2d586df686）：**PASS（0 Blocker / 0 Major / 0 Minor）**
 
-4. 尚待真机验证项
-   - Android 真机使用 MT 管理器替换 `classes.dex` 并放入新增 4 张 PNG 到 `assets/UI/v399s9_panel/` 后，实机走查「主菜单 → 继续/单人 → 剧本档案 → 选国大厅 → 加载过场 → 开局电报 → 图5战情地图」完整闭环手感。
+4. 真机安装提示
+   - 解压 `AoC2_v399s10_启动大改补丁.zip`，使用 MT 管理器替换 APK 根目录 `classes.dex`，并将 `assets/UI/v399s9_panel/`（4 张 PNG）与 `assets/UI/v399s10_startup/`（3 份 JSON）放入对应 `assets/` 目录后签名安装即可。

@@ -5,6 +5,7 @@ import v399s6b_dip
 
 SOURCES = [
     # Phase 1
+    "src/v399s10-startup/StartupConfig399s10.java",
     "src/v399s10-startup/StartupAssets399s10.java",
     "src/v399s10-startup/StartupMusic399s10.java",
     "src/v399s10-startup/StartupSave399s10.java",
