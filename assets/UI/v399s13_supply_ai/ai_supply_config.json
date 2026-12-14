@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "supply_ai": {
+    "enabled": true,
+    "frontline_enabled": true,
+    "evacuate_enabled": true,
+    "assault_enabled": true,
+    "recruit_enabled": true,
+    "retreat_enabled": true,
+    "frontline_min_divs": 1,
+    "frontline_important_min_divs": 2,
+    "frontline_capacity_mult": 1.10,
+    "evacuate_trigger_ratio": 1.35,
+    "evacuate_shortage_trigger": 0.28,
+    "evacuate_target_max_ratio": 0.95,
+    "evacuate_min_improvement": 0.18,
+    "evacuate_max_per_province": 3,
+    "evacuate_max_per_country": 12,
+    "assault_hard_width_mult": 1.85,
+    "assault_soft_supply_ratio": 1.15,
+    "assault_hard_supply_ratio": 1.65,
+    "assault_supply_penalty_weight": 1.60,
+    "recruit_max_candidates": 24,
+    "recruit_target_ratio": 0.90,
+    "default_division_troops": 10000,
+    "retreat_min_weight": 0.05
+  }
+}
