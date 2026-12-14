@@ -1,0 +1,32 @@
+v399s11 《钢铁雄心4 × 凯撒世界》启动大改 + 聪明海陆 AI 联合补丁 验证记录
+=============================================================================
+构建基线：release/v399s9/classes.dex (SHA-256: 5e3cb43927256433e0586deccf889b3dc397d1b4a8de78044a888e516ab9729d)
+构建命令：python -B scripts/build_v399s11.py --base release/v399s9/classes.dex --tools ../aoc2-toolchain --jdk ../aoc2_tools/jdk-17.0.21.1+2 --output release/v399s11/classes.dex
+工具链：JDK 17 + R8/D8 8.5.35 (min-api 19) + smali/baksmali 3.0.4
+
+1. 联合 DEX、一键补丁包与可编辑 JSON 输出
+   - 联合 DEX（含 v399s10 钢4启动全流程大改 + v399s11 聪明海陆 AI）：release/v399s11/classes.dex
+     * SHA-256：dc202b636951f81968f939fccc90216f79d0a4fb70d513cd58e212fb6f3f31e0
+   - 一键补丁包：release/v399s11/AoC2_v399s11_启动大改与聪明AI补丁.zip (5,609,426 B)
+     * SHA-256：250cb4230c1ed2801e6c2bc72af48f70127c2d3e5a9c7c89b0dd37d9a87a1bb2
+   - 新增可热改 AI 参数 JSON（assets/UI/v399s11_ai/，支持 local 热覆盖 -> internal -> 内置兜底）：
+     * ai_warfare_config.json (SHA-256: dc40e03a5dc4e7ced9f3b254bf8a5af8d791aed9b561c7a98c72acdfe20bbf4f)
+
+2. v399s11 海上登陆与陆战 AI 核心升级
+   - **海上登陆 AI（`AiNavalEnhancer399s11`）**：
+     * 打破「空海域 0% 制海权」死锁：`NavalRules.landingControl` 在无人/无敌舰海域对 AI 放行（敌舰存在时仍严格按真实制海权拦截），玩家默认保持原版 50% 门槛；
+     * 舰队主动跨海护航：`AiCoastalSortie.dispatch` 读取活跃登陆计划所需海区并叠加护航高优先级（含跨海敌岸目标海区），护航期间每回合最多派出 2 支舰队争夺制海权；
+     * 放宽并理顺滩头战力比与并发上限：单师 `2.2×`（原 3×）、多师 `1.45×`（原 2×）、空滩直接放行并加分 `+280`，提高港口/补给枢纽权重并降低跨海距离衰减，并发上限升至 `3 + min(4, transports / 40)`；
+     * `naval.enabled = false` 时 100% 精确回归 s9 原版公式。
+   - **陆战 AI（`AiLandEnhancer399s11`）**：
+     * 重排决策保命优先：`BattlePlans.aiCore` 在常规突击前先分配 `AiGarrisons` 守军保护并执行 `BattlePlans.evacuateAiEncircled`，防止被围或危急师被常规乱攻抢走送死；
+     * 攒拳合击防分散：`AiAssault288.attack` 引入连续平滑的宽容曲线（目标已投宽度未达 65% 前仅施加 0.15 倍轻微惩罚），让多路部队集中拳头打穿后再分兵；
+     * 空省穿插 + 战略枢纽 + 堡垒避险 + 一跳封口包饺子：`AiAssault288$Target` 为无守军空走廊（+1.8）、补给枢纽（+0.7/级）、港口（+0.45/级）、首都（+2.2）和能封死/压窄敌军口袋的一跳关键省（+1.6 / +0.8）加权，对有守军的高级堡垒施加避险扣分（-0.55/级）；
+     * 防包饺子提前撤退：`AiEncirclement.singleExit` 对唯一出口已受敌军威胁的部队提前到 `1.55×` 触发撤离（原 2.5×），常规唯一出口降至 `2.05×`，衰弱师降至 `1.35×`，严格隔离玩家文明。
+
+3. 字节码、字库、序列化与独立审查结论
+   - `tools/resolve.py`（v399s10 + v399s11 全量 34 个新增/挂钩类扫描）：checked 12,074 missing 0
+   - 新增 `v399s11` 合成 Lambda 数量：0
+   - 改动 AI 类 `Serializable` 漂移数：0（100% 存档兼容）
+   - 全部 9 对 smali 补丁内存重放差异 0、二次应用幂等性通过
+   - `gpt-6.3-astra` 独立代码与实际编译产物 smali diff 终审复验（thread_id=01a274b4-a10b-7cf1-a133-3a2a7d1594f9）：**PASS（0 Blocker / 0 Major / 0 Minor）**
