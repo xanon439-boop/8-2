@@ -40,9 +40,12 @@ public final class StartupMusic399s10 {
     }
 
     public static String getCurrentTitle() {
+        StartupConfig399s10.ensureLoaded();
+        String fallback = StartupConfig399s10.defaultMusic;
+        if (fallback == null || fallback.isEmpty()) fallback = DEFAULT_TITLE;
         try {
             String file = currentFile(manager());
-            if (file == null || file.isEmpty()) return DEFAULT_TITLE;
+            if (file == null || file.isEmpty()) return fallback;
             if (!file.equals(cachedFile)) {
                 String name = file.trim();
                 int end = name.length() - 4;
@@ -51,12 +54,12 @@ public final class StartupMusic399s10 {
                     name = name.substring(0, end);
                 }
                 name = name.replace('_', ' ').trim();
-                cachedTitle = name.isEmpty() ? DEFAULT_TITLE : name;
+                cachedTitle = name;
                 cachedFile = file;
             }
-            return cachedTitle;
+            return cachedTitle.isEmpty() ? fallback : cachedTitle;
         } catch (RuntimeException unavailable) {
-            return DEFAULT_TITLE;
+            return fallback;
         }
     }
 

@@ -6,7 +6,8 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.JsonValue;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.regex.Matcher;
+import java.util.HashSet;
+import java.util.List;
 import java.util.regex.Pattern;
 
 /** Render-thread snapshot. All parsing and formatting happens on selection changes. */
@@ -18,6 +19,7 @@ public final class StartupLobbyData399s10 {
     private static Object game, nationGame;
     public static String civName = NA, leaderName = NA, tierText = NA, capitalName = NA, scenarioHeader = "";
     public static String civFactoriesStr = NA, milFactoriesStr = NA, provincesStr = NA;
+    public static String dockyardsStr = NA, civTag = "";
     public static String stabilityStr = NA, warSupportStr = NA, populationStr = NA, introRaw = "";
     public static String rulingPartyName = NA, rulingPartyPct = NA;
     public static int partyCount, spiritCount, focusCount, majorCount, regionalCount;
@@ -30,9 +32,6 @@ public final class StartupLobbyData399s10 {
     private static final float[] weights = new float[12];
     private static float total;
     private static final Pattern PERCENT = Pattern.compile("[+-]?\\d+(?:\\.\\d+)?\\s*[%％]");
-    private static final String[] HINTS = {
-        "关注部队战力与动员", "关注政局与稳定度", "关注工业产能与建设", "关注危机对稳定度的影响", "关注海空作战与投送"
-    };
     private static final Pattern[] TYPES = {
         Pattern.compile("军事|陆军|军队|兵|作战|战士|武装|动员|国防|装甲|参谋"),
         Pattern.compile("政治|政府|王|皇|议会|党|共和|民主|君主|领袖"),
@@ -46,7 +45,9 @@ public final class StartupLobbyData399s10 {
         if (game == CFG.game && scenario == sc && selected == civId) return;
         civName = leaderName = tierText = capitalName = civFactoriesStr = milFactoriesStr = NA;
         provincesStr = stabilityStr = warSupportStr = populationStr = rulingPartyName = rulingPartyPct = NA;
-        introRaw = "";
+        StartupConfig399s10.ensureLoaded();
+        dockyardsStr = NA;
+        civTag = introRaw = "";
         partyCount = spiritCount = focusCount = 0;
         total = 0;
         militaryLines.clear();
@@ -64,9 +65,10 @@ public final class StartupLobbyData399s10 {
             Pick368.cache(civId);
             civName = c.getCivName();
             leaderName = Pick368.leaderName(c);
-            tierText = Pick368.tier(c);
+            civTag = c.getCivTag();
             populationStr = Pick368.people(c);
             provincesStr = String.valueOf(c.getNumOfProvinces());
+            tierText = Pick368.tier(c) + " · " + provincesStr + "省";
             int cap = c.getCapitalProvinceID();
             if (cap >= 0 && cap < CFG.game.getProvincesSize() && CFG.game.getProvince(cap) != null)
                 capitalName = CFG.game.getProvince(cap).getName();
@@ -76,34 +78,90 @@ public final class StartupLobbyData399s10 {
                 milFactoriesStr = String.valueOf(fac[1]);
             }
             Kr373.militaryRows(c, militaryLines);
-            String row = Kr373.stabilityRow(c);
-            if (row != null) {
-                Matcher m = PERCENT.matcher(row);
-                if (m.find()) stabilityStr = percent(m.group());
-                if (m.find()) warSupportStr = percent(m.group());
-            }
+            ScenarioSetup$Data setup = c.civGameData == null ? null : c.civGameData.scenarioInitialSetup;
+            IndustryRules$Country industry = setup == null ? null : setup.industry;
+            if ((industry == null || industry.persistedNaval == null) && c.civGameData != null)
+                industry = c.civGameData.industry;
+            if (industry != null && industry.persistedNaval != null)
+                dockyardsStr = String.valueOf(industry.persistedNaval.dockyards);
+            readSpirits(c, setup == null ? null : setup.spirits);
             if (Pick368.cacheInfo != null) {
                 introRaw = Pick368.str(Pick368.cacheInfo, "description", "").trim();
                 if (introRaw.isEmpty()) introRaw = Pick368.str(Pick368.cacheInfo, "summary", "").trim();
                 if (introRaw.isEmpty()) introRaw = Pick368.str(Pick368.cacheInfo, "desc", "").trim();
             }
             readParties();
-            spiritCount = split(Pick368.cacheSpirits, "[、,，·\\r\\n]+", spiritNames);
             focusCount = split(Pick368.cacheFocus, "[、,，\\r\\n]+", focusNames);
-            for (int i = 0; i < spiritCount; i++) {
-                int k = 4;
-                while (k >= 0 && !TYPES[k].matcher(spiritNames[i]).find()) k--;
-                spiritCategories[i] = k < 0 ? 1 : k;
-                spiritHint[i] = HINTS[spiritCategories[i]];
-            }
         }
         game = CFG.game;
         scenario = sc;
         selected = civId;
     }
 
-    private static String percent(String s) {
-        return s.replaceAll("\\s+", "").replace('％', '%');
+    public static String liveDockyards(Civilization c) {
+        if (c == null || c.civGameData == null) return NA;
+        IndustryRules$Country industry = c.civGameData.industry;
+        if (industry == null || industry.persistedNaval == null) {
+            ScenarioSetup$Data setup = c.civGameData.scenarioInitialSetup;
+            industry = setup == null ? null : setup.industry;
+        }
+        return industry == null || industry.persistedNaval == null
+                ? NA : String.valueOf(industry.persistedNaval.dockyards);
+    }
+
+    private static void readSpirits(Civilization c, List<?> spirits) {
+        double spiritStab = 0, spiritWar = 0;
+        HashSet<String> seen = new HashSet<String>();
+        if (spirits != null && !spirits.isEmpty()) {
+            for (int i = 0; i < spirits.size(); i++) {
+                Object o = spirits.get(i);
+                if (!(o instanceof Event_Outcome_AddNationalSpirit)) continue;
+                Event_Outcome_AddNationalSpirit spirit = (Event_Outcome_AddNationalSpirit) o;
+                String name = spirit.sName == null ? "" : spirit.sName.trim();
+                if (name.isEmpty() || !seen.add(name)) continue;
+                float stab = finiteOrZero(spirit.systemStability);
+                float war = finiteOrZero(spirit.systemWarSupport);
+                spiritStab += stab;
+                spiritWar += war;
+                // The display limit must not truncate the national totals.
+                if (spiritCount < spiritNames.length) addSpirit(name, spirit.sDescription, stab, war);
+            }
+        }
+        if (spiritCount == 0 && Pick368.cacheSpirits != null) {
+            for (String part : Pick368.cacheSpirits.split("[、,，·\\r\\n]+")) {
+                String name = part.trim();
+                if (!name.isEmpty() && seen.add(name)) addSpirit(name, null, 0, 0);
+                if (spiritCount == spiritNames.length) break;
+            }
+        }
+        float baseStab = NationalStability370.base(c);
+        float netStab = Math.max(0f, Math.min(1f, baseStab + (float) spiritStab));
+        float baseWar = WarSupportRules.base(c);
+        float netWar = Math.max(0f, Math.min(100f, baseWar + (float) (spiritWar * 100.0)));
+        stabilityStr = Math.round(netStab * 1000f) / 10f + "%";
+        warSupportStr = Math.round(netWar * 10f) / 10f + "%";
+    }
+
+    private static float finiteOrZero(float value) {
+        return Float.isNaN(value) || Float.isInfinite(value) ? 0f : value;
+    }
+
+    private static String modifier(float value) {
+        return (value > 0 ? "+" : "") + Math.round(value * 1000f) / 10f + "%";
+    }
+
+    private static void addSpirit(String name, String description, float stab, float war) {
+        int i = spiritCount++;
+        spiritNames[i] = name;
+        int cat = TYPES.length - 1;
+        while (cat >= 0 && !TYPES[cat].matcher(name).find()) cat--;
+        if (cat < 0) cat = 1;
+        spiritCategories[i] = cat;
+        String hint = description == null ? "" : description.trim();
+        if (hint.isEmpty()) hint = StartupConfig399s10.spiritHints[cat];
+        if (stab != 0) hint += " · 稳定度 " + modifier(stab);
+        if (war != 0) hint += " · 战争支持度 " + modifier(war);
+        spiritHint[i] = hint;
     }
 
     private static int split(String raw, String delimiter, String[] out) {
@@ -194,14 +252,24 @@ public final class StartupLobbyData399s10 {
         nationScenario = sc;
     }
 
-    private static final String[] DIFFICULTY = {"平民", "常规", "老兵", "精英"};
-    private static final String[] FOG = {"迷雾: 关", "迷雾: 经典", "迷雾: 探索"};
+    private static String cachedPrefix, cachedDifficulty, difficultyLabel;
+
     public static String getDifficultyLabel() {
-        return DIFFICULTY[Math.max(0, Math.min(CFG.DIFFICULTY, DIFFICULTY.length - 1))];
+        StartupConfig399s10.ensureLoaded();
+        String[] labels = StartupConfig399s10.difficultyLabels;
+        String label = labels[Math.max(0, Math.min(CFG.DIFFICULTY, labels.length - 1))];
+        if (cachedPrefix != StartupConfig399s10.difficultyPrefix || cachedDifficulty != label) {
+            cachedPrefix = StartupConfig399s10.difficultyPrefix;
+            cachedDifficulty = label;
+            difficultyLabel = cachedPrefix + label;
+        }
+        return difficultyLabel;
     }
     public static void cycleDifficulty() { CFG.DIFFICULTY = (CFG.DIFFICULTY + 1) % 4; }
     public static String getFogLabel() {
-        return FOG[Math.max(0, Math.min(CFG.FOG_OF_WAR, FOG.length - 1))];
+        StartupConfig399s10.ensureLoaded();
+        String[] labels = StartupConfig399s10.fogLabels;
+        return labels[Math.max(0, Math.min(CFG.FOG_OF_WAR, labels.length - 1))];
     }
     public static void cycleFog() { CFG.FOG_OF_WAR = (CFG.FOG_OF_WAR + 1) % 3; }
 
