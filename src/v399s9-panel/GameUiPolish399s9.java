@@ -11,6 +11,13 @@ public final class GameUiPolish399s9 {
     private static String lastTechTapId;
     private static long lastTechTapMs;
 
+    public static double sanitizePercent(double v) {
+        if (Double.isNaN(v) || Double.isInfinite(v)) {
+            return 0.0;
+        }
+        return Math.max(0.0, Math.min(100.0, v));
+    }
+
     public static void clearFocusDoubleTap() {
         lastFocusTapId = null;
         lastFocusTapMs = 0L;

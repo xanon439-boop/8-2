@@ -2900,6 +2900,195 @@ def patch_phase28_night_map_visuals(root: Path):
         text, f"drawPlannedBubbles({BATCH}F)V", inset_planned_accent))
 
 
+def patch_phase31_gameplay_logic_fixes(root: Path):
+    def labor(body):
+        capacity = f"{P}Kr398g;->capacity(ID)D"
+        if capacity in body:
+            return body
+        return once(body, "    return-wide v0", f"""    invoke-static {{p0, v0, v1}}, {capacity}
+    move-result-wide v0
+    return-wide v0""")
+
+    state = P + "WarDiplomacyRules$ConferenceState;->"
+    payer = state + "dmzPayers:Ljava/util/Map;"
+    points = P + "PeaceTreaty_Demands;->iVictoryPointsLeft:I"
+    taken = P + "PeaceTreaty_DrawData;->isTaken:I"
+    paid = P + "WarDiplomacyRules;->PAID_COSTS:Ljava/util/Map;"
+    override = P + "WarDiplomacyRules;->CONTEST_COST_OVERRIDE:Ljava/lang/ThreadLocal;"
+
+    def conference(source):
+        # ConferenceState is not Serializable. Keep payer references local to its lifetime.
+        if payer in source:
+            return source
+        field = ".field final manualDmz:Ljava/util/Set;"
+        source = once(source, field, ".field final dmzPayers:Ljava/util/Map;\n\n" + field)
+        init = f"    iput-object v0, p0, {state}bidCost:Ljava/util/Map;"
+        return once(source, init, init + f"""
+    new-instance v0, Ljava/util/HashMap;
+    invoke-direct {{v0}}, Ljava/util/HashMap;-><init>()V
+    iput-object v0, p0, {payer}""")
+
+    def peace(body):
+        if payer in body:
+            return body
+        # v8..v11 are free after computing the counterbid. False returns precede
+        # demand/points changes, but adjustedProvinceCost can already write PAID_COSTS.
+        start = body.index("    if-eqz v3,", body.index("    invoke-static {p0, v3}, " + P + "WarDiplomacyRules;->findDemands"))
+        end = body.index(f"    sget-object v0, {override}", start)
+        commit = body[start:end]
+        reset = commit.index(f"    iput v0, v2, {taken}")
+        commit = commit[:reset] + commit[commit.index(f"    sget-object v0, {paid}"):]
+        remove = f"    invoke-virtual {{v3, p1}}, {P}PeaceTreaty_Demands;->removeDemandOnProvince(I)V"
+        # A demand for the same beneficiary is already present (add is deduplicated).
+        commit = once(commit, remove, f"""    iget v4, v3, {P}PeaceTreaty_Demands;->iCivID:I
+    if-eq v4, p2, :phase31_keep_demand
+{remove}
+    :phase31_keep_demand""")
+        success = body.index("    new-instance p0, Ljava/lang/StringBuilder;", end)
+        body = body[:start] + f"""    iget v8, v2, {taken}
+    sget-object v9, {paid}
+    invoke-interface {{v9, p0}}, Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;
+    move-result-object v9
+    check-cast v9, Ljava/util/Map;
+    invoke-static {{p1}}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+    move-result-object v10
+    const/4 v11, 0x0
+    if-eqz v9, :phase31_attempt
+    invoke-interface {{v9, v10}}, Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;
+    move-result-object v11
+    :phase31_attempt
+    iput v0, v2, {taken}
+    sget-object v4, {override}
+    invoke-static {{v7}}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+    move-result-object v0
+    invoke-virtual {{v4, v0}}, Ljava/lang/ThreadLocal;->set(Ljava/lang/Object;)V
+    :phase31_try
+    invoke-virtual {{p0, p1, p2, p3}}, {P}PeaceTreaty_Data;->makeDemand_Province(III)Z
+    move-result v0
+    :phase31_end
+    .catchall {{:phase31_try .. :phase31_end}} :phase31_exception
+    invoke-virtual {{v4}}, Ljava/lang/ThreadLocal;->remove()V
+    if-nez v0, :phase31_commit
+    iput v8, v2, {taken}
+    const/4 v0, 0x1
+    if-nez v9, :phase31_restore_cost
+    sget-object v9, {paid}
+    invoke-interface {{v9, p0}}, Ljava/util/Map;->remove(Ljava/lang/Object;)Ljava/lang/Object;
+    return v0
+    :phase31_restore_cost
+    if-nez v11, :phase31_restore_entry
+    invoke-interface {{v9, v10}}, Ljava/util/Map;->remove(Ljava/lang/Object;)Ljava/lang/Object;
+    return v0
+    :phase31_restore_entry
+    invoke-interface {{v9, v10, v11}}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+    return v0
+    :phase31_exception
+    move-exception v0
+    iput v8, v2, {taken}
+    invoke-virtual {{v4}}, Ljava/lang/ThreadLocal;->remove()V
+    if-nez v9, :phase31_exception_restore_cost
+    sget-object v9, {paid}
+    invoke-interface {{v9, p0}}, Ljava/util/Map;->remove(Ljava/lang/Object;)Ljava/lang/Object;
+    goto :phase31_rethrow
+    :phase31_exception_restore_cost
+    if-nez v11, :phase31_exception_restore_entry
+    invoke-interface {{v9, v10}}, Ljava/util/Map;->remove(Ljava/lang/Object;)Ljava/lang/Object;
+    goto :phase31_rethrow
+    :phase31_exception_restore_entry
+    invoke-interface {{v9, v10, v11}}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+    :phase31_rethrow
+    throw v0
+    :phase31_commit
+{commit}    invoke-virtual {{p0, p1}}, {P}PeaceTreaty_Data;->removeProvincesLeftToTake(I)V
+    iput p2, v2, {taken}
+""" + body[success:]
+        # Remove the displaced catch handler, leaving the normal selection label intact.
+        handler = body.index("    move-exception p0", body.index(":phase31_commit"))
+        body = body[:body.rindex("\n    :", 0, handler)] + body[body.index("\n    :", handler):]
+
+        # Capture the paying demands object before v1 is reused for the province key.
+        dmz = f"    iget-object p2, v1, {state}manualDmz:Ljava/util/Set;"
+        body = body.replace(dmz, f"    iget-object v6, v1, {payer}\n" + dmz, 1)
+        add = "    invoke-interface {p2, v1}, Ljava/util/Set;->add(Ljava/lang/Object;)Z"
+        body = once(body, add, add + """
+    invoke-interface {v6, v1, v3}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;""")
+        cancel = "    invoke-interface {p2, v1}, Ljava/util/Set;->remove(Ljava/lang/Object;)Z"
+        body = once(body, cancel, cancel + f"""
+    invoke-interface {{v6, v1}}, Ljava/util/Map;->remove(Ljava/lang/Object;)Ljava/lang/Object;
+    move-result-object v6
+    if-eqz v6, :phase31_cancel
+    check-cast v6, {P}PeaceTreaty_Demands;
+    move-object v3, v6
+    :phase31_cancel""")
+        annex = "    invoke-interface {p0, v3}, Ljava/util/Set;->remove(Ljava/lang/Object;)Z"
+        return once(body, annex, annex + f"""
+    move-result v6
+    if-eqz v6, :phase31_annex
+    iget-object v6, v1, {payer}
+    invoke-interface {{v6, v3}}, Ljava/util/Map;->remove(Ljava/lang/Object;)Ljava/lang/Object;
+    move-result-object v6
+    check-cast v6, {P}PeaceTreaty_Demands;
+    if-eqz v6, :phase31_annex
+    iget v7, v2, {P}PeaceTreaty_DrawData;->iProvinceValue:I
+    div-int/lit8 v7, v7, 0x5
+    invoke-static {{v5, v7}}, Ljava/lang/Math;->max(II)I
+    move-result v7
+    iget v8, v6, {points}
+    add-int/2addr v8, v7
+    iput v8, v6, {points}
+    :phase31_annex""")
+
+    def occupation(body):
+        sanitize = POLISH + "sanitizePercent(D)D"
+        if sanitize in body:
+            return body
+        # Sanitize resistance before it also feeds the compliance delta.
+        resistance = "    add-float/2addr v1, v2"
+        body = once(body, resistance, resistance + f"""
+    float-to-double v7, v1
+    invoke-static {{v7, v8}}, {sanitize}
+    move-result-wide v7
+    double-to-float v1, v7""")
+        start = body.index("    const/high16 v7, 0x42c80000", body.index("    add-float/2addr v2, v7"))
+        end = body.index(f"    iput v1, v9, {P}Save_Provinces_GameData;->occComply340:F", start)
+        body = body[:start] + f"""    iput v1, v9, {P}Save_Provinces_GameData;->occResist340:F
+    float-to-double v7, v2
+    invoke-static {{v7, v8}}, {sanitize}
+    move-result-wide v7
+    double-to-float v1, v7
+""" + body[end:]
+        revolt = f"    invoke-static {{v0, v11}}, {P}Occ340;->revolt({P}Province;I)V"
+        jump = body.index("    goto ", body.index(revolt))
+        return once(body, revolt, revolt + f"""
+    invoke-virtual {{v0}}, {P}Province;->getCivID()I
+    move-result v1
+    if-eq v1, v10, {body[jump:].split()[1]}""")
+
+    def plan(body):
+        active = "已更新战线；执行中".encode("unicode_escape").decode()
+        previous = "已更新战线；已启动".encode("unicode_escape").decode()
+        if previous in body:
+            return once(body, previous, active)
+        if active in body:
+            return body
+        idle = "已更新战线；点击启动即可".encode("unicode_escape").decode()
+        anchor = f'    const-string v2, "{idle}"'
+        return once(body, anchor, f"""    iget-boolean v3, v1, {P}BattlePlans$Plan;->enabled:Z
+    if-eqz v3, :phase31_idle
+    const-string v2, "{active}"
+    goto :phase31_status
+    :phase31_idle
+{anchor}
+    :phase31_status""")
+
+    edit(root, "CampaignTrade", lambda s: method(s, "baseLabor(I)D", labor))
+    edit(root, "WarDiplomacyRules$ConferenceState", conference)
+    edit(root, "WarDiplomacyRules", lambda s: method(s, f"handlePeaceTap({P}PeaceTreaty_Data;III)Z", peace))
+    signature = f"province({P}Game;ILjava/util/Map;Ljava/util/Map;Ljava/util/Map;I)V"
+    edit(root, "Occ340", lambda s: method(s, signature, occupation))
+    edit(root, "BattlePlans", lambda s: method(s, "finish398v(Z)V", plan))
+
+
 def patch_phase27_data_fixes(root: Path):
     """Reapply after Pass 2 restores BoardData400 and DipData400."""
     labor = P + "IndustryRules$Labor;"
@@ -3056,6 +3245,7 @@ def apply(tree, sources=None):
     patch_phase24_25_province_focus_tech(root)
     patch_phase27_math_fixes(root)
     patch_phase28_night_map_visuals(root)
+    patch_phase31_gameplay_logic_fixes(root)
     patch_phase27_data_fixes(root)
 
 
