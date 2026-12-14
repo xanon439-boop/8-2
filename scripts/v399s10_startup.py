@@ -150,42 +150,59 @@ def at(line, after=False):
 
 
 def loading(text):
-    signature = f"draw({SB}IIZ)V"
-    start = text.index(".method protected " + signature + "\n")
-    end = text.index(".end method", start)
-    body = text[start:end]
-    color = "Lcom/badlogic/gdx/graphics/Color;"
-    first = at("    :try_start_0\n", after=True)(body)
-    base = at(f"    invoke-super {{p0, p1, p2, p3, p4}}, {P}SliderMenu;->{signature}")(body)
-    white = (f"    sget-object v0, {color}->WHITE:{color}\n"
-             f"    invoke-virtual {{p1, v0}}, {SB}->setColor({color})V\n\n")
-    visuals = body[first:base]
-    if visuals != white:
-        # Also upgrade trees where the previous hook already removed s1/s2.
-        if (not visuals.startswith(f"    new-instance v0, {color}\n")
-                or visuals.count("->draw2(") != 2 or re.search(r"(?m)^\s*:", visuals)):
-            raise ValueError("Unexpected loading visuals or label")
-        body = body[:first] + white + body[base:]
-    if "    :try_start_231\n" in body:
-        numbers = at("    :try_start_231\n")(body)
-        resume = body.index("    goto :goto_285\n", numbers)
-        if "->DONE_CIVS:I" not in body[numbers:resume] or body.count("->drawText(") != 1:
-            raise ValueError("Unexpected loading text layout")
-        body = body[:numbers] + body[resume:]
-    text = text[:start] + body + text[end:]
-
-    # p1 (v11) is still the batch at setColor, then becomes boolean true.
-    tail = (f"    invoke-virtual {{p1, p2}}, {SB}->setColor(Lcom/badlogic/gdx/graphics/Color;)V\n\n"
-            "    const/4 p1, 0x1\n\n"
-            f"    invoke-static {{p1}}, {P}CFG;->setRender_3(Z)V")
-    def before_reuse(body):
-        return at(tail)(body) + tail.index("    const/4")
-    text = inject(text, signature, 15, 5,
-                  f"    invoke-static {{p1}}, {FLOW}->drawLoadingFromMenu({SB})V\n\n",
-                  before_reuse)
+    # Leave the entire s9 game-entry transition untouched.
     return inject(text, "done()V", 3, 0,
                   f"    invoke-static {{}}, {P}StartupDispatch399s10;->onEnterGame()V\n\n",
                   at("    return-void\n"), flags="protected static final")
+
+
+def init_game(text):
+    signature = f"draw({SB}IIZ)V"
+    start = at(f".method protected {signature}\n    .registers 18\n")(text)
+    end = text.index(".end method", start)
+    body = text[start:end]
+    bg = f"    invoke-static {{p1, v2}}, {P}CFG_Zetvl;->drawBG({SB}I)V\n"
+    base = f"    invoke-super/range {{p0 .. p4}}, {P}SliderMenu;->{signature}\n"
+    failure = f"    invoke-static {{p1}}, {P}StartupLoad;->drawFailure({SB})V\n"
+    # p0/p1 are v13/v14. The background exception handler can overwrite v0.
+    hook = (f"    move-object v0, p1\n"
+            f"    iget v1, p0, {P}Menu_InitGame;->iStepID:I\n"
+            f"    invoke-static {{v0, v1}}, {FLOW}->drawColdLoading({SB}I)V\n\n")
+    render = at(f"    const/4 v0, 0x1\n\n    invoke-static {{v0}}, {P}CFG;->setRender_3(Z)V\n")(body)
+    tail = at(failure)(body)
+    legacy = ("Images;->gradient:I", "CFG;->drawLoading(", "CFG;->drawJakowskiGames_RIGHT_BOT(",
+              "CFG;->drawVersion_LEFT_BOT(", "Zetvl_Exclusive;->drawTNOLoadingscreen(")
+    if body.count(bg) != 3 or "->postRunnable(" not in body or render >= tail:
+        raise ValueError("Unexpected cold loading background or render path")
+    if FLOW in body:
+        if (not body[:render].endswith(hook) or body.count(FLOW) != 1
+                or any(marker in body for marker in legacy)):
+            raise ValueError("Partial cold loading hook")
+        return text
+
+    # Keep both crossfade draws, the white reset and SliderMenu.draw.
+    fade = body.index(bg, at("Images;->background:I")(body)) + len(bg)
+    white = body.index("    sget-object v2, Lcom/badlogic/gdx/graphics/Color;->WHITE:", fade)
+    old_bar = at(base, after=True)(body)
+    # Move the crossfade branch's target ahead of setRender_3 for both paths.
+    join = body.rindex("\n    :", render, tail) + 1
+    target = body[join:tail].strip()
+    if not re.fullmatch(r":\w+", target):
+        raise ValueError("Unexpected cold loading join")
+    skip = at(f"    goto {target}\n")(body)
+    # Keep the 5-second rotation and its drawBG inside the original catchall.
+    rotating = body.index(bg, body.index("    :try_start_", skip)) + len(bg)
+    catch = body.index("    :try_end_", rotating)
+    if not (fade < white < old_bar < skip < rotating < catch < render < join
+            and ".catchall " in body[catch:render]):
+        raise ValueError("Unexpected cold loading branch order")
+    for section, markers in ((body[fade:white], legacy[:1]), (body[old_bar:skip], legacy[1:4]),
+                             (body[rotating:catch], legacy[4:])):
+        if re.search(r"(?m)^\s*[:.]", section) or not all(m in section for m in markers):
+            raise ValueError("Unexpected cold loading visuals or label")
+    body = (body[:fade] + "\n" + body[white:old_bar] + "\n" + body[skip:rotating]
+            + body[catch:render] + body[join:tail] + hook + body[render:join] + body[tail:])
+    return text[:start] + body + text[end:]
 
 
 def game(text):
@@ -223,7 +240,8 @@ def apply(root, sources):
     root = root / PKG
     v399s6b_dip.font(root, sources)
     hooks = {"Menu_Main": draw, "Menu_TNOMain": draw, "MenuManager": manager,
-             "Pick368": pick, "Kr373": lobby, "Menu_StartTheGame": loading, "AoCGame": game}
+             "Pick368": pick, "Kr373": lobby, "Menu_StartTheGame": loading,
+             "Menu_InitGame": init_game, "AoCGame": game}
     for name, hook in hooks.items():
         path = root / (name + ".smali")
         old = path.read_text(encoding="utf-8")

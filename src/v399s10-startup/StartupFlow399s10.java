@@ -1,5 +1,6 @@
 package age.of.civilizations2.jakowski.lukasz;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 
 public final class StartupFlow399s10 {
@@ -83,13 +84,17 @@ public final class StartupFlow399s10 {
         return Pick368.bookmark ? StartupScenario399s10.up(x, y) : StartupLobby399s10.up(x, y);
     }
 
-    public static void drawLoadingFromMenu(SpriteBatch oSB) {
-        Game game = CFG.game;
-        Start_The_Game_Data data = CFG.startTheGameData;
-        float civs = game == null ? 0f : (float) Turn_CivsInRange.DONE_CIVS / Math.max(1, game.getCivsSize());
-        float alpha = data == null ? 0f : data.getProvincesAlpha() / 255f;
-        float progress = Math.max(0f, Math.min(1f, Math.max(civs, alpha)));
-        StartupLoading399s10.drawOverlay(oSB, progress);
+    private static boolean coldErrorLogged;
+
+    public static void drawColdLoading(SpriteBatch oSB, int stepId) {
+        try {
+            StartupLoading399s10.drawColdStart(oSB, stepId);
+        } catch (RuntimeException e) {
+            if (!coldErrorLogged && Gdx.app != null) {
+                coldErrorLogged = true;
+                Gdx.app.error("v399s10", "cold loading draw failed", e);
+            }
+        }
     }
 
     private static boolean dispatchVisible() {

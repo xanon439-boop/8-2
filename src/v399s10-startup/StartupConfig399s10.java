@@ -4,12 +4,15 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
+import com.badlogic.gdx.utils.SerializationException;
 
 public final class StartupConfig399s10 {
     private StartupConfig399s10() {}
 
     private static final String ROOT = "UI/v399s10_startup/";
     private static boolean loaded;
+    private static boolean transientFailure;
+    private static int retryDelay;
 
     public static float uiScale = 1.0f;
     public static String menuTitle, menuSubtitle, versionStamp, defaultMusic, noSaveText;
@@ -25,7 +28,7 @@ public final class StartupConfig399s10 {
     public static String lobbyBack, lobbyRules, lobbyStart, difficultyPrefix, spiritsTitle, focusesTitle;
     public static String[] difficultyLabels, fogLabels, lobbyTabs, lobbyModes, spiritHints;
 
-    public static String loadingBrand, enteringLabel;
+    public static String loadingBrand, loadingSubtitle, loadingStatusLabel;
     public static String[] loadingStages, quoteTexts, quoteSources;
     public static int quoteCount;
 
@@ -35,10 +38,28 @@ public final class StartupConfig399s10 {
     private static Country[] countries;
 
     public static void ensureLoaded() {
-        if (!loaded) reload();
+        if (loaded) return;
+        if (retryDelay > 0 && Gdx.files != null) {
+            retryDelay--;
+            return;
+        }
+        reload();
     }
 
     public static void reload() {
+        retryDelay = 0;
+        if (Gdx.files == null) {
+            // Install defaults only once while waiting for the file service.
+            if (loaded || transientFailure || loadingStages == null) {
+                loadMenu(null);
+                loadQuotes(null);
+                loadDispatch(null);
+            }
+            loaded = false;
+            transientFailure = false;
+            return;
+        }
+        transientFailure = false;
         try {
             loadMenu(readJson("startup_config.json"));
         } catch (RuntimeException ignored) {
@@ -54,7 +75,8 @@ public final class StartupConfig399s10 {
         } catch (RuntimeException ignored) {
             loadDispatch(null);
         }
-        loaded = true;
+        loaded = !transientFailure;
+        if (transientFailure) retryDelay = 60;
     }
 
     private static JsonValue readJson(String fileName) {
@@ -62,20 +84,30 @@ public final class StartupConfig399s10 {
         try {
             JsonValue local = readObject(Gdx.files.local(path));
             if (local != null) return local;
-        } catch (RuntimeException ignored) {
+        } catch (SerializationException ignored) {
             // Try the packaged configuration below.
+        } catch (RuntimeException failure) {
+            transientFailure = true;
         }
         try {
             return readObject(Gdx.files.internal(path));
-        } catch (RuntimeException ignored) {
+        } catch (SerializationException ignored) {
+            return null;
+        } catch (RuntimeException failure) {
+            transientFailure = true;
             return null;
         }
     }
 
     private static JsonValue readObject(FileHandle file) {
         if (!file.exists()) return null;
-        JsonValue root = new JsonReader().parse(file.readString("UTF-8"));
-        return root != null && root.isObject() ? root : null;
+        String json = file.readString("UTF-8");
+        try {
+            JsonValue root = new JsonReader().parse(json);
+            return root != null && root.isObject() ? root : null;
+        } catch (RuntimeException malformed) {
+            return null;
+        }
     }
 
     private static JsonValue get(JsonValue parent, String key) {
@@ -174,8 +206,12 @@ public final class StartupConfig399s10 {
 
     private static void loadQuotes(JsonValue root) {
         loadingBrand = value(root, "brand", "KAISERREICH 1.7");
-        enteringLabel = value(root, "entering_label", "正在进入");
-        loadingStages = labels(root, "stages", new String[] {"正在校准世界疆界与地图...", "正在部署欧陆铁路网与战线编制...", "正在唤醒各国参谋部与国策树...", "最高统帅部准备就绪..."});
+        loadingSubtitle = value(root, "subtitle", "世界大战的遗产");
+        loadingStatusLabel = value(root, "status_label", value(root, "entering_label", "正在载入"));
+        loadingStages = labels(root, "stages", new String[] {
+            "正在校准世界疆界与地图...", "正在构建欧陆铁路网与省份...",
+            "正在唤醒各国参谋部与国策树...", "最高统帅部准备就绪..."
+        });
         JsonValue list = get(root, "quotes");
         quoteCount = 0;
         if (list != null && list.isArray()) {

@@ -23,6 +23,7 @@ public final class StartupAssets399s10 {
 
         Texture get() {
             if (!attempted) {
+                if (Gdx.files == null || Gdx.gl == null) return null;
                 attempted = true; // attempted + null caches a failed load until dispose.
                 try {
                     texture = new Texture(Gdx.files.internal(path));
