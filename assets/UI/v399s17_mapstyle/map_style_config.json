@@ -1,0 +1,17 @@
+{
+  "enabled": true,
+  "political": true,
+  "saturation": 0.62,
+  "political_alpha": 0.73,
+  "paper_strength_mul": 0.55,
+  "border": true,
+  "border_alpha_mul": 1.25,
+  "prov_border_alpha_mul": 0.65,
+  "navy_ocean": true,
+  "city_lights": true,
+  "light_density_far": 0.20,
+  "light_density_mid": 0.42,
+  "light_density_near": 0.68,
+  "light_size_mul": 0.48,
+  "light_halo_alpha_mul": 0.35
+}
