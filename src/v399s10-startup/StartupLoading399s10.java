@@ -1,6 +1,7 @@
 package age.of.civilizations2.jakowski.lukasz;
 
-import java.util.List;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import java.util.Random;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.Gdx;
@@ -17,8 +18,14 @@ public final class StartupLoading399s10 {
     private static String cachedQuoteText, cachedQuoteSource;
     private static String cachedStage, cachedPct, cachedStatusLine, cachedSourceLine;
     private static int cachedQuote = -1, cachedWidth, lineCount;
-    private static float cachedScale;
-    private static final String[] wrappedLines = new String[2];
+    private static int cachedHeight;
+    private static BitmapFont cachedFont;
+    private static final Color STEEL = new Color(0x19232DFF);
+    private static final Color QUOTE_BATCH = new Color(), QUOTE_FONT = new Color();
+    private static final StringBuilder LINE = new StringBuilder(128);
+    private static final GlyphLayout[] BODY = {new GlyphLayout(), new GlyphLayout(), new GlyphLayout()};
+    private static final GlyphLayout AUTHOR = new GlyphLayout();
+    private static float bodyScale, authorScale, bodyHeight, authorHeight;
     private static float peakProgress = 0f;
     private static float displayProgress = 0f;
     private static int lastStep;
@@ -212,8 +219,7 @@ public final class StartupLoading399s10 {
             tipW = Math.round(tipH * (float) tw / th);
         }
         int x = (w - tipW) / 2, y = h - tipH;
-        if (tip != null) texture(b, tip, x, y, tipW, tipH);
-        else plate(b, x, y, tipW, tipH, false);
+        drawSteelPanel(b, x, y, tipW, tipH);
         if (CFG.fontMain != null && tipH > 0) drawQuote(b, w, y, tipW, tipH);
     }
 
@@ -235,43 +241,119 @@ public final class StartupLoading399s10 {
         String text = quoteTexts[quote];
         String src = (quoteSources != null && quote < quoteSources.length) ? quoteSources[quote] : null;
         if (text == null || text.isEmpty()) return;
-        int innerW = Math.round(tipW * .74f);
-        int x = (w - innerW) / 2;
-        int bleed = tipW / 32;
-        for (int row = 0; row < tipH; row++) {
-            float t = (row + .5f) / tipH;
-            TINT.set(DARK).lerp(LOW, .16f * t);
-            TINT.a = .62f * Math.min(1f, Math.min(t / .22f, (1f - t) / .12f));
-            rect(b, x - bleed, y + row, innerW + 2 * bleed, 1, TINT);
-        }
-        float quoteScale = tipH * .18f / Math.max(1, CFG.TEXT_HEIGHT);
-        if (quote != cachedQuote || innerW != cachedWidth || quoteScale != cachedScale
-                || !text.equals(cachedQuoteText) || (src == null ? cachedQuoteSource != null : !src.equals(cachedQuoteSource))) {
-            List<String> lines = OrderMenu.wrap(text, Math.max(1, Math.round(innerW / quoteScale)));
-            lineCount = Math.min(2, lines.size());
-            for (int i = 0; i < lineCount; i++) wrappedLines[i] = lines.get(i);
-            if (lines.size() > 2) {
-                StringBuilder rest = new StringBuilder(wrappedLines[1]);
-                for (int i = 2; i < lines.size(); i++) rest.append(lines.get(i));
-                wrappedLines[1] = rest.toString();
+        int innerW = tipW - 2 * Math.max(4, tipW / 20);
+        int available = tipH - 2 * Math.max(3, tipH / 16);
+        int gap = Math.max(1, tipH / 32);
+        int sourceGap = 2 * gap;
+        if (innerW < 1 || available < 12) return;
+        BitmapFont font = CFG.fontMain;
+        float sx = font.getData().scaleX, sy = font.getData().scaleY;
+        QUOTE_BATCH.set(b.getColor());
+        QUOTE_FONT.set(font.getColor());
+        try {
+            if (font != cachedFont || quote != cachedQuote || innerW != cachedWidth || tipH != cachedHeight
+                    || !text.equals(cachedQuoteText) || (src == null ? cachedQuoteSource != null : !src.equals(cachedQuoteSource))) {
+                cachedSourceLine = src == null || src.trim().isEmpty() ? null : "—— " + singleLine(src);
+                float unit = Math.max(1f, font.getLineHeight() / sy);
+                authorHeight = 0;
+                if (cachedSourceLine != null) {
+                    font.setColor(GOLD);
+                    authorScale = tipH * .14f / unit;
+                    font.getData().setScale(authorScale);
+                    AUTHOR.setText(font, cachedSourceLine);
+                    if (AUTHOR.width > innerW) {
+                        authorScale *= innerW / AUTHOR.width;
+                        font.getData().setScale(authorScale);
+                        AUTHOR.setText(font, cachedSourceLine);
+                    }
+                    authorHeight = Math.max(font.getLineHeight(), AUTHOR.height);
+                }
+                float room = available - (cachedSourceLine == null ? 0 : authorHeight + sourceGap);
+                font.setColor(IVORY);
+                String body = singleLine(text);
+                for (int size = 20; size >= 14; size--) {
+                    bodyScale = Math.min(tipH * size / 100f, (room - 2 * gap) / 3f) / unit;
+                    font.getData().setScale(bodyScale);
+                    bodyHeight = Math.max(font.getLineHeight(), font.getCapHeight());
+                    if (wrapQuote(font, body, innerW, size == 14)) break;
+                }
+                cachedFont = font;
+                cachedQuoteText = text;
+                cachedQuoteSource = src;
+                cachedQuote = quote;
+                cachedWidth = innerW;
+                cachedHeight = tipH;
             }
-            cachedSourceLine = src == null || src.trim().isEmpty() ? null : "— " + src.trim();
-            cachedQuoteText = text;
-            cachedQuoteSource = src;
-            cachedQuote = quote;
-            cachedWidth = innerW;
-            cachedScale = quoteScale;
+            float block = lineCount * bodyHeight + (lineCount - 1) * gap;
+            if (cachedSourceLine != null) block += sourceGap + authorHeight;
+            float top = y + (tipH - block) * .5f;
+            b.setColor(Color.WHITE);
+            font.getData().setScale(bodyScale);
+            for (int i = 0; i < lineCount; i++) {
+                GlyphLayout row = BODY[i];
+                font.draw(b, row, (w - row.width) * .5f, -top - (bodyHeight - row.height) * .5f);
+                top += bodyHeight + gap;
+            }
+            if (cachedSourceLine != null) {
+                font.getData().setScale(authorScale);
+                top += sourceGap - gap;
+                font.draw(b, AUTHOR, (w - AUTHOR.width) * .5f, -top - (authorHeight - AUTHOR.height) * .5f);
+            }
+        } finally {
+            font.getData().setScale(sx, sy);
+            font.setColor(QUOTE_FONT);
+            b.setColor(QUOTE_BATCH);
         }
-        boolean two = lineCount == 2;
-        float centerOffset = cachedSourceLine == null ? (two ? .05f : .04f) : 0f;
-        for (int i = 0; i < lineCount; i++) {
-            int top = Math.round(tipH * (centerOffset + (two ? .22f + i * .23f : .28f)));
-            int end = Math.round(tipH * (centerOffset + (two ? .45f + i * .23f : .64f)));
-            StartupAssets399s10.drawFittedText(b, wrappedLines[i], x, y + top, innerW, end - top, quoteScale, IVORY, true);
+    }
+
+    private static String singleLine(String value) {
+        return value.trim().replace('\r', ' ').replace('\n', ' ');
+    }
+
+    // Only rebuild layouts when the quote, font or panel dimensions change.
+    private static boolean wrapQuote(BitmapFont font, String text, int width, boolean truncate) {
+        int pos = 0;
+        lineCount = 0;
+        while (pos < text.length() && lineCount < BODY.length) {
+            GlyphLayout row = BODY[lineCount++];
+            LINE.setLength(0);
+            int space = -1, start = pos;
+            while (pos < text.length()) {
+                int cp = text.codePointAt(pos);
+                int length = LINE.length();
+                LINE.appendCodePoint(cp);
+                row.setText(font, LINE);
+                if (row.width > width) {
+                    LINE.setLength(length);
+                    if (space > start && lineCount < BODY.length && Character.isLetterOrDigit(cp) && cp < 128) {
+                        LINE.setLength(space - start);
+                        pos = space;
+                    }
+                    break;
+                }
+                if (Character.isWhitespace(cp)) space = pos;
+                pos += Character.charCount(cp);
+            }
+            while (pos < text.length() && Character.isWhitespace(text.charAt(pos))) pos++;
+            if (truncate && lineCount == BODY.length && pos < text.length()) {
+                while (true) {
+                    LINE.append('…');
+                    row.setText(font, LINE);
+                    if (row.width <= width) return true;
+                    LINE.setLength(LINE.length() - 1);
+                    if (LINE.length() == 0) break;
+                    LINE.setLength(LINE.offsetByCodePoints(LINE.length(), -1));
+                }
+            }
+            row.setText(font, LINE);
         }
-        if (cachedSourceLine == null) return;
-        StartupAssets399s10.drawFittedText(b, cachedSourceLine, x, y + Math.round(tipH * (two ? .70f : .66f)),
-                innerW, Math.round(tipH * .22f), tipH * .14f / Math.max(1, CFG.TEXT_HEIGHT), GOLD, true);
+        return pos == text.length();
+    }
+
+    private static void drawSteelPanel(SpriteBatch b, int x, int y, int w, int h) {
+        rect(b, x, y, w, h, EDGE);
+        rect(b, x + 1, y + 1, w - 2, h - 2, DARK);
+        rect(b, x + 2, y + 2, w - 4, h - 4, STEEL);
     }
 
     private static void rect(SpriteBatch b, int x, int y, int w, int h, Color color) {

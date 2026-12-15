@@ -21,6 +21,7 @@ import v399s14_map_supply
 import v399s15_naval_ui
 import v399s15_force_perf
 import v399s15_commander_ledger
+import v399s16_visual
 
 ROOT = Path(__file__).resolve().parents[1]
 DIGEST = "5e3cb43927256433e0586deccf889b3dc397d1b4a8de78044a888e516ab9729d"
@@ -159,6 +160,7 @@ def build(args, work, source):
     sources.extend(warfare_sources)
     complete_sources = sorted((ROOT / "src/v399s15-complete").glob("*.java"))
     sources.extend(complete_sources)
+    sources.extend(sorted((ROOT / "src/v399s16-visual").glob("*.java")))
     java = jdk / "bin/java"
     jars = args.tools / "jars/*"
     smali = work / "smali"
@@ -206,6 +208,7 @@ def build(args, work, source):
     if post:
         post(smali)
     patch_focus(smali)
+    v399s16_visual.patch_all(smali)
     if args.keep_smali:
         target = args.keep_smali
         if target.is_symlink() or (hasattr(target, "is_junction") and target.is_junction()):
