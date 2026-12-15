@@ -22,7 +22,7 @@ public final class MapSupplyOpt399s14 {
     public static void requestImmediateRefresh() {
         WarfareNavalConfig399s14.ensureLoaded();
         forceNextRefresh = true;
-        AiSupplyBudget399s13.invalidate();
+        AiSupplyBudget399s13.refreshCapacitySnapshot();
     }
 
     public static void resetSupplySchedule() {
@@ -66,5 +66,6 @@ public final class MapSupplyOpt399s14 {
         lastRebuildTurn = currentTurn;
         lastProvCount = CFG.game != null ? CFG.game.getProvincesSize() : -1;
         forceNextRefresh = false;
+        AiSupplyBudget399s13.refreshCapacitySnapshot();
     }
 }

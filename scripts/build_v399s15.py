@@ -52,6 +52,93 @@ def export_smali(smali, target):
         shutil.rmtree(backup)
 
 
+def patch_focus(smali):
+    path = smali / v399s10_startup.PKG / "CountryPanelChrome399s9.smali"
+    prefix = v399s10_startup.P
+    state = prefix + "FocusTrees$CountryState;"
+    node = prefix + "FocusTrees$Node;"
+    country = prefix + "IndustryRules$Country;"
+    days = f""".method public static focusDays(I{state})I
+    .locals 4
+
+    if-lez p0, :zero
+    if-eqz p1, :zero
+    iget v0, p1, {state}->progress:I
+    int-to-long v0, v0
+    const-wide/16 v2, 0x6
+    mul-long/2addr v0, v2
+    iget-object v2, p1, {state}->activeId:Ljava/lang/String;
+    if-eqz v2, :clamp
+    invoke-static {{p0}}, {prefix}IndustryRules;->country(I){country}
+    move-result-object p0
+    if-eqz p0, :clamp
+    iget-object v3, p0, {country}->focusClock148:Ljava/lang/String;
+    invoke-virtual {{v2, v3}}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v2
+    if-eqz v2, :clamp
+    iget v2, p0, {country}->focusDayCarry148:I
+    if-lez v2, :clamp
+    int-to-long v2, v2
+    add-long/2addr v0, v2
+    :clamp
+    const-wide/16 v2, 0x0
+    cmp-long v2, v0, v2
+    if-lez v2, :zero
+    const-wide/32 v2, 0x7fffffff
+    invoke-static {{v0, v1, v2, v3}}, Ljava/lang/Math;->min(JJ)J
+    move-result-wide v0
+    long-to-int v0, v0
+    return v0
+    :zero
+    const/4 v0, 0x0
+    return v0
+.end method
+"""
+    label = f""".method public static focusProgressLabel({state}{node}I)Ljava/lang/String;
+    .locals 3
+
+    if-eqz p0, :empty
+    if-eqz p1, :empty
+    iget v0, p1, {node}->krDays391:I
+    if-lez v0, :turns
+    const-string v1, "天"
+    goto :format
+    :turns
+    iget p2, p0, {state}->progress:I
+    iget v0, p1, {node}->turns:I
+    const-string v1, "回合"
+    :format
+    new-instance v2, Ljava/lang/StringBuilder;
+    invoke-direct {{v2}}, Ljava/lang/StringBuilder;-><init>()V
+    invoke-virtual {{v2, p2}}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    const-string p2, "/"
+    invoke-virtual {{v2, p2}}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {{v2, v0}}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    invoke-virtual {{v2, v1}}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {{v2}}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v2
+    return-object v2
+    :empty
+    const-string v2, ""
+    return-object v2
+.end method
+"""
+
+    def edit(text):
+        for method in (days, label):
+            header = method.splitlines()[0]
+            if header not in text.splitlines():
+                text = text.rstrip("\n") + "\n\n" + method
+        return text
+
+    original = path.read_text(encoding="utf-8")
+    patched = edit(original)
+    if edit(patched) != patched:
+        raise ValueError("Non-idempotent focus patch")
+    if patched != original:
+        path.write_text(patched, encoding="utf-8", newline="\n")
+
+
 def build(args, work, source):
     dest = args.output.resolve()
     jdk = args.jdk or args.tools / "temurin-21.0.11+10"
@@ -118,6 +205,7 @@ def build(args, work, source):
     post = getattr(v399s10_startup, "apply_post_overlay", None)
     if post:
         post(smali)
+    patch_focus(smali)
     if args.keep_smali:
         target = args.keep_smali
         if target.is_symlink() or (hasattr(target, "is_junction") and target.is_junction()):

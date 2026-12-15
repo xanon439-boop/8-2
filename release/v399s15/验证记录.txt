@@ -1,8 +1,8 @@
 v399s15 海军UI岸轰破交×AI步炮装甲产线×防卡顿瘦身×将领特质战损总账 — 构建与全代际冲突审计记录
 ==========================================================================
 基座 DEX: release/v399s9/classes.dex (SHA-256: 5e3cb43927256433e0586deccf889b3dc397d1b4a8de78044a888e516ab9729d)
-产物 DEX: release/v399s15/classes.dex (SHA-256: 8bcf3a106402290ce4fb7e392e11e5566a7ab2596669f1a29c931c40e2b553d9)
-整合 ZIP: AoC2_v399s15_钢铁雄心4全套终极整合补丁.zip (5643771 bytes, SHA-256: 79b05d0f8d49412b66b6f49c6567bfcfdeea9e970ce2da314e4177b3d0e942fb)
+产物 DEX: release/v399s15/classes.dex (SHA-256: e27bd5203054366d9d0ca1682b158a192e28faa84cc1d1fbe237e720dfdbc714)
+整合 ZIP: AoC2_v399s15_钢铁雄心4全套终极整合补丁.zip (5643817 bytes, SHA-256: e2b10c5a0ede1dc970c698ee33e5ee72a979bc33cc7f783b76e4161db29d69d8)
 
 1. 自动化构建与全代际冲突校验 (v399s9 -> v399s10..s15 十层联合叠加)
    - scripts/build_v399s15.py 十层全量编译: PASS (exit 0)
@@ -19,7 +19,13 @@ v399s15 海军UI岸轰破交×AI步炮装甲产线×防卡顿瘦身×将领特�
 
 3. 实机闪退与冷启动名言专项根治 (2026-12-15)
    - 点击选国大厅“开始游戏”闪退根因修复：scripts/v399s15_commander_ledger.py 将 Menu_InGame_WarDetails.<init>()V 中不存在的 Button.<init>(String,I,I,I,I,I,Z) 替换为真实子类 Button_Menu_LR_Line.<init>(String,I,I,I,I,I,Z)，补齐正则迁移与按钮/标签唯一性断言。
-   - 冷启动加载页名言读取修复：StartupConfig399s10 去除 LanguageManager.presentLanguage 前导下划线（根治 Bundle__zh.properties 双下划线路径），弃用易抛异常的 Properties.load() 改为零异常 UTF-8 逐行解析器（含 BOM/注释/续行/空白分隔符/非法 \u 容错与 CFG.langManager 上限兜底），缓存原始语言实现渲染帧零分配；StartupLoading399s10 冷启动随机开场 + 3.5 秒壁钟轮换。
-   - 边界防崩加固：StartupDispatch399s10（advice/国策数组判空越界与 Throwable 兜底）、LandWarfare399s14、NavalWarfare399s14、NavalOverhaul399s15、AiForceProd399s15 补齐空指针与数组越界保护。
-   - 全量 9627 类严格字节码校验（构造器/方法/字段/访问权限/move-result/抽象实例化）：STRICT_ERRORS=0, NEW_LAMBDAS=0, SERIAL_TOUCHED=0, BAD_BTN=0, GOOD_BTN=1 (PASS)。
+   - 冷启动加载页名言读取修复：StartupConfig399s10 去除 LanguageManager.presentLanguage 前导下划线（根治 Bundle__zh.properties 双下划线路径），改为零异常 UTF-8 逐行解析器与 CFG.langManager 上限兜底；StartupLoading399s10 冷启动随机开场 + 3.5 秒壁钟轮换。
+   - 边界防崩加固：StartupDispatch399s10、LandWarfare399s14、NavalWarfare399s14、NavalOverhaul399s15、AiForceProd399s15 补齐空指针与数组越界保护。
    - 独立复审 (gpt-6.3-astra codex_verify, thread 01a27903-b5eb-72d3-976e-9b5c95911b98)：PASS (0 Blocker / 0 Major / 0 Minor)。
+
+4. 全 DEX 9,627 类冲突与重复体检闭环修复 (2026-12-15)
+   - 基座历史缺失方法补齐：scripts/build_v399s15.py 幂等为 CountryPanelChrome399s9.smali 补回 BoardData400.focus 所需的 public static focusDays(int, FocusTrees$CountryState):int 与 focusProgressLabel(FocusTrees$CountryState, FocusTrees$Node, int):String（保留原有 private float 重载，带空值与整数溢出保护）。
+   - 返回键顶层优先级修正：scripts/v399s10_startup.py 将 AoCGame.keyUp(I)Z 的返回键（4/111）拦截移至方法入口，使关闭顺序严格满足 StartupFlow399s10 > CommanderLedger399s15 > 旧面板/Touch399s6b（其他按键透传）。
+   - 补给快照同回合同步：AiSupplyBudget399s13 新增 refreshCapacitySnapshot()（同局同回合清容量快照并保留 reservedDelta，跨回合/换局完整清零），MapSupplyOpt399s14 在 onSupplyRebuilt/requestImmediateRefresh 接入同步。
+   - 全 DEX 9,627 类全量复扫：WHOLE_DEX_ERRORS=0, DUP_C/M/F=0/0/0, NEW_LAMBDAS=0, SERIAL_TOUCHED=0, KEYUP_ORDER(StartupFlow < CommanderLedger < Touch399s6b)=True (PASS)。
+   - 独立审查 (gpt-6.3-astra codex_verify, thread 01a27957-5e94-7ff0-8abe-9dd36c9d7ba1)：PASS WITH MINOR (0 Blocker / 0 Major / 1 Minor)。

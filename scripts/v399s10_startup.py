@@ -205,6 +205,37 @@ def init_game(text):
     return text[:start] + body + text[end:]
 
 
+def existing_dispatch(body, startup, ledger):
+    code = intercept(startup, "", "")
+    result = "    move-result v0\n"
+    guard = f"""    if-nez v0, :s15_dispatch_done
+    invoke-static {{}}, {P}CommanderLedger399s15;->{ledger}()Z
+    move-result v0
+    :s15_dispatch_done
+"""
+    # A cached s15 tree already has dispatch_guard inside the s10 hook.
+    return code.replace(result, result + guard) if guard in body else code
+
+
+def back_key(text):
+    start = text.index(".method public keyUp(I)Z\n")
+    end = text.index(".end method", start)
+    body = text[start:end]
+    old = existing_dispatch(body, "handleBackKey", "handleBackKey")
+    code = f"""
+    move/from16 v0, p1
+    const/4 v1, 0x4
+    if-eq v0, v1, :v399s10_back_dispatch
+    const/16 v1, 0x6f
+    if-ne v0, v1, :v399s10_back_pass
+    :v399s10_back_dispatch""" + old.replace("handleBackKey_pass", "back_pass")
+    body = body.replace(old, "")
+    text = inject(text[:start] + body + text[end:], "keyUp(I)Z", 18, 2, code, flags="public")
+    if text.count(FLOW + "->handleBackKey()Z") != 1:
+        raise ValueError("Expected a single startup Back hook")
+    return text
+
+
 def game(text):
     text = inject(text, "dispose()V", 5, 1,
                   f"    invoke-static {{}}, {FLOW}->dispose()V\n",
@@ -214,7 +245,8 @@ def game(text):
     board = f"    invoke-static {{v6}}, {P}Board400;->draw({SB})V\n"
     text = text.replace(old + overlay, old, 1)
     text = inject(text, "render()V", 19, 1, overlay, at(board, after=True), flags="public")
-    at(board + overlay)(text)
+    ledger = f"    invoke-static {{v6}}, {P}CommanderLedger399s15;->drawLedgerOverlay({SB})V\n"
+    at(board + (ledger if board + ledger in text else "") + overlay)(text)
 
     # HUD uses raw p1/p2/p3. Intercept before it initializes the action in v0.
     for method, action, count in (("touchDown", "Down", 7), ("touchDragged", "Move", 10),
@@ -229,11 +261,9 @@ def game(text):
                       flags="public")
     text = inject(text, "touchCancelled(IIII)Z", 6, 5,
                   intercept("interceptDispatchCancel", "p3", "I"), flags="public")
-    text = inject(text, "scrolled(FF)Z", 4, 3, intercept("isDispatchBlocking", "", ""),
+    text = inject(text, "scrolled(FF)Z", 4, 3, existing_dispatch(text, "isDispatchBlocking", "isLedgerOpen"),
                   flags="public")
-    return inject(text, "keyUp(I)Z", 18, 2, intercept("handleBackKey", "", ""),
-                  at(f"    invoke-static {{}}, {P}GameUiPolish399s9;->handleOrderMenuBack()Z"),
-                  flags="public")
+    return back_key(text)
 
 
 def apply(root, sources):

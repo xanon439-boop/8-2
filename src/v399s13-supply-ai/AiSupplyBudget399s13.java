@@ -3,7 +3,7 @@ package age.of.civilizations2.jakowski.lukasz;
 import java.util.HashMap;
 
 public final class AiSupplyBudget399s13 {
-    // A node has one snapshot shared by all its provinces during the AI turn.
+    // Provinces share a node's reservations across rebuilds within the AI turn.
     private static final HashMap<Integer, AiSupplyBudget399s13> nodes =
             new HashMap<Integer, AiSupplyBudget399s13>();
     private static int turn = Integer.MIN_VALUE;
@@ -15,12 +15,28 @@ public final class AiSupplyBudget399s13 {
         lastGameRef = null;
     }
 
-    private final long cap;
-    private final long troops;
-    private final float shortage;
+    public static void refreshCapacitySnapshot() {
+        if (turn != Game_Calendar.TURN_ID || CFG.game != lastGameRef) {
+            invalidate();
+            return;
+        }
+        for (AiSupplyBudget399s13 node : nodes.values()) {
+            node.stale = true;
+        }
+    }
+
+    private boolean stale;
+    private long cap;
+    private long troops;
+    private float shortage;
     private long reservedDelta;
 
     private AiSupplyBudget399s13(int provId) {
+        readSnapshot(provId);
+    }
+
+    private void readSnapshot(int provId) {
+        stale = false;
         long capacity = 0L;
         long present = 0L;
         try {
@@ -67,14 +83,20 @@ public final class AiSupplyBudget399s13 {
         }
         int key = nodeId(provId);
         AiSupplyBudget399s13 node = nodes.get(key);
-        if (node != null) return node;
+        if (node != null) {
+            if (node.stale) node.readSnapshot(provId);
+            return node;
+        }
 
         AiSupplyBudget399s13 fresh = new AiSupplyBudget399s13(provId);
         // localCapacity can initialize the province-to-node mapping on first use.
         int resolved = nodeId(provId);
         if (resolved != key) {
             node = nodes.get(resolved);
-            if (node != null) return node;
+            if (node != null) {
+                if (node.stale) node.readSnapshot(provId);
+                return node;
+            }
         }
         nodes.put(resolved, fresh);
         return fresh;
