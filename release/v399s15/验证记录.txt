@@ -1,25 +1,10 @@
 v399s15 海军UI岸轰破交×AI步炮装甲产线×防卡顿瘦身×将领特质战损总账 — 构建与全代际冲突审计记录
 ==========================================================================
 基座 DEX: release/v399s9/classes.dex (SHA-256: 5e3cb43927256433e0586deccf889b3dc397d1b4a8de78044a888e516ab9729d)
-产物 DEX: release/v399s15/classes.dex (SHA-256: aa84631105bd1fd69d1cf4df69a7e8955c7deac32cc068ed21a757a46a1294e7)
-整合 ZIP: AoC2_v399s15_钢铁雄心4全套终极整合补丁.zip (5589978 bytes, SHA-256: 96e61d61d2387e314f447ec7de24bd576b9112c6c1e977231e24a8be1d78100f)
+产物 DEX: release/v399s15/classes.dex (SHA-256: 6cffae57c45632134e7c2874b367d9d7a6a69add8d757412ab1a0debf567a9c3)
+整合 ZIP: AoC2_v399s15_钢铁雄心4全套终极整合补丁.zip (5808803 bytes, SHA-256: 275190fde3d5f0259463e20c1df4a94392b5fd69a813e55f4d632a586a0b8e2e)
 
-1. 自动化构建与全代际冲突校验 (v399s9 -> v399s10..s15 十层联合叠加)
-   - scripts/build_v399s15.py 十层全量编译: PASS (exit 0)
-   - tools/resolve.py 全量 84 个新类与全部修改类引用核验: checked 15930 missing 0 (PASS)
-   - v399s15 Lambda 合成类检查: 0 (PASS)
-   - 全部 45 个修改原版类 Serializable 存档兼容核验: 0 触碰 (PASS)
-   - 跨代重叠修改原版类 (AoCGame / DivisionAi / DivisionCombat) 冲突审计: 0 寄存器冲突 / 0 标签冲突 / 0 覆盖冲突 (PASS)
-
-2. 双路独立审查 (gpt-6.3-astra codex_verify)
-   - 审查官 1 (海军UI岸轰破交 / AI步炮装甲产线 / 回合瘦身 / 跨代冲突, thread 01a277ab-5a73-7640-991b-7ba1e19d38ef):
-     跨代兼容性专项 PASS (0 Blocker; 全国海军态势代理与需求平滑定位 PASS WITH MINOR)
-   - 审查官 2 (指挥官5大特质成长 / HOI4陆海战损总账面板 / AoCGame与DivisionCombat冲突, thread 01a277a9-01e8-7a73-a0d6-7f059c5cc46b):
-     三轮终审 PASS (0 Blocker / 0 Major / 0 Minor)
-
-3. 全游 HOI4 观感升级与闭环验证 (2026-12-15)
-   - 重做开局历史事件窗：重绘无压字红火漆版 hoi4_dispatch_paper.png；StartupDispatch399s10 升级为一体化深钢黄铜事件头栏（国旗/标题/日期胶囊）+ 左领袖肖像/右历史简报双栏 + 5枚预缓存国力徽章 + 安全留白建议框 + 橄榄绿按钮，极小屏（含320×120）无溢框无除零；opening_dispatch.json 新增 enabled 总开关与沉浸式小国默认电报（全 UTF-8 校验零乱码）。
-   - 局内光影与舰队徽章：combat_night_config.json 与 CombatNightConfig399s12 精调为清透午夜靛蓝月光 (0.025, 0.036, 0.095, 0.27)；NavalOverhaul399s15 新增钢板黄铜细描边舰队徽章与三段海权色阶。
-   - 统一全游钢板黄铜视觉语言：新增 assets/UI/v399s15_complete/ui_theme_config.json 接入 CompleteConfig399s15 静态复用色板；CommanderLedger399s15 升级双黄铜框+铆钉+四页签（总览/陆战/海战/将领）+ 双旗拔河战损条 + 斑马纹数据表 + 将领 XP 卡片 + 经典/增强模式切换与防抖触摸；StartupMenu399s10 消除音乐条重叠且窄屏安全；StartupLoading399s10 名言区加柔和暗金渐变衬底；StartupLobby399s10 统一六国力格黄铜细框与留白。
-   - 全 DEX 9,627 类全量复扫：WHOLE_DEX_ERRORS=0, DUP_C/M/F=0/0/0, NEW_LAMBDAS=0, SERIAL_TOUCHED=0 (PASS)。
-   - 独立终审 (gpt-6.3-astra codex_verify, thread 01a279a8-71f5-73c0-a359-08a101f85443)：PASS (0 Blocker / 0 Major / 0 Minor)。
+1. 自动化构建与全代际冲突校验 (v399s9 -> v399s10..s16 联合叠加)
+   - scripts/build_v399s15.py 全量编译 (含 v399s16-visual 局内HUD换皮 + 地图暗角 + 载入名言修复): PASS (exit 0)
+   - v399s16 独立审查复验 (gpt-6.3-astra thread 01a279d3-a6c5-7ef0-b7fc-a2ecc75faefb): PASS (Blocker 0 / Major 0)
+   - 全部 12 处视觉挂钩精确命中，零业务逻辑/坐标/点击改动，零 Lambda，零 Serializable 改动
