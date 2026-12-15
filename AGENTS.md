@@ -11,6 +11,7 @@
    - v399s18 增量交接见 `HANDOFF_CODEX_v399s18.md`、`release/v399s18/验证记录.txt` 和 `release/v399s18/SHA256SUMS.txt`。新增入口为 `src/v399s18-visual/`、`assets/UI/v399s18_visual/`、`scripts/v399s18_*.py`、`scripts/package_v399s18.py` 与 `tests/test_v399s18.py`。
    - v399s19 增量交接见 `HANDOFF_CODEX_v399s19.md`、`release/v399s19/验证记录.txt`、`release/v399s19/DEX审计.md` 和 `release/v399s19/SHA256SUMS.txt`。新增入口为 `src/v399s19-gameplay/`、`scripts/build_v399s19.py`、`scripts/v399s19_*.py`、`scripts/audit_v399s19.py`、`scripts/package_v399s19.py`、`tests/test_v399s19_*.py` 与 `tests/v399s19/`。
    - v399s20 增量交接见 `HANDOFF_CODEX_v399s20.md`、`release/v399s20/模拟对照.md`、`release/v399s20/验证记录.txt` 和 `release/v399s20/SHA256SUMS.txt`。新增入口包括 `src/v399s20-gameplay/`、`scripts/build_v399s20.py`、`scripts/v399s20_*.py`、`scripts/package_v399s20.py`、`tests/test_v399s20_*.py`、`tests/run_v399s20_sim.py` 与 `tests/v399s20/`。
+   - v399s21 增量交接见 `HANDOFF_CODEX_v399s21.md`、`release/v399s21/验证记录.txt` 和 `release/v399s21/SHA256SUMS.txt`。入口为 `src/v399s21-gameplay/`、`scripts/build_v399s21.py`、`scripts/v399s21_spectator.py`、`scripts/package_v399s21.py`、`tests/test_v399s21_*.py` 和 `tests/v399s21/`。
    - 必查结构：`scripts/build_v399s15.py`、`src/v399s16-visual/`、`src/v399s17-mapstyle/`、`scripts/v399s16_visual.py`、`scripts/v399s17_mapstyle.py`、`assets/UI/v399s16_visual/visual_overhaul_config.json`、`assets/UI/v399s17_mapstyle/map_style_config.json`。
 2. **自动配置多代理角色分工**（原封不动继承主控调度模式）：
    - **主会话（Orchestrator / 协调秘书）**：负责理解用户意图、提炼体验方向、拆批调度子代理、把控文件边界、执行最终编译打包与对外推送、用极简人话汇报结论；不在主上下文里堆大段源码或盲目单干。
@@ -18,7 +19,7 @@
    - **Implementer 子代理（小批隔离实现）**：按互斥 `allowed_paths` 每次聚焦 1～3 个文件精准改码（含程序化/脚本生成高精 UI 贴图切片）与自检；**严禁越权改范围外文件，严禁多代理并发写同一文件**。
    - **Verifier 子代理（独立严审与复验）**：以完全独立上下文审查 Diff、Android 17 ART 字节码类型安全、GLSL ES 2.0 兼容性、渲染状态恢复与零逻辑篡改，按 `Blocker / Major / Minor` 分级打分；**严禁直接改业务代码**。
    - *环境适配*：若当前 Codex 支持创建/调用子代理（`spawn_agent` / subagents），自动按上述角色委派并在需要返工时复用对应子代理上下文；若当前会话不支持多子代理，则严格按同一四阶段边界分步独立自审，绝不跳步。
-3. **自动环境自检**：检查 `release/v399s9/classes.dex` 基座哈希、构建脚本与工具链可用性，并在 10 行以内向用户简洁汇报：**“已完成记忆加载与多代理模式就绪，当前最新进度为 v399s19（Commit/SHA），请发下一步实机截图或指令。”**
+3. **自动环境自检**：检查 `release/v399s9/classes.dex` 基座哈希、构建脚本与工具链可用性，并在 10 行以内向用户简洁汇报：**“已完成记忆加载与多代理模式就绪，当前最新进度为 v399s21（Commit/SHA），请发下一步实机截图或指令。”**
 
 ---
 
@@ -52,6 +53,8 @@
 
 ## 四、本项目不可逾越的硬约束
 
+> v399s21 按用户反馈恢复看海的原国旗菜单、控制台与退出入口。左侧空决议栏显示可上下滑动的各国简表，保留事件和提醒静默。构建时继承 v399s20 六个战斗模块，排除旧看海全屏面板。当前入口为 `scripts/build_v399s21.py` 和 `scripts/package_v399s21.py`，使用 `--verify` 复核。
+>
 > v399s20 按用户专项授权调整普通陆战、装备损耗、AI 进攻与整补、玩家战线接防和看海详情。继续保护存档结构、手动命令、既有条约与玩家决策。看海数据通过只读快照查询，避免调用会在浏览时结算或补建数据的接口。当前入口为 `scripts/build_v399s20.py` 和 `scripts/package_v399s20.py`，使用 `--verify` 复核。模拟和实机验证分开记载。
 >
 > v399s19 按用户专项授权调整地图模式、顶栏跳转、AI 战斗与同盟协防、画线和推进。保留玩家的新增阵营支援决定权，原防御条约和独立保障照常履约，存档类字段保持不变。后续只做视觉调整时仍遵循下列范围。v399s19 构建使用 `scripts/build_v399s19.py`，由 `scripts/package_v399s19.py` 打包并用 `--verify` 复核。下列历史命令直接执行仍构建 v399s18。
