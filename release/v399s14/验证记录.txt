@@ -1,0 +1,20 @@
+v399s14 战宽大编×年份装甲×海军登陆重做×铁路补给黑夜 — 构建与三路独立审查验证记录
+==========================================================================
+基座 DEX: release/v399s9/classes.dex (SHA-256: 5e3cb43927256433e0586deccf889b3dc397d1b4a8de78044a888e516ab9729d)
+产物 DEX: release/v399s14/classes.dex (SHA-256: bee7c2925c320eb846d3701b4eb0c09e42bfa79668ddb6481151935025f109e5)
+整合 ZIP: AoC2_v399s14_全套启动AI破局海军大宽与地图补给补丁.zip (5626564 bytes, SHA-256: def67bb704a7178c3fe38b81c13889255dc7aa65c4adf87066783bfeaf936890)
+
+1. 自动化构建与字节码校验
+   - scripts/build_v399s14.py (v399s10~s14 七层联合编译): PASS (exit 0)
+   - tools/resolve.py 全量引用核验 (56 个新类及挂钩类): checked 5134 missing 0 (PASS)
+   - v399s14 Lambda 合成类检查: 0 (PASS)
+   - Serializable 改动检查: 0 (PASS)
+   - 全量 Smali 补丁双次幂等重放 & 缓存/输出路径安全校验: PASS
+
+2. 三路独立审查 (gpt-6.3-astra codex_verify)
+   - 审查官 1 (陆战战宽×3/防方组织度压制/AI 30宽/年份装甲, thread 01a27721-3973-76e3-8894-19627e86876e):
+     终审 PASS (0 Blocker / 0 Major / 0 Minor)
+   - 审查官 2 (海军战损/集火/清晰战报/战时出航与登陆协作, thread 01a27722-a331-7c52-8a27-99bf1080a889):
+     终审 PASS (0 Blocker / 0 Major / 0 Minor)
+   - 审查官 3 (铁路仅补给层/5回合补给/黑夜微调/配置与构建安全, thread 01a27724-1b0d-7d52-8c09-aed8f8527c27):
+     终审 PASS (0 Blocker / 0 Major / 0 Minor)
