@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Build the v399s15 complete overlay from the pinned v399s9 DEX."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import zlib
+
+import v399s10_startup
+import v399s11_ai
+import v399s12_combat_night
+import v399s13_supply_ai
+import v399s14_land
+import v399s14_naval
+import v399s14_map_supply
+import v399s15_naval_ui
+import v399s15_force_perf
+import v399s15_commander_ledger
+
+ROOT = Path(__file__).resolve().parents[1]
+DIGEST = "5e3cb43927256433e0586deccf889b3dc397d1b4a8de78044a888e516ab9729d"
+
+
+def run(*args):
+    subprocess.run(list(map(str, args)), check=True)
+
+
+def export_smali(smali, target):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    staged = Path(tempfile.mkdtemp(prefix=".smali-", dir=target.parent))
+    backup = staged.with_name(staged.name + ".backup")
+    try:
+        shutil.copytree(smali, staged, dirs_exist_ok=True)
+        had_target = target.exists()
+        if had_target:
+            target.rename(backup)
+        try:
+            staged.rename(target)
+        except BaseException:
+            if had_target:
+                backup.rename(target)
+            raise
+    finally:
+        if staged.exists():
+            shutil.rmtree(staged)
+    if had_target:
+        shutil.rmtree(backup)
+
+
+def build(args, work, source):
+    dest = args.output.resolve()
+    jdk = args.jdk or args.tools / "temurin-21.0.11+10"
+    blocked = [args.tools, ROOT / "src", ROOT / "scripts", jdk]
+    if args.cached_smali:
+        blocked.append(args.cached_smali)
+        package = args.cached_smali / v399s10_startup.PKG
+        if not (package / "AoCGame.smali").is_file() or any(args.cached_smali.rglob("*399s1*.smali")):
+            raise ValueError("Refusing invalid or already-patched --cached-smali directory")
+    if dest == args.base.resolve() or any(dest.is_relative_to(path.resolve()) for path in blocked):
+        raise ValueError("Unsafe --output destination")
+
+    sources = [ROOT / path for path in (v399s10_startup.SOURCES + v399s11_ai.SOURCES
+                                        + v399s12_combat_night.SOURCES)]
+    supply_sources = sorted((ROOT / "src/v399s13-supply-ai").glob("*.java"))
+    sources.extend(supply_sources)
+    warfare_sources = sorted((ROOT / "src/v399s14-warfare").glob("*.java"))
+    sources.extend(warfare_sources)
+    complete_sources = sorted((ROOT / "src/v399s15-complete").glob("*.java"))
+    sources.extend(complete_sources)
+    java = jdk / "bin/java"
+    jars = args.tools / "jars/*"
+    smali = work / "smali"
+    api = work / "api.jar"
+    classes = work / "classes"
+    dex = work / "compiled"
+    overlay = work / "overlay"
+    classes.mkdir()
+    dex.mkdir()
+
+    def disassemble(path, dest):
+        run(java, "-cp", jars, "com.android.tools.smali.baksmali.Main",
+            "disassemble", "--jobs", "4", path, "-o", dest)
+
+    if args.cached_smali:
+        shutil.copytree(args.cached_smali, smali)
+    else:
+        base = work / "base.dex"
+        base.write_bytes(source)
+        disassemble(base, smali)
+    startup_sources = [ROOT / path for path in v399s10_startup.SOURCES]
+    v399s10_startup.apply(smali, startup_sources)
+    v399s11_ai.apply(smali)
+    v399s12_combat_night.apply(smali)
+    v399s13_supply_ai.apply(smali)
+    v399s14_land.apply(smali)
+    v399s14_naval.apply(smali)
+    v399s14_map_supply.apply(smali)
+    v399s15_naval_ui.apply(smali)
+    v399s15_force_perf.apply(smali)
+    v399s15_commander_ledger.apply(smali)
+    run(sys.executable, "-B", ROOT / "scripts/gpt378a/gen_stubs.py", smali, api,
+        "--declared-exceptions")
+    run(jdk / "bin/javac", "--release", "8", "-encoding", "UTF-8", "-cp", api,
+        "-d", classes, *sources)
+    run(java, "-cp", args.tools / "jars/r8-8.5.35.jar", "com.android.tools.r8.D8",
+        "--release", "--min-api", "19", "--lib", jdk, "--classpath", api,
+        "--output", dex, *sorted(classes.rglob("*.class")))
+    disassemble(dex / "classes.dex", overlay)
+    for path in sorted(overlay.rglob("*.smali")):
+        target = smali / path.relative_to(overlay)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target)
+    post = getattr(v399s10_startup, "apply_post_overlay", None)
+    if post:
+        post(smali)
+    if args.keep_smali:
+        target = args.keep_smali
+        if target.is_symlink() or (hasattr(target, "is_junction") and target.is_junction()):
+            raise ValueError("Refusing linked --keep-smali destination")
+        target = target.resolve()
+        protected = [ROOT, Path.cwd(), work, args.base, args.output, args.tools, jdk]
+        if args.cached_smali:
+            protected.append(args.cached_smali)
+        if any(path.resolve().is_relative_to(target) for path in protected):
+            raise ValueError("Unsafe --keep-smali destination")
+        if target.exists():
+            if any(target.iterdir()) and not (target / v399s10_startup.PKG / "AoCGame.smali").is_file():
+                raise ValueError("Refusing to replace unrelated --keep-smali directory")
+    output = work / "classes.dex"
+    # 单线程固定 DEX 类型列表的写入顺序，使同一份源码能重建出相同字节。
+    run(java, "-cp", jars, "com.android.tools.smali.smali.Main", "assemble", "--jobs", "1", smali, "-o", output)
+    data = output.read_bytes()
+    if (data[:8] != source[:8] or struct.unpack_from("<I", data, 32)[0] != len(data)
+            or data[12:32] != hashlib.sha1(data[32:]).digest()
+            or struct.unpack_from("<I", data, 8)[0] != zlib.adler32(data[12:])):
+        raise ValueError("生成的 DEX 校验失败")
+    if args.keep_smali:
+        export_smali(smali, target)
+    # 发布物只在完整构建和校验成功后替换。
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as f:
+        pending = Path(f.name)
+    try:
+        shutil.copyfile(output, pending)
+        pending.chmod(0o644)
+        os.replace(pending, dest)
+    finally:
+        pending.unlink(missing_ok=True)
+    print("v399s14:", ", ".join(path.stem for path in warfare_sources))
+    print("v399s15:", ", ".join(path.stem for path in complete_sources))
+    print(hashlib.sha256(data).hexdigest(), dest)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base", type=Path, default=ROOT / "release/v399s9/classes.dex")
+    parser.add_argument("--cached-smali", type=Path, help="Trusted v399s9 disassembly directory")
+    parser.add_argument("--tools", type=Path, default=Path(os.getenv("AOC2_TOOLCHAIN", "/workspace/aoc2-toolchain")))
+    parser.add_argument("--jdk", type=Path)
+    parser.add_argument("--output", type=Path, default=ROOT / "release/v399s15/classes.dex")
+    parser.add_argument("--keep-smali", type=Path, nargs="?", const=ROOT.parent / "aoc2-v399s15-smali",
+                        help="Copy final smali, replacing a previous smali export")
+    args = parser.parse_args()
+    source = args.base.read_bytes()
+    if hashlib.sha256(source).hexdigest() != DIGEST:
+        parser.error("Expected v399s9 classes.dex SHA-256 " + DIGEST)
+    with tempfile.TemporaryDirectory(prefix="aoc2-v399s15-") as stage:
+        build(args, Path(stage), source)
+
+
+if __name__ == "__main__":
+    main()

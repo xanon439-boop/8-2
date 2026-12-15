@@ -1,0 +1,18 @@
+v399s15 海军UI岸轰破交×AI步炮装甲产线×防卡顿瘦身×将领特质战损总账 — 构建与全代际冲突审计记录
+==========================================================================
+基座 DEX: release/v399s9/classes.dex (SHA-256: 5e3cb43927256433e0586deccf889b3dc397d1b4a8de78044a888e516ab9729d)
+产物 DEX: release/v399s15/classes.dex (SHA-256: 6d6518bc296c10eb56e8388bf7593f5faf385d3d50aba699c6b7a8581b65f2ee)
+整合 ZIP: AoC2_v399s15_钢铁雄心4全套终极整合补丁.zip (5639532 bytes, SHA-256: 557b3fb34a7aecb686e445e9eed6d3ecfa2953c6fafedd91801e97575880d779)
+
+1. 自动化构建与全代际冲突校验 (v399s9 -> v399s10..s15 十层联合叠加)
+   - scripts/build_v399s15.py 十层全量编译: PASS (exit 0)
+   - tools/resolve.py 全量 84 个新类与全部修改类引用核验: checked 15934 missing 0 (PASS)
+   - v399s15 Lambda 合成类检查: 0 (PASS)
+   - 全部 45 个修改原版类 Serializable 存档兼容核验: 0 触碰 (PASS)
+   - 跨代重叠修改原版类 (AoCGame / DivisionAi / DivisionCombat) 冲突审计: 0 寄存器冲突 / 0 标签冲突 / 0 覆盖冲突 (PASS)
+
+2. 双路独立审查 (gpt-6.3-astra codex_verify)
+   - 审查官 1 (海军UI岸轰破交 / AI步炮装甲产线 / 回合瘦身 / 跨代冲突, thread 01a277ab-5a73-7640-991b-7ba1e19d38ef):
+     跨代兼容性专项 PASS (0 Blocker; 全国海军态势代理与需求平滑定位 PASS WITH MINOR)
+   - 审查官 2 (指挥官5大特质成长 / HOI4陆海战损总账面板 / AoCGame与DivisionCombat冲突, thread 01a277a9-01e8-7a73-a0d6-7f059c5cc46b):
+     三轮终审 PASS (0 Blocker / 0 Major / 0 Minor)
