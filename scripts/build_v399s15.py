@@ -193,12 +193,12 @@ def order_smali(smali, ordered):
             shutil.copyfile(path, target)
 
 
-def historical_release(path):
+def historical_release(path, version="v399s18"):
     release = (ROOT / "release").resolve()
-    return path.is_relative_to(release) and not path.is_relative_to(release / "v399s18")
+    return path.is_relative_to(release) and not path.is_relative_to(release / version)
 
 
-def build(args, work, source):
+def build(args, work, source, *, version="v399s18", extra_sources=(), post_overlay=None):
     dest = args.output.resolve()
     jdk17 = args.tools.parent / "aoc2_tools/jdk-17.0.21.1+2"
     jdk = args.jdk or (jdk17 if jdk17.is_dir() else args.tools / "temurin-21.0.11+10")
@@ -208,7 +208,7 @@ def build(args, work, source):
         package = args.cached_smali / v399s10_startup.PKG
         if not (package / "AoCGame.smali").is_file() or any(args.cached_smali.rglob("*399s1*.smali")):
             raise ValueError("Refusing invalid or already-patched --cached-smali directory")
-    if (historical_release(dest) or dest == args.base.resolve()
+    if (historical_release(dest, version) or dest == args.base.resolve()
             or any(dest.is_relative_to(path.resolve()) for path in blocked)):
         raise ValueError("Unsafe --output destination")
 
@@ -224,6 +224,7 @@ def build(args, work, source):
     sources.extend(sorted((ROOT / "src/v399s17-mapstyle").glob("*.java")))
     sources.extend(ROOT / "src/v399s18-visual" / (name + ".java")
                    for name in ("CounterStyle399s18", "MapLabels399s18", "Panel399s18"))
+    sources.extend(extra_sources)
     java = jdk / "bin/java"
     jars = args.tools / "jars/*"
     smali = work / "smali"
@@ -276,6 +277,8 @@ def build(args, work, source):
     v399s18_counters.patch_all(smali)
     v399s18_labels.patch_all(smali)
     v399s18_ui.patch_all(smali)
+    if post_overlay:
+        post_overlay(smali)
     check_visual_calls(smali)
     if args.keep_smali:
         target = args.keep_smali
@@ -285,7 +288,7 @@ def build(args, work, source):
         protected = [ROOT, Path.cwd(), work, args.base, args.output, args.tools, jdk]
         if args.cached_smali:
             protected.append(args.cached_smali)
-        if historical_release(target) or any(path.resolve().is_relative_to(target) for path in protected):
+        if historical_release(target, version) or any(path.resolve().is_relative_to(target) for path in protected):
             raise ValueError("Unsafe --keep-smali destination")
         if target.exists():
             if any(target.iterdir()) and not (target / v399s10_startup.PKG / "AoCGame.smali").is_file():
@@ -317,21 +320,22 @@ def build(args, work, source):
     print(hashlib.sha256(data).hexdigest(), dest)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(*, version="v399s18", extra_sources=(), post_overlay=None, description=__doc__):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--base", type=Path, default=ROOT / "release/v399s9/classes.dex")
     parser.add_argument("--cached-smali", type=Path, help="Trusted v399s9 disassembly directory")
     parser.add_argument("--tools", type=Path, default=Path(os.getenv("AOC2_TOOLCHAIN", "/workspace/aoc2-toolchain")))
     parser.add_argument("--jdk", type=Path)
-    parser.add_argument("--output", type=Path, default=ROOT / "release/v399s18/classes.dex")
-    parser.add_argument("--keep-smali", type=Path, nargs="?", const=ROOT.parent / "aoc2-v399s18-smali",
+    parser.add_argument("--output", type=Path, default=ROOT / "release" / version / "classes.dex")
+    parser.add_argument("--keep-smali", type=Path, nargs="?", const=ROOT.parent / f"aoc2-{version}-smali",
                         help="Copy final smali, replacing a previous smali export")
     args = parser.parse_args()
     source = args.base.read_bytes()
     if hashlib.sha256(source).hexdigest() != DIGEST:
         parser.error("Expected v399s9 classes.dex SHA-256 " + DIGEST)
-    with tempfile.TemporaryDirectory(prefix="aoc2-v399s18-") as stage:
-        build(args, Path(stage), source)
+    with tempfile.TemporaryDirectory(prefix=f"aoc2-{version}-") as stage:
+        build(args, Path(stage), source, version=version, extra_sources=extra_sources,
+              post_overlay=post_overlay)
 
 
 if __name__ == "__main__":

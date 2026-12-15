@@ -50,6 +50,9 @@ ASSETS = (
 class VisualDex(Dex):
     """Read class definitions and only the direct methods needed for the HUD check."""
 
+    version = "v399s18"
+    required_classes = ("CounterStyle399s18", "MapLabels399s18", "Panel399s18", "Visual399s16")
+
     def _load_classes(self):
         dex = self.b
         if (dex[:8] != b"dex\n035\0"
@@ -59,8 +62,7 @@ class VisualDex(Dex):
             raise ValueError("Invalid classes.dex header, signature or checksum")
         # A type or method ID alone can be an unresolved reference.
         prefix = "Lage/of/civilizations2/jakowski/lukasz/"
-        required = {prefix + name + ";" for name in (
-            "CounterStyle399s18", "MapLabels399s18", "Panel399s18", "Visual399s16")}
+        required = {prefix + name + ";" for name in self.required_classes}
         self.definitions = {}
         for index in range(self.cds):
             type_id, data = struct.unpack_from("<I20xI", self.b, self.coff + 32 * index)
@@ -69,7 +71,7 @@ class VisualDex(Dex):
                 self.definitions[name] = data
         missing = required - self.definitions.keys()
         if missing:
-            raise ValueError(f"Missing v399s18 class definitions: {sorted(missing)}")
+            raise ValueError(f"Missing {self.version} class definitions: {sorted(missing)}")
         owner = prefix + "Visual399s16;"
         proto = "(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;IIIILcom/badlogic/gdx/graphics/Color;)Z"
         if not self.has_static_method(owner, "drawArmyCardPlate", proto):
@@ -94,9 +96,9 @@ class VisualDex(Dex):
         return False
 
 
-def inputs(output):
+def inputs(output, dex_type=VisualDex):
     try:
-        dex = bytes(VisualDex(output / "classes.dex").b)
+        dex = bytes(dex_type(output / "classes.dex").b)
     except (struct.error, IndexError) as error:
         raise ValueError("Malformed classes.dex") from error
     members = {"classes.dex": dex}
@@ -110,23 +112,23 @@ def inputs(output):
     return members
 
 
-def manifest(output, members):
-    package = (output / PATCH).read_bytes()
-    files = {"classes.dex": members["classes.dex"], PATCH: package}
+def manifest(output, members, patch=PATCH):
+    package = (output / patch).read_bytes()
+    files = {"classes.dex": members["classes.dex"], patch: package}
     for index, start in enumerate(range(0, len(package), PART_SIZE), 1):
-        name = f"分卷/{PATCH}.{index:03d}"
+        name = f"分卷/{patch}.{index:03d}"
         files[name] = package[start:start + PART_SIZE]
     files.update((name, members[name]) for name in ASSETS)
     return "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n"
                    for name, data in files.items()).encode("utf-8")
 
 
-def parts(output):
-    return sorted((output / "分卷").glob(PATCH + ".*"))
+def parts(output, patch=PATCH):
+    return sorted((output / "分卷").glob(patch + ".*"))
 
 
-def verify(output, members):
-    with ZipFile(output / PATCH) as archive:
+def verify(output, members, patch=PATCH):
+    with ZipFile(output / patch) as archive:
         if archive.namelist() != sorted(members):
             raise ValueError("Unexpected ZIP member list")
         for entry in archive.infolist():
@@ -134,50 +136,52 @@ def verify(output, members):
             data = members[entry.filename]
             if entry.file_size != len(data) or archive.read(entry) != data:
                 raise ValueError(f"ZIP content mismatch: {entry.filename}")
-    with (output / PATCH).open("rb") as archive:
-        for index, part in enumerate(parts(output), 1):
+    with (output / patch).open("rb") as archive:
+        for index, part in enumerate(parts(output, patch), 1):
             chunk = archive.read(PART_SIZE)
-            if not chunk or part.name != f"{PATCH}.{index:03d}" or part.read_bytes() != chunk:
+            if not chunk or part.name != f"{patch}.{index:03d}" or part.read_bytes() != chunk:
                 raise ValueError(f"Unexpected or corrupt part: {part.name}")
         if archive.read(1):
             raise ValueError("Missing ZIP parts")
-    if (output / MANIFEST).read_bytes() != manifest(output, members):
+    if (output / MANIFEST).read_bytes() != manifest(output, members, patch):
         raise ValueError(f"{MANIFEST} mismatch")
 
 
-def package(output, members):
+def package(output, members, patch=PATCH):
     with TemporaryDirectory(dir=output) as temp:
         stage = Path(temp)
-        write_zip(stage / PATCH, members)
-        pieces = split_patch(stage / PATCH, PART_SIZE)
-        (stage / MANIFEST).write_bytes(manifest(stage, members))
-        verify(stage, members)
-        if any(not (stage / part.relative_to(output)).exists() for part in parts(output)):
+        write_zip(stage / patch, members)
+        pieces = split_patch(stage / patch, PART_SIZE)
+        (stage / MANIFEST).write_bytes(manifest(stage, members, patch))
+        verify(stage, members, patch)
+        if any(not (stage / part.relative_to(output)).exists() for part in parts(output, patch)):
             raise ValueError("Extra ZIP parts found, use a clean output directory")
         (output / "分卷").mkdir(exist_ok=True)
-        for path in [stage / PATCH, *pieces, stage / MANIFEST]:
+        for path in [stage / patch, *pieces, stage / MANIFEST]:
             path.replace(output / path.relative_to(stage))
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "release/v399s18",
+def main(dex_type=VisualDex, description=__doc__):
+    version = dex_type.version
+    patch = f"AoC2_{version}.zip"
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("--output", type=Path, default=ROOT / "release" / version,
                         help="Release directory containing classes.dex")
     parser.add_argument("--verify", action="store_true", help="Verify existing files without writing")
     args = parser.parse_args()
     output = args.output.resolve()
     release = (ROOT / "release").resolve()
-    if output.is_relative_to(release) and output != release / "v399s18":
+    if output.is_relative_to(release) and output != release / version:
         parser.error("Refusing a different release directory")
-    for name in ("classes.dex", "分卷", PATCH, MANIFEST):
+    for name in ("classes.dex", "分卷", patch, MANIFEST):
         path = output / name
         if path.resolve() != path:
             parser.error(f"Refusing linked path: {path}")
-    members = inputs(output)
+    members = inputs(output, dex_type)
     if not args.verify:
-        package(output, members)
-    verify(output, members)
-    print(f"Verified {output / PATCH} ({len(members)} entries, {len(parts(output))} parts)")
+        package(output, members, patch)
+    verify(output, members, patch)
+    print(f"Verified {output / patch} ({len(members)} entries, {len(parts(output, patch))} parts)")
 
 
 if __name__ == "__main__":
