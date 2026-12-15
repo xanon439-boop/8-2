@@ -227,16 +227,40 @@ def war_details(text):
     invoke-virtual {{v14, v0}}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
     add-int v5, v4, v6
 """
-    text = insert(text, f"new-instance v7, {P}Menu_InGame_WarDetails$16;",
-                  button, before=True)
+    # p0 is v22 in the full constructor. Keep both iput operands below v16.
+    init = f"""    move-object/from16 v1, p0
+    const/4 v0, -0x1
+    iput v0, v1, {WAR}->s15LedgerIndex:I
+"""
+    guarded = f"""    invoke-static {{}}, {LEDGER}isLedgerEnabled()Z
+    move-result v0
+    if-eqz v0, :s15_skip_ledger
+{button}    :s15_skip_ledger
+"""
+
+    def full(body):
+        body = insert(body, f"invoke-direct/range {{p0 .. p0}}, {P}SliderMenu;-><init>()V", init)
+        anchor = f"new-instance v7, {P}Menu_InGame_WarDetails$16;"
+        body = body.replace(button + "    " + anchor, guarded + "    " + anchor)
+        return insert(body, anchor, guarded, before=True)
+
+    def compact(body):
+        return insert(body, f"invoke-direct {{p0}}, {P}SliderMenu;-><init>()V", init)
+
+    text = method(text, "<init>()V", 23, full)
+    text = method(text, "<init>(I)V", 11, compact)
     dispatch = f"""    iget v0, p0, {WAR}->s15LedgerIndex:I
-    if-ne p1, v0, :s15_war_pass
+    if-ltz v0, :s15_not_ledger
+    if-ne p1, v0, :s15_not_ledger
     invoke-static {{}}, {LEDGER}openWarLedgerForActiveWar()V
     return-void
-    :s15_war_pass
+    :s15_not_ledger
 """
     size = f"invoke-virtual {{p0}}, {P}SliderMenu;->getMenuElementsSize()I"
     def edit(body):
+        old = dispatch.replace("    if-ltz v0, :s15_not_ledger\n", "").replace(
+            ":s15_not_ledger", ":s15_war_pass")
+        body = body.replace(old, dispatch)
         return insert(body, size, dispatch, before=True)
 
     return method(text, "actionElement(I)V", 3, edit)

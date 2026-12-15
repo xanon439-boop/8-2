@@ -33,7 +33,7 @@ public final class CompleteConfig399s15 {
     public static boolean fastGarrisonBfs;
     public static int peaceIdleGarrisonInterval;
     public static boolean turnFrontCacheEnabled;
-    public static boolean commandersAndLedgerEnabled;
+    public static boolean enabled;
     public static boolean commanderTraitsEnabled;
     public static int traitUnlockBattles;
     public static float traitMaxTotalBonus;
@@ -82,7 +82,8 @@ public final class CompleteConfig399s15 {
         }
         try {
             JsonValue root = new JsonReader().parse(json);
-            return root != null && root.isObject() ? root : null;
+            JsonValue version = get(root, "schema_version");
+            return version != null && version.isLong() && version.asLong() == 1L ? root : null;
         } catch (RuntimeException malformed) {
             return null;
         }
@@ -114,10 +115,6 @@ public final class CompleteConfig399s15 {
     }
 
     private static void apply(JsonValue root) {
-        JsonValue version = get(root, "schema_version");
-        if (root != null && (version == null || !version.isLong() || version.asLong() != 1L)) {
-            root = null;
-        }
         JsonValue navalOverhaul = get(root, "naval_overhaul");
         navalOverhaulEnabled = flag(navalOverhaul, "enabled", true);
         shoreBombardmentEnabled = flag(navalOverhaul, "shore_bombardment_enabled", true);
@@ -146,7 +143,7 @@ public final class CompleteConfig399s15 {
         turnFrontCacheEnabled = flag(turnPerf, "turn_front_cache_enabled", true);
 
         JsonValue commandersAndLedger = get(root, "commanders_and_ledger");
-        commandersAndLedgerEnabled = flag(commandersAndLedger, "enabled", true);
+        enabled = flag(commandersAndLedger, "enabled", true);
         commanderTraitsEnabled = flag(commandersAndLedger, "commander_traits_enabled", true);
         traitUnlockBattles = number(commandersAndLedger, "trait_unlock_battles", 8, 1, 10000);
         traitMaxTotalBonus = number(commandersAndLedger, "trait_max_total_bonus", 0.06f, 0f, 1f);

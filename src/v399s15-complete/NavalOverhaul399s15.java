@@ -69,16 +69,16 @@ public final class NavalOverhaul399s15 {
             NavalRules$SeaZone zone = (NavalRules$SeaZone) entry;
             if (zone == null) continue;
             double raid = Math.max(0.0, NavalRules.enemyRaidPressure(civId, zone.id));
+            if (raid <= 0.0) continue;
             double escort = Math.max(0.0, NavalRules.supremacy(civId, zone.id));
-            if (escort <= 0.0 && raid <= 0.0) continue;
 
-            // Count each active zone once, with extra weight for friendly presence.
-            double weight = 1.0 + Math.min(1.0, escort);
+            // Each raided zone contributes equally.
             double net = Math.max(0.0, raid - escort * CompleteConfig399s15.escortAswRecoveryWeight);
-            weightedNet += weight * net;
-            totalWeight += weight;
+            weightedNet += net;
+            totalWeight += 1.0;
         }
-        if (totalWeight <= 0.0 || weightedNet <= 0.0) return baseRate;
+        if (totalWeight <= 0.0) return 1.0;
+        if (weightedNet <= 0.0) return baseRate;
         // Escort recovery was applied separately in each zone.
         return adjustConvoyEfficiency(civId, -1, baseRate, weightedNet / totalWeight, 0.0);
     }

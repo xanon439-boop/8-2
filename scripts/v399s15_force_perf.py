@@ -14,7 +14,7 @@ TEMPLATE = P + "DivisionModel$Template;"
 PATHS = P + "AiGarrisons$Paths;"
 
 
-def method(text, signature, params, min_locals, sites, labels=(), exact=None):
+def method(text, signature, params, min_locals, sites, labels=(), exact=None, legacy_pair=None):
     header = r"(?m)^\.method (?:\w+ )*static (?:\w+ )*" + re.escape(signature) + r"$"
     hits = list(re.finditer(header, text))
     if len(hits) != 1:
@@ -41,6 +41,14 @@ def method(text, signature, params, min_locals, sites, labels=(), exact=None):
     expected = sum(AI in op or PERF in op for _, block, _ in sites for op in block)
     if calls not in (0, expected):
         raise ValueError("Partial or duplicate hooks: " + signature)
+    if calls and legacy_pair:
+        # Migrate the old s14-first pair before validating the full context.
+        for i in range(len(ops) - 1):
+            if (ops[i], ops[i + 1]) == legacy_pair:
+                a, b = positions[i], positions[i + 1]
+                lines[a], lines[b] = lines[b], lines[a]
+                ops[i], ops[i + 1] = ops[i + 1], ops[i]
+                break
     for label in labels:
         if ops.count(label) != 1:
             raise ValueError("Missing or duplicate label: " + label)
@@ -77,18 +85,18 @@ def patch(name, text):
             text = re.sub(header, ".method " + flags + "armorLimit(II)I", text)
         skip = f"shouldSkipDisabledAiTemplate({TEMPLATE})Z"
         branch = ["move-result v6", "if-nez v6, :cond_14b"]
+        s14 = f"invoke-static {{v1, v3}}, {LAND}ensureAiWideTemplates(I{STATE})V"
+        s15 = f"invoke-static {{v1, v3}}, {AI}ensureUpgradedAiTemplates(I{STATE})V"
         return method(text, f"template(II){TEMPLATE}", 2, 26, [
             ([f"invoke-static {{v1}}, {P}DivisionRuntime;->state(I){STATE}",
-              "move-result-object v3",
-              f"invoke-static {{v1, v3}}, {LAND}ensureAiWideTemplates(I{STATE})V"],
-             [f"invoke-static {{v1, v3}}, {AI}ensureUpgradedAiTemplates(I{STATE})V"], []),
+              "move-result-object v3"], [s15], [s14]),
             ([":cond_138", f"invoke-static {{v0}}, {LAND}{skip}", *branch],
              [f"invoke-static {{v0}}, {AI}{skip}", *branch],
              ["move/from16 v6, p0",
               f"invoke-static {{v6, v0}}, {LAND}templateWidthScoreBonus(I{TEMPLATE})D",
               "move-result-wide v16", "add-double v1, v1, v16",
               "cmpl-double v6, v1, v13", "if-lez v6, :cond_14b"]),
-        ], (":cond_138", ":cond_14b"))
+        ], (":cond_138", ":cond_14b"), legacy_pair=(s14, s15))
     if name == "EquipmentPlanning":
         signature = f"assignments(IZZ{P}Equipment$Need;)Ljava/util/Map;"
         return method(text, signature, 4, 32, [

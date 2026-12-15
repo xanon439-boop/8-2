@@ -7,6 +7,7 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.ArrayList;
+import java.util.Arrays;
 
 public final class CommanderLedger399s15 {
     private CommanderLedger399s15() {}
@@ -23,10 +24,15 @@ public final class CommanderLedger399s15 {
     private static final ArrayDeque<CommanderLedger399s15$Entry> logs =
             new ArrayDeque<CommanderLedger399s15$Entry>();
     private static boolean open;
-    private static int activePointer = -1;
-    private static boolean closeOnRelease;
+    private static final boolean[] capturedPointers = new boolean[16];
+    private static final boolean[] closeOnRelease = new boolean[capturedPointers.length];
     private static final HashSet<Integer> attackers = new HashSet<Integer>();
     private static final HashSet<Integer> defenders = new HashSet<Integer>();
+
+    public static boolean isLedgerEnabled() {
+        CompleteConfig399s15.ensureLoaded();
+        return CompleteConfig399s15.enabled && CompleteConfig399s15.warLedgerEnabled;
+    }
 
     private static boolean ready(boolean ledger) {
         CompleteConfig399s15.ensureLoaded();
@@ -41,12 +47,13 @@ public final class CommanderLedger399s15 {
             open = false;
             attackers.clear();
             defenders.clear();
-            activePointer = -1;
+            Arrays.fill(capturedPointers, false);
+            Arrays.fill(closeOnRelease, false);
         }
-        boolean enabled = game != null && CompleteConfig399s15.commandersAndLedgerEnabled;
-        if (!enabled || !CompleteConfig399s15.warLedgerEnabled) {
+        boolean enabled = game != null && CompleteConfig399s15.enabled;
+        if (open && (!enabled || !CompleteConfig399s15.warLedgerEnabled)) {
             open = false;
-            activePointer = -1;
+            Arrays.fill(closeOnRelease, false);
         }
         return enabled && (ledger ? CompleteConfig399s15.warLedgerEnabled
                                   : CompleteConfig399s15.commanderTraitsEnabled);
@@ -154,9 +161,12 @@ public final class CommanderLedger399s15 {
         if (force == null) return;
         double eqLost = (force.d != null && force.initialGear > force.d.gear)
                 ? (force.initialGear - force.d.gear) : 0.0;
-        boolean heavy = force.d != null && force.d.template != null
-                && (force.d.template.armorShare() > 0.20 || force.d.template.share(2) > 0.08);
-        recordLandCasualties(victimCiv, -1, force.lost, eqLost, heavy);
+        boolean hasTemplate = force.d != null && force.d.template != null;
+        double armorShare = hasTemplate ? force.d.template.armorShare() : 0.0;
+        double artyShare = hasTemplate ? force.d.template.share(2) : 0.0;
+        double heavyShare = Math.min(1.0, Math.max(0.0, armorShare + artyShare));
+        double heavyLost = eqLost > 0 && heavyShare > 0 ? eqLost * heavyShare : 0.0;
+        recordLandCasualties(victimCiv, -1, force.lost, heavyLost, heavyLost > 0);
     }
 
     public static void recordLandCasualties(int victimCiv, int enemyCiv, int menLost,
@@ -193,7 +203,7 @@ public final class CommanderLedger399s15 {
             defenders.clear();
             attackers.addAll(attack);
             defenders.addAll(defend);
-            activePointer = -1;
+            Arrays.fill(closeOnRelease, false);
             open = true;
         } catch (IndexOutOfBoundsException missing) {
             // The war or one of its sides disappeared while the menu was open.
@@ -206,13 +216,13 @@ public final class CommanderLedger399s15 {
         defenders.clear();
         attackers.add(civA);
         defenders.add(civB);
-        activePointer = -1;
+        Arrays.fill(closeOnRelease, false);
         open = !open;
     }
 
     public static void closeLedger() {
         ready(true);
-        activePointer = -1;
+        Arrays.fill(closeOnRelease, false);
         open = false;
     }
 
@@ -235,32 +245,40 @@ public final class CommanderLedger399s15 {
 
     public static boolean interceptDown(int x, int y, int pointer) {
         if (!isLedgerOpen()) return false;
-        if (activePointer < 0 && pointer >= 0) {
-            activePointer = pointer;
-            closeOnRelease = isCloseArea(x, y);
+        if (pointer >= 0 && pointer < capturedPointers.length) {
+            capturedPointers[pointer] = true;
+            closeOnRelease[pointer] = isCloseArea(x, y);
         }
         return true;
     }
 
     public static boolean interceptMove(int x, int y, int pointer) {
-        if (!isLedgerOpen()) return false;
-        if (pointer == activePointer) closeOnRelease = false;
+        boolean visible = isLedgerOpen();
+        if (!isCaptured(pointer)) return visible;
+        closeOnRelease[pointer] = false;
         return true;
     }
 
     public static boolean interceptUp(int x, int y, int pointer) {
-        if (!isLedgerOpen()) return false;
-        if (pointer >= 0 && pointer == activePointer) {
-            activePointer = -1;
-            if (closeOnRelease && isCloseArea(x, y)) closeLedger();
-        }
+        boolean visible = isLedgerOpen();
+        if (!isCaptured(pointer)) return visible;
+        boolean close = visible && closeOnRelease[pointer] && isCloseArea(x, y);
+        capturedPointers[pointer] = false;
+        closeOnRelease[pointer] = false;
+        if (close) closeLedger();
         return true;
     }
 
     public static boolean interceptCancel(int pointer) {
-        if (!isLedgerOpen()) return false;
-        if (pointer == activePointer) activePointer = -1;
+        boolean visible = isLedgerOpen();
+        if (!isCaptured(pointer)) return visible;
+        capturedPointers[pointer] = false;
+        closeOnRelease[pointer] = false;
         return true;
+    }
+
+    private static boolean isCaptured(int pointer) {
+        return pointer >= 0 && pointer < capturedPointers.length && capturedPointers[pointer];
     }
 
     private static long shipCount(boolean flag) {

@@ -1,18 +1,24 @@
 v399s15 海军UI岸轰破交×AI步炮装甲产线×防卡顿瘦身×将领特质战损总账 — 构建与全代际冲突审计记录
 ==========================================================================
 基座 DEX: release/v399s9/classes.dex (SHA-256: 5e3cb43927256433e0586deccf889b3dc397d1b4a8de78044a888e516ab9729d)
-产物 DEX: release/v399s15/classes.dex (SHA-256: 6d6518bc296c10eb56e8388bf7593f5faf385d3d50aba699c6b7a8581b65f2ee)
-整合 ZIP: AoC2_v399s15_钢铁雄心4全套终极整合补丁.zip (5639532 bytes, SHA-256: 557b3fb34a7aecb686e445e9eed6d3ecfa2953c6fafedd91801e97575880d779)
+产物 DEX: release/v399s15/classes.dex (SHA-256: a60a6b15ba37f1d6e393152f746b0818725e5aa829453ae1ec8054738fb36ac8)
+整合 ZIP: AoC2_v399s15_钢铁雄心4全套终极整合补丁.zip (5640016 bytes, SHA-256: 12cb56609302f5a9c30e3a465faf298b66c776c51289d934def36ea891376006)
 
 1. 自动化构建与全代际冲突校验 (v399s9 -> v399s10..s15 十层联合叠加)
    - scripts/build_v399s15.py 十层全量编译: PASS (exit 0)
-   - tools/resolve.py 全量 84 个新类与全部修改类引用核验: checked 15934 missing 0 (PASS)
+   - tools/resolve.py 全量 84 个新类与全部修改类引用核验: checked 15959 missing 0 (PASS)
    - v399s15 Lambda 合成类检查: 0 (PASS)
    - 全部 45 个修改原版类 Serializable 存档兼容核验: 0 触碰 (PASS)
-   - 跨代重叠修改原版类 (AoCGame / DivisionAi / DivisionCombat) 冲突审计: 0 寄存器冲突 / 0 标签冲突 / 0 覆盖冲突 (PASS)
+   - 8 个跨代重叠修改原版类 (AiAssault288 / AiRecruit380 / AoCGame / CombatWidth / Daily398t / DivisionAi / DivisionCombat / NavalRules) 深度审计: 0 缺失字段 / 0 非法 private 调用 / 0 寄存器越界 (PASS)
 
 2. 双路独立审查 (gpt-6.3-astra codex_verify)
    - 审查官 1 (海军UI岸轰破交 / AI步炮装甲产线 / 回合瘦身 / 跨代冲突, thread 01a277ab-5a73-7640-991b-7ba1e19d38ef):
      跨代兼容性专项 PASS (0 Blocker; 全国海军态势代理与需求平滑定位 PASS WITH MINOR)
    - 审查官 2 (指挥官5大特质成长 / HOI4陆海战损总账面板 / AoCGame与DivisionCombat冲突, thread 01a277a9-01e8-7a73-a0d6-7f059c5cc46b):
      三轮终审 PASS (0 Blocker / 0 Major / 0 Minor)
+
+3. 全代际深度冲突与隐藏 Bug 专项猎杀与修复复验 (12项全部闭环)
+   - 深度猎杀 (gpt-6.3-astra 三路只读审计: threads 01a277d8 / 01a277da / 01a277dd):
+     定位 12 处真实跨代冲突与隐藏 Bug (Menu_InGame_WarDetails(I) s15LedgerIndex 默认 0 误拦截原版按钮、禁用总账仍生成死按钮、同回合双调用驻防吞掉唤醒与等量换地不唤醒、预备舰耗尽现役舰队不护航、s11/s14 护航订单不同步且 +6 早于停滞阈值 8、补给快速路径绕过换局/回退/周期校验、s13 补给预算跨存档复用旧快照、s14 模板过滤误杀 s15 步炮/装甲师且 31/32 槽位抢占、35% 步枪保底误用毛需求、破交权重非单调与跨海区稀释、重装备损毁全有/全无误归、多指触摸关闭总账后孤立事件穿透、无效本地 schema_version 阻断内置配置回退)。
+   - 修复后独立复验 (gpt-6.3-astra 双路独立复验: threads 01a277ec / 01a277ed):
+     陆战/海军/补给复验 PASS (0 Blocker / 0 Major); UI/总账/配置/Smali 补丁复验 PASS (0 Blocker / 0 Major)。
