@@ -141,10 +141,10 @@ public final class CombatNightConfig399s12 {
         aiRecruitMinDivsBeforePause = number(combat, "ai_recruit_min_divs_before_pause", 12, 0, 1000);
         JsonValue night = get(root, "night_visual");
         nightEnabled = flag(night, "enabled", true);
-        shadowAlpha = number(night, "shadow_alpha", 0.16f, 0f, 0.50f);
-        moonR = number(night, "moon_r", 0.016f, 0f, 0.15f);
-        moonG = number(night, "moon_g", 0.032f, 0f, 0.15f);
-        moonB = number(night, "moon_b", 0.064f, 0f, 0.15f);
+        shadowAlpha = number(night, get(night, "tint_alpha") != null ? "tint_alpha" : "shadow_alpha", 0.27f, 0f, 0.50f);
+        moonR = number(night, get(night, "tint_r") != null ? "tint_r" : "moon_r", 0.025f, 0f, 0.15f);
+        moonG = number(night, get(night, "tint_g") != null ? "tint_g" : "moon_g", 0.036f, 0f, 0.15f);
+        moonB = number(night, get(night, "tint_b") != null ? "tint_b" : "moon_b", 0.095f, 0f, 0.15f);
         vignetteAlpha = number(night, "vignette_alpha", 0.04f, 0f, 0.25f);
     }
 }

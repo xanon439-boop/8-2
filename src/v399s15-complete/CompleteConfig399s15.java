@@ -1,6 +1,7 @@
 package age.of.civilizations2.jakowski.lukasz;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
@@ -10,6 +11,18 @@ public final class CompleteConfig399s15 {
     private CompleteConfig399s15() {}
 
     private static final String PATH = "UI/v399s15_complete/hoi4_complete_config.json";
+    private static final String THEME_PATH = "UI/v399s15_complete/ui_theme_config.json";
+    public static boolean ledgerEnhancedUi;
+    public static boolean navalBadgeBrassFrame;
+    public static final Color gunmetalSteel = new Color();
+    public static final Color deepSteel = new Color();
+    public static final Color matteBrass = new Color();
+    public static final Color paleGold = new Color();
+    public static final Color ivoryText = new Color();
+    public static final Color victoryGreen = new Color();
+    public static final Color alertRed = new Color();
+    public static final Color controlAmber = new Color();
+    public static final Color patrolIceBlue = new Color();
     private static boolean loaded;
     private static int retryDelay;
 
@@ -42,6 +55,7 @@ public final class CompleteConfig399s15 {
 
     static {
         apply(null);
+        applyTheme(null);
     }
 
     public static void ensureLoaded() {
@@ -59,18 +73,58 @@ public final class CompleteConfig399s15 {
         loaded = false;
         if (Gdx.files == null) {
             apply(null);
+            applyTheme(null);
             return;
         }
-        JsonValue root = read(true);
-        if (root == null) root = read(false);
+        JsonValue root = read(PATH, true);
+        if (root == null) root = read(PATH, false);
         apply(root);
+        JsonValue theme = read(THEME_PATH, true);
+        if (theme == null) theme = read(THEME_PATH, false);
+        applyTheme(theme);
         loaded = retryDelay == 0;
     }
 
-    private static JsonValue read(boolean local) {
+    private static void applyTheme(JsonValue theme) {
+        ledgerEnhancedUi = flag(theme, "ledger_enhanced_ui", true);
+        navalBadgeBrassFrame = flag(theme, "naval_badge_brass_frame", true);
+        setColor(gunmetalSteel, theme, "gunmetal_steel", 0x131B24FF);
+        setColor(deepSteel, theme, "deep_steel", 0x0D141CFF);
+        setColor(matteBrass, theme, "matte_brass", 0xC8A860FF);
+        setColor(paleGold, theme, "pale_gold", 0xE8C97AFF);
+        setColor(ivoryText, theme, "ivory_text", 0xF3EAD2FF);
+        setColor(victoryGreen, theme, "victory_green", 0x38C172FF);
+        setColor(alertRed, theme, "alert_red", 0xD9483BFF);
+        setColor(controlAmber, theme, "control_amber", 0xE5AC49FF);
+        setColor(patrolIceBlue, theme, "patrol_ice_blue", 0x88D6EFFF);
+    }
+
+    private static void setColor(Color target, JsonValue theme, String key, int fallback) {
+        JsonValue value = get(theme, key);
+        int rgba = fallback;
+        if (value != null && value.isString()) {
+            String hex = value.asString();
+            if (hex != null && (hex.length() == 7 || hex.length() == 9) && hex.charAt(0) == '#') {
+                long parsed = 0;
+                for (int i = 1; i < hex.length(); i++) {
+                    int digit = Character.digit(hex.charAt(i), 16);
+                    if (digit < 0) {
+                        parsed = -1;
+                        break;
+                    }
+                    parsed = (parsed << 4) | digit;
+                }
+                if (parsed != -1) rgba = hex.length() == 7 ? ((int) parsed << 8) | 255 : (int) parsed;
+            }
+        }
+        target.set((rgba >>> 24) / 255f, ((rgba >>> 16) & 255) / 255f,
+                ((rgba >>> 8) & 255) / 255f, (rgba & 255) / 255f);
+    }
+
+    private static JsonValue read(String path, boolean local) {
         String json;
         try {
-            FileHandle file = local ? Gdx.files.local(PATH) : Gdx.files.internal(PATH);
+            FileHandle file = local ? Gdx.files.local(path) : Gdx.files.internal(path);
             if (!file.exists()) return null;
             json = file.readString("UTF-8");
         } catch (SerializationException malformed) {
@@ -83,6 +137,7 @@ public final class CompleteConfig399s15 {
         try {
             JsonValue root = new JsonReader().parse(json);
             JsonValue version = get(root, "schema_version");
+            if (THEME_PATH.equals(path) && version == null && root != null && root.isObject()) return root;
             return version != null && version.isLong() && version.asLong() == 1L ? root : null;
         } catch (RuntimeException malformed) {
             return null;

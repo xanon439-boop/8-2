@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "ledger_enhanced_ui": true,
+  "naval_badge_brass_frame": true,
+  "gunmetal_steel": "#131B24",
+  "deep_steel": "#0D141C",
+  "matte_brass": "#C8A860",
+  "pale_gold": "#E8C97A",
+  "ivory_text": "#F3EAD2",
+  "victory_green": "#38C172",
+  "alert_red": "#D9483B",
+  "control_amber": "#E5AC49",
+  "patrol_ice_blue": "#88D6EF"
+}

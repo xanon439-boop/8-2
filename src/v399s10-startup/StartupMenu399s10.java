@@ -82,9 +82,15 @@ public final class StartupMenu399s10 {
         int barW = Math.round(Math.max(240f, Math.min(560f, w * .28f)));
         int barY = Math.max(12, Math.round(h * .025f)), right = w - pad;
         int button = bar * 4 / 5, inset = (bar - button) / 2;
-        rect(MUSIC, right - barW, barY, barW, bar);
-        rect(9, right - inset - button, barY + inset, button, button);
-        rect(8, right - 2 * (inset + button), barY + inset, button, button);
+        int musicRight = w - Math.min(pad / 2, w / 8);
+        int minBarW = Math.min(musicRight, 2 * button + 3 * inset);
+        int musicX = Math.min(musicRight - minBarW, Math.max(left + panelW + pad, musicRight - barW));
+        inset = Math.min(inset, minBarW / 5);
+        button = Math.min(button, (minBarW - 3 * inset) / 2);
+        int buttonY = barY + (bar - button) / 2;
+        rect(MUSIC, musicX, barY, musicRight - musicX, bar);
+        rect(9, musicRight - inset - button, buttonY, button, button);
+        rect(8, musicRight - 2 * (inset + button), buttonY, button, button);
         int stampW = Math.min(panelW, right - left - panelW - pad);
         rect(VERSION, right - stampW, h - barY - bar, stampW, bar);
     }
@@ -114,8 +120,9 @@ public final class StartupMenu399s10 {
         r = RECTS[MUSIC];
         StartupAssets399s10.drawBrassBox(oSB, r[0], r[1], r[2], r[3], false, false);
         int pad = r[3] / 4;
-        StartupAssets399s10.drawFittedText(oSB, musicLabel, r[0] + pad, r[1],
-                RECTS[8][0] - r[0] - 2 * pad, r[3], .82f, GOLD, false);
+        int titleW = Math.max(0, RECTS[8][0] - r[0] - 2 * pad);
+        if (titleW > 0) StartupAssets399s10.drawFittedText(oSB, musicLabel, r[0] + pad, r[1],
+                titleW, r[3], .82f, GOLD, false);
         drawButton(oSB, 8);
         drawButton(oSB, 9);
         r = RECTS[VERSION];

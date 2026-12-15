@@ -1,9 +1,10 @@
 {
-  "header_title": "最高统帅部开局简报",
-  "advice_title": "首步指令建议",
+  "enabled": true,
+  "header_title": "{country} · 局势简报",
+  "advice_title": "参谋部首步建议",
   "suppress_label": "本次运行不再提示",
   "confirm_button": "遵命，元帅！",
-  "default_report": "{country}统帅部致电{leader}：全国现有民用工厂{civ_fac}座、军用工厂{mil_fac}座、海军船坞{dockyards}座，当前稳定度{stability}，战争支持度{war_support}。请各部核实工业与前线部署，审慎推进首期战略。",
+  "default_report": "{country}最高统帅部致电{leader}：1936年世界局势暗流涌动，各大阵营矛盾日趋尖锐。请尽快稳定国内秩序、规划工业与防务布局，引领国家走出动荡时代。",
   "default_advice_with_focus": [
     "一、优先审议开局国策《{focus}》。",
     "二、核查民工建设排期与军工生产线，安排首批工业科研。"

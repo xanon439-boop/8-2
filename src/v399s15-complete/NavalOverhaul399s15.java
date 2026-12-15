@@ -139,6 +139,43 @@ public final class NavalOverhaul399s15 {
         Color prev = oSB.getColor();
         float pr = prev.r, pg = prev.g, pb = prev.b, pa = prev.a;
         try {
+            if (CompleteConfig399s15.navalBadgeBrassFrame) {
+                // Keep the original four-pixel strip and six-pixel corner footprint.
+                if (bar > 0) {
+                    oSB.setColor(CompleteConfig399s15.gunmetalSteel);
+                    pixel.draw(oSB, x, bottom - 4, bar, 4);
+                    oSB.setColor(CompleteConfig399s15.matteBrass);
+                    pixel.draw(oSB, x, bottom - 4, bar, 1);
+                    int track = Math.max(0, bar - 2);
+                    if (track > 0) {
+                        oSB.setColor(CompleteConfig399s15.deepSteel);
+                        pixel.draw(oSB, x + 1, bottom - 3, track, 2);
+                        int progress = Math.min(track, Math.round(track * Math.max(0f, Math.min(1f, controlRatio))));
+                        if (progress > 0) {
+                            oSB.setColor(controlRatio >= 0.5f ? CompleteConfig399s15.victoryGreen
+                                    : controlRatio >= 0.2f ? CompleteConfig399s15.controlAmber
+                                    : CompleteConfig399s15.alertRed);
+                            pixel.draw(oSB, x + 1, bottom - 3, progress, 2);
+                        }
+                    }
+                }
+                if (marked) {
+                    int left = x + width - marker;
+                    int top = bottom - marker;
+                    int inset = marker >= 5 ? 2 : marker >= 3 ? 1 : 0;
+                    oSB.setColor(CompleteConfig399s15.matteBrass);
+                    pixel.draw(oSB, left, top, marker, marker);
+                    if (inset == 2) {
+                        oSB.setColor(CompleteConfig399s15.gunmetalSteel);
+                        pixel.draw(oSB, left + 1, top + 1, marker - 2, marker - 2);
+                    }
+                    oSB.setColor(missionCode == NavalRules.MISSION_SUPREMACY ? CompleteConfig399s15.patrolIceBlue
+                            : missionCode == NavalRules.MISSION_RAID ? CompleteConfig399s15.alertRed
+                            : CompleteConfig399s15.victoryGreen);
+                    pixel.draw(oSB, left + inset, top + inset, marker - 2 * inset, marker - 2 * inset);
+                }
+                return;
+            }
             oSB.setColor(0.05f, 0.07f, 0.10f, 0.95f);
             pixel.draw(oSB, x, bottom - 4, width, 4);
             if (fill > 0) {

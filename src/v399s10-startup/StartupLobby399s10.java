@@ -15,8 +15,8 @@ public final class StartupLobby399s10 {
     private static final Color PALE = new Color(0.88f, 0.87f, 0.82f, 1f);
     private static final Color STEEL = new Color(0.11f, 0.14f, 0.16f, 1f);
     private static final Color EDGE = new Color(0.27f, 0.30f, 0.31f, 1f);
-    private static final Color STEEL_BLUE = new Color(0.28f, 0.52f, 0.72f, 1f);
-    private static final Color[] ACCENTS = {GOLD, Color.FIREBRICK, STEEL_BLUE, Color.FOREST, Color.ORANGE, Color.TEAL};
+    private static final Color CARD_STEEL = new Color(0x19242CFF);
+    private static final Color CARD_BRASS = new Color(0x907748FF);
     private static final String[] METRICS = {"民工", "军工", "船坞", "稳定", "战支", "人口"};
     private static final String[] metricValues = new String[6];
     private static int pad, width, height, leftW, leftY, leftH, tabY, bodyY;
@@ -171,14 +171,13 @@ public final class StartupLobby399s10 {
         metricValues[4] = StartupLobbyData399s10.warSupportStr;
         metricValues[5] = StartupLobbyData399s10.populationStr;
         int statW = (w - fw - 3 * gap) / 3, statH = (bH - 3 * gap) / 2;
-        int line = Math.round(statH * .48f);
+        int metricLabelH = Math.round((statH - 2) * .45f);
         for (int i = 0; i < METRICS.length; i++) {
             int sx = tx + i % 3 * (statW + gap), sy = by + gap + i / 3 * (statH + gap);
-            fill(sb, sx, sy, statW, statH, EDGE);
-            fill(sb, sx + 1, sy + 1, statW - 2, statH - 2, STEEL);
-            fill(sb, sx, sy, statW, statH - 2 * line, ACCENTS[i]);
-            text(sb, METRICS[i], sx + gap, sy + statH - 2 * line, statW - 2 * gap, line, PALE, true);
-            text(sb, metricValues[i], sx + gap, sy + statH - line, statW - 2 * gap, line, GOLD, true);
+            fill(sb, sx, sy, statW, statH, CARD_BRASS);
+            fill(sb, sx + 1, sy + 1, statW - 2, statH - 2, CARD_STEEL);
+            text(sb, METRICS[i], sx + gap, sy + 1, statW - 2 * gap, metricLabelH, PALE, true);
+            text(sb, metricValues[i], sx + gap, sy + 1 + metricLabelH, statW - 2 * gap, statH - 2 - metricLabelH, GOLD, true);
         }
         for (int i = 0; i < 4; i++) tab(sb, StartupConfig399s10.lobbyTabs[i], INFO + i, Kr373.tab == i);
         if (Kr373.tab == 0) drawOverview(sb, x, w);
@@ -205,12 +204,12 @@ public final class StartupLobby399s10 {
             int[] r = bounds[SPIRIT + i];
             CountryPanelChrome399s9.drawSpiritSlotBg(sb, r[0], r[1], r[2], r[3], spirit == i);
             if (i >= StartupLobbyData399s10.spiritCount) continue;
-            int nameH = r[3] / 3, emblemH = r[3] - nameH;
-            int radius = Math.max(1, (Math.min(r[2], emblemH) - gap) / 2);
+            int nameH = (r[3] - 4) / 3, emblemH = r[3] - 4 - nameH;
+            int radius = Math.max(1, (Math.min(r[2] - 4, emblemH) - gap) / 2);
             StartupLobbyData399s10.drawSpiritCategoryEmblem(sb, r[0] + r[2] / 2,
-                    r[1] + emblemH / 2, radius, StartupLobbyData399s10.spiritCategories[i]);
-            text(sb, StartupLobbyData399s10.spiritNames[i], r[0] + gap, r[1] + emblemH,
-                    r[2] - 2 * gap, nameH, PALE, true);
+                    r[1] + 2 + emblemH / 2, radius, StartupLobbyData399s10.spiritCategories[i]);
+            text(sb, StartupLobbyData399s10.spiritNames[i], r[0] + gap + 2, r[1] + 2 + emblemH,
+                    r[2] - 2 * gap - 4, nameH, PALE, true);
         }
         String hint = spirit >= 0 && spirit < StartupLobbyData399s10.spiritCount
                 ? StartupLobbyData399s10.spiritHint[spirit] : "点击民族精神查看详情";
@@ -229,7 +228,7 @@ public final class StartupLobby399s10 {
         for (int i = 0; i < count; i++) {
             int fx = x + i * (fw + gap);
             StartupAssets399s10.drawBrassBox(sb, fx, fy, fw, fh, false, false);
-            text(sb, StartupLobbyData399s10.focusNames[i], fx + gap, fy, fw - 2 * gap, fh, PALE, true);
+            text(sb, StartupLobbyData399s10.focusNames[i], fx + gap + 2, fy + 2, fw - 2 * gap - 4, fh - 4, PALE, true);
         }
     }
 

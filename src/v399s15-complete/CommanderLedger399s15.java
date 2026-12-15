@@ -23,7 +23,11 @@ public final class CommanderLedger399s15 {
             new ArrayList<WeakReference<NavalEngagement$Report>>();
     private static final ArrayDeque<CommanderLedger399s15$Entry> logs =
             new ArrayDeque<CommanderLedger399s15$Entry>();
-    private static boolean open;
+    private static boolean open, dirty;
+    private static int activeTab, page, leadA, leadB;
+    private static final int[] pressed = new int[16];
+    private static final String[] tabs = {"战局总览","陆战伤亡","海战沉损","将领特质"};
+    private static final String[] labels = {"陆军阵亡人力","装甲/火炮损毁","海军沉舰总数","海军舰体损伤","重创脱离数"};
     private static final boolean[] capturedPointers = new boolean[16];
     private static final boolean[] closeOnRelease = new boolean[capturedPointers.length];
     private static final HashSet<Integer> attackers = new HashSet<Integer>();
@@ -100,6 +104,7 @@ public final class CommanderLedger399s15 {
             if ((fresh & (1 << i)) != 0) counts[i]++;
         }
         counts[6] |= fresh;
+        dirty = true;
     }
 
     private static int unlocked(int civId, String generalKey) {
@@ -145,6 +150,7 @@ public final class CommanderLedger399s15 {
 
     private static CommanderLedger399s15$Losses losses(int civ) {
         CommanderLedger399s15$Losses result = totals.get(civ);
+        dirty = true;
         if (result == null) {
             result = new CommanderLedger399s15$Losses();
             totals.put(civ, result);
@@ -188,15 +194,22 @@ public final class CommanderLedger399s15 {
         try {
             War_GameData war = game.getWar(id);
             if (war == null) return;
+            int firstA = -1, firstB = -1;
             HashSet<Integer> attack = new HashSet<Integer>();
             HashSet<Integer> defend = new HashSet<Integer>();
             for (int i = 0; i < war.getAggressorsSize(); i++) {
                 WarCiv_GameData member = war.getAggressorID(i);
-                if (member != null && member.getCivID() >= 0) attack.add(member.getCivID());
+                if (member != null && member.getCivID() >= 0) {
+                    if (attack.isEmpty()) firstA = member.getCivID();
+                    attack.add(member.getCivID());
+                }
             }
             for (int i = 0; i < war.getDefendersSize(); i++) {
                 WarCiv_GameData member = war.getDefenderID(i);
-                if (member != null && member.getCivID() >= 0) defend.add(member.getCivID());
+                if (member != null && member.getCivID() >= 0) {
+                    if (defend.isEmpty()) firstB = member.getCivID();
+                    defend.add(member.getCivID());
+                }
             }
             if (attack.isEmpty() || defend.isEmpty() || !ready(true)) return;
             attackers.clear();
@@ -204,6 +217,9 @@ public final class CommanderLedger399s15 {
             attackers.addAll(attack);
             defenders.addAll(defend);
             Arrays.fill(closeOnRelease, false);
+            leadA = firstA;
+            leadB = firstB;
+            resetView();
             open = true;
         } catch (IndexOutOfBoundsException missing) {
             // The war or one of its sides disappeared while the menu was open.
@@ -217,6 +233,9 @@ public final class CommanderLedger399s15 {
         attackers.add(civA);
         defenders.add(civB);
         Arrays.fill(closeOnRelease, false);
+        leadA = civA;
+        leadB = civB;
+        resetView();
         open = !open;
     }
 
@@ -240,12 +259,13 @@ public final class CommanderLedger399s15 {
         int w = width(), step = rowHeight(), h = 15 * step;
         int left = (CFG.GAME_WIDTH - w) / 2, top = (CFG.GAME_HEIGHT - h) / 2;
         return x < left || x >= left + w || y < top || y >= top + h
-                || (x >= left + w * 4 / 5 && y < top + step);
+                || (x >= left + w - step - 8 && x < left + w - 8 && y >= top + 6 && y < top + step + 6);
     }
 
     public static boolean interceptDown(int x, int y, int pointer) {
         if (!isLedgerOpen()) return false;
         if (pointer >= 0 && pointer < capturedPointers.length) {
+            pressed[pointer] = hit(x, y);
             capturedPointers[pointer] = true;
             closeOnRelease[pointer] = isCloseArea(x, y);
         }
@@ -255,13 +275,21 @@ public final class CommanderLedger399s15 {
     public static boolean interceptMove(int x, int y, int pointer) {
         boolean visible = isLedgerOpen();
         if (!isCaptured(pointer)) return visible;
-        closeOnRelease[pointer] = false;
+        if (!isCloseArea(x, y)) closeOnRelease[pointer] = false;
+        if (pressed[pointer] != hit(x, y)) pressed[pointer] = -1;
         return true;
     }
 
     public static boolean interceptUp(int x, int y, int pointer) {
         boolean visible = isLedgerOpen();
         if (!isCaptured(pointer)) return visible;
+        int action = pressed[pointer];
+        if (visible && action >= 0 && action == hit(x, y)) {
+            if (action < 4) {
+                activeTab = action;
+                page = 0;
+            } else page = (page + 1) % ((cards.size() + 4) / 5);
+        }
         boolean close = visible && closeOnRelease[pointer] && isCloseArea(x, y);
         capturedPointers[pointer] = false;
         closeOnRelease[pointer] = false;
@@ -357,15 +385,30 @@ public final class CommanderLedger399s15 {
         CFG.drawText(batch, label, x, y, color);
     }
 
-    private static final Color STEEL = new Color(0.075f, 0.118f, 0.164f, 0.99f);
-    private static final Color BAND = new Color(0.13f, 0.19f, 0.24f, 1f);
-    private static final Color BRASS = new Color(0.76f, 0.61f, 0.35f, 1f);
-    private static final Color GOLD = new Color(0.94f, 0.82f, 0.56f, 1f);
-    private static final Color INK = new Color(0.87f, 0.90f, 0.92f, 1f);
+    private static final Color STEEL = CompleteConfig399s15.deepSteel,
+            BAND = CompleteConfig399s15.gunmetalSteel, BRASS = CompleteConfig399s15.matteBrass,
+            GOLD = CompleteConfig399s15.paleGold, INK = CompleteConfig399s15.ivoryText;
+
+    private static void resetView() {
+        dirty = true;
+        activeTab = page = 0;
+        Arrays.fill(pressed, -1);
+    }
+
+    private static int hit(int x, int y) {
+        if (!CompleteConfig399s15.ledgerEnhancedUi) return -1;
+        int w = width(), s = rowHeight(), u = x - (CFG.GAME_WIDTH - w) / 2 - 8;
+        int v = y - (CFG.GAME_HEIGHT - 15 * s) / 2;
+        if (u < 0 || u >= w - 16) return -1;
+        if (v >= s + 8 && v < 2 * s + 8) return ((u + 1) * 4 - 1) / (w - 16);
+        return activeTab == 3 && cards.size() > 5 && v >= 13 * s && v < 14 * s ? 4 : -1;
+    }
 
     private static void rect(SpriteBatch batch, int x, int y, int w, int h, Color color) {
+        Image pixel = ImageManager.getImage(Images.pix255_255_255);
+        if (pixel == null) return;
         batch.setColor(color);
-        ImageManager.getImage(Images.pix255_255_255).draw(batch, x, y, w, h);
+        pixel.draw(batch, x, y, w, h);
     }
 
     private static int width() {
@@ -381,8 +424,14 @@ public final class CommanderLedger399s15 {
                 : Double.toString(Math.round(value * 100.0) / 100.0);
     }
 
-    private static void column(SpriteBatch batch, String label, HashSet<Integer> side,
-                               int x, int y, int step) {
+    private static final String[][] cachedSummary = new String[2][6];
+    private static final Image[] flags = new Image[2];
+    private static final double[][] weight = new double[2][3];
+    private static final String[][] recent = new String[3][9];
+    private static final ArrayList<String> cards = new ArrayList<String>();
+    private static final ArrayList<Integer> scores = new ArrayList<Integer>();
+
+    private static void column(int n, int id, HashSet<Integer> side) {
         CommanderLedger399s15$Losses row = new CommanderLedger399s15$Losses();
         for (Integer civ : side) {
             CommanderLedger399s15$Losses part = totals.get(civ);
@@ -393,51 +442,124 @@ public final class CommanderLedger399s15 {
             row.hull += part.hull;
             row.detached += part.detached;
         }
-        text(batch, label + "（" + side.size() + "国）", x, y, GOLD);
-        text(batch, Long.toString(row.men), x, y + step, INK);
-        text(batch, amount(row.equipment), x, y + step * 2, INK);
-        text(batch, Long.toString(row.sunk), x, y + step * 3, INK);
-        text(batch, amount(row.hull), x, y + step * 4, INK);
-        text(batch, Long.toString(row.detached), x, y + step * 5, INK);
+        String[] a = cachedSummary[n];
+        a[0] = "国家" + id;
+        flags[n] = null;
+        if (id >= 0 && id < CFG.game.getCivsSize() && CFG.game.getCiv(id) != null) {
+            a[0] = CFG.game.getCiv(id).getCivName();
+            flags[n] = CFG.game.getCiv(id).getFlag();
+        }
+        a[1] = Long.toString(row.men);
+        a[2] = amount(row.equipment);
+        a[3] = Long.toString(row.sunk);
+        a[4] = amount(row.hull);
+        a[5] = Long.toString(row.detached);
+        weight[n][1] = row.men + row.equipment;
+        weight[n][2] = row.sunk + row.hull + row.detached;
+        weight[n][0] = weight[n][1] + weight[n][2];
     }
 
-    public static void drawLedgerOverlay(SpriteBatch oSB) {
-        if (!isLedgerOpen() || oSB == null) return;
-        Color prev = oSB.getColor();
-        float pr = prev.r, pg = prev.g, pb = prev.b, pa = prev.a;
-        int w = width(), step = rowHeight(), h = 15 * step;
-        int x = (CFG.GAME_WIDTH - w) / 2, y = (CFG.GAME_HEIGHT - h) / 2;
-        int left = x + w / 30, top = y + step / 4;
+    private static void refresh() {
+        int player = -1;
         try {
-            rect(oSB, x, y, w, h, BRASS);
-            rect(oSB, x + 1, y + 1, w - 2, h - 2, STEEL);
-            for (int i = 0; i <= 6; i += 2) {
-                rect(oSB, x + 1, y + i * step + 1, w - 2, step - 1, BAND);
-            }
-            rect(oSB, x + 1, y + step, w - 2, 1, BRASS);
-            rect(oSB, x + 1, y + step * 7, w - 2, 1, BRASS);
-            text(oSB, "最高统帅部 · 陆海战损总账", left, top, GOLD);
-            text(oSB, "[关闭]", x + w * 4 / 5, top, GOLD);
-            text(oSB, "本局参战阵营累计战损", left, top + step, GOLD);
-            text(oSB, "陆军阵亡人力", left, top + step * 2, INK);
-            text(oSB, "装甲/火炮损毁", left, top + step * 3, INK);
-            text(oSB, "海军沉舰总数", left, top + step * 4, INK);
-            text(oSB, "海军舰体损伤", left, top + step * 5, INK);
-            text(oSB, "重创脱离数", left, top + step * 6, INK);
-            column(oSB, "攻方", attackers, x + w * 2 / 5, top + step, step);
-            column(oSB, "守方", defenders, x + w * 7 / 10, top + step, step);
-            text(oSB, "近期关键战役", left, top + step * 7, GOLD);
-            int line = 8;
-            for (int priority = 2; priority >= 1 && line < 14; priority--) {
-                for (CommanderLedger399s15$Entry entry : logs) {
-                    if (entry.priority(attackers, defenders) != priority) continue;
-                    text(oSB, entry.text, left, top + step * line, INK);
-                    if (++line == 14) break;
+            if (CFG.game.getPlayer(CFG.PLAYER_TURNID) != null) player = CFG.game.getPlayer(CFG.PLAYER_TURNID).getCivID();
+        } catch (IndexOutOfBoundsException ignored) { }
+        boolean reverse = defenders.contains(player);
+        column(0, reverse || attackers.contains(player) ? player : leadA, reverse ? defenders : attackers);
+        column(1, reverse ? leadA : leadB, reverse ? attackers : defenders);
+        for (int t = 0; t < 3; t++) {
+            Arrays.fill(recent[t], null);
+            int k = 0;
+            for (int p = 2; p > 0; p--) {
+                for (CommanderLedger399s15$Entry e : logs) {
+                    if (k == 9) break;
+                    if (e.priority(attackers, defenders) == p &&
+                            (t == 0 || e.text.startsWith(t == 1 ? "陆战" : "海战"))) recent[t][k++] = e.text;
                 }
             }
-            if (line == 8) text(oSB, "暂无本次战争相关战役日志", left, top + step * 8, INK);
+        }
+        cards.clear();
+        scores.clear();
+        for (String key : experience.keySet()) {
+            int[] xp = experience.get(key);
+            int best = 0;
+            for (int i = 1; i < 5; i++) if (xp[i] > xp[best]) best = i;
+            int pos = scores.size();
+            while (pos > 0 && scores.get(pos - 1) < xp[best]) pos--;
+            scores.add(pos, xp[best]);
+            cards.add(pos, key + "    " + TRAITS[best] + "    XP " + xp[best] + "/" + CompleteConfig399s15.traitUnlockBattles);
+        }
+        dirty = false;
+    }
+
+    public static void drawLedgerOverlay(SpriteBatch b) {
+        if (!isLedgerOpen() || b == null) return;
+        if (dirty) refresh();
+        Color c = b.getColor();
+        float r = c.r, g = c.g, blue = c.b, a = c.a;
+        boolean enhanced = CompleteConfig399s15.ledgerEnhancedUi;
+        int w = width(), s = rowHeight(), h = 15*s, t = enhanced ? activeTab : 0;
+        int x = (CFG.GAME_WIDTH-w)/2, y = (CFG.GAME_HEIGHT-h)/2;
+        int l = x+8, d = w-16, pad = s/4;
+        try {
+            for (int i = 0; i <= (enhanced ? 3 : 0); i += 3) {
+                rect(b,x+i,y+i,w-2*i,h-2*i,BRASS);
+                rect(b,x+i+1,y+i+1,w-2*i-2,h-2*i-2,i == 0 ? STEEL : BAND);
+            }
+            rect(b,l,y+6,d,s,STEEL);
+            if (enhanced) for (int i = 0; i < 4; i++)
+                rect(b,(i&1)==0 ? x+5 : x+w-7,i<2 ? y+5 : y+h-7,2,2,GOLD);
+            text(b,"最高统帅部 · 陆海战损总账",l+pad,y+6+pad,GOLD);
+            rect(b,l+d-s,y+6,s,s,BRASS);
+            rect(b,l+d-s+1,y+7,s-2,s-2,STEEL);
+            text(b,"×",l+d-s+s/3,y+6+pad,GOLD);
+            if (enhanced) for (int i = 0; i < 4; i++) {
+                int u = l+d*i/4, v = y+s+8, size = d*(i+1)/4-d*i/4-2;
+                rect(b,u,v,size,s,i == t ? GOLD : BRASS);
+                if (i != t) rect(b,u+1,v+1,size-2,s-2,STEEL);
+                text(b,tabs[i],u+size/2-2*CFG.TEXT_HEIGHT,v+pad,i == t ? STEEL : BRASS);
+            }
+            if (t < 3) {
+                int v = y+3*s;
+                for (int i = 0; i < 2; i++) {
+                    int u = l+i*d*7/10;
+                    b.setColor(Color.WHITE);
+                    if (flags[i] != null) flags[i].draw(b,u,v,s,s*2/3);
+                    text(b,cachedSummary[i][0],u+s+6,v,INK);
+                }
+                if (enhanced) {
+                    double total = weight[0][t]+weight[1][t];
+                    int len = d/3, split = total > 0 ? (int)(len*weight[0][t]/total) : len/2;
+                    rect(b,l+d/3,v+pad,len,pad,CompleteConfig399s15.alertRed);
+                    if (split > 0) rect(b,l+d/3,v+pad,split,pad,CompleteConfig399s15.victoryGreen);
+                }
+                int line = 4;
+                for (int i = t == 2 ? 2 : 0; i < (t == 1 ? 2 : 5); i++) {
+                    v = y+line*s;
+                    rect(b,l,v,d,s,(line++&1)==0 ? STEEL : BAND);
+                    text(b,labels[i],l+pad,v+pad,INK);
+                    text(b,cachedSummary[0][i+1],l+d*2/5,v+pad,GOLD);
+                    text(b,cachedSummary[1][i+1],l+d*7/10,v+pad,INK);
+                }
+                text(b,"近期关键战役",l+pad,y+line++*s+pad,GOLD);
+                for (int i = 0; line < (t == 0 ? 11 : 14) && recent[t][i] != null; i++)
+                    text(b,recent[t][i],l+pad,y+line++*s+pad,INK);
+            }
+            if (t == 0 || t == 3) {
+                int start = t == 0 ? 0 : page*5, v = y+(t == 0 ? 11 : 3)*s;
+                if (cards.isEmpty()) text(b,"暂无将领记录",l+pad,v,INK);
+                for (int i = start; i < cards.size() && i < start+(t == 0 ? 2 : 5); i++, v += 2*s) {
+                    rect(b,l,v,d,2*s-pad,STEEL);
+                    text(b,cards.get(i),l+pad,v+pad,INK);
+                    int len = d-2*pad;
+                    rect(b,l+pad,v+s+pad,len,pad,BAND);
+                    int fill = (int)(len*Math.min(1.0,scores.get(i)/(double)Math.max(1,CompleteConfig399s15.traitUnlockBattles)));
+                    if (fill > 0) rect(b,l+pad,v+s+pad,fill,pad,BRASS);
+                }
+                if (t == 3 && cards.size() > 5) text(b,"下一页 ›",l+pad,y+13*s+pad,GOLD);
+            }
         } finally {
-            oSB.setColor(pr, pg, pb, pa);
+            b.setColor(r,g,blue,a);
         }
     }
 }

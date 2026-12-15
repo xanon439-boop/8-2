@@ -15,15 +15,19 @@ public final class StartupDispatch399s10 {
     private static final Color RULE = new Color(.39f, .26f, .13f, .78f);
     private static final Color WASH = new Color(.32f, .19f, .06f, .13f);
     private static final Color GOLD = new Color(1f, .88f, .59f, 1f);
-    private static final Color GREEN = new Color(.06f, .31f, .21f, 1f);
+    private static final Color GREEN = new Color(0x505C32FF);
+    private static final Color BRASS = new Color(0xB69254FF);
+    private static final Color NAVY = new Color(0x102036FF);
+    private static final Color IVORY = new Color(0xFFF6DFFF);
+    private static final String[] badges = new String[5];
     private static final int BODY = 1, CHECK = 2, ACCEPT = 3;
     private static Civilization civ;
-    private static String dateText, country, leader, summary, first, second;
+    private static String dateText, country, leaderName, titleText, first, second;
     private static String report;
-    private static int lastWrapW, screenW, screenH, bodyX, bodyW;
+    private static int screenW, screenH, bodyX, bodyW;
     private static String[] lines;
     private static int left, top, width, height, paperY, footer, bodyY, rowH, rows;
-    private static int crestH, footerH, adviceY, adviceH, pad, buttonH, headerH;
+    private static int inPad, portraitW, rightW, badgeY, badgeH, buttonY, footerH, adviceY, adviceH, pad, buttonH, headerH;
     private static int buttonX, buttonW, capture, startY, startRow, scroll;
 
     public static void onEnterGame() {
@@ -35,25 +39,30 @@ public final class StartupDispatch399s10 {
     }
 
     private static void prepareDispatch() {
+        StartupConfig399s10.ensureLoaded();
         boolean isNew = StartupSave399s10.pendingNewGameDispatch;
         StartupSave399s10.pendingNewGameDispatch = false;
         dismiss();
+        if (!StartupConfig399s10.dispatchEnabled) return;
         if (CFG.SPECTATOR_MODE || !isNew || suppressSession || CFG.game == null
                 || CFG.game.getPlayersSize() <= 0 || CFG.game.getPlayer(0) == null) return;
         int civId = CFG.game.getPlayer(0).getCivID();
         if (civId <= 0 || civId >= CFG.game.getCivsSize()) return;
         civ = CFG.game.getCiv(civId);
         if (civ == null) return;
-        StartupConfig399s10.ensureLoaded();
         StartupLobbyData399s10.ensure(civId);
         dateText = Game_Calendar.getCurrentDate();
         country = StartupLobbyData399s10.civName;
-        leader = "领袖  " + StartupLobbyData399s10.leaderName;
+        leaderName = StartupLobbyData399s10.leaderName;
         String stability = Math.round(Math.max(0f, Math.min(1f, civ.getStability())) * 1000f) / 10f + "%";
         String warSupport = Math.round(Math.max(0f, Math.min(100f, WarSupportRules.value(civ))) * 10f) / 10f + "%";
         String dockyards = StartupLobbyData399s10.liveDockyards(civ);
-        summary = "民工 " + StartupLobbyData399s10.civFactoriesStr + "    军工 " + StartupLobbyData399s10.milFactoriesStr
-                + "    船坞 " + dockyards + "    稳定度 " + stability + "    战争支持度 " + warSupport;
+        titleText = format(StartupConfig399s10.dispatchHeader, dockyards, stability, warSupport);
+        badges[0] = "民工 " + StartupLobbyData399s10.civFactoriesStr;
+        badges[1] = "军工 " + StartupLobbyData399s10.milFactoriesStr;
+        badges[2] = "船坞 " + dockyards;
+        badges[3] = "稳定 " + stability;
+        badges[4] = "战支 " + warSupport;
         String civTag = StartupLobbyData399s10.civTag;
         boolean hasFocus = StartupLobbyData399s10.focusCount > 0;
         String[] advice = StartupConfig399s10.resolveDispatchAdvice(civTag, country, hasFocus);
@@ -65,13 +74,12 @@ public final class StartupDispatch399s10 {
     }
 
     private static void rewrap() {
-        lastWrapW = bodyW;
         screenW = CFG.GAME_WIDTH;
         screenH = CFG.GAME_HEIGHT;
         capture = 0;
         // Match Pick368.wrapAll's fallback for a single telegram paragraph.
         try {
-            List<String> wrapped = OrderMenu.wrap(report, Math.max(1, Math.round(lastWrapW / fontScale(rowH))));
+            List<String> wrapped = OrderMenu.wrap(report, Math.max(1, Math.round(bodyW / fontScale(rowH))));
             lines = wrapped == null || wrapped.isEmpty() ? new String[] { report }
                     : wrapped.toArray(new String[wrapped.size()]);
         } catch (RuntimeException ex) {
@@ -96,31 +104,51 @@ public final class StartupDispatch399s10 {
     private static void layout() {
         int sw = CFG.GAME_WIDTH, sh = CFG.GAME_HEIGHT;
         float sc = StartupConfig399s10.uiScale;
-        width = clamp(Math.round(sw * 0.68f * sc), 440, Math.round(sw * 0.86f));
-        height = clamp(Math.round(sh * 0.82f * sc), 340, Math.round(sh * 0.90f));
+        int minW = Math.min(460, Math.round(sw * .92f));
+        int minH = Math.min(320, Math.round(sh * .92f));
+        width = clamp(Math.round(sw * 0.66f * sc), minW, Math.round(sw * 0.86f));
+        height = clamp(Math.round(sh * 0.78f * sc), minH, Math.round(sh * 0.88f));
         left = (sw - width) / 2;
         top = (sh - height) / 2;
-        pad = Math.round(height * .025f);
-        crestH = Math.round(height * .16f);
-        paperY = top + crestH - crestH / 4;
+        pad = clamp(Math.round(height * .025f), 8, width / 24);
+        headerH = clamp(Math.round(height * .125f), 40, 76);
+        headerH = Math.min(headerH, height / 4);
+        paperY = top + headerH;
         footerH = clamp(Math.round(height * .115f), 50, 108);
+        footerH = Math.min(footerH, height / 4);
         footer = top + height - footerH;
-        buttonH = footerH - pad / 2;
+        buttonY = footer + footerH / 8;
+        buttonH = footerH - 2 * (footerH / 8);
         buttonW = width * 2 / 5;
         buttonX = left + width - buttonW - pad;
-        bodyX = left + 3 * pad;
-        bodyW = width - 7 * pad;
-        headerH = Math.round(height * .135f);
-        bodyY = paperY + 3 * pad + headerH + headerH / 2;
-        rowH = Math.max(Math.round(CFG.TEXT_HEIGHT * 1.50f), Math.round(height * .048f));
-        adviceH = Math.max(rowH * 3, Math.round(height * .17f));
-        adviceH = Math.min(adviceH, footer - bodyY - 16);
-        adviceY = footer - adviceH;
-        int availBodyH = Math.max(12, footer - adviceH - bodyY - 4);
-        rowH = Math.min(rowH, availBodyH);
-        rows = Math.max(1, availBodyH / rowH);
-        if (lines == null || lastWrapW != bodyW || screenW != CFG.GAME_WIDTH || screenH != CFG.GAME_HEIGHT)
-            rewrap();
+
+        inPad = Math.max(12, Math.round(height * .032f));
+        inPad = Math.min(inPad, Math.max(0, (footer - paperY) / 6));
+        int innerW = width - 2 * inPad;
+        int colGap = Math.max(12, pad);
+        bodyY = paperY + inPad;
+        int innerH = footer - inPad - bodyY;
+        portraitW = clamp(Math.round(innerW * .25f), 76, Math.round(innerH * .72f));
+        bodyX = left + inPad + portraitW + colGap;
+        rightW = innerW - portraitW - colGap;
+        bodyW = rightW - pad;
+        int adviceRow = clamp(Math.round(height * .046f), 18, innerH / 6);
+        adviceH = 3 * adviceRow + 2 * (pad / 2);
+        badgeH = Math.max(22, Math.round(height * .057f));
+        int targetRow = Math.max(Math.round(CFG.TEXT_HEIGHT * 1.5f), Math.round(height * .048f));
+        int reserve = Math.max(1, Math.min(targetRow, innerH / 4));
+        int gap = Math.min(pad, Math.max(0, (innerH - reserve) / 6));
+        int budget = Math.max(0, innerH - reserve - 2 * gap);
+        if (badgeH + adviceH > budget) {
+            badgeH = budget * badgeH / (badgeH + adviceH);
+            adviceH = budget - badgeH;
+        }
+        adviceY = footer - inPad - adviceH;
+        badgeY = adviceY - gap - badgeH;
+        int available = badgeY - gap - bodyY;
+        rowH = Math.max(1, Math.min(available, targetRow));
+        rows = Math.max(1, available / rowH);
+        rewrap();
     }
 
     public static boolean isVisible() { return visible; }
@@ -130,7 +158,7 @@ public final class StartupDispatch399s10 {
         capture = scroll = startRow = startY = 0;
         civ = null;
         lines = null;
-        report = dateText = country = leader = summary = first = second = null;
+        report = dateText = country = leaderName = titleText = first = second = null;
     }
 
     private static void fill(SpriteBatch b, int x, int y, int w, int h, Color color) {
@@ -146,51 +174,109 @@ public final class StartupDispatch399s10 {
         StartupAssets399s10.drawFittedText(b, text, x, y, w, h, fontScale(h), INK, false);
     }
 
+    private static void frame(SpriteBatch b, int x, int y, int w, int h, Color c) {
+        fill(b, x, y, w, 1, c);
+        fill(b, x, y + h - 1, w, 1, c);
+        fill(b, x, y, 1, h, c);
+        fill(b, x + w - 1, y, 1, h, c);
+    }
+
+    private static void label(SpriteBatch b, String text, int x, int y, int w, int h) {
+        StartupAssets399s10.drawFittedText(b, text, x + 4, y + 2, w - 8, h - 4,
+                fontScale(h - 4), GOLD, true);
+    }
+
+    private static void flag(SpriteBatch b, int x, int y, int w, int h) {
+        if (!civ.getFlag_IsNull() && civ.getFlag() != null) {
+            Image image = civ.getFlag();
+            image.draw(b, x, y - image.getHeight(), w, h);
+        }
+        GameUiPolish399s9.drawTopFlagFrameOverlay(b, x, y, w, h);
+        frame(b, x, y, w, h, BRASS);
+    }
+
+    private static void header(SpriteBatch b) {
+        fill(b, left, top, width, headerH, STEEL);
+        fill(b, left, top, width, 1, BRASS);
+        fill(b, left, paperY - 1, width, 1, BRASS);
+        int h = headerH * 2 / 3, y = top + (headerH - h) / 2;
+        int side = Math.max(h * 3 / 2, width / 5);
+        flag(b, left + pad, y, h * 3 / 2, h);
+        int margin = side + 2 * pad;
+        label(b, titleText, left + margin, y, width - 2 * margin, h);
+        int x = left + width - pad - side;
+        fill(b, x, y, side, h, NAVY);
+        frame(b, x, y, side, h, BRASS);
+        label(b, dateText, x + 2, y + h / 8, side - 4, h - 2 * (h / 8));
+    }
+
+    private static void portrait(SpriteBatch b) {
+        int x = left + inPad, y = bodyY, w = portraitW;
+        int h = footer - inPad - y;
+        int plate = clamp(h / 7, 24, 60);
+        int pw = w - 12, ph = h - plate - 12;
+        fill(b, x, y, w, h, STEEL);
+        if (CFG.activeCivLeader != null) {
+            int iw = Math.max(1, CFG.activeCivLeader.getWidth());
+            int ih = Math.max(1, CFG.activeCivLeader.getHeight());
+            float scale = Math.min((float)pw / iw, (float)ph / ih);
+            int dw = Math.round(iw * scale), dh = Math.round(ih * scale);
+            CFG.activeCivLeader.draw(b, x + (w - dw) / 2, y + 6 + (ph - dh) / 2 - ih, dw, dh);
+        } else {
+            int fw = Math.min(pw * 2 / 3, ph);
+            flag(b, x + (w - fw) / 2, y + 6 + (ph - fw * 2 / 3) / 2, fw, fw * 2 / 3);
+        }
+        frame(b, x, y, w, h, BRASS);
+        frame(b, x + 3, y + 3, w - 6, h - 6, BRASS);
+        int py = y + h - plate - 4;
+        fill(b, x + 4, py, w - 8, plate, NAVY);
+        frame(b, x + 4, py, w - 8, plate, BRASS);
+        label(b, leaderName, x + 5, py, w - 10, plate);
+    }
+
+    private static void content(SpriteBatch b) {
+        for (int i = 0; i < rows && i + scroll < lines.length; i++)
+            ink(b, lines[scroll + i], bodyX, bodyY + i * rowH, bodyW, rowH);
+        if (lines.length > rows) {
+            int track = rows * rowH, thumb = Math.min(track, Math.max(pad, track * rows / lines.length));
+            int bar = Math.max(2, pad / 4), x = bodyX + rightW - bar;
+            fill(b, x, bodyY, bar, track, WASH);
+            fill(b, x, bodyY + scroll * (track - thumb) / (lines.length - rows), bar, thumb, RULE);
+        }
+        int inset = pad / 2;
+        fill(b, bodyX, badgeY - inset, rightW, 1, BRASS);
+        int gap = Math.min(inset, rightW / 40);
+        for (int i = 0; i < badges.length; i++) {
+            int offset = i * (rightW + gap) / badges.length;
+            int w = (i + 1) * (rightW + gap) / badges.length - offset - gap;
+            fill(b, bodyX + offset, badgeY, w, badgeH, STEEL);
+            frame(b, bodyX + offset, badgeY, w, badgeH, BRASS);
+            label(b, badges[i], bodyX + offset, badgeY, w, badgeH);
+        }
+        fill(b, bodyX, adviceY, rightW, adviceH, WASH);
+        frame(b, bodyX, adviceY, rightW, adviceH, RULE);
+        int line = (adviceH - 2 * inset) / 3;
+        int x = bodyX + inset, y = adviceY + inset, w = rightW - 2 * inset;
+        ink(b, StartupConfig399s10.dispatchAdviceTitle, x, y, w, line);
+        ink(b, first, x, y + line, w, line);
+        ink(b, second, x, y + 2 * line, w, line);
+    }
+
     public static void draw(SpriteBatch oSB) {
         if (!visible) return;
         float saved = oSB.getPackedColor();
         try {
-            layout();
-            if (lines == null) return;
+            if (screenW != CFG.GAME_WIDTH || screenH != CFG.GAME_HEIGHT) layout();
             scroll = Math.min(scroll, Math.max(0, lines.length - rows));
-            fill(oSB, 0, 0, CFG.GAME_WIDTH, CFG.GAME_HEIGHT, SHADE);
-            StartupAssets399s10.drawVignette(oSB, CFG.GAME_WIDTH, CFG.GAME_HEIGHT, .85f);
-            StartupAssets399s10.drawMenuPanel(oSB, left, top, width, height);
-            StartupAssets399s10.drawStartupCrest(oSB, left, top - crestH / 4, width, crestH,
-                    StartupConfig399s10.dispatchHeader, null);
-            StartupAssets399s10.drawDispatchPaper(oSB, left + pad, paperY, width - 2 * pad, footer - paperY - pad / 2);
-            int x = bodyX, w = bodyW + pad, y = paperY + 2 * pad;
-            int fw = headerH * 3 / 2;
-            if (civ != null && !civ.getFlag_IsNull() && civ.getFlag() != null) {
-                Image flag = civ.getFlag();
-                flag.draw(oSB, x, y - flag.getHeight(), fw, headerH);
-            } else {
-                fill(oSB, x, y, fw, headerH, STEEL);
-            }
-            GameUiPolish399s9.drawTopFlagFrameOverlay(oSB, x, y, fw, headerH);
-            int tx = x + fw + pad, tw = w - fw - pad;
-            ink(oSB, country, tx, y, tw * 2 / 3, headerH / 2);
-            ink(oSB, dateText, tx + tw * 2 / 3, y, tw / 3, headerH / 2);
-            ink(oSB, leader, tx, y + headerH / 2, tw, headerH / 2);
-            y += headerH + pad / 2;
-            fill(oSB, x, y, w, headerH / 2, WASH);
-            ink(oSB, summary, x + pad / 2, y, w - pad, headerH / 2);
-            for (int i = 0; i < rows && i + scroll < lines.length; i++)
-                ink(oSB, lines[scroll + i], bodyX, bodyY + i * rowH, bodyW, rowH);
-            if (lines.length > rows) {
-                int track = rows * rowH, thumb = Math.max(pad, track * rows / lines.length);
-                fill(oSB, x + bodyW, bodyY, pad / 3, track, WASH);
-                fill(oSB, x + bodyW, bodyY + scroll * (track - thumb) / (lines.length - rows), pad / 3, thumb, RULE);
-            }
-            int line = adviceH / 3;
-            fill(oSB, x, adviceY, w, 1, RULE);
-            fill(oSB, x, adviceY + adviceH - 1, w, 1, RULE);
-            fill(oSB, x, adviceY, 1, adviceH, RULE);
-            fill(oSB, x + w - 1, adviceY, 1, adviceH, RULE);
-            ink(oSB, StartupConfig399s10.dispatchAdviceTitle, x + pad, adviceY, w - 2 * pad, line);
-            ink(oSB, first, x + pad, adviceY + line, w - 2 * pad, line);
-            ink(oSB, second, x + pad, adviceY + 2 * line, w - 2 * pad, line);
-            int box = buttonH / 2, cx = left + pad, cy = footer + (buttonH - box) / 2;
+            fill(oSB, 0, 0, screenW, screenH, SHADE);
+            StartupAssets399s10.drawVignette(oSB, screenW, screenH, .85f);
+            StartupAssets399s10.drawDispatchPaper(oSB, left, paperY, width, footer - paperY);
+            header(oSB);
+            portrait(oSB);
+            content(oSB);
+            fill(oSB, left, footer, width, footerH, STEEL);
+            fill(oSB, left, footer, width, 1, BRASS);
+            int box = buttonH / 2, cx = left + pad, cy = buttonY + (buttonH - box) / 2;
             StartupAssets399s10.drawBrassBox(oSB, cx, cy, box, box, suppressSession, capture == CHECK);
             if (suppressSession) {
                 int stroke = Math.max(2, box / 10);
@@ -199,12 +285,12 @@ public final class StartupDispatch399s10 {
                 for (int i = 0; i < box * 2 / 5; i++)
                     fill(oSB, cx + box * 2 / 5 + i, cy + box * 7 / 10 - i, stroke, stroke, GOLD);
             }
-            tx = cx + box + pad;
-            StartupAssets399s10.drawFittedText(oSB, StartupConfig399s10.dispatchSuppressLabel, tx, footer,
-                    buttonX - tx - pad, buttonH, fontScale(box), GOLD, false);
-            if (!GameUiPolish399s9.drawHoi4AcceptButton(oSB, buttonX, footer, buttonW, buttonH, capture == ACCEPT, true))
-                fill(oSB, buttonX, footer, buttonW, buttonH, GREEN);
-            StartupAssets399s10.drawFittedText(oSB, StartupConfig399s10.dispatchConfirmButton, buttonX + pad, footer,
+            int tx = cx + box + pad;
+            StartupAssets399s10.drawFittedText(oSB, StartupConfig399s10.dispatchSuppressLabel, tx, buttonY,
+                    buttonX - tx - pad, buttonH, fontScale(box), IVORY, false);
+            fill(oSB, buttonX, buttonY, buttonW, buttonH, capture == ACCEPT ? STEEL : GREEN);
+            frame(oSB, buttonX, buttonY, buttonW, buttonH, BRASS);
+            StartupAssets399s10.drawFittedText(oSB, StartupConfig399s10.dispatchConfirmButton, buttonX + pad, buttonY,
                     buttonW - 2 * pad, buttonH, fontScale(buttonH * 2 / 3), GOLD, true);
         } finally {
             oSB.setPackedColor(saved);
@@ -212,11 +298,11 @@ public final class StartupDispatch399s10 {
     }
 
     private static int hit(int x, int y) {
-        if (y >= footer && y < footer + buttonH) {
+        if (y >= buttonY && y < buttonY + buttonH) {
             if (x >= buttonX && x < buttonX + buttonW) return ACCEPT;
             if (x >= left + pad && x < buttonX - pad) return CHECK;
         }
-        if (x >= bodyX && x < bodyX + bodyW && y >= bodyY && y < bodyY + rows * rowH) return BODY;
+        if (x >= bodyX && x < bodyX + rightW && y >= bodyY && y < bodyY + rows * rowH) return BODY;
         return 0;
     }
 

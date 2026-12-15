@@ -45,6 +45,7 @@ public final class StartupConfig399s10 {
     private static long retryBundleAt;
     private static Object attemptedFiles, attemptedManager;
 
+    public static boolean dispatchEnabled = true;
     public static String dispatchHeader, dispatchAdviceTitle, dispatchSuppressLabel, dispatchConfirmButton;
     public static String dispatchDefaultReport;
     public static String[] dispatchDefaultAdviceFocus, dispatchDefaultAdviceNoFocus;
@@ -547,11 +548,13 @@ public final class StartupConfig399s10 {
     }
 
     private static void loadDispatch(JsonValue root) {
-        dispatchHeader = value(root, "header_title", "最高统帅部开局简报");
-        dispatchAdviceTitle = value(root, "advice_title", "首步指令建议");
+        JsonValue enabled = get(root, "enabled");
+        dispatchEnabled = enabled == null || !enabled.isBoolean() || enabled.asBoolean();
+        dispatchHeader = value(root, "header_title", "{country} · 局势简报");
+        dispatchAdviceTitle = value(root, "advice_title", "参谋部首步建议");
         dispatchSuppressLabel = value(root, "suppress_label", "本次运行不再提示");
         dispatchConfirmButton = value(root, "confirm_button", "遵命，元帅！");
-        dispatchDefaultReport = value(root, "default_report", "{country}统帅部致电{leader}：全国现有民用工厂{civ_fac}座、军用工厂{mil_fac}座、海军船坞{dockyards}座，当前稳定度{stability}，战争支持度{war_support}。请各部核实工业与前线部署，审慎推进首期战略。");
+        dispatchDefaultReport = value(root, "default_report", "{country}最高统帅部致电{leader}：1936年世界局势暗流涌动，各大阵营矛盾日趋尖锐。请尽快稳定国内秩序、规划工业与防务布局，引领国家走出动荡时代。");
         dispatchDefaultAdviceFocus = labels(root, "default_advice_with_focus", new String[] {"一、优先审议开局国策《{focus}》。", "二、核查民工建设排期与军工生产线，安排首批工业科研。"});
         dispatchDefaultAdviceNoFocus = labels(root, "default_advice_no_focus", new String[] {"一、核对民用工厂建设排期，优先补足工业与基建缺口。", "二、核查军工与船坞生产线，安排首批工业科研。"});
 

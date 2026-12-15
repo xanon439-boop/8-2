@@ -235,8 +235,15 @@ public final class StartupLoading399s10 {
         String text = quoteTexts[quote];
         String src = (quoteSources != null && quote < quoteSources.length) ? quoteSources[quote] : null;
         if (text == null || text.isEmpty()) return;
-        int innerW = Math.round(tipW * .78f);
+        int innerW = Math.round(tipW * .74f);
         int x = (w - innerW) / 2;
+        int bleed = tipW / 32;
+        for (int row = 0; row < tipH; row++) {
+            float t = (row + .5f) / tipH;
+            TINT.set(DARK).lerp(LOW, .16f * t);
+            TINT.a = .62f * Math.min(1f, Math.min(t / .22f, (1f - t) / .12f));
+            rect(b, x - bleed, y + row, innerW + 2 * bleed, 1, TINT);
+        }
         float quoteScale = tipH * .18f / Math.max(1, CFG.TEXT_HEIGHT);
         if (quote != cachedQuote || innerW != cachedWidth || quoteScale != cachedScale
                 || !text.equals(cachedQuoteText) || (src == null ? cachedQuoteSource != null : !src.equals(cachedQuoteSource))) {
