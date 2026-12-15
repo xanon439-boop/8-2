@@ -5,6 +5,7 @@ public final class MapSupplyOpt399s14 {
     private static int lastRebuildTurn = Integer.MIN_VALUE;
     private static int lastProvCount = -1;
     private static boolean forceNextRefresh;
+    private static int refreshDepth;
 
     private MapSupplyOpt399s14() {}
 
@@ -38,13 +39,24 @@ public final class MapSupplyOpt399s14 {
     }
 
     public static boolean canReuseSupply(boolean[] supplied) {
-        return supplied != null && shouldSkipSupplyRebuild(Game_Calendar.TURN_ID, supplied.length);
+        if (refreshDepth > 0) return true;
+        return supplied != null && validLength(supplied.length) && !forceNextRefresh;
+    }
+
+    public static void runSupplyRefresh(int currentTurn) {
+        try {
+            refreshDepth++;
+            SupplyRules.refresh();
+            onSupplyRebuilt(currentTurn);
+        } finally {
+            refreshDepth--;
+        }
     }
 
     public static boolean acceptMarchSupply(int currentTurn, boolean[] supplied) {
-        if (CFG.game != lastGameRef || supplied == null || !validLength(supplied.length)) return false;
-        if (forceNextRefresh) onSupplyRebuilt(currentTurn);
-        return true;
+        // A local march update cannot satisfy a forced full rebuild.
+        return !forceNextRefresh && currentTurn == Game_Calendar.TURN_ID
+                && CFG.game == lastGameRef && supplied != null && validLength(supplied.length);
     }
 
     public static boolean shouldSkipSupplyRebuild(int currentTurn, int cachedLen) {

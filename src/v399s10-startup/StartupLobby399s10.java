@@ -25,6 +25,7 @@ public final class StartupLobby399s10 {
     private static int capture = NONE, downX, downY, trayAtDown, bodyH, trayTop;
     private static float bodyScroll, bodyAtDown;
     private static boolean dragged, scrollTray, buttonCancelled;
+    private static boolean starting;
     private static String introSource;
     private static List<String> introLines;
 
@@ -107,6 +108,7 @@ public final class StartupLobby399s10 {
     }
 
     public static void draw(SpriteBatch oSB) {
+        starting = false;
         int civId = CFG.getActiveCivInfo();
         if (civId != lastCivId) {
             lastCivId = civId;
@@ -130,7 +132,7 @@ public final class StartupLobby399s10 {
         drawTray(oSB, civId);
         int[] start = bounds[START];
         GameUiPolish399s9.drawHoi4AcceptButton(oSB, start[0], start[1], start[2], start[3],
-                capture == START && !dragged, true);
+                capture == START && !dragged && !buttonCancelled, true);
         text(oSB, StartupConfig399s10.lobbyStart, start[0] + pad, start[1] + start[3] / 4,
                 start[2] - 2 * pad, start[3] / 2, PALE, true);
         oSB.setColor(Color.WHITE);
@@ -338,6 +340,7 @@ public final class StartupLobby399s10 {
     }
 
     public static void cancelTouch() {
+        if (CFG.menuManager == null || !CFG.menuManager.getInCreateNewGame()) starting = false;
         capture = NONE;
         dragged = buttonCancelled = false;
         scrollTray = false;
@@ -382,17 +385,21 @@ public final class StartupLobby399s10 {
         layout();
         if (target != control(x, y)) return true;
         if (target == START) {
-            if (CFG.getActiveCivInfo() > 0 && CFG.game != null) {
-                StartupSave399s10.pendingNewGameDispatch = true;
-                boolean started = false;
-                try {
-                    Pick368.start();
-                    started = true;
-                } finally {
-                    if (!started || CFG.menuManager == null || CFG.menuManager.getInCreateNewGame())
-                        StartupSave399s10.pendingNewGameDispatch = false;
+            if (starting) return true;
+            if (CFG.menuManager == null || !CFG.menuManager.getInCreateNewGame()) return true;
+            starting = true;
+            StartupSave399s10.pendingNewGameDispatch = true;
+            boolean started = false;
+            try {
+                Pick368.start();
+                started = CFG.menuManager != null && !CFG.menuManager.getInCreateNewGame();
+            } finally {
+                if (!started) {
+                    starting = false;
+                    StartupSave399s10.pendingNewGameDispatch = false;
                 }
             }
+            if (!started) return true;
         } else if (target == TOP_BAR) Pick368.act(8, 0);
         else if (target == TOP_BAR + 1) StartupLobbyData399s10.cycleDifficulty();
         else if (target == TOP_BAR + 2) StartupLobbyData399s10.cycleFog();
@@ -439,7 +446,8 @@ public final class StartupLobby399s10 {
 
     private static void steel(SpriteBatch sb, String label, int id) {
         int[] r = bounds[id];
-        GameUiPolish399s9.drawHoi4SteelButton(sb, r[0], r[1], r[2], r[3], capture == id && !dragged, false, true);
+        GameUiPolish399s9.drawHoi4SteelButton(sb, r[0], r[1], r[2], r[3],
+                capture == id && !dragged && !buttonCancelled, false, true);
         StartupAssets399s10.drawFittedText(sb, label, r[0] + 6, r[1], r[2] - 12, r[3], 1f, PALE, true);
     }
 

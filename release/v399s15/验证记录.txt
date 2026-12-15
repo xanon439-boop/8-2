@@ -1,8 +1,8 @@
 v399s15 海军UI岸轰破交×AI步炮装甲产线×防卡顿瘦身×将领特质战损总账 — 构建与全代际冲突审计记录
 ==========================================================================
 基座 DEX: release/v399s9/classes.dex (SHA-256: 5e3cb43927256433e0586deccf889b3dc397d1b4a8de78044a888e516ab9729d)
-产物 DEX: release/v399s15/classes.dex (SHA-256: e27bd5203054366d9d0ca1682b158a192e28faa84cc1d1fbe237e720dfdbc714)
-整合 ZIP: AoC2_v399s15_钢铁雄心4全套终极整合补丁.zip (5643817 bytes, SHA-256: e2b10c5a0ede1dc970c698ee33e5ee72a979bc33cc7f783b76e4161db29d69d8)
+产物 DEX: release/v399s15/classes.dex (SHA-256: da42c1e8f284c3a1d17248deec960ec55d36f5c9be6f3d05c99969a378105b12)
+整合 ZIP: AoC2_v399s15_钢铁雄心4全套终极整合补丁.zip (5644155 bytes, SHA-256: 7d03a8a2077080a274ba0b212cf9957088d86336b2eefce986b67670f22a16f6)
 
 1. 自动化构建与全代际冲突校验 (v399s9 -> v399s10..s15 十层联合叠加)
    - scripts/build_v399s15.py 十层全量编译: PASS (exit 0)
@@ -17,15 +17,10 @@ v399s15 海军UI岸轰破交×AI步炮装甲产线×防卡顿瘦身×将领特�
    - 审查官 2 (指挥官5大特质成长 / HOI4陆海战损总账面板 / AoCGame与DivisionCombat冲突, thread 01a277a9-01e8-7a73-a0d6-7f059c5cc46b):
      三轮终审 PASS (0 Blocker / 0 Major / 0 Minor)
 
-3. 实机闪退与冷启动名言专项根治 (2026-12-15)
-   - 点击选国大厅“开始游戏”闪退根因修复：scripts/v399s15_commander_ledger.py 将 Menu_InGame_WarDetails.<init>()V 中不存在的 Button.<init>(String,I,I,I,I,I,Z) 替换为真实子类 Button_Menu_LR_Line.<init>(String,I,I,I,I,I,Z)，补齐正则迁移与按钮/标签唯一性断言。
-   - 冷启动加载页名言读取修复：StartupConfig399s10 去除 LanguageManager.presentLanguage 前导下划线（根治 Bundle__zh.properties 双下划线路径），改为零异常 UTF-8 逐行解析器与 CFG.langManager 上限兜底；StartupLoading399s10 冷启动随机开场 + 3.5 秒壁钟轮换。
-   - 边界防崩加固：StartupDispatch399s10、LandWarfare399s14、NavalWarfare399s14、NavalOverhaul399s15、AiForceProd399s15 补齐空指针与数组越界保护。
-   - 独立复审 (gpt-6.3-astra codex_verify, thread 01a27903-b5eb-72d3-976e-9b5c95911b98)：PASS (0 Blocker / 0 Major / 0 Minor)。
-
-4. 全 DEX 9,627 类冲突与重复体检闭环修复 (2026-12-15)
-   - 基座历史缺失方法补齐：scripts/build_v399s15.py 幂等为 CountryPanelChrome399s9.smali 补回 BoardData400.focus 所需的 public static focusDays(int, FocusTrees$CountryState):int 与 focusProgressLabel(FocusTrees$CountryState, FocusTrees$Node, int):String（保留原有 private float 重载，带空值与整数溢出保护）。
-   - 返回键顶层优先级修正：scripts/v399s10_startup.py 将 AoCGame.keyUp(I)Z 的返回键（4/111）拦截移至方法入口，使关闭顺序严格满足 StartupFlow399s10 > CommanderLedger399s15 > 旧面板/Touch399s6b（其他按键透传）。
-   - 补给快照同回合同步：AiSupplyBudget399s13 新增 refreshCapacitySnapshot()（同局同回合清容量快照并保留 reservedDelta，跨回合/换局完整清零），MapSupplyOpt399s14 在 onSupplyRebuilt/requestImmediateRefresh 接入同步。
-   - 全 DEX 9,627 类全量复扫：WHOLE_DEX_ERRORS=0, DUP_C/M/F=0/0/0, NEW_LAMBDAS=0, SERIAL_TOUCHED=0, KEYUP_ORDER(StartupFlow < CommanderLedger < Touch399s6b)=True (PASS)。
-   - 独立审查 (gpt-6.3-astra codex_verify, thread 01a27957-5e94-7ff0-8abe-9dd36c9d7ba1)：PASS WITH MINOR (0 Blocker / 0 Major / 1 Minor)。
+3. 实机闪退、冷启动名言与全 DEX 冲突根治闭环 (2026-12-15)
+   - 第 1 回合开局无限递归根因修复（核心进局卡死/闪退真凶）：MapSupplyOpt399s14 将同回合缓存复用 (canReuseSupply) 与跨回合 5 回合间隔跳过 (shouldSkipSupplyRebuild) 彻底解耦，并新增异常安全 refreshDepth 重入保护，根治新开局第 1 回合 SupplyRules.refresh()->clearRecovered()->isSupplied()->ensure() 递归重建/StackOverflowError；scripts/v399s14_map_supply.py 跨回合跳过时同步 dirty=false/cachedTurn 且在 MarchSupply386.apply() 后复查 dirty 保证真实失效必刷新。
+   - 点击“开始游戏”与触摸稳定性：scripts/v399s15_commander_ledger.py 修复 Menu_InGame_WarDetails 按钮构造器 NoSuchMethodError（改为 Button_Menu_LR_Line）；StartupLobby399s10 新增 starting 防重入、切页成功判定与按钮取消高亮同步；StartupFlow399s10 修复页面切换期触摸锁定回退。
+   - 冷启动 Bundle.properties 名言读取修复：StartupConfig399s10 去除 LanguageManager.presentLanguage 前导下划线（根治 Bundle__zh.properties 双下划线），改用零异常 UTF-8 逐行解析器与 CFG.langManager 兜底；StartupLoading399s10 随机开场 + 3.5 秒壁钟轮换。
+   - 全 DEX 历史冲突闭环：scripts/build_v399s15.py 补回 CountryPanelChrome399s9 缺失双方法；scripts/v399s10_startup.py 修正 AoCGame.keyUp 返回键顶层优先级；AiSupplyBudget399s13 新增 refreshCapacitySnapshot() 同步同回合补给快照。
+   - 全 DEX 9,627 类全量复扫：WHOLE_DEX_ERRORS=0, DUP_C/M/F=0/0/0, NEW_LAMBDAS=0, SERIAL_TOUCHED=0 (PASS)。
+   - 独立复审 (gpt-6.3-astra codex_verify, thread 01a27979-121c-7670-bc67-5a1d2a2d0f1c)：PASS (0 Blocker / 0 Major / 0 Minor)。

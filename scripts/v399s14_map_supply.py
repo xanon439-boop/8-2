@@ -55,6 +55,9 @@ def ensure(body):
         *march,
         "if-eqz v1, :s14_schedule",
         turn,
+        # MarchSupply386.apply() requires dirty and update() clears it on success.
+        f"sget-boolean v2, {RULES}dirty:Z",
+        "if-nez v2, :s14_refresh",
         supplied,
         f"invoke-static {{v1, v2}}, {OPT}acceptMarchSupply(I[Z)Z",
         "move-result v2",
@@ -62,6 +65,9 @@ def ensure(body):
         "goto :s14_refresh",
         ":s14_schedule",
         turn,
+        # v399s9 invalidate() sets dirty without requesting an immediate refresh.
+        f"sget-boolean v2, {RULES}dirty:Z",
+        "if-nez v2, :s14_refresh",
         supplied,
         "if-eqz v2, :s14_missing",
         "array-length v2, v2",
@@ -71,10 +77,13 @@ def ensure(body):
         ":s14_check",
         f"invoke-static {{v1, v2}}, {OPT}shouldSkipSupplyRebuild(II)Z",
         "move-result v2",
-        "if-nez v2, :cond_33",
+        "if-eqz v2, :s14_refresh",
+        "const/4 v2, 0x0",
+        f"sput-boolean v2, {RULES}dirty:Z",
+        f"sput v1, {RULES}cachedTurn:I",
+        "goto :cond_33",
         ":s14_refresh",
-        refresh,
-        f"invoke-static {{v1}}, {OPT}onSupplyRebuilt(I)V",
+        f"invoke-static {{v1}}, {OPT}runSupplyRefresh(I)V",
         ":try_end_33",
     ])
 
@@ -101,6 +110,15 @@ def enter(body):
     ])
 
 
+def expose_refresh(text):
+    # The same-package Java wrapper is compiled against stubs generated after this patch.
+    pattern = r"(?m)^\.method (?:private )?static refresh\(\)V$"
+    updated, count = re.subn(pattern, ".method static refresh()V", text)
+    if count != 1:
+        raise ValueError("Unexpected SupplyRules.refresh declaration")
+    return updated
+
+
 def apply(smali_dir: str):
     root = Path(smali_dir) / PKG
     changes = {}
@@ -115,6 +133,8 @@ def apply(smali_dir: str):
         updated = method(original, re.escape(signature), edit)
         if method(updated, re.escape(signature), edit) != updated:
             raise ValueError("Non-idempotent patch: " + name)
+        if edit is ensure:
+            updated = expose_refresh(updated)
         if updated != original:
             changes[path] = updated
     for path, updated in changes.items():

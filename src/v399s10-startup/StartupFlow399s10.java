@@ -50,9 +50,13 @@ public final class StartupFlow399s10 {
         return Kr373.currentPage();
     }
 
+    private static boolean isPickPage(int page) {
+        return page == 2 || page == 3;
+    }
+
     public static boolean interceptPinch() {
         int page = pickPage();
-        if ((page != 2 && page != 3) || (pickTouchPage != 0 && pickTouchPage != page))
+        if (!isPickPage(page))
             resetPickTouch();
         if (dispatchVisible() || dispatchPointers != 0 || page == 2 || pickPinchBlocked
                 || (page == 3 && (pickUiPointers != 0 || StartupLobby399s10.isCapturing()))) {
@@ -65,17 +69,17 @@ public final class StartupFlow399s10 {
 
     public static boolean pickDown(int x, int y, int pointer) {
         int page = pickPage();
-        if (page != 2 && page != 3) {
+        if (!isPickPage(page)) {
             resetPickTouch();
             return false;
         }
-        if (pickTouchPage != 0 && page != pickTouchPage) resetPickTouch();
         boolean captured = pickUiPointers != 0 || (page == 3 && StartupLobby399s10.isCapturing());
         if (!captured) {
             if (page == 2 && !StartupScenario399s10.down(x, y)) return false;
             if (page == 3 && !StartupLobby399s10.down(x, y)) return false;
         }
-        pickTouchPage = page;
+        // Keep the original control as the gesture owner across scenario/lobby changes.
+        if (pickTouchPage == 0) pickTouchPage = page;
         pickUiPointers |= bit(pointer);
         if (pickPinchBlocked || (pickUiPointers & (pickUiPointers - 1)) != 0
                 || (pointer != 0 && (captured || page == 3))) {
@@ -87,7 +91,7 @@ public final class StartupFlow399s10 {
     }
 
     public static boolean pickMove(int x, int y, int pointer) {
-        if (pickTouchPage != 0 && pickPage() != pickTouchPage) {
+        if (pickTouchPage != 0 && !isPickPage(pickPage())) {
             resetPickTouch();
             return false;
         }
@@ -105,7 +109,7 @@ public final class StartupFlow399s10 {
     }
 
     public static boolean pickUp(int x, int y, int pointer) {
-        if (pickTouchPage != 0 && pickPage() != pickTouchPage) {
+        if (pickTouchPage != 0 && !isPickPage(pickPage())) {
             resetPickTouch();
             return false;
         }
@@ -139,7 +143,7 @@ public final class StartupFlow399s10 {
     public static boolean interceptDispatchDown(int x, int y, int pointer) {
         boolean visible = dispatchVisible();
         if (!visible) {
-            if (pickTouchPage != 0 && pickPage() != pickTouchPage) resetPickTouch();
+            if (pickTouchPage != 0 && !isPickPage(pickPage())) resetPickTouch();
             dispatchPointers = 0;
             return false;
         }
