@@ -6,7 +6,14 @@ public final class AiSupplyBudget399s13 {
     // A node has one snapshot shared by all its provinces during the AI turn.
     private static final HashMap<Integer, AiSupplyBudget399s13> nodes =
             new HashMap<Integer, AiSupplyBudget399s13>();
-    private static int turn;
+    private static int turn = Integer.MIN_VALUE;
+    private static Object lastGameRef;
+
+    public static void invalidate() {
+        nodes.clear();
+        turn = Integer.MIN_VALUE;
+        lastGameRef = null;
+    }
 
     private final long cap;
     private final long troops;
@@ -53,9 +60,10 @@ public final class AiSupplyBudget399s13 {
     }
 
     private static AiSupplyBudget399s13 snapshot(int provId) {
-        if (turn != Game_Calendar.TURN_ID) {
+        if (turn != Game_Calendar.TURN_ID || CFG.game != lastGameRef) {
             nodes.clear();
             turn = Game_Calendar.TURN_ID;
+            lastGameRef = CFG.game;
         }
         int key = nodeId(provId);
         AiSupplyBudget399s13 node = nodes.get(key);

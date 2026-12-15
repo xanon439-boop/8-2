@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 public final class NavalWarfare399s14 {
     private NavalWarfare399s14() {}
@@ -81,8 +82,8 @@ public final class NavalWarfare399s14 {
     private static int orderTurn;
     private static final HashMap<Long, Integer> orders = new HashMap<Long, Integer>();
 
-    private static int refreshOrders() {
-        int turn = PhaseClock.turn();
+    private static void refreshOrders() {
+        int turn = Game_Calendar.TURN_ID;
         if (orderGame.get() != CFG.game || turn < orderTurn) {
             orders.clear();
             orderGame = new WeakReference<Game>(CFG.game);
@@ -93,7 +94,11 @@ public final class NavalWarfare399s14 {
             }
         }
         orderTurn = turn;
-        return turn;
+    }
+
+    public static void recordEscortOrder(int civId, int zoneId) {
+        refreshOrders();
+        orders.put(orderKey(civId, zoneId), Game_Calendar.TURN_ID + 12);
     }
 
     private static long orderKey(int civId, int zone) {
@@ -113,30 +118,76 @@ public final class NavalWarfare399s14 {
         if (civ == null || civ.getControlledByPlayer()) return;
         NavalRules$SavedState state = sortieState.get();
         if (state == null || state.reserve == null || state.reserve.length < 4) return;
-        int turn = refreshOrders();
+        refreshOrders();
         HashSet<Integer> approaches = new HashSet<Integer>();
         HashSet<Integer> route = landingZones(civId, approaches);
         if (approaches.isEmpty() && route.isEmpty()) return;
         List<?> zones = NavalRules.allZones();
         if (zones == null) return;
-        escortZones(civId, state, zones, approaches, turn);
-        escortZones(civId, state, zones, route, turn);
+        HashSet<Integer> landing = new HashSet<Integer>(approaches);
+        landing.addAll(route);
+        escortZones(civId, state, zones, approaches, landing);
+        escortZones(civId, state, zones, route, landing);
     }
 
     private static void escortZones(int civId, NavalRules$SavedState state, List<?> zones,
-                                    HashSet<Integer> needed, int turn) {
+                                    HashSet<Integer> needed, HashSet<Integer> landing) {
         if (needed.isEmpty()) return;
         for (Object value : zones) {
             if (!(value instanceof NavalRules$SeaZone)) continue;
             NavalRules$SeaZone zone = (NavalRules$SeaZone) value;
             if (!needed.remove(zone.id) || orders.containsKey(orderKey(civId, zone.id))) continue;
-            if (SeaMap.count(state.reserve) <= 0) break;
             if (AiNavalEnhancer399s11.hasLandingControlForCiv(civId,
                     AiNavalEnhancer399s11.landingControl(civId, zone.id))) continue;
-            if (AiCoastalSortie.sail(civId, state, zone, false)) {
-                orders.put(orderKey(civId, zone.id), turn + 6);
+            if (SeaMap.count(state.reserve) <= 0) {
+                if (!redirectEscort(civId, state, zone, landing)) break;
+            } else if (!AiCoastalSortie.sail(civId, state, zone, false)) {
+                continue;
+            }
+            recordEscortOrder(civId, zone.id);
+        }
+    }
+
+    private static boolean redirectEscort(int civId, NavalRules$SavedState state,
+                                          NavalRules$SeaZone zone, HashSet<Integer> landing) {
+        if (state.fleets == null || zone.provinces == null) return false;
+        Map<?, ?> fleets = state.fleets;
+        // Fleet keys are slots. Resolve the actual province before issuing a voyage.
+        for (int priority = 0; priority < 2; priority++) {
+            for (Map.Entry<?, ?> entry : fleets.entrySet()) {
+                if (!(entry.getKey() instanceof Integer)
+                        || !(entry.getValue() instanceof NavalRules$Fleet)) continue;
+                NavalRules$Fleet fleet = (NavalRules$Fleet) entry.getValue();
+                if (fleet.mission == NavalRules.MISSION_ESCORT) continue;
+                int rank = fleet.mission == NavalRules.MISSION_IDLE ? 0 : 1;
+                if (rank != priority || fleet.ships == null || SeaMap.count(fleet.ships) <= 0
+                        || fleet.formationTaskPending || SeaMap.trip(state, fleet) != null
+                        || !WarAtSea.available(civId, fleet)) continue;
+                int from = SeaMap.fleetPosition(state, fleet);
+                if (from < 0) continue;
+                int source = NavalRules.zoneOf(from);
+                if (source < 0 || source == zone.id || landing.contains(source)
+                        || orders.containsKey(orderKey(civId, source))
+                        || WarAtSea.locked(civId, fleet, from)) continue;
+                for (Object province : zone.provinces) {
+                    if (!(province instanceof Integer)) continue;
+                    int target = (Integer) province;
+                    int[] path = SeaAreas.path(from, target);
+                    if (path == null || path.length < 2 || path[path.length - 1] != target) continue;
+                    int rate = SeaMap.travelRate(civId, path);
+                    if (rate <= 0) continue;
+                    SeaAreas$Task task = new SeaAreas$Task(new int[] {target}, NavalRules.MISSION_ESCORT);
+                    task.warOrder380w = true;
+                    SeaMap$Voyage voyage = SeaMap.order(state, fleet, (Integer) entry.getKey(), path, false, null);
+                    voyage.rate = rate;
+                    SeaBattle.status(fleet).area = task;
+                    SeaAreas.updateRole(fleet, task, from);
+                    fleet.assignedTurn380w = PhaseClock.turn() + 1;
+                    return true;
+                }
             }
         }
+        return false;
     }
 
     public static int landingStallReadLimit() {

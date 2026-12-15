@@ -106,7 +106,7 @@ public final class LandWarfare399s14 {
     public static boolean shouldSkipDisabledAiTemplate(DivisionModel$Template tpl) {
         WarfareNavalConfig399s14.ensureLoaded();
         return (!landEnabled || !aiLargeTemplateEnabled)
-                && tpl != null && tpl.name != null && tpl.name.startsWith("[AI Wide]");
+                && tpl != null && tpl.name != null && tpl.name.startsWith("[AI Wide] Infantry ");
     }
 
     public static double templateWidthScoreBonus(int civId, DivisionModel$Template tpl) {

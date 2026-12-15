@@ -155,6 +155,9 @@ public final class AiNavalEnhancer399s11 {
         for (Object obj : targets) {
             AiCoastalSortie$Target t = (AiCoastalSortie$Target) obj;
             if (t != null && t.zone != null && AiCoastalSortie.sail(civId, state, t.zone, useRaidPressure)) {
+                if (neededZones.contains(t.zone.id)) {
+                    NavalWarfare399s14.recordEscortOrder(civId, t.zone.id);
+                }
                 if (++sent >= maxSorties) return;
             }
         }

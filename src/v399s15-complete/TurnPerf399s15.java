@@ -9,6 +9,8 @@ public final class TurnPerf399s15 {
     private static Game idleGame;
     private static int idleTurn;
     private static int[] provinceCounts = new int[0];
+    private static int[] provinceHashes = new int[0];
+    private static int[] forceRefreshTurn = new int[0];
     private static boolean bfsInUse;
 
     public static AiGarrisons$Paths fastPaths(int civId, int startProv, int maxProvinces) {
@@ -67,18 +69,29 @@ public final class TurnPerf399s15 {
         if (game != idleGame || turn < idleTurn) {
             idleGame = game;
             provinceCounts = new int[size];
+            provinceHashes = new int[size];
+            forceRefreshTurn = new int[size];
             Arrays.fill(provinceCounts, -1);
         } else if (size > provinceCounts.length) {
             int oldSize = provinceCounts.length;
             provinceCounts = Arrays.copyOf(provinceCounts, size);
+            provinceHashes = Arrays.copyOf(provinceHashes, size);
+            forceRefreshTurn = Arrays.copyOf(forceRefreshTurn, size);
             Arrays.fill(provinceCounts, oldSize, size, -1);
         }
         idleTurn = turn;
         int count = civ.getNumOfProvinces();
-        if (provinceCounts[civId] != count || (turn + civId) % interval == 0) {
-            provinceCounts[civId] = count;
-            return false;
+        int provinceHash = 0;
+        for (int i = 0; i < count; i++) {
+            int mixed = civ.getProvinceID(i) * 0x9e3779b9;
+            provinceHash += mixed ^ (mixed >>> 16);
         }
-        return true;
+        if (provinceCounts[civId] != count || provinceHashes[civId] != provinceHash) {
+            provinceCounts[civId] = count;
+            provinceHashes[civId] = provinceHash;
+            // BattlePlans may call assign again after the first check.
+            forceRefreshTurn[civId] = turn;
+        }
+        return forceRefreshTurn[civId] != turn && (turn + civId) % interval != 0;
     }
 }

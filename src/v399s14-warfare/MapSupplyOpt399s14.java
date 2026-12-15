@@ -22,6 +22,7 @@ public final class MapSupplyOpt399s14 {
     public static void requestImmediateRefresh() {
         WarfareNavalConfig399s14.ensureLoaded();
         forceNextRefresh = true;
+        AiSupplyBudget399s13.invalidate();
     }
 
     public static void resetSupplySchedule() {
@@ -29,6 +30,7 @@ public final class MapSupplyOpt399s14 {
         lastRebuildTurn = Integer.MIN_VALUE;
         lastProvCount = -1;
         forceNextRefresh = true;
+        AiSupplyBudget399s13.invalidate();
     }
 
     private static boolean validLength(int cachedLen) {
@@ -36,11 +38,11 @@ public final class MapSupplyOpt399s14 {
     }
 
     public static boolean canReuseSupply(boolean[] supplied) {
-        return !forceNextRefresh && supplied != null && validLength(supplied.length);
+        return supplied != null && shouldSkipSupplyRebuild(Game_Calendar.TURN_ID, supplied.length);
     }
 
     public static boolean acceptMarchSupply(int currentTurn, boolean[] supplied) {
-        if (supplied == null || !validLength(supplied.length)) return false;
+        if (CFG.game != lastGameRef || supplied == null || !validLength(supplied.length)) return false;
         if (forceNextRefresh) onSupplyRebuilt(currentTurn);
         return true;
     }

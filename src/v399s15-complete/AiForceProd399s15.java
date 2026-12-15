@@ -146,8 +146,16 @@ public final class AiForceProd399s15 {
         double factories = Math.floor(mil);
         double budget = Math.min(prodMaxShiftPerTurn, factories - Math.ceil(factories * floor));
         if (!(budget > 0.0) || !(mil >= infArtyMinMilFactories)) return;
-        // No discretionary demand while rifle orders are uncovered.
-        if (floor > 0.0 && (stock[RIFLE] <= 0.0 || stock[RIFLE] < total[RIFLE])) return;
+        double netRoom = Double.POSITIVE_INFINITY;
+        if (floor > 0.0) {
+            double netTotal = 0.0;
+            for (int i = RIFLE; i < Equipment.N; i++) {
+                netTotal += Math.max(0.0, total[i] - stock[i]);
+            }
+            double netRifles = Math.max(0.0, total[RIFLE] - stock[RIFLE]);
+            netRoom = netRifles / floor - netTotal;
+            if (!(netRoom > 0.0)) return;
+        }
 
         double[] goal = new double[SUPPORT + 1];
         if (infArtyTemplateEnabled) {
@@ -199,11 +207,8 @@ public final class AiForceProd399s15 {
 
         // Charge existing forecast slots against the same stable shift budget on re-entry.
         double shiftRatio = prodMaxShiftPerTurn / Math.max(1.0, mil);
-        double room = fixed * shiftRatio - existing;
-        double projected = base + added;
-        if (floor > 0.0 && total[RIFLE] / projected < floor) {
-            room = Math.min(room, total[RIFLE] / floor - base);
-        }
+        // Gross additions bound the increase in unmet demand even with spare stock.
+        double room = Math.min(fixed * shiftRatio - existing, netRoom);
         // Leave rounding headroom at the boundary. Only the new orders may shrink.
         double tolerance = (Equipment.N + 2) * Math.ulp(base + Math.min(added, room));
         if (!(room > tolerance * 2.0) || added <= tolerance) return;
