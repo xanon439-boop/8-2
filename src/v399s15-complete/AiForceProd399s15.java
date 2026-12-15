@@ -127,13 +127,13 @@ public final class AiForceProd399s15 {
     public static void injectPlannedEquipmentDemand(int civId, double[][] demand, double[] stock) {
         CompleteConfig399s15.ensureLoaded();
         if (!aiForceAndProdEnabled || !prodLinkageEnabled || demand == null
-                || demand.length != RESERVE + 1 || stock == null || stock.length < Equipment.N
+                || Equipment.N <= SUPPORT || demand.length != RESERVE + 1 || stock == null || stock.length < Equipment.N
                 || !isAi(civId)) return;
         double[] reserve = demand[RESERVE];
         if (reserve == stock || reserve == demand[0] || reserve == demand[1]) return;
         double[] total = new double[Equipment.N];
         for (double[] row : demand) {
-            if (row == null || row.length < Equipment.N) return;
+            if (row == null || row.length <= SUPPORT || row.length < Equipment.N) return;
             for (int i = RIFLE; i < Equipment.N; i++) {
                 if (!(row[i] >= 0.0) || !(stock[i] >= 0.0 && stock[i] < Double.POSITIVE_INFINITY)) return;
                 total[i] += row[i];

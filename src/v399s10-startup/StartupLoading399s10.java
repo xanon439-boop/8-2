@@ -73,10 +73,10 @@ public final class StartupLoading399s10 {
             quoteRandom.setSeed(now ^ (now >>> 32) ^ lastQuotePoolVersion);
             quote = quoteRandom.nextInt(count);
             quoteShownNanos = now;
-        } else if (count > 1 && now - quoteShownNanos >= 4_000_000_000L) {
+        } else if (count > 1 && now - quoteShownNanos >= 3500000000L) {
             int next = quoteRandom.nextInt(count - 1);
             quote = next >= quote ? next + 1 : next;
-            quoteShownNanos = now;
+            quoteShownNanos += ((now - quoteShownNanos) / 3500000000L) * 3500000000L;
         }
     }
 

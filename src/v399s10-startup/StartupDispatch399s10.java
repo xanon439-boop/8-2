@@ -27,6 +27,14 @@ public final class StartupDispatch399s10 {
     private static int buttonX, buttonW, capture, startY, startRow, scroll;
 
     public static void onEnterGame() {
+        try {
+            prepareDispatch();
+        } catch (Throwable ignored) {
+            visible = false;
+        }
+    }
+
+    private static void prepareDispatch() {
         boolean isNew = StartupSave399s10.pendingNewGameDispatch;
         StartupSave399s10.pendingNewGameDispatch = false;
         dismiss();
@@ -50,8 +58,8 @@ public final class StartupDispatch399s10 {
         boolean hasFocus = StartupLobbyData399s10.focusCount > 0;
         String[] advice = StartupConfig399s10.resolveDispatchAdvice(civTag, country, hasFocus);
         report = format(StartupConfig399s10.resolveDispatchReport(civTag, country), dockyards, stability, warSupport);
-        first = format(advice[0], dockyards, stability, warSupport);
-        second = format(advice[1], dockyards, stability, warSupport);
+        first = format(advice != null && advice.length > 0 && advice[0] != null ? advice[0] : "", dockyards, stability, warSupport);
+        second = format(advice != null && advice.length > 1 && advice[1] != null ? advice[1] : "", dockyards, stability, warSupport);
         layout();
         visible = true;
     }
@@ -75,8 +83,10 @@ public final class StartupDispatch399s10 {
         return GameUiPolish399s9.normalizeGlyphs(StartupConfig399s10.formatTemplate(template, country,
                 StartupLobbyData399s10.leaderName, StartupLobbyData399s10.civFactoriesStr,
                 StartupLobbyData399s10.milFactoriesStr, dockyards, stability, warSupport,
-                StartupLobbyData399s10.spiritCount > 0 ? StartupLobbyData399s10.spiritNames[0] : null,
-                StartupLobbyData399s10.focusCount > 0 ? StartupLobbyData399s10.focusNames[0] : null));
+                StartupLobbyData399s10.spiritCount > 0 && StartupLobbyData399s10.spiritNames != null
+                        && StartupLobbyData399s10.spiritNames.length > 0 ? StartupLobbyData399s10.spiritNames[0] : null,
+                StartupLobbyData399s10.focusCount > 0 && StartupLobbyData399s10.focusNames != null
+                        && StartupLobbyData399s10.focusNames.length > 0 ? StartupLobbyData399s10.focusNames[0] : null));
     }
 
     private static int clamp(int value, int min, int max) {

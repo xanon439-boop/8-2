@@ -178,9 +178,12 @@ public final class NavalWarfare399s14 {
                     if (rate <= 0) continue;
                     SeaAreas$Task task = new SeaAreas$Task(new int[] {target}, NavalRules.MISSION_ESCORT);
                     task.warOrder380w = true;
+                    SeaBattle$Status status = SeaBattle.status(fleet);
+                    if (status == null) continue;
                     SeaMap$Voyage voyage = SeaMap.order(state, fleet, (Integer) entry.getKey(), path, false, null);
+                    if (voyage == null) continue;
                     voyage.rate = rate;
-                    SeaBattle.status(fleet).area = task;
+                    status.area = task;
                     SeaAreas.updateRole(fleet, task, from);
                     fleet.assignedTurn380w = PhaseClock.turn() + 1;
                     return true;

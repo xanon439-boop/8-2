@@ -43,6 +43,14 @@ public final class LandWarfare399s14 {
         return scaleDefenderOrgPressure(pressure, true);
     }
 
+    private static final DivisionModel$Template TEMPLATE_SHAPE = new DivisionModel$Template();
+
+    private static boolean hasTemplateSlots(DivisionModel$Template t) {
+        return t != null && t.line != null && t.support != null
+                && t.line.length == TEMPLATE_SHAPE.line.length
+                && t.support.length == TEMPLATE_SHAPE.support.length;
+    }
+
     private static boolean isQualifiedWideInfantry(DivisionModel$Template t, int targetW,
                                                     int minW, int maxW, boolean exactOnly) {
         if (!(t.share(0) >= 0.5 && t.armorShare() <= 0.25)) return false;
@@ -63,9 +71,10 @@ public final class LandWarfare399s14 {
             if (!(entry instanceof DivisionModel$Template)) continue;
             DivisionModel$Template tpl = (DivisionModel$Template) entry;
             maxId = Math.max(maxId, tpl.id);
-            if (tpl.legacyMen > 0 || tpl.line == null || tpl.support == null) continue;
+            if (tpl.legacyMen > 0 || !hasTemplateSlots(tpl)) continue;
             try {
                 DivisionModel$Template copy = tpl.copy();
+                if (!hasTemplateSlots(copy)) continue;
                 copy.validate();
                 if (isQualifiedWideInfantry(copy, aiTargetWidth, aiTargetWidthMin, aiTargetWidthMax, true)) return;
                 // A narrower design can still seed the target template.
@@ -111,7 +120,7 @@ public final class LandWarfare399s14 {
 
     public static double templateWidthScoreBonus(int civId, DivisionModel$Template tpl) {
         WarfareNavalConfig399s14.ensureLoaded();
-        if (tpl == null || !landEnabled || !aiLargeTemplateEnabled) return 0.0;
+        if (!hasTemplateSlots(tpl) || !landEnabled || !aiLargeTemplateEnabled) return 0.0;
         double w = CombatWidth.template(tpl);
         if (!(w > 0.0)) return 0.0;
         if (w < 14.0) return -Math.min(0.75, aiWidthScoreBonus * 0.2) * (14.0 - w) / 14.0;

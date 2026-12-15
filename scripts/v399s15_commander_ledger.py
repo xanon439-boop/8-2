@@ -215,7 +215,7 @@ def war_details(text):
     move-result v0
     move-object/from16 v1, p0
     iput v0, v1, {WAR}->s15LedgerIndex:I
-    new-instance v0, {P}Button;
+    new-instance v0, {P}Button_Menu_LR_Line;
     const-string v1, "战损总账"
     const/4 v2, -0x1
     const/4 v3, 0x0
@@ -223,7 +223,7 @@ def war_details(text):
     move/from16 v5, v16
     sget v6, {P}CFG;->BUTTON_HEIGHT:I
     const/4 v7, 0x1
-    invoke-direct/range {{v0 .. v7}}, {P}Button;-><init>(Ljava/lang/String;IIIIIZ)V
+    invoke-direct/range {{v0 .. v7}}, {P}Button_Menu_LR_Line;-><init>(Ljava/lang/String;IIIIIZ)V
     invoke-virtual {{v14, v0}}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
     add-int v5, v4, v6
 """
@@ -241,7 +241,15 @@ def war_details(text):
     def full(body):
         body = insert(body, f"invoke-direct/range {{p0 .. p0}}, {P}SliderMenu;-><init>()V", init)
         anchor = f"new-instance v7, {P}Menu_InGame_WarDetails$16;"
-        body = body.replace(button + "    " + anchor, guarded + "    " + anchor)
+        block = (r"(?ms)^[ \t]*invoke-static\s+\{\s*\}\s*,\s*"
+                 + re.escape(LEDGER + "isLedgerEnabled()Z")
+                 + r"[ \t]*\n.*?^[ \t]*:s15_skip_ledger[ \t]*\n(?:[ \t]*\n)*")
+        body = re.sub(block, guarded, body)
+        for cls in ("Button", "Button_Menu_LR_Line"):
+            legacy = button.replace(f"{P}Button_Menu_LR_Line;", f"{P}{cls};")
+            pattern = r"\s+".join(map(re.escape, legacy.split())).replace(r",\s+", r"\s*,\s*")
+            body = re.sub(r"(?m)^[ \t]*" + pattern + r"\s*?(?=^    "
+                          + re.escape(anchor) + r"$)", guarded, body)
         return insert(body, anchor, guarded, before=True)
 
     def compact(body):
@@ -263,7 +271,17 @@ def war_details(text):
         body = body.replace(old, dispatch)
         return insert(body, size, dispatch, before=True)
 
-    return method(text, "actionElement(I)V", 3, edit)
+    text = method(text, "actionElement(I)V", 3, edit)
+    ctor = "-><init>(Ljava/lang/String;IIIIIZ)V"
+    text = text.replace(f"{P}Button;{ctor}", f"{P}Button_Menu_LR_Line;{ctor}")
+    text = re.sub(r"(?m)^([ \t]*new-instance\s+v0\s*,\s*)" + re.escape(P + "Button;"),
+                  rf"\g<1>{P}Button_Menu_LR_Line;", text)
+    if "Button;" + ctor in text:
+        raise ValueError("Unexpected legacy Button constructor")
+    unique(r"^[ \t]*:s15_skip_ledger[ \t]*$", text)
+    unique(r"^[ \t]*iput\s+v0\s*,\s*v1\s*,\s*" + re.escape(WAR + "->s15LedgerIndex:I")
+           + r"\s+new-instance\s+v0\s*,\s*" + re.escape(P + "Button_Menu_LR_Line;"), text)
+    return text
 
 
 def apply(smali_dir: str):

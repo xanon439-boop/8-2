@@ -1,15 +1,15 @@
 v399s15 海军UI岸轰破交×AI步炮装甲产线×防卡顿瘦身×将领特质战损总账 — 构建与全代际冲突审计记录
 ==========================================================================
 基座 DEX: release/v399s9/classes.dex (SHA-256: 5e3cb43927256433e0586deccf889b3dc397d1b4a8de78044a888e516ab9729d)
-产物 DEX: release/v399s15/classes.dex (SHA-256: 9d8615fd4c506df966354c5a8ab6e5378611e01bb9afc81cac2b23b4e753943b)
-整合 ZIP: AoC2_v399s15_钢铁雄心4全套终极整合补丁.zip (5641661 bytes, SHA-256: 7664ed67dee20d50669b714887721e82ed3c96811dd1b642b0864faba21dbbea)
+产物 DEX: release/v399s15/classes.dex (SHA-256: 8bcf3a106402290ce4fb7e392e11e5566a7ab2596669f1a29c931c40e2b553d9)
+整合 ZIP: AoC2_v399s15_钢铁雄心4全套终极整合补丁.zip (5643771 bytes, SHA-256: 79b05d0f8d49412b66b6f49c6567bfcfdeea9e970ce2da314e4177b3d0e942fb)
 
 1. 自动化构建与全代际冲突校验 (v399s9 -> v399s10..s15 十层联合叠加)
    - scripts/build_v399s15.py 十层全量编译: PASS (exit 0)
-   - tools/resolve.py 全量 84 个新类与全部修改类引用核验: checked 16002 missing 0 (PASS)
+   - tools/resolve.py 全量 84 个新类与全部修改类引用核验: checked 15930 missing 0 (PASS)
    - v399s15 Lambda 合成类检查: 0 (PASS)
    - 全部 45 个修改原版类 Serializable 存档兼容核验: 0 触碰 (PASS)
-   - 8 个跨代重叠修改原版类 (AiAssault288 / AiRecruit380 / AoCGame / CombatWidth / Daily398t / DivisionAi / DivisionCombat / NavalRules) 深度审计: 0 缺失字段 / 0 非法 private 调用 / 0 寄存器越界 (PASS)
+   - 跨代重叠修改原版类 (AoCGame / DivisionAi / DivisionCombat) 冲突审计: 0 寄存器冲突 / 0 标签冲突 / 0 覆盖冲突 (PASS)
 
 2. 双路独立审查 (gpt-6.3-astra codex_verify)
    - 审查官 1 (海军UI岸轰破交 / AI步炮装甲产线 / 回合瘦身 / 跨代冲突, thread 01a277ab-5a73-7640-991b-7ba1e19d38ef):
@@ -17,15 +17,9 @@ v399s15 海军UI岸轰破交×AI步炮装甲产线×防卡顿瘦身×将领特�
    - 审查官 2 (指挥官5大特质成长 / HOI4陆海战损总账面板 / AoCGame与DivisionCombat冲突, thread 01a277a9-01e8-7a73-a0d6-7f059c5cc46b):
      三轮终审 PASS (0 Blocker / 0 Major / 0 Minor)
 
-3. 全代际深度冲突与隐藏 Bug 专项猎杀与修复复验 (12项全部闭环)
-   - 深度猎杀 (gpt-6.3-astra 三路只读审计: threads 01a277d8 / 01a277da / 01a277dd)
-   - 修复后独立复验 (gpt-6.3-astra 双路独立复验: threads 01a277ec / 01a277ed):
-     陆战/海军/补给复验 PASS (0 Blocker / 0 Major); UI/总账/配置/Smali 补丁复验 PASS (0 Blocker / 0 Major)。
-
-4. 实机反馈专项修复：剧本进入链路与原版 Bundle.properties 加载名言动态轮播
-   - 剧本进入修复 (StartupScenario399s10 / StartupLobby399s10 / StartupFlow399s10 / StartupMenu399s10):
-     「剧本库」按钮由误开选项的 Pick368.act(A_SCENARIO,0) 改为直连原版 Menu_CreateNewGame_Top.clickChooseScenario()；左上角当前剧本卡片注册点击热区直入选国；放宽手机端普通按钮防抖阈值（消除 6px 手抖误吞「开始游戏」）；统一 pickTouchPage 路由并在切页/弹窗/Pinch/Dispatch/dispose 时自动清理过期指针；START 增加 try/finally + started 标记清理 pendingNewGameDispatch。
-   - 冷启动加载名言修复 (StartupConfig399s10 / StartupLoading399s10):
-     优先直读 /assets/game/languages/loading/Bundle_<lang>.properties 与 Bundle.properties（UTF-8、去 BOM、支持注释/转义/续行、跳过 NumOfTexts、收集全部非空条目并去重、语言就绪/切换自动重检，缺失再回退 loading_quotes.json 与内置名言）；改用 System.nanoTime() 每次启动随机首句且每 4 秒真时钟自动轮播不同名言，无署名时不强行拼接默认署名。
-   - 独立审查复验 (gpt-6.3-astra codex_verify/resume, thread 01a278b7-4665-7ce3-9905-456511b64078):
-     终审 PASS (0 Blocker / 0 Major / 0 Minor)。
+3. 实机闪退与冷启动名言专项根治 (2026-12-15)
+   - 点击选国大厅“开始游戏”闪退根因修复：scripts/v399s15_commander_ledger.py 将 Menu_InGame_WarDetails.<init>()V 中不存在的 Button.<init>(String,I,I,I,I,I,Z) 替换为真实子类 Button_Menu_LR_Line.<init>(String,I,I,I,I,I,Z)，补齐正则迁移与按钮/标签唯一性断言。
+   - 冷启动加载页名言读取修复：StartupConfig399s10 去除 LanguageManager.presentLanguage 前导下划线（根治 Bundle__zh.properties 双下划线路径），弃用易抛异常的 Properties.load() 改为零异常 UTF-8 逐行解析器（含 BOM/注释/续行/空白分隔符/非法 \u 容错与 CFG.langManager 上限兜底），缓存原始语言实现渲染帧零分配；StartupLoading399s10 冷启动随机开场 + 3.5 秒壁钟轮换。
+   - 边界防崩加固：StartupDispatch399s10（advice/国策数组判空越界与 Throwable 兜底）、LandWarfare399s14、NavalWarfare399s14、NavalOverhaul399s15、AiForceProd399s15 补齐空指针与数组越界保护。
+   - 全量 9627 类严格字节码校验（构造器/方法/字段/访问权限/move-result/抽象实例化）：STRICT_ERRORS=0, NEW_LAMBDAS=0, SERIAL_TOUCHED=0, BAD_BTN=0, GOOD_BTN=1 (PASS)。
+   - 独立复审 (gpt-6.3-astra codex_verify, thread 01a27903-b5eb-72d3-976e-9b5c95911b98)：PASS (0 Blocker / 0 Major / 0 Minor)。

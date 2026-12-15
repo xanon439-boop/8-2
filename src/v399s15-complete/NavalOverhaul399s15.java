@@ -65,7 +65,9 @@ public final class NavalOverhaul399s15 {
 
         double weightedNet = 0.0;
         double totalWeight = 0.0;
-        for (Object entry : NavalRules.allZones()) {
+        java.util.List<?> zones = NavalRules.allZones();
+        if (zones == null) return baseRate;
+        for (Object entry : zones) {
             NavalRules$SeaZone zone = (NavalRules$SeaZone) entry;
             if (zone == null) continue;
             double raid = Math.max(0.0, NavalRules.enemyRaidPressure(civId, zone.id));
@@ -126,6 +128,8 @@ public final class NavalOverhaul399s15 {
         if (!CompleteConfig399s15.navalOverhaulEnabled
                 || !CompleteConfig399s15.navalUiBadgesEnabled || oSB == null
                 || width <= 0 || height < 4) return;
+        Image pixel = ImageManager.getImage(Images.pix255_255_255);
+        if (pixel == null) return;
         int bottom = y + height;
         boolean marked = missionCode == NavalRules.MISSION_SUPREMACY
                 || missionCode == NavalRules.MISSION_RAID || missionCode == NavalRules.MISSION_ESCORT;
@@ -136,7 +140,7 @@ public final class NavalOverhaul399s15 {
         float pr = prev.r, pg = prev.g, pb = prev.b, pa = prev.a;
         try {
             oSB.setColor(0.05f, 0.07f, 0.10f, 0.95f);
-            ImageManager.getImage(Images.pix255_255_255).draw(oSB, x, bottom - 4, width, 4);
+            pixel.draw(oSB, x, bottom - 4, width, 4);
             if (fill > 0) {
                 if (controlRatio >= 0.5f) {
                     oSB.setColor(0.20f, 0.90f, 0.42f, 1f);
@@ -145,7 +149,7 @@ public final class NavalOverhaul399s15 {
                 } else {
                     oSB.setColor(1f, 0.22f, 0.18f, 1f);
                 }
-                ImageManager.getImage(Images.pix255_255_255).draw(oSB, x, bottom - 3, fill, 3);
+                pixel.draw(oSB, x, bottom - 3, fill, 3);
             }
             if (marked) {
                 if (missionCode == NavalRules.MISSION_SUPREMACY) {
@@ -155,7 +159,7 @@ public final class NavalOverhaul399s15 {
                 } else {
                     oSB.setColor(0f, 0.95f, 0.52f, 1f);
                 }
-                ImageManager.getImage(Images.pix255_255_255).draw(oSB,
+                pixel.draw(oSB,
                         x + width - marker, bottom - marker, marker, marker);
             }
         } finally {
