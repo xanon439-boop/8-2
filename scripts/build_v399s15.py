@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Build the v399s15 complete overlay from the pinned v399s9 DEX."""
+"""Build the v399s18 complete overlay from the pinned v399s9 DEX."""
 import argparse
 import hashlib
 import os
 from pathlib import Path
+import re
 import shutil
 import struct
 import subprocess
@@ -23,6 +24,9 @@ import v399s15_force_perf
 import v399s15_commander_ledger
 import v399s16_visual
 import v399s17_mapstyle
+import v399s18_counters
+import v399s18_labels
+import v399s18_ui
 
 ROOT = Path(__file__).resolve().parents[1]
 DIGEST = "5e3cb43927256433e0586deccf889b3dc397d1b4a8de78044a888e516ab9729d"
@@ -141,16 +145,71 @@ def patch_focus(smali):
         path.write_text(patched, encoding="utf-8", newline="\n")
 
 
+def check_visual_calls(smali):
+    """smali accepts unresolved references. Check the visual hook owners before assembly."""
+    root = smali / v399s10_startup.PKG
+    implementations = ("Visual399s16", "MapVisual399s16", "MapStyle399s17",
+                       "CounterStyle399s18", "MapLabels399s18", "Panel399s18")
+    callers = (
+        "Decide358", "FormationDockUi", "Command376", "ArmyDesk", "AoCGame",
+        "CommandHud326", "CommandDrawer$Button", "Alert397x",
+        *v399s17_mapstyle.RULES, "MapStyle399s17$Lazy",
+        "DivisionCounters", "UprightCounters", "BattlePlans", "Civilization_Region",
+        *(owner for owner, _, _, _ in v399s18_ui.TARGETS),
+    )
+    exposed = {}
+    for owner in implementations:
+        source = (root / (owner + ".smali")).read_text(encoding="utf-8")
+        if not re.search(r"(?m)^\.class .* " + v399s10_startup.P + owner + r";$", source):
+            raise ValueError(f"Unexpected visual class declaration: {owner}")
+        exposed[owner] = set()
+        for header in re.findall(r"(?m)^\.method (.+)$", source):
+            *flags, signature = header.split()
+            if "static" in flags and not {"private", "abstract", "native"}.intersection(flags):
+                exposed[owner].add(signature)
+
+    call = re.compile(r"(?m)^[ \t]*invoke-static(?:/range)? \{[^}]*\}, "
+                      + v399s10_startup.P + r"(\w+);->(\S+)")
+    for caller in (*callers, *implementations):
+        source = (root / (caller + ".smali")).read_text(encoding="utf-8")
+        for owner, signature in call.findall(source):
+            if owner in exposed and caller != owner and signature not in exposed[owner]:
+                raise ValueError(f"{caller}: missing accessible static {owner}.{signature}")
+
+
+def order_smali(smali, ordered):
+    # smali.Main sorts File objects in a TreeSet. Number the inputs in Windows
+    # path order so that other hosts reproduce the same DEX type-list order.
+    def windows_key(path):
+        name = path.relative_to(smali).as_posix().replace("/", "\\")
+        return name.lower(), name
+
+    ordered.mkdir()
+    for index, path in enumerate(sorted(smali.rglob("*.smali"), key=windows_key), 1):
+        target = ordered / f"{index:05d}.smali"
+        try:
+            os.link(path, target)
+        except OSError:
+            shutil.copyfile(path, target)
+
+
+def historical_release(path):
+    release = (ROOT / "release").resolve()
+    return path.is_relative_to(release) and not path.is_relative_to(release / "v399s18")
+
+
 def build(args, work, source):
     dest = args.output.resolve()
-    jdk = args.jdk or args.tools / "temurin-21.0.11+10"
+    jdk17 = args.tools.parent / "aoc2_tools/jdk-17.0.21.1+2"
+    jdk = args.jdk or (jdk17 if jdk17.is_dir() else args.tools / "temurin-21.0.11+10")
     blocked = [args.tools, ROOT / "src", ROOT / "scripts", jdk]
     if args.cached_smali:
         blocked.append(args.cached_smali)
         package = args.cached_smali / v399s10_startup.PKG
         if not (package / "AoCGame.smali").is_file() or any(args.cached_smali.rglob("*399s1*.smali")):
             raise ValueError("Refusing invalid or already-patched --cached-smali directory")
-    if dest == args.base.resolve() or any(dest.is_relative_to(path.resolve()) for path in blocked):
+    if (historical_release(dest) or dest == args.base.resolve()
+            or any(dest.is_relative_to(path.resolve()) for path in blocked)):
         raise ValueError("Unsafe --output destination")
 
     sources = [ROOT / path for path in (v399s10_startup.SOURCES + v399s11_ai.SOURCES
@@ -163,6 +222,8 @@ def build(args, work, source):
     sources.extend(complete_sources)
     sources.extend(sorted((ROOT / "src/v399s16-visual").glob("*.java")))
     sources.extend(sorted((ROOT / "src/v399s17-mapstyle").glob("*.java")))
+    sources.extend(ROOT / "src/v399s18-visual" / (name + ".java")
+                   for name in ("CounterStyle399s18", "MapLabels399s18", "Panel399s18"))
     java = jdk / "bin/java"
     jars = args.tools / "jars/*"
     smali = work / "smali"
@@ -212,6 +273,10 @@ def build(args, work, source):
     patch_focus(smali)
     v399s16_visual.patch_all(smali)
     v399s17_mapstyle.patch_all(smali)
+    v399s18_counters.patch_all(smali)
+    v399s18_labels.patch_all(smali)
+    v399s18_ui.patch_all(smali)
+    check_visual_calls(smali)
     if args.keep_smali:
         target = args.keep_smali
         if target.is_symlink() or (hasattr(target, "is_junction") and target.is_junction()):
@@ -220,14 +285,16 @@ def build(args, work, source):
         protected = [ROOT, Path.cwd(), work, args.base, args.output, args.tools, jdk]
         if args.cached_smali:
             protected.append(args.cached_smali)
-        if any(path.resolve().is_relative_to(target) for path in protected):
+        if historical_release(target) or any(path.resolve().is_relative_to(target) for path in protected):
             raise ValueError("Unsafe --keep-smali destination")
         if target.exists():
             if any(target.iterdir()) and not (target / v399s10_startup.PKG / "AoCGame.smali").is_file():
                 raise ValueError("Refusing to replace unrelated --keep-smali directory")
     output = work / "classes.dex"
     # 单线程固定 DEX 类型列表的写入顺序，使同一份源码能重建出相同字节。
-    run(java, "-cp", jars, "com.android.tools.smali.smali.Main", "assemble", "--jobs", "1", smali, "-o", output)
+    ordered = work / "ordered"
+    order_smali(smali, ordered)
+    run(java, "-cp", jars, "com.android.tools.smali.smali.Main", "assemble", "--jobs", "1", ordered, "-o", output)
     data = output.read_bytes()
     if (data[:8] != source[:8] or struct.unpack_from("<I", data, 32)[0] != len(data)
             or data[12:32] != hashlib.sha1(data[32:]).digest()
@@ -256,14 +323,14 @@ def main():
     parser.add_argument("--cached-smali", type=Path, help="Trusted v399s9 disassembly directory")
     parser.add_argument("--tools", type=Path, default=Path(os.getenv("AOC2_TOOLCHAIN", "/workspace/aoc2-toolchain")))
     parser.add_argument("--jdk", type=Path)
-    parser.add_argument("--output", type=Path, default=ROOT / "release/v399s15/classes.dex")
-    parser.add_argument("--keep-smali", type=Path, nargs="?", const=ROOT.parent / "aoc2-v399s15-smali",
+    parser.add_argument("--output", type=Path, default=ROOT / "release/v399s18/classes.dex")
+    parser.add_argument("--keep-smali", type=Path, nargs="?", const=ROOT.parent / "aoc2-v399s18-smali",
                         help="Copy final smali, replacing a previous smali export")
     args = parser.parse_args()
     source = args.base.read_bytes()
     if hashlib.sha256(source).hexdigest() != DIGEST:
         parser.error("Expected v399s9 classes.dex SHA-256 " + DIGEST)
-    with tempfile.TemporaryDirectory(prefix="aoc2-v399s15-") as stage:
+    with tempfile.TemporaryDirectory(prefix="aoc2-v399s18-") as stage:
         build(args, Path(stage), source)
 
 

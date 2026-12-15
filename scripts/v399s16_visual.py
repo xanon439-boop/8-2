@@ -86,7 +86,7 @@ def patch_all(smali_dir: Path) -> None:
     staged = {}
     reports = []
 
-    def edit(owner, name, digest, transform, hook, clone=None, expected=1):
+    def edit(owner, name, digest, transform, hook, clone=None, expected=1, clone_swap=None):
         path = root / (owner + ".smali")
         label = owner + "." + (clone or name)
         if path not in staged:
@@ -115,17 +115,35 @@ def patch_all(smali_dir: Path) -> None:
             return
         if clone:
             new = once(new, " " + name + "(", " " + clone + "(")
-            block = ".method " + new + ".end method"
+            legacy = ".method " + new + ".end method"
+            block = once(legacy, *clone_swap) if clone_swap else legacy
             if " " + clone + "(" in source:
-                if source.count(block) != 1:
+                # Upgrade only an exact old clone generated from this pinned method.
+                if source.count(" " + clone + "(") != 1:
                     raise ValueError("Conflicting clone " + label)
-                reports.append(label + " already patched")
-                return
-            source += "\n\n" + block + "\n"
+                if block in source:
+                    reports.append(label + " already patched")
+                    return
+                if legacy not in source:
+                    raise ValueError("Conflicting clone " + label)
+                source = once(source, legacy, block)
+            else:
+                source += "\n\n" + block + "\n"
         else:
             source = source[:match.start(1)] + new + source[match.end(1):]
         staged[path] = source.replace("\n", nl)
         reports.append(label + " matched")
+
+    def redirect(owner, method, digest, old, new, count):
+        def route(body):
+            # Also verify the signature and range of an already redirected call.
+            original = body.replace(new, old)
+            if ((new in body and old in body)
+                    or hashlib.sha256(original.encode()).hexdigest()[:16] != digest):
+                raise ValueError(owner + "." + method + ": unexpected plate caller")
+            return original.replace(old, new)
+
+        edit(owner, method, None, route, new, expected=count)
 
     edit("Decide358", "fuel", "859144a1caa979ea", fuel, VIS+"drawFuelGauge(")
     edit("FormationDockUi", "paint", "5d8b34aa78bbeaff",
@@ -139,6 +157,13 @@ def patch_all(smali_dir: Path) -> None:
     edit("FormationDockUi", "drawEmpty", "80339737f706f938",
          lambda b: once(b, "invoke-static/range {v0 .. v5}, "+PLATE,
                         call(0, 4, VIS+"drawEmptyArmyCard")), VIS+"drawEmptyArmyCard(")
+
+    # Command376 owns the two group tabs (null accent in v6) and the individual
+    # army card (live group color in v19). Preserve its full boolean signature.
+    tabs = "invoke-static/range {v1 .. v6}, " + PLATE
+    army = "invoke-static/range {v14 .. v19}, " + PLATE
+    redirect("Command376", "draw", "fe9c0c0cbef4f9df", tabs, tabs.replace(POLISH,VIS), 2)
+    redirect("Command376", "drawCard", "2cde3b2b181c3c72", army, army.replace(POLISH,VIS), 1)
     # FormationDockUi delegates to FieldTouch. Keep shared ArmyDesk.box intact.
     # v5 holds only the old button tint here. Pass opaque alpha instead.
     edit("ArmyDesk", "box", "af6a10de4651a3e5",
@@ -159,7 +184,7 @@ def patch_all(smali_dir: Path) -> None:
 
     # Isolate shared renderers. Only the first rect spans the entire box.
     # v5 is the disposable tint, overwritten before the next draw.
-    def plate(owner, method, digest, renderer, visual, count=1):
+    def plate(owner, method, digest, renderer, visual, count=1, surface=None):
         clone = visual + "399s16"
         steel = renderer == "band"
         layout = "796348636e01b0cb" if steel else "9079e0812a8038a8"
@@ -167,23 +192,20 @@ def patch_all(smali_dir: Path) -> None:
         draw = call(0, 5, VIS + visual, BOX + ("F" if steel else "Z"))
         old = P + "CommandHud326;->" + renderer + "("
         new = P + "CommandHud326;->" + clone + "("
-        saved = staged.copy()
-        start = len(reports)
-        try:
-            edit("CommandHud326", renderer, layout,
-                 lambda b: b.replace("invoke-static/range {v0 .. v5}, " + RECT,
-                                     state + "\n\n    " + draw, 1),
-                 VIS + visual + "(", clone=clone)
-            edit(owner, method, digest, lambda b: b.replace(old, new),
-                 new, expected=count)
-        except (FileNotFoundError, ValueError) as exc:
-            staged.clear()
-            staged.update(saved)
-            reports[start:] = [f"{visual} skipped: {exc}"]
+        # tab redraws the inset with a tile after the full plate. Keep v5 as the
+        # original Theme color here, and never change the shared tab or band.
+        swap = None if steel else (call(0, 5, P+"CampaignSkin;->surface", BOX+COLOR),
+                                   call(0, 5, VIS+surface, BOX+COLOR))
+        edit("CommandHud326", renderer, layout,
+             lambda b: b.replace("invoke-static/range {v0 .. v5}, " + RECT,
+                                 state + "\n\n    " + draw, 1),
+             VIS + visual + "(", clone=clone, clone_swap=swap)
+
+        redirect(owner, method, digest, old, new, count)
 
     plate("IndustryUi", "topBackground", "23731fb0427f1bd3", "band", "drawSteelBar", 3)
-    plate("EndTurn325", "draw", "4e35da6eb2cdfe63", "tab", "drawTurnButton")
-    plate("Outline340", "draw", "48e54baec54bd81c", "tab", "drawOutlineTab")
+    plate("EndTurn325", "draw", "4e35da6eb2cdfe63", "tab", "drawTurnButton", surface="turnSurface")
+    plate("Outline340", "draw", "48e54baec54bd81c", "tab", "drawOutlineTab", surface="outlineSurface")
     edit("CommandDrawer$Button", "drawButtonBG", None, nav_button, VIS+"drawNavButton(")
 
     # v6 is overwritten by div-int/lit8 after restoring v1 from v7.

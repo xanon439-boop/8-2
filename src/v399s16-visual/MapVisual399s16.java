@@ -8,25 +8,27 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 
 public final class MapVisual399s16 {
-    private static final float[] quad = new float[20];
+    // One optional paper wash, two interpolated strips along each of four edges.
+    private static final float[] quads = new float[9*20];
+    private static int width, height, count;
     private static boolean loaded, enabled;
     private static float edge, tint;
 
     private MapVisual399s16() {}
 
     private static float alpha(float value) {
-        return Math.max(0f, Math.min(1f, value));
+        return value > 0f ? Math.min(1f, value) : 0f;
     }
 
     private static void load() {
         loaded = true;
         try {
-        JsonValue c = new JsonReader().parse(Gdx.files.internal(
-                "UI/v399s16_visual/visual_overhaul_config.json").readString("UTF-8"));
-        edge = c.getBoolean("map_vignette_enabled", true)
-                ? alpha(c.getFloat("map_vignette_alpha", .22f)) : 0f;
-        tint = alpha(c.getFloat("map_warm_paper_tint", .05f));
-        enabled = c.getBoolean("enabled", true);
+            JsonValue c = new JsonReader().parse(Gdx.files.internal(
+                    "UI/v399s16_visual/visual_overhaul_config.json").readString("UTF-8"));
+            edge = c.getBoolean("map_vignette_enabled", true)
+                    ? alpha(c.getFloat("map_vignette_alpha", .22f)) : 0f;
+            tint = alpha(c.getFloat("map_warm_paper_tint", .05f));
+            enabled = c.getBoolean("enabled", true);
         } catch (Exception invalid) {
             enabled = true;
             edge = .22f;
@@ -36,21 +38,45 @@ public final class MapVisual399s16 {
 
     // The white pixel and interpolated vertex colors use the existing batch shader.
     private static void vertex(int i, float x, float y, float color) {
-        quad[i] = x;
-        quad[i+1] = y;
-        quad[i+2] = color;
-        quad[i+3] = .5f;
-        quad[i+4] = (Float.floatToRawIntBits(color) >>> 24) == 0 ? .75f : .25f;
+        quads[i] = x;
+        quads[i+1] = y;
+        quads[i+2] = color;
+        quads[i+3] = .5f;
+        quads[i+4] = .5f;
     }
 
-    private static void fill(SpriteBatch sb, Texture pixel, float x, float y, float w, float h,
+    private static void fill(float x, float y, float right, float bottom,
                              float tl, float tr, float br, float bl) {
-        vertex(0, x, -y-h, bl);
-        vertex(5, x, -y, tl);
-        vertex(10, x+w, -y, tr);
-        vertex(15, x+w, -y-h, br);
-        // Vertex colors leave the batch color untouched.
-        sb.draw(pixel, quad, 0, 20);
+        vertex(count, x, -bottom, bl);
+        vertex(count+5, x, -y, tl);
+        vertex(count+10, right, -y, tr);
+        vertex(count+15, right, -bottom, br);
+        count += 20;
+    }
+
+    private static void prepare(int w, int h) {
+        width = w;
+        height = h;
+        count = 0;
+        if (tint > 0f) {
+            float paper = Color.toFloatBits(.88f,.77f,.59f,tint);
+            fill(0,0,w,h,paper,paper,paper,paper);
+        }
+        if (edge <= 0f) return;
+        // Two sides overlap at each corner. Their combined opacity should be edge.
+        float opacity = 1f - (float)Math.sqrt(1f-edge);
+        float dark = Color.toFloatBits(.035f,.065f,.09f,opacity);
+        float soft = Color.toFloatBits(.035f,.065f,.09f,.26f*opacity);
+        float clear = Color.toFloatBits(.035f,.065f,.09f,0f);
+        float dx = w*.19f, dy = h*.24f, ix = dx*.42f, iy = dy*.42f;
+        fill(0,0,ix,h,dark,soft,soft,dark);
+        fill(ix,0,dx,h,soft,clear,clear,soft);
+        fill(w-dx,0,w-ix,h,clear,soft,soft,clear);
+        fill(w-ix,0,w,h,soft,dark,dark,soft);
+        fill(0,0,w,iy,dark,dark,soft,soft);
+        fill(0,iy,w,dy,soft,soft,clear,clear);
+        fill(0,h-dy,w,h-iy,clear,clear,soft,soft);
+        fill(0,h-iy,w,h,soft,soft,dark,dark);
     }
 
     public static void drawScreenOverlay(SpriteBatch sb) {
@@ -63,24 +89,12 @@ public final class MapVisual399s16 {
             if (white == null) return;
             Texture pixel = white.getTexture();
             if (pixel == null) return;
-            float w = CFG.GAME_WIDTH, h = CFG.GAME_HEIGHT;
-            if (tint > 0) {
-                float paper = Color.toFloatBits(.94f,.72f,.41f,tint);
-                fill(sb,pixel,0,0,w,h,paper,paper,paper,paper);
-            }
-            if (edge > 0) {
-                Image gradient = ImageManager.getImage(Images.gradient);
-                Texture shade = gradient == null ? null : gradient.getTexture();
-                if (shade == null) shade = pixel;
-                float dark = Color.toFloatBits(.06f,.05f,.04f,edge);
-                float clear = Color.toFloatBits(.06f,.05f,.04f,0f);
-                float dx = w*.22f, dy = h*.26f;
-                fill(sb,shade,0,0,dx,h,dark,clear,clear,dark);
-                fill(sb,shade,w-dx,0,dx,h,clear,dark,dark,clear);
-                fill(sb,shade,0,0,w,dy,dark,dark,clear,clear);
-                fill(sb,shade,0,h-dy,w,dy,clear,clear,dark,dark);
-            }
-        } catch (Throwable ignored) {
+            int w = CFG.GAME_WIDTH, h = CFG.GAME_HEIGHT;
+            if (w <= 0 || h <= 0) return;
+            if (width != w || height != h) prepare(w,h);
+            // Packed vertex colors leave the batch tint, blend mode and shader intact.
+            sb.draw(pixel,quads,0,count);
+        } catch (Exception ignored) {
             // Resources may be temporarily unavailable.
         }
     }
