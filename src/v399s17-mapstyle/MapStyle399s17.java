@@ -2,6 +2,7 @@ package age.of.civilizations2.jakowski.lukasz;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
@@ -13,7 +14,10 @@ public final class MapStyle399s17 {
         final boolean enabled;
         final boolean political;
         final float saturation;
-        final float politicalAlpha;
+        final float politicalAlphaFar;
+        final float politicalAlphaNear;
+        final boolean relief;
+        final float reliefMinAlpha;
         final float paperStrengthMul;
         final boolean border;
         final float borderAlphaMul;
@@ -30,10 +34,13 @@ public final class MapStyle399s17 {
             enabled = root == null ? missing : root.getBoolean("enabled");
             political = root == null ? true : root.getBoolean("political");
             saturation = root == null ? 0.62f : root.getFloat("saturation");
-            politicalAlpha = root == null ? 0.73f : root.getFloat("political_alpha");
+            politicalAlphaFar = root == null ? 0.84f : root.getFloat("political_alpha_far", 0.84f);
+            politicalAlphaNear = root == null ? 0.64f : root.getFloat("political_alpha_near", 0.64f);
+            relief = root == null || root.getBoolean("relief", true);
+            reliefMinAlpha = root == null ? 0.78f : root.getFloat("relief_min_alpha", 0.78f);
             paperStrengthMul = root == null ? 0.55f : root.getFloat("paper_strength_mul");
             border = root == null ? true : root.getBoolean("border");
-            borderAlphaMul = root == null ? 1.25f : root.getFloat("border_alpha_mul");
+            borderAlphaMul = root == null ? 1f : root.getFloat("border_alpha_mul");
             provBorderAlphaMul = root == null ? 0.65f : root.getFloat("prov_border_alpha_mul");
             navyOcean = root == null ? true : root.getBoolean("navy_ocean");
             cityLights = root == null ? true : root.getBoolean("city_lights");
@@ -43,7 +50,9 @@ public final class MapStyle399s17 {
             lightSizeMul = root == null ? 0.48f : root.getFloat("light_size_mul");
             lightHaloAlphaMul = root == null ? 0.35f : root.getFloat("light_halo_alpha_mul");
             if (!(saturation >= 0 && saturation <= 1
-                    && politicalAlpha >= 0 && politicalAlpha <= 1 && lightDensityFar >= 0
+                    && politicalAlphaNear >= 0 && politicalAlphaNear <= politicalAlphaFar
+                    && politicalAlphaFar <= 1 && reliefMinAlpha >= 0 && reliefMinAlpha <= 1
+                    && lightDensityFar >= 0
                     && lightDensityFar <= lightDensityMid && lightDensityMid <= lightDensityNear
                     && lightDensityNear <= 1 && Math.abs(paperStrengthMul) <= Float.MAX_VALUE)) throw new IllegalArgumentException();
         }
@@ -80,7 +89,15 @@ public final class MapStyle399s17 {
     }
 
     public static float politicalAlpha(float zoom) {
-        return Lazy.C.politicalAlpha;
+        if (!isPolitical()) return 1f;
+        float t = smooth((float) (Math.log(zoom / 0.6f) / Math.log(3.0)));
+        return Lazy.C.politicalAlphaFar + (Lazy.C.politicalAlphaNear - Lazy.C.politicalAlphaFar) * t;
+    }
+
+    public static float reliefAlpha(float origAlpha) {
+        if (!isEnabled() || !Lazy.C.relief) return origAlpha;
+        float t = Math.max(0f, Math.min(1f, (origAlpha - 0.55f) / 0.45f));
+        return Lazy.C.reliefMinAlpha + (1f - Lazy.C.reliefMinAlpha) * t;
     }
 
     // Normalized zoom: far 0, mid 0.5, near 1.
@@ -169,15 +186,28 @@ public final class MapStyle399s17 {
                 + "  vec3 base = mix(vec3(y), fill.rgb, " + Float.toString(c.saturation) + ");\n"
                 + "  base = clamp(base * vec3(1.025, 1.0, 0.955), 0.0, 1.0);\n"
                 + "  float paper = grain.a * u_strength * " + Float.toString(c.paperStrengthMul) + ";\n"
-                + "  gl_FragColor = vec4(mix(base, grain.rgb, paper), fill.a * "
-                + Float.toString(c.politicalAlpha) + ");");
+                + "  float nearFactor = clamp((1.0 - u_strength) / 0.45, 0.0, 1.0);\n"
+                + "  float politicalAlpha = mix(" + c.politicalAlphaFar + ", "
+                + c.politicalAlphaNear + ", nearFactor);\n"
+                + "  gl_FragColor = vec4(mix(base, grain.rgb, paper), fill.a * politicalAlpha);");
         politicalSource = original;
         return politicalResult;
     }
 
+    public static float outerWidth(float original) { return isBorder() ? 6f : original; }
+    public static float innerWidth(float original) { return isBorder() ? 4f : original; }
+    public static float innerAlpha(float original) { return isBorder() ? 0.84f : original; }
+
     public static float glowScale(float scale) {
-        // The brighter of the two passes multiplies this by 0.52.
-        return isBorder() ? Math.min(1f / 0.52f, Math.max(0f, scale * Lazy.C.borderAlphaMul)) : scale;
+        if (!isBorder()) return scale;
+        // Map382 supplies 1 - 0.35 * step(1.2, 2.6, zoom).
+        float fade = 1f - (1f - scale) * (0.22f / 0.35f);
+        return Math.min(1f / 0.84f, Math.max(0f, fade * Lazy.C.borderAlphaMul));
+    }
+
+    public static void outerColor(SpriteBatch batch, float r, float g, float b, float alpha) {
+        if (isBorder()) batch.setColor(0.1f, 0.1f, 0.1f, alpha * (0.76f / 0.30f));
+        else batch.setColor(r, g, b, alpha);
     }
 
     public static float provinceAlpha(float alpha) {

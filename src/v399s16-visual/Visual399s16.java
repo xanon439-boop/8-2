@@ -146,9 +146,6 @@ public final class Visual399s16 {
             }
             if (w < 2 || h < 2) return;
             skin(sb,army,18,x,y,w,h,0x252E32,1);
-            int size = Math.min(w,h)-8;
-            rect(sb,x+4,y+4,size,size,0x101619,.72f);
-            frame(sb,x+4,y+4,size,size,BRASS,brass);
             frame(sb,x,y,w,h,selected ? GOLD : 0x111719,selected ? 1 : .8f);
         } catch (Exception ignored) {
             // Optional HUD decoration.

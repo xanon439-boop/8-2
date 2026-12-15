@@ -61,6 +61,24 @@ def overlay(body):
     return once(body, prefix + tail, patched)
 
 
+def nav_button(body):
+    digest = hashlib.sha256(body.encode()).hexdigest()
+    if digest == "1cc391eede51409e795242eac51f8ce2e0576dc61e542b6d8abdb4fc98da7bf9":
+        return body
+    if digest != "b7f7a0aeac3a071aa300569f111ff8c11a6c4b5cd48c9cbffa9af2067ec47f42":
+        raise ValueError("CommandDrawer$Button.drawButtonBG: unexpected layout or hook")
+    # Add v6 below p0. Keep p4 intact until the native accent code reuses it.
+    geometry = body.index("    move-object v0, p1")
+    tint = body.index("    sget-object v5,", geometry)
+    accent = body.index("    iget-object p4,", tint)
+    return (body[:body.index("    if-nez p4,")].replace(".registers 11", ".registers 12")
+            + body[geometry:tint]
+            + f"    iget-boolean v5, p0, {P}CommandDrawer$Button;->val$activeHighlight:Z\n\n"
+            + "    move v6, p4\n\n    "
+            + call(0, 6, VIS+"drawNavButton", BOX+"ZZ") + "\n\n"
+            + body[accent:])
+
+
 def patch_all(smali_dir: Path) -> None:
     root = smali_dir / PKG
     if not root.is_dir():
@@ -113,6 +131,11 @@ def patch_all(smali_dir: Path) -> None:
     edit("FormationDockUi", "paint", "5d8b34aa78bbeaff",
          lambda b: once(b, "invoke-static/range {v1 .. v6}, "+PLATE,
                         call(1, 6, VIS+"drawArmyCard", BOX+"Z")), VIS+"drawArmyCard(")
+    # Also validate cached hooks. No branch may bypass the Color -> false reset.
+    paint = staged[root / "FormationDockUi.smali"].replace("\r\n", "\n")
+    card = call(1, 6, VIS+"drawArmyCard", BOX+"Z")
+    if paint.count("const/4 v6, 0x0\n\n    " + card) != 1:
+        raise ValueError("FormationDockUi.paint: expected false in v6 before drawArmyCard")
     edit("FormationDockUi", "drawEmpty", "80339737f706f938",
          lambda b: once(b, "invoke-static/range {v0 .. v5}, "+PLATE,
                         call(0, 4, VIS+"drawEmptyArmyCard")), VIS+"drawEmptyArmyCard(")
@@ -161,8 +184,18 @@ def patch_all(smali_dir: Path) -> None:
     plate("IndustryUi", "topBackground", "23731fb0427f1bd3", "band", "drawSteelBar", 3)
     plate("EndTurn325", "draw", "4e35da6eb2cdfe63", "tab", "drawTurnButton")
     plate("Outline340", "draw", "48e54baec54bd81c", "tab", "drawOutlineTab")
-    reports.append("drawNavButton skipped: Dock delegates to window rendering")
-    reports.append("drawAlertPill skipped: Alert397x draws trim only")
+    edit("CommandDrawer$Button", "drawButtonBG", None, nav_button, VIS+"drawNavButton(")
+
+    # v6 is overwritten by div-int/lit8 after restoring v1 from v7.
+    alert = call(1, 6, VIS+"drawAlertPill", BOX+"I")
+    edit("Alert397x", "draw", "ace111e04568f5c3",
+         lambda b: once(b, "iget-boolean v6, v0, "+P+"Alert352;->inputReady:Z\n\n    " +
+                        call(1, 6, POLISH+"drawAlertHookChrome", BOX+"Z"),
+                        "const/4 v6, 0x1\n\n    " + alert),
+         VIS+"drawAlertPill(")
+    if staged[root / "Alert397x.smali"].replace("\r\n", "\n").count(
+            "const/4 v6, 0x1\n\n    " + alert + "\n\n    move-object v1, v7") != 1:
+        raise ValueError("Alert397x.draw: unexpected severity or register restore")
 
     for path, source in staged.items():
         data = source.encode("utf-8")

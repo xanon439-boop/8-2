@@ -7,6 +7,19 @@ from pathlib import Path
 
 PACKAGE = "age/of/civilizations2/jakowski/lukasz"
 STYLE = f"L{PACKAGE}/MapStyle399s17;->"
+BATCH = "Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;"
+RELIEF = (
+    "650753ad2cc1f0b666bd9cfd551887edd553e05ab0877b06f9cf0bee964b84b5",
+    "add-float/2addr v1, v3",
+    "v1", "reliefAlpha(F)F",
+)
+OUTER_CALL = f"invoke-virtual {{v6, v4, v2, v3, v14}}, {BATCH}->setColor(FFFF)V"
+OUTER_HOOK = f"invoke-static {{v6, v4, v2, v3, v14}}, {STYLE}outerColor({BATCH}FFFF)V"
+GLOW_FLOATS = (
+    ("const/high16 v1, 0x41100000", "v1", "outerWidth"),
+    ("const/high16 v1, 0x40900000", "v1", "innerWidth"),
+    ("const v0, 0x3f051eb8", "v0", "innerAlpha"),
+)
 
 # Pin the reference instructions (including register layouts, GLSL and
 # fallback branches). Ignore indentation, empty lines and line endings.
@@ -25,29 +38,56 @@ HOOKS = {
 
 
 def _patch_method(source: str, name: str) -> str:
-    digest, anchor, reg, signature = HOOKS[name]
+    relief = name == "draw"
+    owner = "Relief394" if relief else "Map382"
+    digest, anchor, reg, signature = RELIEF if relief else HOOKS[name]
     pattern = rf"(?ms)^\.method [^\n]* {name}\(.*?^\.end method"
     matches = list(re.finditer(pattern, source))
     if len(matches) != 1:
-        raise ValueError(f"Map382.{name}: expected one method")
+        raise ValueError(f"{owner}.{name}: expected one method")
     match = matches[0]
     body = match.group()
-    result = "move-result-object" if signature.endswith(";") else "move-result"
-    hook = (f"\n    invoke-static {{{reg}}}, {STYLE}{signature}"
-            f"\n    {result} {reg}")
-    original = body.replace(hook, "", 1)
+    nl = "\r\n" if "\r\n" in body else "\n"
+    hooks = [(anchor, reg, signature)]
+    original = body
+    if name == "drawGlow":
+        hooks.extend((a, r, method + "(F)F") for a, r, method in GLOW_FLOATS)
+        original = original.replace(OUTER_HOOK, OUTER_CALL, 1)
+    blocks = {}
+    legacy = None
+    for anchor, reg, signature in hooks:
+        block = (f"{nl}    invoke-static {{{reg}}}, {STYLE}{signature}"
+                 f"{nl}    move-result {reg}")
+        blocks[anchor] = block
+        original = original.replace(block, "", 1)
     normalized = "\n".join(line.strip() for line in original.splitlines() if line.strip())
     if hashlib.sha256(normalized.encode()).hexdigest() != digest:
-        raise ValueError(f"Map382.{name}: unexpected instructions or registers")
-    lines = original.splitlines()
-    targets = [i for i, line in enumerate(lines) if line.strip().startswith(anchor)]
-    if len(targets) != 1 or int(reg[1:]) > 15:
-        raise ValueError(f"Map382.{name}: ambiguous anchor or invalid invoke register")
-    lines[targets[0]] += hook
-    patched = "\n".join(lines)
-    if body != original and body != patched:
-        raise ValueError(f"Map382.{name}: misplaced hook")
+        raise ValueError(f"{owner}.{name}: unexpected instructions or registers")
+    lines = original.split(nl)
+    for anchor, reg, signature in hooks:
+        targets = [i for i, line in enumerate(lines) if line.strip().startswith(anchor)]
+        if len(targets) != 1 or int(reg[1:]) > 15:
+            raise ValueError(f"{owner}.{name}: ambiguous anchor or invalid invoke register")
+        lines[targets[0]] += blocks[anchor]
+        if name == "drawGlow" and signature == "glowScale(F)F":
+            legacy = nl.join(lines)
+    patched = nl.join(lines)
+    if name == "drawGlow":
+        if patched.count(OUTER_CALL) != 1:
+            raise ValueError("Map382.drawGlow: unexpected outer color call")
+        patched = patched.replace(OUTER_CALL, OUTER_HOOK)
+    # Accept the previous release's single glowScale hook during upgrades.
+    if body not in (original, patched, legacy):
+        raise ValueError(f"{owner}.{name}: partial or misplaced hook")
     return source[:match.start()] + patched + source[match.end():]
+
+
+def patch_relief(smali_dir: Path) -> None:
+    path = smali_dir / PACKAGE / "Relief394.smali"
+    source = path.read_bytes().decode("utf-8")
+    updated = _patch_method(source, "draw")
+    if updated != source:
+        path.write_bytes(updated.encode("utf-8"))
 
 
 POLITICAL = STYLE + "politicalFragmentShader(Ljava/lang/String;)Ljava/lang/String;"
@@ -80,7 +120,10 @@ def patch_city_lights(smali_dir: Path) -> None:
             "if-eqz v1, :mapstyle_city_original",
             f"invoke-static/range {{p4 .. p6}}, {STYLE}cityDrawFade(FIF)F",
             "move-result v1",
-            "if-nez v1, :mapstyle_city_visible",
+            # v12 is first defined later (0.82f). Keep v1 as the fade factor.
+            "const/4 v12, 0x0",
+            "cmpl-float v12, v1, v12",
+            "if-gtz v12, :mapstyle_city_visible",
             "return-void",
             ":mapstyle_city_visible",
             "mul-float/2addr v0, v1",
@@ -168,6 +211,7 @@ def patch_all(smali_dir: Path) -> None:
         raise ValueError("Map382: misplaced or duplicate political shader hook")
     for name in HOOKS:
         updated = _patch_method(updated, name)
+    patch_relief(smali_dir)
     patch_city_lights(smali_dir)
     patch_ocean(smali_dir)
     if source != updated:
