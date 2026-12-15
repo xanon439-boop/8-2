@@ -1,55 +1,61 @@
-# 项目角色调度
+# 《钢铁雄心4 × 凯撒世界》项目规范与多代理协作工作模式
 
-主代理按任务选择角色。`read_only_analyst_sol` 分析施工单和现有入口，`dex_review_sol` 审查 DEX、smali 和存档兼容，`gameplay_review_sol` 审查规则与数值，`ui_map_review_sol` 审查界面和地图，`release_check_sol` 独立核验发布产物。`code_executor_sol` 按用户需求和 Claude 施工单修改指定文件。
+本文件由 Codex 启动时自动加载，定义本仓库的工程边界与**主控调度 + 角色隔离闭环**协作模式。
 
-项目启动器为五个审查角色分配只读沙箱，为写入角色分配工作区写入沙箱。内置子代理沿用父会话的沙箱，角色 TOML 在内置会话中只约束角色分工。启动器依赖 Python 3.11 或更新版本及 Codex CLI，从项目根目录运行 `python3 .codex/run_agent.py 角色 '任务'`。
+---
 
-```bash
-python3 .codex/run_agent.py dex_review_sol '核对 DEX 改动的方法签名、寄存器和旧存档兼容。'
-python3 .codex/run_agent.py code_executor_sol '按施工单修改指定文件并验证。'
-```
+## 一、指挥子代理 / 多角色协作模式（核心工作流）
 
-按原有命名、指定步骤和代码风格执行施工单，遇到语法冲突或致命错误时先暂停并指出问题。交付完整函数或文件，并用不超过三行确认修改项。
+处理任何中等及以上改动时，严格执行 **四阶段角色隔离闭环**，绝不“自己写完自己拍胸脯说没问题”：
 
-## Claude 子代理
+### 1. 阶段一：只读摸底与定案（Planner 角色，只读）
+- **职责**：先查清代码与 smali 现状、精确行号、寄存器布局、跨代冲突与可行性，制定最小改动的落地规格。
+- **产出**：现状事实表（文件+行号+寄存器）+ 精确 `allowed_paths` + 验收标准。
+- **禁区**：严禁未查清源码就盲改；调研阶段不修改任何业务文件。
 
-Claude Code 的主代理从 `.claude/agents/` 调度与上述相同的六个角色，全部使用 Sonnet 模型。所有文件修改都通过 `code-executor` 子代理完成，其余五个为只读审查或核验角色；提交和推送由主代理负责。
+### 2. 阶段二：小批隔离实现（Implementer 角色，写权限严格收敛）
+- **防超时与防炸上下文拆批**：每次只聚焦 1～3 个相关文件或 1 个独立子模块；并行写入时必须划定**完全互斥的文件/目录边界**，严禁多代理并发改同一文件。
+- **按复杂度动态配额**：
+  - 轻量定点小改/配置/单方法挂钩 → 中低推理强度，快速迭代；
+  - 跨模块架构、复杂 smali/Shader/疑难崩溃根因排查 → 高推理强度深度攻坚。
+- **自检要求**：每次改完必跑语法检查、JSON/UTF-8 校验、参考 smali 内存补丁 + 二次重复执行幂等性测试。
 
-- `read-only-analyst`：只读分析施工单、现有入口、依赖与冲突。
-- `dex-review`：审查 DEX、smali、方法签名、寄存器与旧存档序列化兼容。
-- `gameplay-review`：审查游戏规则、数值和结算。
-- `ui-map-review`：审查触控、布局、地图、图标和中文文案。
-- `release-check`：独立核验回归、安装路径和发布产物（SHA-256、ZIP 分卷、DEX）。
-- `code-executor`：按用户需求和 Claude 施工单修改指定文件并验证，唯一的写入角色。
+### 3. 阶段三：独立分级严审（Verifier 角色，只读独立审查）
+- **职责**：以**完全独立**视角审查 Diff、寄存器生命周期、Android 17 ART 类型安全、GLSL ES 2.0 兼容性、渲染状态恢复与零逻辑篡改。
+- **分级标准**：
+  - `Blocker`：必然崩溃 / `VerifyError` / 存档损坏 / 逻辑篡改；
+  - `Major`：功能失效 / 颜色污染 / 配置无效 / 明显排版遮挡；
+  - `Minor`：轻微性能或可维护性建议。
+- **禁区**：审查阶段不直接改业务代码，保持独立性；严禁无证据口头宣称“应该没问题”。
 
-## Gemini 子代理
+### 4. 阶段四：回炉闭环与构建验证（Loop until PASS）
+- 只要存在任何 `Blocker` 或 `Major`，必须把精确问题清单与行号退回实现阶段修复，并**复用同一审查标准复验**，直到达到 **`PASS（Blocker 0 / Major 0）`**。
+- 复验通过后，执行完整 DEX 编译与打包核验，确认 `SHA256SUMS.txt` 与远端一致后再交付。
 
-用户要求子代理改用 Gemini。Claude Code 自带子代理（`.claude/agents/`）的 `model` 只能填 Claude 模型，所以 Gemini 子代理用启动器运行：主代理在 Bash 中执行 `python3 .gemini/run_agent.py 角色 '任务'`。
+---
 
-- 六个角色及其说明与 `.codex/roles/*.toml` 相同。
-- 五个审查角色用 Gemini CLI 的 `plan`（只读）模式；`code_executor_sol` 用 `yolo` 模式，只改任务指定的文件，不提交。
-- 模型默认 `gemini-2.5-pro`，可用环境变量 `GEMINI_MODEL` 或 `--model` 改。
-- 鉴权读环境变量 `GEMINI_API_KEY`，在云环境设置里添加。云环境已放行 `generativelanguage.googleapis.com`，并由环境的预装脚本安装 Gemini CLI。
-- 主代理负责独立重建、跑回归、提交和推送。
+## 二、本项目不可逾越的硬约束
 
-```bash
-python3 .gemini/run_agent.py read_only_analyst_sol '分析施工单与现有入口的冲突。'
-python3 .gemini/run_agent.py code_executor_sol '按施工单修改指定文件并验证。'
-```
+1. **只改观感（当前阶段），严禁触碰底层逻辑**：不改经济、AI、战斗、回合推进、触摸点击坐标及原版 `Serializable` 存档类字段。
+2. **Java 8 与渲染性能铁律**：
+   - 严禁 Java Lambda (`->`) 与方法引用 (`::`)；
+   - 严禁渲染热路径逐帧 `new Color()` / `new String()` 分配；
+   - 修改 `SpriteBatch` 颜色后必须在 `finally` 精确保存并恢复进入前原颜色，绝不硬写 `Color.WHITE` 污染后续 UI。
+3. **Android 17 ART 字节码安全铁律**：
+   - 严禁对 `Float` 寄存器直接使用 `if-eqz` / `if-nez`（必须先用 `cmpl-float` 比较写入死亡 `Int` 寄存器再分支）；
+   - 严禁覆盖活跃寄存器；新增局部寄存器必须同步扩容 `.registers` / `.locals` 并核对 `p0..pN` 映射；
+   - 所有 smali 补丁脚本必须带摘要/锚点断言且**严格幂等**。
+4. **UTF-8 与乱码防线**：在 Windows 写中文 JSON / Java 必须显式 UTF-8 编码，构建前扫描确认零 `??` / `\ufffd`。
+5. **标准构建命令**：
+   ```powershell
+   python -B scripts/build_v399s15.py `
+     --cached-smali C:\Users\29246\.gemini\antigravity\scratch\aoc2-v399s9-smali `
+     --tools C:\Users\29246\.gemini\antigravity\scratch\aoc2-toolchain `
+     --jdk "C:\Users\29246\.gemini\antigravity\scratch\aoc2_tools\jdk-17.0.21.1+2"
+   ```
 
-## Antigravity 子代理（当前使用）
+---
 
-用户的 Gemini 和 Antigravity 都是订阅制，没有 API key，所以子代理改用 Antigravity CLI（`agy`），走订阅额度。主代理在 Bash 中执行 `python3 .antigravity/run_agent.py 角色 '任务'`。
-
-- 六个角色及其说明与 `.codex/roles/*.toml` 相同。
-- 五个审查角色用 `agy` 的 `plan` 模式（只读，不改文件）；`code_executor_sol` 用 `accept-edits` 模式，只改任务指定的文件，不提交。
-- 无界面模式不能弹窗请求权限：启动器用 `--settings` 放行一组命令（审查角色只放行只读命令），并要求子代理每次只运行一条简单命令。被拒时加 `--log-file 路径` 排查。
-- 模型默认 `gemini-4-neon-medium`（Gemini 4 Neon 中档），可用环境变量 `AGY_MODEL` 或 `--model` 改；`agy models` 列出可选模型。
-- 安装：`curl -fsSL https://antigravity.google/cli/install.sh | bash`。云环境需放行 `antigravity.google` 和 `antigravity-cli-auto-updater-974169037036.us-central1.run.app`。
-- 登录：每个新的云会话都要运行一次 `agy`，选 Google OAuth，用户打开登录链接后把授权码交给主代理输入；数据共享选项保持不勾选。
-- 主代理负责独立重建、跑回归、提交和推送。
-
-```bash
-python3 .antigravity/run_agent.py dex_review_sol '核对 DEX 改动的方法签名、寄存器和旧存档兼容。'
-python3 .antigravity/run_agent.py code_executor_sol '按施工单修改指定文件并验证。'
-```
+## 三、项目现状入口
+- 全代际改造清单（`v399s10` ～ `v399s17`）见根目录 `HANDOFF_CODEX_v399s17.md`。
+- 最新构建校验与产物哈希见 `release/v399s15/SHA256SUMS.txt` 与 `release/v399s15/验证记录.txt`。
