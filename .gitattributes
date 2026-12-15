@@ -1,4 +1,7 @@
-# Preserve the exact bytes used by the v399s18 and v399s19 release checksums on Windows.
+# Preserve release checksums and simulation reports on Windows.
 assets/UI/v399s1[0-8]_*/*.json text eol=lf
 release/v399s1[89]/SHA256SUMS.txt text eol=lf
 release/v399s19/dex-audit*.json text eol=lf
+release/v399s20/SHA256SUMS.txt text eol=lf
+release/v399s20/dex-audit.json text eol=lf
+release/v399s20/*.csv text eol=lf

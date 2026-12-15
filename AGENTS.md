@@ -10,6 +10,7 @@
    - 必读：`AGENTS.md`、`HANDOFF_CODEX_v399s17.md`、`release/v399s15/验证记录.txt`、`release/v399s15/SHA256SUMS.txt`；
    - v399s18 增量交接见 `HANDOFF_CODEX_v399s18.md`、`release/v399s18/验证记录.txt` 和 `release/v399s18/SHA256SUMS.txt`。新增入口为 `src/v399s18-visual/`、`assets/UI/v399s18_visual/`、`scripts/v399s18_*.py`、`scripts/package_v399s18.py` 与 `tests/test_v399s18.py`。
    - v399s19 增量交接见 `HANDOFF_CODEX_v399s19.md`、`release/v399s19/验证记录.txt`、`release/v399s19/DEX审计.md` 和 `release/v399s19/SHA256SUMS.txt`。新增入口为 `src/v399s19-gameplay/`、`scripts/build_v399s19.py`、`scripts/v399s19_*.py`、`scripts/audit_v399s19.py`、`scripts/package_v399s19.py`、`tests/test_v399s19_*.py` 与 `tests/v399s19/`。
+   - v399s20 增量交接见 `HANDOFF_CODEX_v399s20.md`、`release/v399s20/模拟对照.md`、`release/v399s20/验证记录.txt` 和 `release/v399s20/SHA256SUMS.txt`。新增入口包括 `src/v399s20-gameplay/`、`scripts/build_v399s20.py`、`scripts/v399s20_*.py`、`scripts/package_v399s20.py`、`tests/test_v399s20_*.py`、`tests/run_v399s20_sim.py` 与 `tests/v399s20/`。
    - 必查结构：`scripts/build_v399s15.py`、`src/v399s16-visual/`、`src/v399s17-mapstyle/`、`scripts/v399s16_visual.py`、`scripts/v399s17_mapstyle.py`、`assets/UI/v399s16_visual/visual_overhaul_config.json`、`assets/UI/v399s17_mapstyle/map_style_config.json`。
 2. **自动配置多代理角色分工**（原封不动继承主控调度模式）：
    - **主会话（Orchestrator / 协调秘书）**：负责理解用户意图、提炼体验方向、拆批调度子代理、把控文件边界、执行最终编译打包与对外推送、用极简人话汇报结论；不在主上下文里堆大段源码或盲目单干。
@@ -51,7 +52,9 @@
 
 ## 四、本项目不可逾越的硬约束
 
-> v399s19 按用户专项授权调整地图模式、顶栏跳转、AI 战斗与同盟协防、画线和推进。保留玩家的新增阵营支援决定权，原防御条约和独立保障照常履约，存档类字段保持不变。后续只做视觉调整时仍遵循下列范围。最新构建使用 `scripts/build_v399s19.py`，由 `scripts/package_v399s19.py` 打包并用 `--verify` 复核。下列历史命令直接执行仍构建 v399s18。
+> v399s20 按用户专项授权调整普通陆战、装备损耗、AI 进攻与整补、玩家战线接防和看海详情。继续保护存档结构、手动命令、既有条约与玩家决策。看海数据通过只读快照查询，避免调用会在浏览时结算或补建数据的接口。当前入口为 `scripts/build_v399s20.py` 和 `scripts/package_v399s20.py`，使用 `--verify` 复核。模拟和实机验证分开记载。
+>
+> v399s19 按用户专项授权调整地图模式、顶栏跳转、AI 战斗与同盟协防、画线和推进。保留玩家的新增阵营支援决定权，原防御条约和独立保障照常履约，存档类字段保持不变。后续只做视觉调整时仍遵循下列范围。v399s19 构建使用 `scripts/build_v399s19.py`，由 `scripts/package_v399s19.py` 打包并用 `--verify` 复核。下列历史命令直接执行仍构建 v399s18。
 
 1. **当前阶段只改观感，严禁触碰底层逻辑**：不改经济、AI、战斗、回合推进、触摸点击判定及原版 `Serializable` 存档类字段。
 2. **Java 8 与零逐帧分配**：严禁 Lambda (`->`)、方法引用 (`::`)、渲染热路径 `new Color()` / `new String()`。
