@@ -14,7 +14,7 @@ public final class StartupScenario399s10 {
     private static final Color STEEL = new Color(0x1A232DFF);
     private static final Color INK = new Color(0x352719FF), BROWN = new Color(0x70492CFF);
     private static final Color BRASS = new Color(0xB58B48FF), WHITE = new Color();
-    private static final int PAPER = 0, LIBRARY = 1, MAP = 2, BACK = 3, LOAD = 4, CHOOSE = 5, FIRST = 6;
+    private static final int PAPER = 0, LIBRARY = 1, MAP = 2, BACK = 3, LOAD = 4, CHOOSE = 5, CARD = 6, FIRST = 7;
     private static final int SCROLLBAR = FIRST + 4;
     private static final int[][] bounds = new int[SCROLLBAR + 1][4];
     private static final int[] civs = new int[4];
@@ -101,6 +101,7 @@ public final class StartupScenario399s10 {
                 StartupConfig399s10.scenarioTitle, StartupConfig399s10.scenarioSubtitle);
         int left = x + 2 * p, width = w - 4 * p, top = y + crest + 2 * p;
         int cw = (width - 2 * p) / 3;
+        box(CARD, left, top, cw, card);
         StartupAssets399s10.drawGoldCard(oSB, left, top, cw, card, false, true);
         int stamp = year.isEmpty() ? 0 : cw * 36 / 100;
         if (stamp > 0) text(oSB, year, left + p, top, stamp - p, card, 2f, GOLD, true);
@@ -186,7 +187,7 @@ public final class StartupScenario399s10 {
             GameUiPolish399s9.drawTopFlagFrameOverlay(b, x + p, fy, fw, fh);
             b.setColor(WHITE);
             int tx = x + fw + 3 * p, tw = w - fw - 5 * p;
-            if (!notes[i].isEmpty()) pair(b, names[i], notes[i], tx, cy, tw, row, false);
+            if (notes[i] != null && !notes[i].isEmpty()) pair(b, names[i], notes[i], tx, cy, tw, row, false);
             else text(b, names[i], tx, cy, tw, row, 1.15f, GOLD, false);
         }
     }
@@ -215,15 +216,41 @@ public final class StartupScenario399s10 {
         return Pick368.bookmark;
     }
 
+    private static void layoutBeforeDraw() {
+        int sw = CFG.GAME_WIDTH, sh = CFG.GAME_HEIGHT;
+        int w = sw * 86 / 100, h = sh * 88 / 100, x = (sw - w) / 2, y = (sh - h) / 2;
+        int p = Math.max(4, h / 64), crest = h * 15 / 100, card = h * 16 / 100, bh = h / 9;
+        int left = x + 2 * p, width = w - 4 * p, top = y + crest + 2 * p;
+        int cw = (width - 2 * p) / 3;
+        for (int id = LIBRARY; id <= MAP; id++) box(id, left + id * (cw + p), top, cw, card);
+        box(CARD, left, top, cw, card);
+        top += card + 2 * p;
+        int bottom = y + h - 2 * p - bh, middle = bottom - 2 * p - top;
+        int paper = width * 56 / 100, right = width * 40 / 100;
+        int head = middle / 7, row = (middle - head) / 4 - p;
+        box(PAPER, left + 3 * p, top + middle / 5, paper - 7 * p, middle - 2 * p - middle / 5);
+        box(SCROLLBAR, 0, 0, 0, 0);
+        for (int i = 0; i < factionCount; i++)
+            box(FIRST + i, left + width - right, top + head + p + i * (row + p), valid(civs[i]) ? right : 0, row);
+        box(BACK, left, bottom, width / 4, bh);
+        box(LOAD, left + width / 4 + p, bottom, width / 5, bh);
+        box(CHOOSE, left + width - width / 3, bottom, width / 3, bh);
+    }
+
     public static boolean down(int x, int y) {
         if (!Pick368.bookmark) return false;
+        if (source != Pick368.cfg) onEnter();
+        if (!ready) {
+            prepare();
+            layoutBeforeDraw();
+        }
         pressed = -1;
         dragging = false;
         speed = 0;
         startX = x;
         startY = lastY = y;
         lastTime = System.nanoTime();
-        if (ready) for (int i = 0; i < bounds.length; i++) {
+        for (int i = 0; i < bounds.length; i++) {
             if (inside(i, x, y)) {
                 pressed = i == SCROLLBAR ? PAPER : i;
                 break;
@@ -234,10 +261,13 @@ public final class StartupScenario399s10 {
 
     public static boolean move(int x, int y) {
         if (!Pick368.bookmark) return false;
-        int dx = x - startX, dy = y - startY, threshold = CFG.PADDING * 2;
-        if (dx * dx + dy * dy > threshold * threshold) dragging = true;
-        if (dragging && pressed != PAPER) pressed = -1;
-        if (pressed == PAPER && y != lastY) {
+        long dx = x - startX, dy = y - startY;
+        long threshold = pressed == PAPER ? Math.max(16, CFG.PADDING * 3) : Math.max(40, CFG.PADDING * 8);
+        if (dx * dx + dy * dy > threshold * threshold) {
+            if (pressed == PAPER) dragging = true;
+            else pressed = -1;
+        }
+        if (pressed == PAPER && dragging && y != lastY) {
             long now = System.nanoTime();
             int delta = lastY - y;
             scroll = Math.min(limit, Math.max(0f, scroll + delta));
@@ -257,7 +287,9 @@ public final class StartupScenario399s10 {
         StartupMusic399s10.playClick();
         switch (id) {
             case LIBRARY:
-                Pick368.act(Pick368.A_SCENARIO, 0);
+                cancelTouch();
+                Pick368.bookmark = false;
+                Menu_CreateNewGame_Top.clickChooseScenario();
                 break;
             case MAP:
                 CFG.backToMenu = Menu.eCREATE_NEW_GAME;
@@ -270,6 +302,7 @@ public final class StartupScenario399s10 {
                 CFG.menuManager.setViewID(Menu.eLOADGAME);
                 CFG.menuManager.setOrderOfMenu_LoadGame();
                 break;
+            case CARD:
             case CHOOSE:
                 int civ = preferredCivId;
                 Pick368.act(Pick368.A_CHOOSE, 0);

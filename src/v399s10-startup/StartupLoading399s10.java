@@ -1,6 +1,7 @@
 package age.of.civilizations2.jakowski.lukasz;
 
 import java.util.List;
+import java.util.Random;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
@@ -22,7 +23,9 @@ public final class StartupLoading399s10 {
     private static float displayProgress = 0f;
     private static int lastStep;
     private static int quote;
-    private static double quoteTimer;
+    private static final Random quoteRandom = new Random();
+    private static int lastQuotePoolVersion = -1;
+    private static long quoteShownNanos;
 
     static {
         for (int i = 0; i < PCT_LABELS.length; i++) PCT_LABELS[i] = i + "%";
@@ -40,21 +43,16 @@ public final class StartupLoading399s10 {
 
         SAVED.set(oSB.getColor());
         StartupConfig399s10.ensureLoaded();
+        StartupConfig399s10.ensureBundleQuotesLoaded();
         if (stepId <= 1 && lastStep > 1) {
             peakProgress = displayProgress = 0f;
-            quote = 0;
-            quoteTimer = 0;
+            lastQuotePoolVersion = -1;
         }
         lastStep = stepId;
         float delta = Math.min(0.1f, Math.max(0f, Gdx.graphics != null ? Gdx.graphics.getDeltaTime() : 0f));
         if (Float.isNaN(delta)) delta = 0f;
         updateProgress(stepId, delta);
-        quoteTimer += delta;
-        if (quoteTimer >= 5.5f) {
-            quoteTimer -= 5.5f;
-            quote++;
-        }
-        if (quote >= StartupConfig399s10.quoteCount) quote = 0;
+        updateQuote();
 
         float ui = StartupConfig399s10.uiScale;
         try {
@@ -63,6 +61,22 @@ public final class StartupLoading399s10 {
             drawFooter(oSB, w, h, ui);
         } finally {
             oSB.setColor(SAVED);
+        }
+    }
+
+    private static void updateQuote() {
+        int count = StartupConfig399s10.quoteCount;
+        if (count <= 0) return;
+        long now = System.nanoTime();
+        if (lastQuotePoolVersion != StartupConfig399s10.quotePoolVersion) {
+            lastQuotePoolVersion = StartupConfig399s10.quotePoolVersion;
+            quoteRandom.setSeed(now ^ (now >>> 32) ^ lastQuotePoolVersion);
+            quote = quoteRandom.nextInt(count);
+            quoteShownNanos = now;
+        } else if (count > 1 && now - quoteShownNanos >= 4_000_000_000L) {
+            int next = quoteRandom.nextInt(count - 1);
+            quote = next >= quote ? next + 1 : next;
+            quoteShownNanos = now;
         }
     }
 
@@ -234,7 +248,7 @@ public final class StartupLoading399s10 {
                 for (int i = 2; i < lines.size(); i++) rest.append(lines.get(i));
                 wrappedLines[1] = rest.toString();
             }
-            cachedSourceLine = src == null || src.isEmpty() ? null : "— " + src;
+            cachedSourceLine = src == null || src.trim().isEmpty() ? null : "— " + src.trim();
             cachedQuoteText = text;
             cachedQuoteSource = src;
             cachedQuote = quote;
@@ -242,9 +256,10 @@ public final class StartupLoading399s10 {
             cachedScale = quoteScale;
         }
         boolean two = lineCount == 2;
+        float centerOffset = cachedSourceLine == null ? (two ? .05f : .04f) : 0f;
         for (int i = 0; i < lineCount; i++) {
-            int top = Math.round(tipH * (two ? .22f + i * .23f : .28f));
-            int end = Math.round(tipH * (two ? .45f + i * .23f : .64f));
+            int top = Math.round(tipH * (centerOffset + (two ? .22f + i * .23f : .28f)));
+            int end = Math.round(tipH * (centerOffset + (two ? .45f + i * .23f : .64f)));
             StartupAssets399s10.drawFittedText(b, wrappedLines[i], x, y + top, innerW, end - top, quoteScale, IVORY, true);
         }
         if (cachedSourceLine == null) return;

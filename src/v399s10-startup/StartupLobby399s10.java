@@ -24,7 +24,7 @@ public final class StartupLobby399s10 {
     private static int mode, spirit = -1, lastCivId = -1, trayScroll, introCiv, introWidth;
     private static int capture = NONE, downX, downY, trayAtDown, bodyH, trayTop;
     private static float bodyScroll, bodyAtDown;
-    private static boolean dragged, scrollTray;
+    private static boolean dragged, scrollTray, buttonCancelled;
     private static String introSource;
     private static List<String> introLines;
 
@@ -339,7 +339,7 @@ public final class StartupLobby399s10 {
 
     public static void cancelTouch() {
         capture = NONE;
-        dragged = false;
+        dragged = buttonCancelled = false;
         scrollTray = false;
     }
 
@@ -351,7 +351,7 @@ public final class StartupLobby399s10 {
         layout();
         downX = x;
         downY = y;
-        dragged = false;
+        dragged = buttonCancelled = false;
         capture = control(x, y);
         scrollTray = mode != 2 && inside(x, y, trayX, flagsY, trayW, cardH);
         bodyAtDown = bodyScroll;
@@ -361,7 +361,13 @@ public final class StartupLobby399s10 {
 
     public static boolean move(int x, int y) {
         if (capture == NONE) return false;
-        dragged |= Math.abs(x - downX) > 6 || Math.abs(y - downY) > 6;
+        int dragLimit = Math.max(18, CFG.PADDING * 3);
+        if (capture == BODY || scrollTray) {
+            dragged |= Math.abs(x - downX) > dragLimit || Math.abs(y - downY) > dragLimit;
+        } else {
+            long dx = x - downX, dy = y - downY, limit = Math.max(48, CFG.PADDING * 8);
+            buttonCancelled |= dx * dx + dy * dy > limit * limit;
+        }
         if (dragged && capture == BODY)
             bodyScroll = Math.max(0f, Math.min(contentHeight() - bodyH, bodyAtDown + downY - y));
         if (dragged && scrollTray) trayScroll = clamp(trayAtDown + (downX - x) / Math.max(24, cardW / 2), 0, trayMax());
@@ -372,12 +378,21 @@ public final class StartupLobby399s10 {
         if (!move(x, y)) return false;
         int target = capture;
         capture = NONE;
-        if (dragged || target == PANEL || target == BODY) return true;
+        if (dragged || buttonCancelled || target == PANEL || target == BODY) return true;
         layout();
         if (target != control(x, y)) return true;
         if (target == START) {
-            StartupSave399s10.pendingNewGameDispatch = true;
-            Pick368.start();
+            if (CFG.getActiveCivInfo() > 0 && CFG.game != null) {
+                StartupSave399s10.pendingNewGameDispatch = true;
+                boolean started = false;
+                try {
+                    Pick368.start();
+                    started = true;
+                } finally {
+                    if (!started || CFG.menuManager == null || CFG.menuManager.getInCreateNewGame())
+                        StartupSave399s10.pendingNewGameDispatch = false;
+                }
+            }
         } else if (target == TOP_BAR) Pick368.act(8, 0);
         else if (target == TOP_BAR + 1) StartupLobbyData399s10.cycleDifficulty();
         else if (target == TOP_BAR + 2) StartupLobbyData399s10.cycleFog();

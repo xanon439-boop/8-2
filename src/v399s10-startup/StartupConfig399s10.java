@@ -5,6 +5,11 @@ import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.SerializationException;
+import java.io.IOException;
+import java.io.StringReader;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Properties;
 
 public final class StartupConfig399s10 {
     private StartupConfig399s10() {}
@@ -31,6 +36,12 @@ public final class StartupConfig399s10 {
     public static String loadingBrand, loadingSubtitle, loadingStatusLabel;
     public static String[] loadingStages, quoteTexts, quoteSources;
     public static int quoteCount;
+    public static int quotePoolVersion;
+    private static final String QUOTES = "loading_quotes.json";
+    private static final String BUNDLE = "game/languages/loading/Bundle";
+    private static final String[] SOURCE_MARKERS = {"\n——", "\n—", "\n--", " —— ", " — "};
+    private static boolean managerChecked, bundleLoaded;
+    private static String checkedBundleLang = null;
 
     public static String dispatchHeader, dispatchAdviceTitle, dispatchSuppressLabel, dispatchConfirmButton;
     public static String dispatchDefaultReport;
@@ -43,10 +54,16 @@ public final class StartupConfig399s10 {
             retryDelay--;
             return;
         }
-        reload();
+        loadConfiguration();
     }
 
     public static void reload() {
+        checkedBundleLang = null;
+        managerChecked = bundleLoaded = false;
+        loadConfiguration();
+    }
+
+    private static void loadConfiguration() {
         retryDelay = 0;
         if (Gdx.files == null) {
             // Install defaults only once while waiting for the file service.
@@ -66,7 +83,7 @@ public final class StartupConfig399s10 {
             loadMenu(null);
         }
         try {
-            loadQuotes(readJson("loading_quotes.json"));
+            loadQuotes(readJson(QUOTES));
         } catch (RuntimeException ignored) {
             loadQuotes(null);
         }
@@ -212,11 +229,17 @@ public final class StartupConfig399s10 {
             "正在校准世界疆界与地图...", "正在构建欧陆铁路网与省份...",
             "正在唤醒各国参谋部与国策树...", "最高统帅部准备就绪..."
         });
+        ensureBundleQuotesLoaded();
+        if (!bundleLoaded) loadFallbackQuotes(root);
+    }
+
+    private static void loadFallbackQuotes(JsonValue root) {
+        quotePoolVersion++;
         JsonValue list = get(root, "quotes");
         quoteCount = 0;
         if (list != null && list.isArray()) {
             for (JsonValue v = list.child; v != null; v = v.next) {
-                if (value(v, "text", null) != null) quoteCount++;
+                if (!value(v, "text", "").trim().isEmpty()) quoteCount++;
             }
         }
         if (quoteCount == 0) {
@@ -247,11 +270,103 @@ public final class StartupConfig399s10 {
         quoteSources = new String[quoteCount];
         int i = 0;
         for (JsonValue v = list.child; v != null; v = v.next) {
-            String text = value(v, "text", null);
-            if (text == null) continue;
-            quoteTexts[i] = text;
-            quoteSources[i++] = value(v, "source", "");
+            String text = value(v, "text", "").trim();
+            if (!text.isEmpty()) setQuote(i++, text, value(v, "source", "").trim());
         }
+    }
+
+    private static void setQuote(int index, String text, String source) {
+        if (source.isEmpty()) {
+            for (String marker : SOURCE_MARKERS) {
+                int pos = text.lastIndexOf(marker);
+                if (pos <= 0) continue;
+                source = text.substring(pos + marker.length()).trim();
+                text = text.substring(0, pos).trim();
+                break;
+            }
+        }
+        quoteTexts[index] = text;
+        quoteSources[index] = source;
+    }
+
+    private static boolean installBundle(ArrayList<String> quotes) {
+        if (quotes.isEmpty()) return false;
+        quoteCount = quotes.size();
+        quoteTexts = new String[quoteCount];
+        quoteSources = new String[quoteCount];
+        LinkedHashSet<String> seen = new LinkedHashSet<String>();
+        int count = 0;
+        for (String quote : quotes) {
+            setQuote(count, quote, "");
+            String text = quoteTexts[count];
+            if (seen.add(text.length() + ":" + text + quoteSources[count])) count++;
+        }
+        if (count < quoteCount) {
+            quoteTexts = java.util.Arrays.copyOf(quoteTexts, count);
+            quoteSources = java.util.Arrays.copyOf(quoteSources, count);
+        }
+        quoteCount = count;
+        bundleLoaded = true;
+        quotePoolVersion++;
+        return true;
+    }
+
+    private static boolean readBundle(String path) {
+        try {
+            FileHandle file = Gdx.files.internal(path);
+            if (!file.exists()) return false;
+            String data = file.readString("UTF-8");
+            if (data.startsWith("\uFEFF")) data = data.substring(1);
+            // Reader keeps UTF-8 text intact while Properties handles escapes and continuations.
+            Properties entries = new Properties();
+            entries.load(new StringReader(data));
+            ArrayList<String> quotes = new ArrayList<String>();
+            for (String key : entries.stringPropertyNames()) {
+                if ("NumOfTexts".equals(key)) continue;
+                String text = entries.getProperty(key).trim();
+                if (!text.isEmpty()) quotes.add(text);
+            }
+            return installBundle(quotes);
+        } catch (IOException | RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    public static void ensureBundleQuotesLoaded() {
+        String lang = LanguageManager.presentLanguage;
+        if (lang == null || lang.trim().isEmpty())
+            lang = CFG.settingsManager != null ? CFG.settingsManager.LANGUAGE_TAG : null;
+        lang = lang == null ? "" : lang.trim();
+        if (bundleLoaded && lang.equals(checkedBundleLang)) return;
+        if (Gdx.files == null) return;
+        boolean langChanged = !lang.equals(checkedBundleLang);
+        boolean restoreFallback = langChanged && bundleLoaded;
+        if (langChanged) {
+            bundleLoaded = false;
+            checkedBundleLang = lang;
+            managerChecked = false;
+            if (!lang.isEmpty() && !"default".equalsIgnoreCase(lang)
+                    && readBundle(BUNDLE + "_" + lang + ".properties")) return;
+            if (readBundle(BUNDLE + ".properties")) return;
+        }
+        if (!managerChecked && CFG.langManager != null && CFG.langManager.iLoading_NumOfTexts > 0)
+            loadManagerQuotes();
+        if (restoreFallback && !bundleLoaded) loadFallbackQuotes(readJson(QUOTES));
+    }
+
+    private static void loadManagerQuotes() {
+        managerChecked = true;
+        ArrayList<String> quotes = new ArrayList<String>();
+        for (int i = 0; i < CFG.langManager.iLoading_NumOfTexts; i++) {
+            String key = "L" + i;
+            try {
+                String text = CFG.langManager.getLoading(key);
+                if (text != null && !text.trim().isEmpty() && !key.equals(text)) quotes.add(text.trim());
+            } catch (Exception ignored) {
+                // A missing key must not prevent loading later entries.
+            }
+        }
+        installBundle(quotes);
     }
 
     private static final class Country {

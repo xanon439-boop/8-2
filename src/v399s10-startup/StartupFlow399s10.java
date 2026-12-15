@@ -7,6 +7,8 @@ public final class StartupFlow399s10 {
     private StartupFlow399s10() {}
 
     public static void dispose() {
+        dispatchPointers = 0;
+        resetPickTouch();
         try {
             StartupAssets399s10.dispose();
         } finally {
@@ -22,6 +24,7 @@ public final class StartupFlow399s10 {
 
     private static int pickUiPointers = 0;
     private static boolean pickPinchBlocked = false;
+    private static int pickTouchPage = 0;
     private static int dispatchPointers = 0;
 
     private static int bit(int p) {
@@ -33,13 +36,24 @@ public final class StartupFlow399s10 {
         StartupLobby399s10.cancelTouch();
     }
 
+    private static void resetPickTouch() {
+        pickUiPointers = 0;
+        pickPinchBlocked = false;
+        pickTouchPage = 0;
+        cancelPickTouch();
+    }
+
     private static int pickPage() {
+        MenuManager manager = CFG.menuManager;
+        if (manager != null && systemModal(manager)) return 0;
         if (!Pick368.active()) return 0;
         return Kr373.currentPage();
     }
 
     public static boolean interceptPinch() {
         int page = pickPage();
+        if ((page != 2 && page != 3) || (pickTouchPage != 0 && pickTouchPage != page))
+            resetPickTouch();
         if (dispatchVisible() || dispatchPointers != 0 || page == 2 || pickPinchBlocked
                 || (page == 3 && (pickUiPointers != 0 || StartupLobby399s10.isCapturing()))) {
             if ((page == 2 || page == 3) && pickUiPointers != 0) pickPinchBlocked = true;
@@ -51,9 +65,17 @@ public final class StartupFlow399s10 {
 
     public static boolean pickDown(int x, int y, int pointer) {
         int page = pickPage();
-        if (page != 2 && page != 3) return false;
+        if (page != 2 && page != 3) {
+            resetPickTouch();
+            return false;
+        }
+        if (pickTouchPage != 0 && page != pickTouchPage) resetPickTouch();
         boolean captured = pickUiPointers != 0 || (page == 3 && StartupLobby399s10.isCapturing());
-        if (page == 3 && !captured && !StartupLobby399s10.down(x, y)) return false;
+        if (!captured) {
+            if (page == 2 && !StartupScenario399s10.down(x, y)) return false;
+            if (page == 3 && !StartupLobby399s10.down(x, y)) return false;
+        }
+        pickTouchPage = page;
         pickUiPointers |= bit(pointer);
         if (pickPinchBlocked || (pickUiPointers & (pickUiPointers - 1)) != 0
                 || (pointer != 0 && (captured || page == 3))) {
@@ -61,27 +83,38 @@ public final class StartupFlow399s10 {
             cancelPickTouch();
             return true;
         }
-        if (page == 2 && pointer == 0) return StartupScenario399s10.down(x, y);
         return true;
     }
 
     public static boolean pickMove(int x, int y, int pointer) {
+        if (pickTouchPage != 0 && pickPage() != pickTouchPage) {
+            resetPickTouch();
+            return false;
+        }
         if ((pickUiPointers & bit(pointer)) == 0) return false;
         if (pickPinchBlocked || pointer != 0) return true;
-        return Pick368.bookmark ? StartupScenario399s10.move(x, y) : StartupLobby399s10.move(x, y);
+        return pickTouchPage == 2 ? StartupScenario399s10.move(x, y) : StartupLobby399s10.move(x, y);
     }
 
     private static void releasePick(int pointer) {
         pickUiPointers &= ~bit(pointer);
-        if (pickUiPointers == 0) pickPinchBlocked = false;
+        if (pickUiPointers == 0) {
+            pickPinchBlocked = false;
+            pickTouchPage = 0;
+        }
     }
 
     public static boolean pickUp(int x, int y, int pointer) {
+        if (pickTouchPage != 0 && pickPage() != pickTouchPage) {
+            resetPickTouch();
+            return false;
+        }
         if ((pickUiPointers & bit(pointer)) == 0) return false;
+        int page = pickTouchPage;
         boolean blocked = pickPinchBlocked;
         releasePick(pointer);
         if (blocked || pointer != 0) return true;
-        return Pick368.bookmark ? StartupScenario399s10.up(x, y) : StartupLobby399s10.up(x, y);
+        return page == 2 ? StartupScenario399s10.up(x, y) : StartupLobby399s10.up(x, y);
     }
 
     private static boolean coldErrorLogged;
@@ -105,7 +138,11 @@ public final class StartupFlow399s10 {
 
     public static boolean interceptDispatchDown(int x, int y, int pointer) {
         boolean visible = dispatchVisible();
-        if (!visible && dispatchPointers == 0) return false;
+        if (!visible) {
+            if (pickTouchPage != 0 && pickPage() != pickTouchPage) resetPickTouch();
+            dispatchPointers = 0;
+            return false;
+        }
         dispatchPointers |= bit(pointer);
         if (pointer == 0 && visible) StartupDispatch399s10.touchDown(x, y);
         return true;

@@ -195,7 +195,7 @@ public final class StartupMenu399s10 {
 
     public static boolean touchDragged(int screenX, int screenY) {
         if (blocked()) return false;
-        long dx = screenX - downX, dy = screenY - downY, limit = CFG.PADDING * 3L;
+        long dx = screenX - downX, dy = screenY - downY, limit = Math.max(40L, CFG.PADDING * 8L);
         if (dx * dx + dy * dy > limit * limit) {
             dragCancelled = true;
             pressedId = -1;
