@@ -30,6 +30,7 @@
    - v399s37 的铺轨双入口与多界面施工时间修复见 `HANDOFF_CODEX_v399s37.md`、`release/v399s37/验证记录.txt` 和 `release/v399s37/SHA256SUMS.txt`。
    - v399s38 的省份建造栏铺轨入口和普通、补给双视图操作见 `HANDOFF_CODEX_v399s38.md`、`release/v399s38/验证记录.txt` 和 `release/v399s38/SHA256SUMS.txt`。
    - v399s39 的铺轨触摸优先级、可选邻省标记与输入测试见 `HANDOFF_CODEX_v399s39.md`、`release/v399s39/验证记录.txt` 和 `release/v399s39/SHA256SUMS.txt`。
+   - v399s40 的施工线贴地、补给视图与地图模式清单见 `HANDOFF_CODEX_v399s40.md`、`release/v399s40/验证记录.txt` 和 `release/v399s40/SHA256SUMS.txt`。
    - 必查结构：`scripts/build_v399s15.py`、`src/v399s16-visual/`、`src/v399s17-mapstyle/`、`scripts/v399s16_visual.py`、`scripts/v399s17_mapstyle.py`、`assets/UI/v399s16_visual/visual_overhaul_config.json`、`assets/UI/v399s17_mapstyle/map_style_config.json`。
 2. **自动配置多代理角色分工**（原封不动继承主控调度模式）：
    - **主会话（Orchestrator / 协调秘书）**：负责理解用户意图、提炼体验方向、拆批调度子代理、把控文件边界、执行最终编译打包与对外推送、用极简人话汇报结论；不在主上下文里堆大段源码或盲目单干。
