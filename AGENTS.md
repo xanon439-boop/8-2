@@ -23,6 +23,7 @@
    - v399s30 取消了战时高抵抗自动归还地块。见 `HANDOFF_CODEX_v399s30.md`、`release/v399s30/验证记录.txt` 和 `release/v399s30/SHA256SUMS.txt`。入口为 `scripts/*v399s30*.py`、`tests/*v399s30*.py` 和 `tests/v399s30/`。
    - v399s31 调整陆战胜负结算、玩家画线连续推进、侧翼留守和 AI 突破补线。见 `HANDOFF_CODEX_v399s31.md`、`release/v399s31/验证记录.txt` 和 `release/v399s31/SHA256SUMS.txt`。入口为 `src/v399s31-gameplay/`、`scripts/*v399s31*.py`、`tests/*v399s31*.py` 和 `tests/v399s31/`。
    - v399s32 的败退、接应掩护、拦截与整队见 `HANDOFF_CODEX_v399s32.md`、`release/v399s32/验证记录.txt`、`release/v399s32/SHA256SUMS.txt`。
+   - v399s33 的逐地形行军、战宽减半、败退整队、连续进占与气泡图层见 `HANDOFF_CODEX_v399s33.md`、`release/v399s33/验证记录.txt` 和 `release/v399s33/SHA256SUMS.txt`。
    - 必查结构：`scripts/build_v399s15.py`、`src/v399s16-visual/`、`src/v399s17-mapstyle/`、`scripts/v399s16_visual.py`、`scripts/v399s17_mapstyle.py`、`assets/UI/v399s16_visual/visual_overhaul_config.json`、`assets/UI/v399s17_mapstyle/map_style_config.json`。
 2. **自动配置多代理角色分工**（原封不动继承主控调度模式）：
    - **主会话（Orchestrator / 协调秘书）**：负责理解用户意图、提炼体验方向、拆批调度子代理、把控文件边界、执行最终编译打包与对外推送、用极简人话汇报结论；不在主上下文里堆大段源码或盲目单干。
@@ -30,7 +31,7 @@
    - **Implementer 子代理（小批隔离实现）**：按互斥 `allowed_paths` 每次聚焦 1～3 个文件精准改码（含程序化/脚本生成高精 UI 贴图切片）与自检；**严禁越权改范围外文件，严禁多代理并发写同一文件**。
    - **Verifier 子代理（独立严审与复验）**：以完全独立上下文审查 Diff、Android 17 ART 字节码类型安全、GLSL ES 2.0 兼容性、渲染状态恢复与零逻辑篡改，按 `Blocker / Major / Minor` 分级打分；**严禁直接改业务代码**。
    - *环境适配*：若当前 Codex 支持创建/调用子代理（`spawn_agent` / subagents），自动按上述角色委派并在需要返工时复用对应子代理上下文；若当前会话不支持多子代理，则严格按同一四阶段边界分步独立自审，绝不跳步。
-3. **自动环境自检**：检查 `release/v399s9/classes.dex` 基座哈希、构建脚本与工具链可用性，并在 10 行以内向用户简洁汇报：**“已完成记忆加载与多代理模式就绪，当前最新进度为 v399s31（Commit/SHA），请发下一步实机截图或指令。”**
+3. **自动环境自检**：检查 `release/v399s9/classes.dex` 基座哈希、构建脚本与工具链可用性，并在 10 行以内向用户简洁汇报：**“已完成记忆加载与多代理模式就绪，当前最新进度为 v399s33（Commit/SHA），请发下一步实机截图或指令。”**
 
 ---
 
@@ -63,6 +64,8 @@
 ---
 
 ## 四、本项目不可逾越的硬约束
+
+> v399s33 按用户确认，陆地战宽在读取地图倍率后减半一次。行军按目标地形中最费组织度的作战营计费，地图修正只算一次。连续进占敌格的额外消耗依次为 0、2、4、6、8 点，之后保持 8。安全撤退的整队下限为有效组织度上限的 8% 乘补给系数，与剩余时长恢复取较高值。保留三天一回合、主动移动严格高于 20%、接应、截击与无路被俘。只在地形和兵牌之后绘制战中气泡，保留原生详情，取消地图上的已结束战报标签和点击区域。入口为 `scripts/build_v399s33.py`、`scripts/package_v399s33.py` 和 `tests/run_v399s33_sim.py`。
 
 > v399s32 按用户确认更新 s31 的连续败退规则。普通陆战胜利仍当回合进占，三天一回合。优先安全退路并分流，接应部队能掩护整队。若同一回合中敌方抢先截住尚在撤退的师，原地已失且接应地也失守，可被俘。未被截住仍有路再撤，无路按原规则被俘。休整只使用当回合剩余时间，低组织度加速限于撤退整队，保留主动移动须严格高于有效组织度上限 20% 的规则。构建、打包和重放用 `scripts/build_v399s32.py`、`scripts/package_v399s32.py`、`tests/run_v399s32_sim.py`。
 
