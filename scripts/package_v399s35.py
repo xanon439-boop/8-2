@@ -28,28 +28,28 @@ class EarthDex(GameplayDex):
         self.check_static_calls(('HubSupply', 'radius', f'({P}Province;)I'),
                                 ('HubSupply', 'effectiveRange', '(I)I'), 1)
 
-def pack(dest, name, contents):
-    target = dest / ('AoC2_v399s35_' + name + '.zip')
+def pack(dest, name, contents, version='v399s35'):
+    target = dest / (f'AoC2_{version}_' + name + '.zip')
     target.write_bytes(zip_bytes(contents))
     with ZipFile(target) as z:
         if z.namelist() != list(contents) or any(z.read(k) != data for k, data in contents.items()):
             raise ValueError('zip check failed')
     print(target.name, len(contents), target.stat().st_size, flush=True)
 
-def main(dex, dest):
+def main(dex, dest, check=EarthDex):
     if sha256(BASE.read_bytes()).hexdigest() != BASE_SHA:
         raise ValueError('s34 patch hash')
-    EarthDex(dex)
+    check(dex)
     dest.mkdir(exist_ok=True, parents=True)
     data = dex.read_bytes()
     (dest / 'classes.dex').write_bytes(data)
-    pack(dest, 'DEX', {'classes.dex': data})
+    pack(dest, 'DEX', {'classes.dex': data}, check.version)
     with ZipFile(BASE) as z:
         contents = {name:z.read(name) for name in z.namelist()}
         if len(contents) != len(z.namelist()) or contents['classes.dex'] == data:
             raise ValueError('invalid patch input')
     contents['classes.dex'] = data
-    pack(dest, 'PATCH', contents)
+    pack(dest, 'PATCH', contents, check.version)
 
 if __name__ == '__main__':
     main(Path(argv[1]), Path(argv[2]))

@@ -218,7 +218,7 @@ def apply_source_overrides(sources, source_overrides):
 
 
 def build(args, work, source, *, version="v399s18", extra_sources=(), post_overlay=None,
-          source_overrides=None):
+          source_overrides=None, prepare_api=None):
     dest = args.output.resolve()
     jdk17 = args.tools.parent / "aoc2_tools/jdk-17.0.21.1+2"
     jdk = args.jdk or (jdk17 if jdk17.is_dir() else args.tools / "temurin-21.0.11+10")
@@ -277,8 +277,11 @@ def build(args, work, source, *, version="v399s18", extra_sources=(), post_overl
     v399s15_naval_ui.apply(smali)
     v399s15_force_perf.apply(smali)
     v399s15_commander_ledger.apply(smali)
+    restore_api = prepare_api(smali) if prepare_api else None
     run(sys.executable, "-B", ROOT / "scripts/gpt378a/gen_stubs.py", smali, api,
         "--declared-exceptions")
+    if restore_api:
+        restore_api()
     run(jdk / "bin/javac", "--release", "8", "-encoding", "UTF-8", "-cp", api,
         "-d", classes, *sources)
     run(java, "-cp", args.tools / "jars/r8-8.5.35.jar", "com.android.tools.r8.D8",
@@ -342,7 +345,7 @@ def build(args, work, source, *, version="v399s18", extra_sources=(), post_overl
 
 
 def main(*, version="v399s18", extra_sources=(), post_overlay=None, description=__doc__,
-         source_overrides=None):
+         source_overrides=None, prepare_api=None):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--base", type=Path, default=ROOT / "release/v399s9/classes.dex")
     parser.add_argument("--cached-smali", type=Path, help="Trusted v399s9 disassembly directory")
@@ -357,7 +360,7 @@ def main(*, version="v399s18", extra_sources=(), post_overlay=None, description=
         parser.error("Expected v399s9 classes.dex SHA-256 " + DIGEST)
     with tempfile.TemporaryDirectory(prefix=f"aoc2-{version}-") as stage:
         build(args, Path(stage), source, version=version, extra_sources=extra_sources,
-              post_overlay=post_overlay, source_overrides=source_overrides)
+              post_overlay=post_overlay, source_overrides=source_overrides, prepare_api=prepare_api)
 
 
 if __name__ == "__main__":
