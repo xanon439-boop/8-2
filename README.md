@@ -2,6 +2,14 @@
 
 简体中文。基于 Age of Civilizations II 安卓版，向钢铁雄心4看齐，剧本参照凯撒帝国（KR 1.7.1）。
 
+## v399s24 · 大兵团和定期结算性能补丁
+
+**[手机补丁 ZIP](release/v399s24/AoC2_v399s24_DEX.zip)** · [单独下载 classes.dex](release/v399s24/classes.dex) · [安装与测试](HANDOFF_CODEX_v399s24.md) · [验证记录](release/v399s24/验证记录.txt) · [SHA-256](release/v399s24/SHA256SUMS.txt)
+
+两个下载任选一个。为 The Moe Reich 1.0.1 保留原包资源，只替换 APK 根目录的 `classes.dex`，再自行签名。先备份原包和存档。
+
+本版减少大军团补员和进攻选路时的重复计算，精简兵力记录，优化定期城市更新和存档缓冲。沿用 v399s23 的进攻门槛、换编规则、单一剧本和自动保存设置。桌面压力测试覆盖模拟战局，手机实际耗时仍需在相同存档上对照。
+
 ## v399s23 · 单一剧本、AI 进攻和换编
 
 **[手机下载，仅含 classes.dex](release/v399s23/AoC2_v399s23_DEX.zip)** · [直接下载 DEX](release/v399s23/classes.dex) · [安装说明](HANDOFF_CODEX_v399s23.md) · [手机核对](release/v399s23/手机核对.md) · [模拟对照](release/v399s23/模拟对照.md) · [校验记录](release/v399s23/验证记录.txt)

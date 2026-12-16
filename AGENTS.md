@@ -14,6 +14,7 @@
    - v399s21 增量交接见 `HANDOFF_CODEX_v399s21.md`、`release/v399s21/验证记录.txt` 和 `release/v399s21/SHA256SUMS.txt`。入口为 `src/v399s21-gameplay/`、`scripts/build_v399s21.py`、`scripts/v399s21_spectator.py`、`scripts/package_v399s21.py`、`tests/test_v399s21_*.py` 和 `tests/v399s21/`。
    - v399s22 增量交接见 `HANDOFF_CODEX_v399s22.md`、`release/v399s22/验证记录.txt` 和 `release/v399s22/SHA256SUMS.txt`。入口为 `src/v399s22-visual/`、`scripts/build_v399s22.py`、`scripts/package_v399s22.py`、`tests/test_v399s22_*.py` 和 `tests/v399s22/`。
    - v399s23 增量交接见 `HANDOFF_CODEX_v399s23.md`、`release/v399s23/验证记录.txt`、`release/v399s23/手机核对.md`、`release/v399s23/模拟对照.md` 和 `release/v399s23/SHA256SUMS.txt`。入口为 `src/v399s23-gameplay/`、`scripts/build_v399s23.py`、`scripts/v399s23_*.py`、`scripts/package_v399s23.py`、`scripts/audit_v399s23_apk.py`、`tests/*v399s23*.py` 与 `tests/v399s23/`。
+   - v399s24 的过回合与大兵团优化见 `HANDOFF_CODEX_v399s24.md`、`release/v399s24/验证记录.txt` 和 `release/v399s24/SHA256SUMS.txt`。入口为 `src/v399s24-gameplay/`、`scripts/*v399s24*.py`、`tests/*v399s24*.py` 与 `tests/v399s24/`。
    - 必查结构：`scripts/build_v399s15.py`、`src/v399s16-visual/`、`src/v399s17-mapstyle/`、`scripts/v399s16_visual.py`、`scripts/v399s17_mapstyle.py`、`assets/UI/v399s16_visual/visual_overhaul_config.json`、`assets/UI/v399s17_mapstyle/map_style_config.json`。
 2. **自动配置多代理角色分工**（原封不动继承主控调度模式）：
    - **主会话（Orchestrator / 协调秘书）**：负责理解用户意图、提炼体验方向、拆批调度子代理、把控文件边界、执行最终编译打包与对外推送、用极简人话汇报结论；不在主上下文里堆大段源码或盲目单干。
@@ -54,6 +55,8 @@
 ---
 
 ## 四、本项目不可逾越的硬约束
+
+> v399s24 按用户要求优化过回合和大兵团性能。保留 v399s23 的决策顺序、结算与自动保存周期、存档格式、入口和界面。人口复用只限单次同国补员、招募或换编，进攻预算在发令后重新计算，省值只在同一轮城市更新内复用。手机包仅含根目录 `classes.dex`，原有 `classes2.dex` 与资源保持原样。
 
 > v399s23 按用户授权调整普通 AI 陆战、编制升级和计算开销。新游戏只开放 Earth 6596 省的 kaissreich《世界大战的遗产》1936 年 1 月 1 日。保留读档、编辑器和教程。普通 AI 首攻与复攻逐项看实装 80%，交战中续攻 70%。沿用 v399s22 的单国图表与原菜单。手机基准为 The Moe Reich 1.0.1，交接中记录 DEX 指纹和核验范围。用户自行替换，优先交付仅含 classes.dex 的补丁，保留副 DEX、自定义图像和地图资源。原 APK 和分卷不进仓库。新构建与打包使用 v399s23 脚本。
 >

@@ -1,0 +1,152 @@
+{
+  "environment": "OpenJDK 17, linux x86_64, isolated JVM methods from DEX exports with controlled map hosts",
+  "scope": "AiBreakthrough399s20.attack only, not an entire turn or device time",
+  "probe": "tests/test_v399s24_assault.py",
+  "map": {
+    "targets": 12,
+    "origins_per_target": 4,
+    "attackers_per_origin": 5,
+    "guards_per_origin": 1,
+    "defenders_per_target": 10,
+    "pending_self": 128,
+    "pending_ally": 24
+  },
+  "timing": {
+    "process_pairs": 3,
+    "warmup_per_process": 5,
+    "samples_per_process": 9,
+    "unit": "ns",
+    "sorted_within_process": true,
+    "counting_in_separate_process": true
+  },
+  "v399s23": {
+    "sha256": "b713a897735628fc7e10c7dec6bd1dced8798d08202b5d9045b546bd937e9a78",
+    "large_attack_calls": {
+      "queuedForces": 269,
+      "budget": 1130,
+      "pendingFuel": 1130,
+      "World": 9379,
+      "marchCost": 149468,
+      "potentialWidth": 188
+    },
+    "samples_ns": [
+      [
+        79810232,
+        80071357,
+        84041838,
+        85992705,
+        125847848,
+        133271406,
+        198098380,
+        229025166,
+        246044881
+      ],
+      [
+        76792323,
+        77121660,
+        80908601,
+        82365767,
+        103746810,
+        134271215,
+        136821695,
+        137605909,
+        149845344
+      ],
+      [
+        82681317,
+        86374925,
+        97811477,
+        99614620,
+        146614059,
+        147485462,
+        156750312,
+        158447772,
+        165229965
+      ]
+    ],
+    "median_ns": 125847848,
+    "core_population_reads_replenishing_300_400_600_divisions": [
+      60000,
+      262500,
+      1200000
+    ],
+    "serialization_allocated_bytes": {
+      "2126": 13024,
+      "196": 3104,
+      "256": 2880,
+      "1024": 4416,
+      "3072": 12800,
+      "7168": 25272,
+      "15360": 50200,
+      "31744": 100040,
+      "64512": 199704,
+      "97280": 366248,
+      "4194344": 12756512
+    }
+  },
+  "v399s24": {
+    "sha256": "9e2d788c9691a0cb57b0245a927ca5da7abde2554ef5aab956e96c283404254f",
+    "large_attack_calls": {
+      "queuedForces": 101,
+      "budget": 46,
+      "pendingFuel": 46,
+      "World": 7575,
+      "marchCost": 7500,
+      "potentialWidth": 44
+    },
+    "samples_ns": [
+      [
+        24218073,
+        24636447,
+        25041518,
+        25630730,
+        25761891,
+        25819619,
+        26149718,
+        27265319,
+        28542575
+      ],
+      [
+        25939881,
+        26036097,
+        27727871,
+        28831342,
+        28916741,
+        29445625,
+        31525535,
+        31650297,
+        31810819
+      ],
+      [
+        25537443,
+        28120450,
+        28252431,
+        30117583,
+        30541529,
+        31746469,
+        32901206,
+        33422378,
+        36935563
+      ]
+    ],
+    "median_ns": 28252431,
+    "core_population_reads_replenishing_300_400_600_divisions": [
+      100,
+      500,
+      1000
+    ],
+    "serialization_allocated_bytes": {
+      "2126": 8936,
+      "196": 2928,
+      "256": 2840,
+      "1024": 4392,
+      "3072": 8584,
+      "7168": 16792,
+      "15360": 33192,
+      "31744": 65976,
+      "64512": 131528,
+      "97280": 197080,
+      "4194344": 8426920
+    }
+  }
+}
