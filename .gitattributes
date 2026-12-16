@@ -7,3 +7,5 @@ release/v399s20/dex-audit.json text eol=lf
 release/v399s20/*.csv text eol=lf
 release/v399s21/SHA256SUMS.txt text eol=lf
 release/v399s21/dex-audit.json text eol=lf
+release/v399s22/SHA256SUMS.txt text eol=lf
+release/v399s22/dex-audit.json text eol=lf
