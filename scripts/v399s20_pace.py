@@ -53,6 +53,10 @@ TARGETS = (
      RAIL, RECORD),
 )
 
+# s23 changes the score call before BEST. Accept only its fully installed
+# attack method, never an s23 method from which the pace hook was removed.
+S23_ATTACK = "51e2d8d55ae870a9d5905f190c2ce2b0b1d23a6c8137c02537ff95ef42bf64cf"
+
 
 def patch_all(smali: Path) -> None:
     root = smali / PKG
@@ -69,7 +73,9 @@ def patch_all(smali: Path) -> None:
         match = matches[0]
         body = match.group()
         original = body.replace(hook, "", 1)
-        if hashlib.sha256(original.encode()).hexdigest() != digest or original.count(anchor) != 1:
+        replay = (owner == "AiAssault288" and name == "attack" and anchor + hook in body
+                  and hashlib.sha256(body.encode()).hexdigest() == S23_ATTACK)
+        if original.count(anchor) != 1 or (not replay and hashlib.sha256(original.encode()).hexdigest() != digest):
             raise ValueError(f"{owner}.{name} layout changed")
         updated = original.replace(anchor, anchor + hook)
         if body not in (original, updated) or source.count(HOOK) != int(body == updated):

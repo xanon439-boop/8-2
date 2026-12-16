@@ -2,6 +2,17 @@
 
 简体中文。基于 Age of Civilizations II 安卓版，向钢铁雄心4看齐，剧本参照凯撒帝国（KR 1.7.1）。
 
+## v399s23 · 单一剧本、AI 进攻和换编
+
+**[手机下载，仅含 classes.dex](release/v399s23/AoC2_v399s23_DEX.zip)** · [直接下载 DEX](release/v399s23/classes.dex) · [安装说明](HANDOFF_CODEX_v399s23.md) · [手机核对](release/v399s23/手机核对.md) · [模拟对照](release/v399s23/模拟对照.md) · [校验记录](release/v399s23/验证记录.txt)
+
+- 普通新开局只保留 1936 年 1 月 1 日《世界大战的遗产》。点整张横幅或「选择国家」即可选国。返回、读档、教程与编辑器保留。
+- AI 首攻和复攻要求各类必需主装实配率均达到 80%。战斗中降到 70% 以下才因缺装中止。保留战宽、补给、通路和留守要求。
+- AI 根据现有编制和军工条件分批升级，先为未补齐的部队预留人力和装备。看海模式的单国图表同步使用 80% 达标线。
+- The Moe Reich 1.0.1 手机版保留现有图像、剧本和 `classes2.dex`。在 APK 副本根目录替换 `classes.dex`，由用户自行重新签名。请先备份原包和存档。
+
+[剧本页桌面预览](release/v399s23/preview.png) · [选中国家的图表](release/v399s23/overview.png) · [v399s22 单国图表说明](HANDOFF_CODEX_v399s22.md)
+
 ## v399s21 · 恢复看海菜单和各国简表
 
 **[下载手机覆盖补丁](release/v399s21/AoC2_v399s21.zip)** · [只下载主 DEX](release/v399s21/classes.dex) · [安装与使用](HANDOFF_CODEX_v399s21.md) · [简表预览](release/v399s21/preview.png) · [验证记录](release/v399s21/验证记录.txt) · [SHA-256](release/v399s21/SHA256SUMS.txt)

@@ -13,6 +13,7 @@
    - v399s20 增量交接见 `HANDOFF_CODEX_v399s20.md`、`release/v399s20/模拟对照.md`、`release/v399s20/验证记录.txt` 和 `release/v399s20/SHA256SUMS.txt`。新增入口包括 `src/v399s20-gameplay/`、`scripts/build_v399s20.py`、`scripts/v399s20_*.py`、`scripts/package_v399s20.py`、`tests/test_v399s20_*.py`、`tests/run_v399s20_sim.py` 与 `tests/v399s20/`。
    - v399s21 增量交接见 `HANDOFF_CODEX_v399s21.md`、`release/v399s21/验证记录.txt` 和 `release/v399s21/SHA256SUMS.txt`。入口为 `src/v399s21-gameplay/`、`scripts/build_v399s21.py`、`scripts/v399s21_spectator.py`、`scripts/package_v399s21.py`、`tests/test_v399s21_*.py` 和 `tests/v399s21/`。
    - v399s22 增量交接见 `HANDOFF_CODEX_v399s22.md`、`release/v399s22/验证记录.txt` 和 `release/v399s22/SHA256SUMS.txt`。入口为 `src/v399s22-visual/`、`scripts/build_v399s22.py`、`scripts/package_v399s22.py`、`tests/test_v399s22_*.py` 和 `tests/v399s22/`。
+   - v399s23 增量交接见 `HANDOFF_CODEX_v399s23.md`、`release/v399s23/验证记录.txt`、`release/v399s23/手机核对.md`、`release/v399s23/模拟对照.md` 和 `release/v399s23/SHA256SUMS.txt`。入口为 `src/v399s23-gameplay/`、`scripts/build_v399s23.py`、`scripts/v399s23_*.py`、`scripts/package_v399s23.py`、`scripts/audit_v399s23_apk.py`、`tests/*v399s23*.py` 与 `tests/v399s23/`。
    - 必查结构：`scripts/build_v399s15.py`、`src/v399s16-visual/`、`src/v399s17-mapstyle/`、`scripts/v399s16_visual.py`、`scripts/v399s17_mapstyle.py`、`assets/UI/v399s16_visual/visual_overhaul_config.json`、`assets/UI/v399s17_mapstyle/map_style_config.json`。
 2. **自动配置多代理角色分工**（原封不动继承主控调度模式）：
    - **主会话（Orchestrator / 协调秘书）**：负责理解用户意图、提炼体验方向、拆批调度子代理、把控文件边界、执行最终编译打包与对外推送、用极简人话汇报结论；不在主上下文里堆大段源码或盲目单干。
@@ -20,7 +21,7 @@
    - **Implementer 子代理（小批隔离实现）**：按互斥 `allowed_paths` 每次聚焦 1～3 个文件精准改码（含程序化/脚本生成高精 UI 贴图切片）与自检；**严禁越权改范围外文件，严禁多代理并发写同一文件**。
    - **Verifier 子代理（独立严审与复验）**：以完全独立上下文审查 Diff、Android 17 ART 字节码类型安全、GLSL ES 2.0 兼容性、渲染状态恢复与零逻辑篡改，按 `Blocker / Major / Minor` 分级打分；**严禁直接改业务代码**。
    - *环境适配*：若当前 Codex 支持创建/调用子代理（`spawn_agent` / subagents），自动按上述角色委派并在需要返工时复用对应子代理上下文；若当前会话不支持多子代理，则严格按同一四阶段边界分步独立自审，绝不跳步。
-3. **自动环境自检**：检查 `release/v399s9/classes.dex` 基座哈希、构建脚本与工具链可用性，并在 10 行以内向用户简洁汇报：**“已完成记忆加载与多代理模式就绪，当前最新进度为 v399s22（Commit/SHA），请发下一步实机截图或指令。”**
+3. **自动环境自检**：检查 `release/v399s9/classes.dex` 基座哈希、构建脚本与工具链可用性，并在 10 行以内向用户简洁汇报：**“已完成记忆加载与多代理模式就绪，当前最新进度为 v399s23（Commit/SHA），请发下一步实机截图或指令。”**
 
 ---
 
@@ -54,6 +55,8 @@
 
 ## 四、本项目不可逾越的硬约束
 
+> v399s23 按用户授权调整普通 AI 陆战、编制升级和计算开销。新游戏只开放 Earth 6596 省的 kaissreich《世界大战的遗产》1936 年 1 月 1 日。保留读档、编辑器和教程。普通 AI 首攻与复攻逐项看实装 80%，交战中续攻 70%。沿用 v399s22 的单国图表与原菜单。手机基准为 The Moe Reich 1.0.1，交接中记录 DEX 指纹和核验范围。用户自行替换，优先交付仅含 classes.dex 的补丁，保留副 DEX、自定义图像和地图资源。原 APK 和分卷不进仓库。新构建与打包使用 v399s23 脚本。
+>
 > v399s22 按最新反馈只在原国旗菜单左栏展示选中国家的只读图表。原菜单、控制台、存档、统计、退出与滚动行为沿用 v399s21。构建保留 `Spectator399s21` 入口类名，同名源码只取 `src/v399s22-visual/` 下的版本。图表优先补充选国时难以直接看到的细项。先展示朝野、民情、科研、工业、战争、外交与贸易海运，再展开陆军和装备明细。图表随国旗菜单打开时读取，严禁调用会结算、选择他国、迁移存档或创建资料的接口。构建和打包用 v399s22 脚本。
 >
 > v399s21 按用户反馈恢复看海的原国旗菜单、控制台与退出入口。左侧空决议栏显示可上下滑动的各国简表，保留事件和提醒静默。构建时继承 v399s20 六个战斗模块，排除旧看海全屏面板。当前入口为 `scripts/build_v399s21.py` 和 `scripts/package_v399s21.py`，使用 `--verify` 复核。

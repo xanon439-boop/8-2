@@ -198,7 +198,27 @@ def historical_release(path, version="v399s18"):
     return path.is_relative_to(release) and not path.is_relative_to(release / version)
 
 
-def build(args, work, source, *, version="v399s18", extra_sources=(), post_overlay=None):
+def apply_source_overrides(sources, source_overrides):
+    """Replace a unique Java input in place in the compilation order."""
+    if not source_overrides:
+        return sources
+    names = [path.name for path in sources]
+    if len(set(names)) != len(names):
+        raise ValueError("Duplicate Java source name before overrides")
+    for original, replacement in source_overrides.items():
+        if not all(isinstance(path, Path) and path.is_absolute() for path in (original, replacement)):
+            raise ValueError("Source overrides require absolute Path objects")
+        if original not in sources or not original.is_file():
+            raise ValueError(f"Missing original Java source: {original}")
+        if original.suffix != ".java" or replacement.name != original.name:
+            raise ValueError(f"Expected same-name Java replacement for {original}: {replacement}")
+        if not replacement.is_file() or original.samefile(replacement):
+            raise ValueError(f"Missing or duplicate Java replacement: {replacement}")
+    return [source_overrides.get(path, path) for path in sources]
+
+
+def build(args, work, source, *, version="v399s18", extra_sources=(), post_overlay=None,
+          source_overrides=None):
     dest = args.output.resolve()
     jdk17 = args.tools.parent / "aoc2_tools/jdk-17.0.21.1+2"
     jdk = args.jdk or (jdk17 if jdk17.is_dir() else args.tools / "temurin-21.0.11+10")
@@ -225,6 +245,7 @@ def build(args, work, source, *, version="v399s18", extra_sources=(), post_overl
     sources.extend(ROOT / "src/v399s18-visual" / (name + ".java")
                    for name in ("CounterStyle399s18", "MapLabels399s18", "Panel399s18"))
     sources.extend(extra_sources)
+    sources = apply_source_overrides(sources, source_overrides)
     java = jdk / "bin/java"
     jars = args.tools / "jars/*"
     smali = work / "smali"
@@ -245,7 +266,7 @@ def build(args, work, source, *, version="v399s18", extra_sources=(), post_overl
         base = work / "base.dex"
         base.write_bytes(source)
         disassemble(base, smali)
-    startup_sources = [ROOT / path for path in v399s10_startup.SOURCES]
+    startup_sources = sources[:len(v399s10_startup.SOURCES)]
     v399s10_startup.apply(smali, startup_sources)
     v399s11_ai.apply(smali)
     v399s12_combat_night.apply(smali)
@@ -320,7 +341,8 @@ def build(args, work, source, *, version="v399s18", extra_sources=(), post_overl
     print(hashlib.sha256(data).hexdigest(), dest)
 
 
-def main(*, version="v399s18", extra_sources=(), post_overlay=None, description=__doc__):
+def main(*, version="v399s18", extra_sources=(), post_overlay=None, description=__doc__,
+         source_overrides=None):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--base", type=Path, default=ROOT / "release/v399s9/classes.dex")
     parser.add_argument("--cached-smali", type=Path, help="Trusted v399s9 disassembly directory")
@@ -335,7 +357,7 @@ def main(*, version="v399s18", extra_sources=(), post_overlay=None, description=
         parser.error("Expected v399s9 classes.dex SHA-256 " + DIGEST)
     with tempfile.TemporaryDirectory(prefix=f"aoc2-{version}-") as stage:
         build(args, Path(stage), source, version=version, extra_sources=extra_sources,
-              post_overlay=post_overlay)
+              post_overlay=post_overlay, source_overrides=source_overrides)
 
 
 if __name__ == "__main__":
