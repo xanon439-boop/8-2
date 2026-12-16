@@ -1,0 +1,111 @@
+package age.of.civilizations2.jakowski.lukasz;
+
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import java.util.Arrays;
+
+/** Night lights for the 1936 Earth map, using its existing light pass and radial texture. */
+final class UrbanGlow399s28 {
+    private UrbanGlow399s28() {}
+
+    // Stable directions and varying radii avoid concentric dots or a rotating sparkle.
+    private static final float[] DX = {1f, .924f, .707f, .383f, 0, -.383f, -.707f, -.924f,
+            -1f, -.924f, -.707f, -.383f, 0, .383f, .707f, .924f};
+    private static final float[] DY = {0, .383f, .707f, .924f, 1f, .924f, .707f, .383f,
+            0, -.383f, -.707f, -.924f, -1f, -.924f, -.707f, -.383f};
+    private static int[] seen = new int[0];
+    private static int[] seeds = new int[0];
+
+    private static boolean earthMap;
+
+    // geography() uses EARTH_Y only for Earth/ at 4440 x 2600. Custom
+    // maps have a separate latitude fit and retain the legacy light pass.
+    // Only touch the renderer's size cache. City levels, names and province owners stay intact.
+    static void prepare(float[] x, float[] y, float[] sizes, int n, double[] fit, double[] earth) {
+        earthMap = fit != null && fit == earth && MapStyle399s17.isCityLights();
+        if (!earthMap || n <= 0) return;
+        if (seeds.length < n) seeds = new int[n];
+        int length = 16;
+        while (length < n * 2) length <<= 1;
+        if (seen.length < length) seen = new int[length];
+        else Arrays.fill(seen, 0, length, 0);
+        int mask = length - 1;
+        for (int i = 0; i < n; i++) {
+            int px = (int) x[i], py = (int) y[i];
+            if (px < 0 || px >= 4440 || py < 0 || py >= 2600) {
+                sizes[i] = 0;
+                continue;
+            }
+            int key = ((py << 13) | px) + 1;
+            int seed = key * 0x9e3779b9;
+            seed ^= seed >>> 16;
+            seeds[i] = seed;
+            int slot = seed & mask;
+            while (seen[slot] != 0 && seen[slot] != key) slot = (slot + 1) & mask;
+            if (seen[slot] == key) {
+                sizes[i] = 0;
+                continue;
+            }
+            seen[slot] = key;
+            float rank = UrbanAtlas399s28.size(px, py);
+            if (rank < 0) rank = 2; // Unlisted settlements in an edited map.
+            sizes[i] = rank == 0f ? 0f : .72f + .16f * rank;
+        }
+    }
+
+    private static void point(SpriteBatch batch, Texture glow, float x, float y,
+                              float diameter, float alpha, float green, float blue) {
+        if (alpha < .004f) return;
+        batch.setColor(1f, green, blue, alpha);
+        float half = diameter * .5f;
+        batch.draw(glow, x - half, y - half, diameter, diameter);
+    }
+
+    static void draw(SpriteBatch batch, Texture glow, float left, float bottom, float diameter,
+                     int index, float size) {
+        if (!earthMap || !MapStyle399s17.isCityLights()) {
+            float original = batch.getPackedColor();
+            try {
+                CityLights399a.draw(batch, glow, left, bottom, diameter, index, size);
+            } finally {
+                batch.setPackedColor(original);
+            }
+            return;
+        }
+        if (!(size > 0 && diameter > 0 && diameter <= Float.MAX_VALUE)) return;
+        int seed = index >= 0 && index < seeds.length ? seeds[index] : index;
+        float weight = Math.max(0f, Math.min(1f, (size - .72f) / 1.6f));
+        float fade = MapStyle399s17.cityDrawFade(diameter, seed, .82f + 1.03f * weight);
+        // Inherit the sun, dimmer and blackout alpha. Do not change the blend mode.
+        float power = batch.getColor().a * fade;
+        if (!(power > .005f)) return;
+        float x = left + diameter * .5f, y = bottom + diameter * .5f;
+        float setting = MapStyle399s17.lightSizeMul();
+        float core = diameter * Math.min(1.18f, setting * 1.67f) * (.92f + .12f * weight);
+        if (!(core > 0)) return;
+        float color = batch.getPackedColor();
+        try {
+            if (weight >= .35f) {
+                point(batch, glow, x, y, core * 1.78f, power * MapStyle399s17.lightHaloAlphaMul()
+                        * (.25f + .44f * weight), .74f, .53f);
+            }
+            point(batch, glow, x, y, core, power * (.26f + .73f * weight), .95f, .81f);
+            if (weight < .44f) return;
+            // Small lights in broken arcs on the two sides of the core.
+            // Additional streets fade in only as the map is magnified.
+            int count = MapStyle399s17.satelliteCount(Math.min(7, Math.round(weight * 10f) - 3));
+            int hash = seed;
+            for (int i = 0; i < count; i++) {
+                hash = 1664525 * hash + 1013904223;
+                int angle = (seed + 7 * i + (hash >>> 30)) & 15;
+                float offset = core * (.23f + .048f * i + ((hash >>> 20) & 7) * .012f);
+                float scale = .24f + ((hash >>> 12) & 7) * .024f;
+                point(batch, glow, x + DX[angle] * offset, y + DY[angle] * offset,
+                        core * scale, MapStyle399s17.satelliteAlpha(power * (.28f + .32f * weight), i),
+                        .82f + .06f * (i & 1), .62f);
+            }
+        } finally {
+            batch.setPackedColor(color);
+        }
+    }
+}

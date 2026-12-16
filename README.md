@@ -2,6 +2,17 @@
 
 简体中文。基于 Age of Civilizations II 安卓版，向钢铁雄心4看齐，剧本参照凯撒帝国（KR 1.7.1）。
 
+## v399s28 · 填线与进占、工业科研和 1936 年夜景
+
+**[下载完整手机补丁](release/v399s28/AoC2_v399s28_PATCH.zip)** · [单独下载剧本](release/v399s28/kaissreich.zip) · [安装与玩法](HANDOFF_CODEX_v399s28.md) · [营连属性](release/v399s28/营连属性.md) · [生产效率对照](release/v399s28/生产效率.csv) · [夜景对照图](release/v399s28/lights.png) · [验证记录](release/v399s28/验证记录.txt) · [SHA-256](release/v399s28/SHA256SUMS.txt)
+
+适用 The Moe Reich 1.0.1。先备份 APK 和存档，完整补丁含主 DEX、通用科研表和整个 1936 年剧本。**整目录替换 `assets/map/Earth/scenarios/kaissreich/`**，只用合并覆盖会留下旧国策。替换根目录 `classes.dex` 和 `assets/frontline/research.json`，保留副 DEX、上级剧本索引和其余资源，再自行签名安装并新开局。备份后请移走或整目录替换同名的本地旧剧本，避免它被优先载入。单独的剧本 ZIP 用于替换文件夹，不能直接导入制作台。
+
+- 以手机剧本为底稿，保留 1936 年 1 月 1 日开局、113 个有领土国家、1,344 个师、329 个民族精神和既有库存。清空事件和国策。
+- AI 分兵占领空地，接防薄弱地段。已交战部队可打到胜负或组织度耗尽。主动行军须高于本师组织度上限的 20%，每段基础消耗 4 点。
+- 五项工业科研把装备生产效率上限从 60% 逐步提高到 100%。每个 AI 国家每回合最多把一家步兵装备厂升级到新型号。
+- 1936 年的工业区、港口和大型城市群在夜间更醒目。首都标记独立保留。
+
 ## v399s27 · AI 进攻与看海战斗窗口
 
 **[手机补丁 ZIP](release/v399s27/AoC2_v399s27_DEX.zip)** · [独立 classes.dex](release/v399s27/classes.dex) · [安装与复验](HANDOFF_CODEX_v399s27.md) · [战局对照](release/v399s27/战局对照.csv) · [验证记录](release/v399s27/验证记录.txt) · [SHA-256](release/v399s27/SHA256SUMS.txt)

@@ -366,7 +366,8 @@
       "row": 0,
       "prereq": [],
       "effect": "industry",
-      "bonus": 6,
+      "bonus": 2,
+      "efficiencyCap": 10,
       "image": "focuses/ind_mass.png"
     },
     {
@@ -380,7 +381,8 @@
       "row": 1,
       "prereq": ["industry1"],
       "effect": "industry",
-      "bonus": 13,
+      "bonus": 2,
+      "efficiencyCap": 10,
       "image": "focuses/ind_mass.png"
     },
     {
@@ -394,7 +396,8 @@
       "row": 3,
       "prereq": ["industry2"],
       "effect": "industry",
-      "bonus": 20,
+      "bonus": 2,
+      "efficiencyCap": 10,
       "image": "focuses/ind_mass.png"
     },
     {
@@ -408,7 +411,8 @@
       "row": 5,
       "prereq": ["industry3"],
       "effect": "industry",
-      "bonus": 25,
+      "bonus": 2,
+      "efficiencyCap": 5,
       "image": "focuses/ind_mass.png"
     },
     {
@@ -422,7 +426,8 @@
       "row": 7,
       "prereq": ["industry4"],
       "effect": "industry",
-      "bonus": 6,
+      "bonus": 2,
+      "efficiencyCap": 5,
       "image": "focuses/ind_infra.png"
     },
     {

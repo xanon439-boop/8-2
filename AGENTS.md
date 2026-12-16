@@ -18,6 +18,7 @@
    - v399s25 的组织度、主攻与牵制、指挥栏和空白点按见 `HANDOFF_CODEX_v399s25.md`、`release/v399s25/验证记录.txt` 和 `release/v399s25/SHA256SUMS.txt`。入口为 `src/v399s25-gameplay/`、`scripts/*v399s25*.py`、`tests/*v399s25*.py` 与 `tests/v399s25/`。
    - v399s26 的三日陆战、可编辑师编制和看海战斗气泡见 `HANDOFF_CODEX_v399s26.md`、`release/v399s26/验证记录.txt` 和 `release/v399s26/SHA256SUMS.txt`。入口为 `src/v399s26-gameplay/`、`scripts/*v399s26*.py`、`tests/*v399s26*.py` 与 `tests/v399s26/`。
    - v399s27 的 AI 主攻、牵制、受挫重整和看海复用原生战斗窗口见 `HANDOFF_CODEX_v399s27.md`、`release/v399s27/验证记录.txt` 和 `release/v399s27/SHA256SUMS.txt`。入口为 `src/v399s27-gameplay/`、`scripts/*v399s27*.py`、`tests/*v399s27*.py` 与 `tests/v399s27/`。
+   - v399s28 的占地、填线、组织度、工业科研与 1936 年灯光见 `HANDOFF_CODEX_v399s28.md`、`release/v399s28/验证记录.txt` 与 `release/v399s28/SHA256SUMS.txt`。入口为 `src/v399s28-gameplay/`、`scripts/*v399s28*.py`、`tests/*v399s28*.py`、`tests/v399s28/` 与 `assets/UI/v399s28/`。
    - 必查结构：`scripts/build_v399s15.py`、`src/v399s16-visual/`、`src/v399s17-mapstyle/`、`scripts/v399s16_visual.py`、`scripts/v399s17_mapstyle.py`、`assets/UI/v399s16_visual/visual_overhaul_config.json`、`assets/UI/v399s17_mapstyle/map_style_config.json`。
 2. **自动配置多代理角色分工**（原封不动继承主控调度模式）：
    - **主会话（Orchestrator / 协调秘书）**：负责理解用户意图、提炼体验方向、拆批调度子代理、把控文件边界、执行最终编译打包与对外推送、用极简人话汇报结论；不在主上下文里堆大段源码或盲目单干。
@@ -25,7 +26,7 @@
    - **Implementer 子代理（小批隔离实现）**：按互斥 `allowed_paths` 每次聚焦 1～3 个文件精准改码（含程序化/脚本生成高精 UI 贴图切片）与自检；**严禁越权改范围外文件，严禁多代理并发写同一文件**。
    - **Verifier 子代理（独立严审与复验）**：以完全独立上下文审查 Diff、Android 17 ART 字节码类型安全、GLSL ES 2.0 兼容性、渲染状态恢复与零逻辑篡改，按 `Blocker / Major / Minor` 分级打分；**严禁直接改业务代码**。
    - *环境适配*：若当前 Codex 支持创建/调用子代理（`spawn_agent` / subagents），自动按上述角色委派并在需要返工时复用对应子代理上下文；若当前会话不支持多子代理，则严格按同一四阶段边界分步独立自审，绝不跳步。
-3. **自动环境自检**：检查 `release/v399s9/classes.dex` 基座哈希、构建脚本与工具链可用性，并在 10 行以内向用户简洁汇报：**“已完成记忆加载与多代理模式就绪，当前最新进度为 v399s27（Commit/SHA），请发下一步实机截图或指令。”**
+3. **自动环境自检**：检查 `release/v399s9/classes.dex` 基座哈希、构建脚本与工具链可用性，并在 10 行以内向用户简洁汇报：**“已完成记忆加载与多代理模式就绪，当前最新进度为 v399s28（Commit/SHA），请发下一步实机截图或指令。”**
 
 ---
 
@@ -58,6 +59,8 @@
 ---
 
 ## 四、本项目不可逾越的硬约束
+
+> v399s28 按最新指示更新。仍为三天一回合。师组织度按营、连平均，开始移动须高于当前有效上限的 20%，每段基础消耗 4 点。续战至胜负或耗尽，胜后可进占，被迫撤退不受限。AI 占空地、填线与主动攻坚分开处理。五项工业科研按表逐级解锁装备生产效率上限，AI 每国每回合最多自动升级一家步兵装备厂。同步维护通用科研表和剧本科研表。1936 年灯光按城市群分级。用 `scripts/build_v399s28.py` 与 `scripts/package_v399s28.py` 构建并验证，手机补丁必须带两份科研表。以用户上传的 1936 年剧本为底稿，保留开局数值，清空事件、国策和关联任务。发布来源是 `release/v399s28/kaissreich.zip`，不能把旧版仓库剧本直接覆盖进去。同步核对 `scripts/v399s28_scenario.py` 和 `tests/test_v399s28_scenario.py`。
 
 > v399s27 按用户要求调整普通 AI 陆地进攻。主攻、独立攻势和附近牵制分别评估。保留装备、燃料、补给、驻防、盟友支援以及玩家画线。受挫只暂停对同一敌占省份的新进攻，不能取消续战。看海点战斗气泡调用原生 `Markers397r$Target.open()`，沿用玩家战斗窗口和战报，只读且不另外造窗。旧档装备有读取时迁移的行为，看海面板使用临时数据，回归需对比看海前后的存档字节。
 
