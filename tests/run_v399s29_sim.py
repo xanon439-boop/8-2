@@ -11,10 +11,10 @@ from run_v399s20_sim import ROOT, SHA256, SRC, dependency
 from run_v399s23_sim import COMPILER
 
 
-def convert(work, jars, args):
+def convert(work, jars, args, old=28, new=29):
     tools = os.pathsep.join(path for name, path in jars.items() if name != "gdx")
     subprocess.run([*COMPILER, "-cp", tools, "-d", work, SRC / "Convert.java"], check=True)
-    for version, dex in (("28", args.baseline_dex), ("29", args.dex)):
+    for version, dex in ((old, args.baseline_dex), (new, args.dex)):
         print(f"Translating {dex}", flush=True)
         subprocess.run(["java", "-Xmx2G", "-cp", str(work) + os.pathsep + tools,
                         "Convert", dex, work / f"whole{version}.jar"], check=True)
@@ -46,12 +46,12 @@ def test_suite(work, gdx, args):
     run("29_regression", [*exports, "--output", work])
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def run_pair(old, new, suite, outputs, description):
+    parser = argparse.ArgumentParser(description=description)
     for option in ("deps", "output", "baseline", "smali"):
         parser.add_argument("--" + option, type=Path, required=True)
-    parser.add_argument("--baseline-dex", type=Path, default=ROOT / "release/v399s28/classes.dex")
-    parser.add_argument("--dex", type=Path, default=ROOT / "release/v399s29/classes.dex")
+    parser.add_argument("--baseline-dex", type=Path, default=ROOT / f"release/v399s{old}/classes.dex")
+    parser.add_argument("--dex", type=Path, default=ROOT / f"release/v399s{new}/classes.dex")
     parser.add_argument("--download", action="store_true", help="Fetch missing pinned JARs")
     args = parser.parse_args()
     for path in (args.output, args.deps):
@@ -75,12 +75,16 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output) as temp:
         work = Path(temp)
-        convert(work, jars, args)
-        test_suite(work, jars["gdx"], args)
-        for name in ("whole28.jar", "whole29.jar", "campaigns.csv", "map.csv", "fill.csv",
-                     "frontline.csv", "trend.csv", "battle.txt"):
+        convert(work, jars, args, old, new)
+        suite(work, jars["gdx"], args)
+        for name in (f"whole{old}.jar", f"whole{new}.jar", *outputs):
             os.link(work / name, output / name)
-    print(f"All checks passed. Exports, order results, campaigns and live battle samples in {output}")
+    print(f"All checks passed. Exports and results in {output}")
+
+
+def main():
+    run_pair(28, 29, test_suite, ("campaigns.csv", "map.csv", "fill.csv", "frontline.csv",
+                                  "trend.csv", "battle.txt"), __doc__)
 
 
 if __name__ == "__main__":

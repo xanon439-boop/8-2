@@ -62,17 +62,17 @@ def archive_bytes(files):
     return zip_bytes(expand(files))
 
 
-def manifest(files, archive):
-    blobs = {**files, PATCH: archive}
+def manifest(files, archive, patch_name=PATCH):
+    blobs = {**files, patch_name: archive}
     return "".join(f"{sha256(blobs[name]).hexdigest()}  {name}\n"
-                   for name in (*ENTRIES, PATCH)).encode("ascii")
+                   for name in (*ENTRIES, patch_name)).encode("ascii")
 
 
-def verify(directory, files, expected):
+def verify(directory, files, expected, patch_name=PATCH):
     for name in ENTRIES:
         if checked_path(directory, name).read_bytes() != files[name]:
             raise ValueError(f"File mismatch: {name}")
-    raw = checked_path(directory, PATCH).read_bytes()
+    raw = checked_path(directory, patch_name).read_bytes()
     expanded = expand(files)
     with ZipFile(BytesIO(raw)) as archive:
         if archive.namelist() != list(expanded):
@@ -83,25 +83,25 @@ def verify(directory, files, expected):
                 raise ValueError(f"ZIP content mismatch: {info.filename}")
     if raw != expected:
         raise ValueError("Noncanonical ZIP bytes")
-    if checked_path(directory, MANIFEST).read_bytes() != manifest(files, raw):
+    if checked_path(directory, MANIFEST).read_bytes() != manifest(files, raw, patch_name):
         raise ValueError(f"{MANIFEST} mismatch")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=base.ROOT / "release" / GameplayDex.version,
+def main(*, dex_type=GameplayDex, patch_name=PATCH, description=__doc__):
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("--output", type=Path, default=base.ROOT / "release" / dex_type.version,
                         help="Release directory containing classes.dex")
     parser.add_argument("--verify", action="store_true", help="Check existing files without writing")
     args = parser.parse_args()
     try:
         output = args.output.resolve()
         release = (base.ROOT / "release").resolve()
-        if output.is_relative_to(release) and output != release / GameplayDex.version:
+        if output.is_relative_to(release) and output != release / dex_type.version:
             parser.error("Refusing a different release directory")
         if args.output.is_symlink() or output == base.ROOT:
             parser.error("Refusing a linked output or the source directory")
-        targets = {name: checked_path(output, name) for name in (*ENTRIES, PATCH, MANIFEST)}
-        files = {DEX: bytes(GameplayDex(targets[DEX]).b)}
+        targets = {name: checked_path(output, name) for name in (*ENTRIES, patch_name, MANIFEST)}
+        files = {DEX: bytes(dex_type(targets[DEX]).b)}
         for name in ASSETS:
             files[name] = checked_path(base.ROOT, name).read_bytes()
         files[SCENARIO] = checked_path(release / "v399s28", SCENARIO).read_bytes()
@@ -112,16 +112,16 @@ def main():
                 for name, data in files.items():
                     (stage / name).parent.mkdir(parents=True, exist_ok=True)
                     (stage / name).write_bytes(data)
-                (stage / PATCH).write_bytes(archive)
-                (stage / MANIFEST).write_bytes(manifest(files, archive))
-                verify(stage, files, archive)
-                for name in (*ASSETS, SCENARIO, PATCH, MANIFEST):
+                (stage / patch_name).write_bytes(archive)
+                (stage / MANIFEST).write_bytes(manifest(files, archive, patch_name))
+                verify(stage, files, archive, patch_name)
+                for name in (*ASSETS, SCENARIO, patch_name, MANIFEST):
                     targets[name].parent.mkdir(parents=True, exist_ok=True)
                     (stage / name).replace(targets[name])
-        verify(output, files, archive)
+        verify(output, files, archive, patch_name)
     except (OSError, ValueError, IndexError, struct.error, BadZipFile, zlib.error, RuntimeError) as error:
         parser.error(str(error))
-    print(f"Verified {output / PATCH} (classes.dex, shared research, full 1936 scenario)")
+    print(f"Verified {output / patch_name} (classes.dex, shared research, full 1936 scenario)")
 
 
 if __name__ == "__main__":

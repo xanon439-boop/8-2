@@ -124,7 +124,7 @@ def post_overlay(smali):
         check_calls(smali)
 
 
-def main():
+def gameplay_sources():
     s26, s25 = s27.s26, s27.s25
     s24 = s25.s24
     s23 = s24.s23
@@ -145,7 +145,11 @@ def main():
     source = s28.GAMEPLAY / (s28.lights.ATLAS + ".java")
     if source.read_text(encoding="utf-8") != s28.atlas.java_source():
         raise ValueError("Regenerate UrbanAtlas399s28.java using scripts/v399s28_atlas.py")
-    base.main(version="v399s29", extra_sources=sources, source_overrides=source_overrides(),
+    return sources
+
+
+def main():
+    base.main(version="v399s29", extra_sources=gameplay_sources(), source_overrides=source_overrides(),
               post_overlay=post_overlay, description=__doc__)
 
 
