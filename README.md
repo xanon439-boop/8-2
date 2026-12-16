@@ -2,6 +2,18 @@
 
 简体中文。基于 Age of Civilizations II 安卓版，向钢铁雄心4看齐，剧本参照凯撒帝国（KR 1.7.1）。
 
+## v399s25 · 组织度恢复、战线协同和指挥栏
+
+**[手机补丁 ZIP](release/v399s25/AoC2_v399s25_DEX.zip)** · [单独下载 classes.dex](release/v399s25/classes.dex) · [指挥栏预览](release/v399s25/commandbar.png) · [安装与复验](HANDOFF_CODEX_v399s25.md) · [验证记录](release/v399s25/验证记录.txt) · [SHA-256](release/v399s25/SHA256SUMS.txt)
+
+适用 The Moe Reich 1.0.1。两个下载任选一个。先备份 APK 和存档，仅替换 APK 根目录的 `classes.dex`，保留副 DEX 与资源，再自行签名安装。
+
+- 交战、推进或撤退抵达后的恢复变慢，整队期间不会再叠加普通恢复。查看[组织度曲线](release/v399s25/组织度模拟.html)和[逐回合数据](release/v399s25/组织度对照.csv)。
+- AI 和玩家画线优先保障主攻，条件允许时同轮牵制侧翼。保留必要守军、装备和组织度检查。
+- 选中部队后可看图标和中文短标签。轻点空白地图收起普通指挥栏，执行中的计划继续。画线、选目标、拖动、缩放和点标记沿用原操作。
+
+本版包含 v399s24 的性能优化。对照数据来自 DEX 转译后的受控模拟，图片为软件渲染预览。尚未在手机上实测。
+
 ## v399s24 · 大兵团和定期结算性能补丁
 
 **[手机补丁 ZIP](release/v399s24/AoC2_v399s24_DEX.zip)** · [单独下载 classes.dex](release/v399s24/classes.dex) · [安装与测试](HANDOFF_CODEX_v399s24.md) · [验证记录](release/v399s24/验证记录.txt) · [SHA-256](release/v399s24/SHA256SUMS.txt)

@@ -17,3 +17,7 @@ tools/check_apk_v399s23.html text eol=lf
 release/v399s23/*.sha256 text eol=lf
 release/v399s24/*.txt text eol=lf
 release/v399s24/*.json text eol=lf
+release/v399s25/*.txt text eol=lf
+release/v399s25/*.json text eol=lf
+release/v399s25/*.csv text eol=lf
+release/v399s25/*.html text eol=lf
