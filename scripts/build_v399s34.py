@@ -72,7 +72,7 @@ def post_overlay(smali):
     if not already:
         for path,text in staged.items():path.write_text(text)
 
-def main():
+def build(version='v399s34', extra=(), overlay=post_overlay, description=__doc__):
     s32=s33.s32
     s31=s32.s31
     sources=s31.s29.gameplay_sources()
@@ -83,7 +83,11 @@ def main():
         original,=[p for p in sources if p.stem==name]
         overrides[original]=(GAMEPLAY if name=='MoveCost399s28' else s33.GAMEPLAY)/original.name
     sources.extend([GAMEPLAY/'TerrainRules399s34.java',GAMEPLAY/'EarthMasks399s34.java'])
-    s31.s29.base.main(version='v399s34',extra_sources=sources,source_overrides=overrides,
-                      post_overlay=post_overlay,description=__doc__)
+    sources.extend(extra)
+    s31.s29.base.main(version=version,extra_sources=sources,source_overrides=overrides,
+                      post_overlay=overlay,description=description)
+
+def main():
+    build()
 
 if __name__=='__main__':main()

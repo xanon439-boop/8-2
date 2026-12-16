@@ -25,6 +25,7 @@
    - v399s32 的败退、接应掩护、拦截与整队见 `HANDOFF_CODEX_v399s32.md`、`release/v399s32/验证记录.txt`、`release/v399s32/SHA256SUMS.txt`。
    - v399s33 的逐地形行军、战宽减半、败退整队、连续进占与气泡图层见 `HANDOFF_CODEX_v399s33.md`、`release/v399s33/验证记录.txt` 和 `release/v399s33/SHA256SUMS.txt`。
    - v399s34 的 10,596 格地球、地形属性、1936 开局迁移和安装说明见 `HANDOFF_CODEX_v399s34.md`、`release/v399s34/验证记录.txt` 和 `release/v399s34/SHA256SUMS.txt`。
+   - v399s35 的补给半径、选中省份黄边与安装说明见 `HANDOFF_CODEX_v399s35.md`、`release/v399s35/验证记录.txt` 和 `release/v399s35/SHA256SUMS.txt`。
    - 必查结构：`scripts/build_v399s15.py`、`src/v399s16-visual/`、`src/v399s17-mapstyle/`、`scripts/v399s16_visual.py`、`scripts/v399s17_mapstyle.py`、`assets/UI/v399s16_visual/visual_overhaul_config.json`、`assets/UI/v399s17_mapstyle/map_style_config.json`。
 2. **自动配置多代理角色分工**（原封不动继承主控调度模式）：
    - **主会话（Orchestrator / 协调秘书）**：负责理解用户意图、提炼体验方向、拆批调度子代理、把控文件边界、执行最终编译打包与对外推送、用极简人话汇报结论；不在主上下文里堆大段源码或盲目单干。
