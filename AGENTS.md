@@ -22,6 +22,7 @@
    - v399s29 的 AI 补线、休整和战中气泡见 `HANDOFF_CODEX_v399s29.md`、`release/v399s29/验证记录.txt`、`release/v399s29/SHA256SUMS.txt`。入口为 `src/v399s29-gameplay/`、`scripts/*v399s29*.py`、`tests/*v399s29*.py` 与 `tests/v399s29/`。
    - v399s30 取消了战时高抵抗自动归还地块。见 `HANDOFF_CODEX_v399s30.md`、`release/v399s30/验证记录.txt` 和 `release/v399s30/SHA256SUMS.txt`。入口为 `scripts/*v399s30*.py`、`tests/*v399s30*.py` 和 `tests/v399s30/`。
    - v399s31 调整陆战胜负结算、玩家画线连续推进、侧翼留守和 AI 突破补线。见 `HANDOFF_CODEX_v399s31.md`、`release/v399s31/验证记录.txt` 和 `release/v399s31/SHA256SUMS.txt`。入口为 `src/v399s31-gameplay/`、`scripts/*v399s31*.py`、`tests/*v399s31*.py` 和 `tests/v399s31/`。
+   - v399s32 的败退、接应掩护、拦截与整队见 `HANDOFF_CODEX_v399s32.md`、`release/v399s32/验证记录.txt`、`release/v399s32/SHA256SUMS.txt`。
    - 必查结构：`scripts/build_v399s15.py`、`src/v399s16-visual/`、`src/v399s17-mapstyle/`、`scripts/v399s16_visual.py`、`scripts/v399s17_mapstyle.py`、`assets/UI/v399s16_visual/visual_overhaul_config.json`、`assets/UI/v399s17_mapstyle/map_style_config.json`。
 2. **自动配置多代理角色分工**（原封不动继承主控调度模式）：
    - **主会话（Orchestrator / 协调秘书）**：负责理解用户意图、提炼体验方向、拆批调度子代理、把控文件边界、执行最终编译打包与对外推送、用极简人话汇报结论；不在主上下文里堆大段源码或盲目单干。
@@ -62,6 +63,8 @@
 ---
 
 ## 四、本项目不可逾越的硬约束
+
+> v399s32 按用户确认更新 s31 的连续败退规则。普通陆战胜利仍当回合进占，三天一回合。优先安全退路并分流，接应部队能掩护整队。若同一回合中敌方抢先截住尚在撤退的师，原地已失且接应地也失守，可被俘。未被截住仍有路再撤，无路按原规则被俘。休整只使用当回合剩余时间，低组织度加速限于撤退整队，保留主动移动须严格高于有效组织度上限 20% 的规则。构建、打包和重放用 `scripts/build_v399s32.py`、`scripts/package_v399s32.py`、`tests/run_v399s32_sim.py`。
 
 > v399s31 按用户确认，普通陆战胜利当回合进占，败军强制撤到合法邻格。同回合又遭另一支部队击败时再次结算，有路再退一格，无路按原规则被俘。保持三天一回合，自愿移动要求当前组织度严格高于有效上限的 20%。保留既有战斗、手动指令和停用计划的优先级。玩家画线通过安全空地可连续推进，已到位的侧翼守军按威胁留守。AI 选路兼顾后续出路，后备队就近补线。构建用 `scripts/build_v399s31.py`，打包用 `scripts/package_v399s31.py`，复验用 `tests/run_v399s31_sim.py`。
 >
