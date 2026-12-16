@@ -2,6 +2,16 @@
 
 简体中文。基于 Age of Civilizations II 安卓版，向钢铁雄心4看齐，剧本参照凯撒帝国（KR 1.7.1）。
 
+## v399s27 · AI 进攻与看海战斗窗口
+
+**[手机补丁 ZIP](release/v399s27/AoC2_v399s27_DEX.zip)** · [独立 classes.dex](release/v399s27/classes.dex) · [安装与复验](HANDOFF_CODEX_v399s27.md) · [战局对照](release/v399s27/战局对照.csv) · [验证记录](release/v399s27/验证记录.txt) · [SHA-256](release/v399s27/SHA256SUMS.txt)
+
+适用 The Moe Reich 1.0.1。包含之前的主程序更新。先备份 APK 和存档。解压后只替换根目录的 `classes.dex`，保留副 DEX 和资源，自行签名。
+
+- AI 先比较单路与多路进攻机会，选出适合突破的部队。主攻发出后，在附近牵制能增援的敌军，远处另行判断是否值得进攻。
+- 普通 AI 陆战被击退后会暂缓重攻。仍为 3 天一回合，首攻和重新进攻的装备门槛为 80%，续攻为 70%。
+- 看海时点正在交战的气泡，直接打开玩家使用的战斗窗口。点已结束的气泡查看原战报。看海只能查看和关闭。
+
 ## v399s26 · 三日陆战、师编制和看海战斗气泡
 
 **[手机补丁 ZIP](release/v399s26/AoC2_v399s26_DEX.zip)** · [单独下载 classes.dex](release/v399s26/classes.dex) · [编制对照表](release/v399s26/编制数值.csv) · [安装与复验](HANDOFF_CODEX_v399s26.md) · [验证记录](release/v399s26/验证记录.txt) · [SHA-256](release/v399s26/SHA256SUMS.txt)
