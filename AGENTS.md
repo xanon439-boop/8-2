@@ -21,6 +21,7 @@
    - v399s28 的占地、填线、组织度、工业科研与 1936 年灯光见 `HANDOFF_CODEX_v399s28.md`、`release/v399s28/验证记录.txt` 与 `release/v399s28/SHA256SUMS.txt`。入口为 `src/v399s28-gameplay/`、`scripts/*v399s28*.py`、`tests/*v399s28*.py`、`tests/v399s28/` 与 `assets/UI/v399s28/`。
    - v399s29 的 AI 补线、休整和战中气泡见 `HANDOFF_CODEX_v399s29.md`、`release/v399s29/验证记录.txt`、`release/v399s29/SHA256SUMS.txt`。入口为 `src/v399s29-gameplay/`、`scripts/*v399s29*.py`、`tests/*v399s29*.py` 与 `tests/v399s29/`。
    - v399s30 取消了战时高抵抗自动归还地块。见 `HANDOFF_CODEX_v399s30.md`、`release/v399s30/验证记录.txt` 和 `release/v399s30/SHA256SUMS.txt`。入口为 `scripts/*v399s30*.py`、`tests/*v399s30*.py` 和 `tests/v399s30/`。
+   - v399s31 调整陆战胜负结算、玩家画线连续推进、侧翼留守和 AI 突破补线。见 `HANDOFF_CODEX_v399s31.md`、`release/v399s31/验证记录.txt` 和 `release/v399s31/SHA256SUMS.txt`。入口为 `src/v399s31-gameplay/`、`scripts/*v399s31*.py`、`tests/*v399s31*.py` 和 `tests/v399s31/`。
    - 必查结构：`scripts/build_v399s15.py`、`src/v399s16-visual/`、`src/v399s17-mapstyle/`、`scripts/v399s16_visual.py`、`scripts/v399s17_mapstyle.py`、`assets/UI/v399s16_visual/visual_overhaul_config.json`、`assets/UI/v399s17_mapstyle/map_style_config.json`。
 2. **自动配置多代理角色分工**（原封不动继承主控调度模式）：
    - **主会话（Orchestrator / 协调秘书）**：负责理解用户意图、提炼体验方向、拆批调度子代理、把控文件边界、执行最终编译打包与对外推送、用极简人话汇报结论；不在主上下文里堆大段源码或盲目单干。
@@ -28,7 +29,7 @@
    - **Implementer 子代理（小批隔离实现）**：按互斥 `allowed_paths` 每次聚焦 1～3 个文件精准改码（含程序化/脚本生成高精 UI 贴图切片）与自检；**严禁越权改范围外文件，严禁多代理并发写同一文件**。
    - **Verifier 子代理（独立严审与复验）**：以完全独立上下文审查 Diff、Android 17 ART 字节码类型安全、GLSL ES 2.0 兼容性、渲染状态恢复与零逻辑篡改，按 `Blocker / Major / Minor` 分级打分；**严禁直接改业务代码**。
    - *环境适配*：若当前 Codex 支持创建/调用子代理（`spawn_agent` / subagents），自动按上述角色委派并在需要返工时复用对应子代理上下文；若当前会话不支持多子代理，则严格按同一四阶段边界分步独立自审，绝不跳步。
-3. **自动环境自检**：检查 `release/v399s9/classes.dex` 基座哈希、构建脚本与工具链可用性，并在 10 行以内向用户简洁汇报：**“已完成记忆加载与多代理模式就绪，当前最新进度为 v399s30（Commit/SHA），请发下一步实机截图或指令。”**
+3. **自动环境自检**：检查 `release/v399s9/classes.dex` 基座哈希、构建脚本与工具链可用性，并在 10 行以内向用户简洁汇报：**“已完成记忆加载与多代理模式就绪，当前最新进度为 v399s31（Commit/SHA），请发下一步实机截图或指令。”**
 
 ---
 
@@ -62,6 +63,8 @@
 
 ## 四、本项目不可逾越的硬约束
 
+> v399s31 按用户确认，普通陆战胜利当回合进占，败军强制撤到合法邻格。同回合又遭另一支部队击败时再次结算，有路再退一格，无路按原规则被俘。保持三天一回合，自愿移动要求当前组织度严格高于有效上限的 20%。保留既有战斗、手动指令和停用计划的优先级。玩家画线通过安全空地可连续推进，已到位的侧翼守军按威胁留守。AI 选路兼顾后续出路，后备队就近补线。构建用 `scripts/build_v399s31.py`，打包用 `scripts/package_v399s31.py`，复验用 `tests/run_v399s31_sim.py`。
+>
 > v399s30 按用户确认取消抵抗直接归还占领地的规则。保留驻军人力和装备损耗、破坏、工厂与资源减产以及顺从度。旧档连续计数在该省结算时归零，存档字段不变。保留正常收复、和约、叛军及每 10 回合一次的非交战占领检查。构建与打包用 `scripts/build_v399s30.py` 和 `scripts/package_v399s30.py`，复验用 `tests/run_v399s30_sim.py`。
 >
 > v399s29 按用户指示将战时普通 AI 的空线补防放在后方要地驻防之前。保留最后的前线守军和现有作战，机动师按原规则计费。正常步兵每三天休整恢复 5 点，冷却和上限不变。气泡、原生面板与进行中战报统一显示战斗态势。评分仅用于显示，不回写存档或战斗结算。看海继续只读，长按原生面板的攻防数值看修正。完整补丁沿用 s28 的两份科研表和手机剧本。使用 `scripts/build_v399s29.py` 和 `scripts/package_v399s29.py`，重放命令见本版交接。

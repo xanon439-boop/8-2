@@ -44,3 +44,7 @@ release/v399s30/**/*.json text eol=lf
 release/v399s30/*.txt text eol=lf
 release/v399s30/*.csv text eol=lf
 release/v399s30/*.md text eol=lf
+release/v399s31/**/*.json text eol=lf
+release/v399s31/*.txt text eol=lf
+release/v399s31/*.csv text eol=lf
+release/v399s31/*.md text eol=lf
