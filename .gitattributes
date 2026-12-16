@@ -21,3 +21,7 @@ release/v399s25/*.txt text eol=lf
 release/v399s25/*.json text eol=lf
 release/v399s25/*.csv text eol=lf
 release/v399s25/*.html text eol=lf
+release/v399s26/*.txt text eol=lf
+release/v399s26/*.json text eol=lf
+release/v399s26/*.csv text eol=lf
+release/v399s26/*.html text eol=lf

@@ -2,6 +2,16 @@
 
 简体中文。基于 Age of Civilizations II 安卓版，向钢铁雄心4看齐，剧本参照凯撒帝国（KR 1.7.1）。
 
+## v399s26 · 三日陆战、师编制和看海战斗气泡
+
+**[手机补丁 ZIP](release/v399s26/AoC2_v399s26_DEX.zip)** · [单独下载 classes.dex](release/v399s26/classes.dex) · [编制对照表](release/v399s26/编制数值.csv) · [安装与复验](HANDOFF_CODEX_v399s26.md) · [验证记录](release/v399s26/验证记录.txt) · [SHA-256](release/v399s26/SHA256SUMS.txt)
+
+适用 The Moe Reich 1.0.1。两个补丁任选一个。先备份 APK 和存档，解压 ZIP 或直接取单独的 `classes.dex`，只替换 APK 根目录的同名文件，保留 `classes2.dex` 和资源，自行签名安装。
+
+- 每回合结算 3 天。普通陆战按目标硬度分配软攻和硬攻，进攻方用突破抵挡还击，防守方用防御抵挡进攻。地形战宽保留大地块的三倍换算。
+- 在编制管理中点「从预设创建编制」，可选 7 套方案，编辑后保存。下载[离线编制对照页](release/v399s26/编制对照.html)到手机可查看满编数值和装备需求。
+- 看海时放大普通地图，点战斗气泡查看交战双方和战报。国旗菜单、指令、统计、存档和退出入口保留。
+
 ## v399s25 · 组织度恢复、战线协同和指挥栏
 
 **[手机补丁 ZIP](release/v399s25/AoC2_v399s25_DEX.zip)** · [单独下载 classes.dex](release/v399s25/classes.dex) · [指挥栏预览](release/v399s25/commandbar.png) · [安装与复验](HANDOFF_CODEX_v399s25.md) · [验证记录](release/v399s25/验证记录.txt) · [SHA-256](release/v399s25/SHA256SUMS.txt)
