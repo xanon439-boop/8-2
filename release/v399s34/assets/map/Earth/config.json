@@ -1,0 +1,17 @@
+{
+  "Map": [
+    {
+      "MapName": "Earth",
+      "Author": "Łukasz Jakowski",
+      "BackgroundName": "AoC2",
+      "ContinentsPackage": "Earth6",
+      "RegionsPackage": "Earth_AoC2",
+      "NumberOfProvinces": 10596,
+      "MapScale": 5,
+      "WorldMap": true,
+      "Scenario": "kaissreich",
+      "Wiki": "Earth"
+    }
+  ],
+  "Age_of_Civilizations": "Map"
+}

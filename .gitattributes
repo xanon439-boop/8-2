@@ -56,3 +56,9 @@ release/v399s33/**/*.json text eol=lf
 release/v399s33/*.txt text eol=lf
 release/v399s33/*.csv text eol=lf
 release/v399s33/*.md text eol=lf
+release/v399s34/**/*.json text eol=lf
+release/v399s34/*.txt text eol=lf
+release/v399s34/*.csv text eol=lf
+release/v399s34/*.png binary
+release/v399s34/*.zip binary
+release/v399s34/classes.dex binary

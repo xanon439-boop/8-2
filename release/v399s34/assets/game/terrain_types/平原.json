@@ -1,0 +1,25 @@
+{
+  "fMilitaryUpkeepModifier": 0,
+  "fBuildCostModifier": 0,
+  "fDefensiveModifier": 0,
+  "fEconomyGrowthModifier": 0,
+  "fMovementCost": 0,
+  "fPopulationGrowthModifier": 0,
+  "oColor": {
+    "fR": 0.057692118,
+    "fG": 0.9599332,
+    "fB": 0.1872292
+  },
+  "sIconName": "ping",
+  "sName": "平原",
+  "frontlineCombatWidth": 70,
+  "frontlineAttrition": 0,
+  "frontlineAttack": 0,
+  "frontlineEnemyAir": 0,
+  "frontlineFortLimit": 5,
+  "frontlineSickness": 0,
+  "frontlineSupplyPenalty": 0,
+  "frontlineTruckAttrition": 0,
+  "frontlineTemperature": 0,
+  "fBaseDevelopmentLevel": 0
+}

@@ -1,0 +1,25 @@
+{
+  "fBaseDevelopmentLevel": 0,
+  "fBuildCostModifier": 0,
+  "fDefensiveModifier": 0,
+  "fEconomyGrowthModifier": 0,
+  "fMilitaryUpkeepModifier": 0,
+  "fMovementCost": 1,
+  "fPopulationGrowthModifier": 0,
+  "oColor": {
+    "fR": 0.6010017,
+    "fG": 0.5648814,
+    "fB": 0.5648814
+  },
+  "sIconName": "shan",
+  "sName": "山地",
+  "frontlineCombatWidth": 50,
+  "frontlineAttrition": 0.3,
+  "frontlineAttack": -0.5,
+  "frontlineEnemyAir": -0.1,
+  "frontlineFortLimit": 4,
+  "frontlineSickness": 0,
+  "frontlineSupplyPenalty": 0.12,
+  "frontlineTruckAttrition": 1,
+  "frontlineTemperature": -7
+}

@@ -1,0 +1,26 @@
+{
+  "fMilitaryUpkeepModifier": 0,
+  "fBaseDevelopmentLevel": 0,
+  "fBuildCostModifier": 0,
+  "fDefensiveModifier": 0,
+  "fEconomyGrowthModifier": 0,
+  "fMovementCost": 1,
+  "fPopulationGrowthModifier": 0,
+  "iBaseProvinceValue": 1,
+  "oColor": {
+    "fR": 0.29,
+    "fG": 0.44,
+    "fB": 0.43
+  },
+  "sIconName": "he",
+  "sName": "沼泽",
+  "frontlineCombatWidth": 50,
+  "frontlineAttrition": 0.35,
+  "frontlineAttack": -0.4,
+  "frontlineEnemyAir": 0,
+  "frontlineFortLimit": 3,
+  "frontlineSickness": 1,
+  "frontlineSupplyPenalty": 0.16,
+  "frontlineTruckAttrition": 4,
+  "frontlineTemperature": 0
+}
