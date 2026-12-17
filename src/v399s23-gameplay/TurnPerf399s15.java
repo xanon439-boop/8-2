@@ -12,8 +12,16 @@ public final class TurnPerf399s15 {
     private static int[] provinceHashes = new int[0];
     private static int[] forceRefreshTurn = new int[0];
     private static boolean bfsInUse;
+    private static int[] touched = new int[0];
+    private static int touchedCount;
+    private static AiGarrisons$Paths touchedPaths;
 
     public static AiGarrisons$Paths fastPaths(int civId, int startProv, int maxProvinces) {
+        return fastPaths(civId, startProv, maxProvinces, null);
+    }
+
+    public static AiGarrisons$Paths fastPaths(
+            int civId, int startProv, int maxProvinces, AiGarrisons$Paths reuse) {
         if (maxProvinces <= 0 || startProv < 0 || startProv >= maxProvinces) return null;
         CompleteConfig399s15.ensureLoaded();
         if (!CompleteConfig399s15.turnPerfEnabled || !CompleteConfig399s15.fastGarrisonBfs) {
@@ -23,14 +31,38 @@ public final class TurnPerf399s15 {
             if (bfsInUse) return null;
             bfsInUse = true;
             try {
-                AiGarrisons$Paths paths = new AiGarrisons$Paths(maxProvinces);
+                boolean reusable = reuse != null && reuse.distance != null && reuse.next != null
+                        && reuse.distance.length == maxProvinces
+                        && reuse.next.length == maxProvinces;
+                AiGarrisons$Paths paths;
+                if (reusable) {
+                    paths = reuse;
+                    if (touchedPaths == paths) {
+                        for (int i = 0; i < touchedCount; i++) {
+                            int id = touched[i];
+                            paths.distance[id] = -1;
+                            paths.next[id] = 0;
+                        }
+                    } else {
+                        Arrays.fill(paths.distance, -1);
+                        Arrays.fill(paths.next, 0);
+                    }
+                } else {
+                    paths = new AiGarrisons$Paths(maxProvinces);
+                }
+                if (reusable && touched.length < maxProvinces) touched = new int[maxProvinces];
                 if (queue.length < maxProvinces) queue = new int[maxProvinces];
+                if (reusable) {
+                    touchedCount = 0;
+                    touchedPaths = paths;
+                }
                 int head = 0;
                 int tail = 0;
                 // Each id leaves -1 once. The FIFO and rejected suffix are disjoint.
                 int rejected = maxProvinces;
                 queue[tail++] = startProv;
                 paths.distance[startProv] = 0;
+                if (reusable) touched[touchedCount++] = startProv;
                 while (head < tail) {
                     int current = queue[head++];
                     Province province = FrontlineRules.province(current);
@@ -41,10 +73,12 @@ public final class TurnPerf399s15 {
                         if (id < 0 || id >= maxProvinces || paths.distance[id] != -1) continue;
                         if (!ownedLand(FrontlineRules.province(id), civId)
                                 || !FrontlineRules.safe(civId, id)) {
+                            if (reusable) touched[touchedCount++] = id;
                             paths.distance[id] = -2;
                             queue[--rejected] = id;
                             continue;
                         }
+                        if (reusable) touched[touchedCount++] = id;
                         paths.distance[id] = distance;
                         paths.next[id] = current;
                         if (distance < 10) queue[tail++] = id;

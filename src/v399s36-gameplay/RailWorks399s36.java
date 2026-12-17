@@ -8,6 +8,7 @@ final class RailWorks399s36 {
     static final int STEP=0, WORK=1, BOOKED=2, CREATED=3, FIRST=4;
     static final int MAX_CREW=3;
     static final int[] COST={0,6,9,12,15,18};
+    static int stateRev;
 
     static Province province(int id){
         Game g=CFG.game;
@@ -131,6 +132,7 @@ final class RailWorks399s36 {
             j[STEP]++;
         }
         if(changed){Rail361.changed();SupplyRules.invalidate();}
+        stateRev++;
         return j[STEP]>=j.length-1;
     }
 
@@ -140,12 +142,14 @@ final class RailWorks399s36 {
         if(from==to)return;
         Save_Provinces_GameData s=p.saveProvinceData;
         s.railReady36=s.hubReady36=0;
-        if(from<=0 || to<=0 || CFG.game==null || CFG.menuManager==null ||
-                !CFG.menuManager.getInGameView() || !CFG.game.getCivsAtWar(from,to))return;
-        int now=Game_Calendar.TURN_ID;
-        boolean home=p.getTrueOwnerOfProvince()==to;
-        if(s.rail361!=null && s.rail361.length>=2)s.railReady36=now+(home?1:2);
-        if(s.iSupply>0)s.hubReady36=now+(home?2:3);
+        if(from>0 && to>0 && CFG.game!=null && CFG.menuManager!=null &&
+                CFG.menuManager.getInGameView() && CFG.game.getCivsAtWar(from,to)){
+            int now=Game_Calendar.TURN_ID;
+            boolean home=p.getTrueOwnerOfProvince()==to;
+            if(s.rail361!=null && s.rail361.length>=2)s.railReady36=now+(home?1:2);
+            if(s.iSupply>0)s.hubReady36=now+(home?2:3);
+        }
+        stateRev++;
     }
 
     static int railLeft(Province p){return Math.max(0,p.saveProvinceData.railReady36-Game_Calendar.TURN_ID);}
@@ -166,6 +170,11 @@ final class RailWorks399s36 {
         return rem==0?tier:rem==1?Math.max(1,tier/2):0;
     }
 
+    private static int[] flowQueue=new int[0];
+    private static int[] flowQueued=new int[0];
+    private static int flowEpoch;
+    private static boolean flowInUse;
+
     // Follow the best bottleneck, including parallel detours. The same damaged
     // section never compounds its half-capacity penalty along successive edges.
     static float[] flows(int c){
@@ -176,26 +185,51 @@ final class RailWorks399s36 {
         if(c<=0 || c>=g.getCivsSize() || g.getCiv(c)==null)return f;
         int capital=g.getCiv(c).getCapitalProvinceID();
         if(!own(c,capital))return f;
-        int[] queue=new int[n+1];
-        boolean[] queued=new boolean[n];
-        f[capital]=1;queue[0]=capital;queued[capital]=true;
-        int head=0,tail=1;
-        while(head!=tail){
-            int a=queue[head];head=(head+1)%queue.length;queued[a]=false;
-            Province p=g.getProvince(a);
-            int[] r=p.saveProvinceData.rail361;
-            if(r==null)continue;
-            int delay=railLeft(p);
-            for(int i=0;i+1<r.length;i+=2){
-                int b=r[i],tier=r[i+1];
-                if(b<0 || b>=n || tier<1 || tier>5)continue;
-                Province q=g.getProvince(b);
-                int wait=Math.max(delay,railLeft(q));
-                if(wait>=2)continue;
-                float next=Math.min(f[a],Rail361.FLOW[tier]*(wait>0?.5f:1f));
-                if(next<=f[b] || !Rail361.passable(g,c,q))continue;
-                f[b]=next;
-                if(!queued[b]){queued[b]=true;queue[tail]=b;tail=(tail+1)%queue.length;}
+        int qlen=n+1;
+        synchronized(RailWorks399s36.class){
+            boolean owner=!flowInUse;
+            int[] queue=null;
+            int[] queued=null;
+            int epoch=0;
+            try{
+                if(owner){
+                    flowInUse=true;
+                    if(flowQueue.length<qlen)flowQueue=new int[qlen];
+                    if(flowQueued.length<n)flowQueued=new int[n];
+                    if(flowEpoch==Integer.MAX_VALUE){
+                        Arrays.fill(flowQueued,0);
+                        flowEpoch=1;
+                    }else flowEpoch++;
+                    epoch=flowEpoch;
+                    queue=flowQueue;
+                    queued=flowQueued;
+                }else{
+                    queue=new int[qlen];
+                    queued=new int[n];
+                    epoch=1;
+                }
+                f[capital]=1;queue[0]=capital;queued[capital]=epoch;
+                int head=0,tail=1;
+                while(head!=tail){
+                    int a=queue[head];head=(head+1)%qlen;queued[a]=0;
+                    Province p=g.getProvince(a);
+                    int[] r=p.saveProvinceData.rail361;
+                    if(r==null)continue;
+                    int delay=railLeft(p);
+                    for(int i=0;i+1<r.length;i+=2){
+                        int b=r[i],tier=r[i+1];
+                        if(b<0 || b>=n || tier<1 || tier>5)continue;
+                        Province q=g.getProvince(b);
+                        int wait=Math.max(delay,railLeft(q));
+                        if(wait>=2)continue;
+                        float next=Math.min(f[a],Rail361.FLOW[tier]*(wait>0?.5f:1f));
+                        if(next<=f[b] || !Rail361.passable(g,c,q))continue;
+                        f[b]=next;
+                        if(queued[b]!=epoch){queued[b]=epoch;queue[tail]=b;tail=(tail+1)%qlen;}
+                    }
+                }
+            }finally{
+                if(owner)flowInUse=false;
             }
         }
         return f;

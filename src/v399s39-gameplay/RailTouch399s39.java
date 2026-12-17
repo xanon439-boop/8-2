@@ -11,6 +11,9 @@ final class RailTouch399s39 {
     static boolean blocked;
     private static int[] pressed;
     private static long time;
+    public static void reset(){
+        pressed=null;bar=false;blocked=false;time=0L;
+    }
     private static boolean inside(int u,int v){
         return u>=x() && u<x()+3*w() && v>=y() && v<y()+h();
     }

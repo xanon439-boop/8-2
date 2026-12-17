@@ -18,6 +18,9 @@ final class SupplyMap399s36 {
     static int builder,started,hub=-1,version,traceTurn;
     static boolean editing,railMode;
     static int[] draft,parent;
+    static float[] traceFlows;
+    static float traceFlow=-1f;
+    static int traceCiv=-1,traceCap=-1,traceRailLeft=-1,traceRev=-1;
     static int a,b,tier;
     static int demand(Province p){
         return Logistics399s36.gap(p.getProvinceID(),0);
@@ -66,15 +69,32 @@ final class SupplyMap399s36 {
     }
 
     // Trace a working best-capacity route once per selection or network revision.
+    public static void invalidateTrace(){
+        hub=-1;parent=null;traceRev=-1;traceCiv=-1;traceCap=-1;traceRailLeft=-1;
+        traceFlows=null;traceFlow=-1f;
+    }
     static void trace(){
         int selected=HubSupply.selected;
-        if(selected==hub && version==Rail361.version && traceTurn==Game_Calendar.TURN_ID && traceGame==CFG.game)return;
-        traceGame=CFG.game;version=Rail361.version;traceTurn=Game_Calendar.TURN_ID;hub=selected;parent=null;
-        Province p=province(hub);
-        if(!SupplyView.visible(p))return;
-        int c=p.getCivID(),cap=CFG.game.getCiv(c).getCapitalProvinceID();
-        float[] flow=Rail361.flows(c);
-        if(cap<0 || cap>=flow.length || flow[hub]<=0 || cap==hub)return;
+        Province p=province(selected);
+        boolean visible=p!=null && SupplyView.visible(p);
+        int c=visible?p.getCivID():-1;
+        int cap=-1;
+        if(visible && CFG.game!=null && c>0 && c<CFG.game.getCivsSize() && CFG.game.getCiv(c)!=null)
+            cap=CFG.game.getCiv(c).getCapitalProvinceID();
+        int selectedRailLeft=visible && p.saveProvinceData!=null?railLeft(p):-1;
+        if(selected==hub && version==Rail361.version && traceRev==RailWorks399s36.stateRev &&
+           traceTurn==Game_Calendar.TURN_ID && traceGame==CFG.game && c==traceCiv &&
+           cap==traceCap && selectedRailLeft==traceRailLeft)return;
+        float[] flow=null;
+        if(visible && p.saveProvinceData!=null && CFG.game!=null && c>0 &&
+           c<CFG.game.getCivsSize() && CFG.game.getCiv(c)!=null)flow=Rail361.flows(c);
+        float selectedFlow=flow!=null && selected>=0 && selected<flow.length?flow[selected]:-1f;
+        traceGame=CFG.game;version=Rail361.version;traceTurn=Game_Calendar.TURN_ID;
+        traceRev=RailWorks399s36.stateRev;
+        traceFlows=flow;traceFlow=selectedFlow;traceCiv=c;traceCap=cap;traceRailLeft=selectedRailLeft;
+        hub=selected;parent=null;
+        if(!visible || p.saveProvinceData==null || flow==null)return;
+        if(hub<0 || hub>=flow.length || cap<0 || cap>=flow.length || flow[hub]<=0 || cap==hub)return;
         int[] prev=new int[flow.length],q=new int[flow.length];
         Arrays.fill(prev,-1);
         prev[cap]=cap;q[0]=cap;
@@ -82,12 +102,14 @@ final class SupplyMap399s36 {
         for(int i=0;i<end && prev[hub]<0;i++){
             int u=q[i];
             Province from=province(u);
+            if(from==null || from.saveProvinceData==null)continue;
             int[] rail=from.saveProvinceData.rail361;
             if(rail==null)continue;
             for(int k=0;k+1<rail.length;k+=2){
                 int v=rail[k],lv=rail[k+1];
                 if(v<0 || v>=flow.length || prev[v]>=0 || flow[v]<flow[hub] || lv<1 || lv>5)continue;
                 Province to=province(v);
+                if(to==null || to.saveProvinceData==null)continue;
                 int wait=Math.max(railLeft(from),railLeft(to));
                 if(wait>=2 || Rail361.FLOW[lv]*(wait>0?.5f:1f)<flow[hub])continue;
                 prev[v]=u;q[end++]=v;
@@ -177,16 +199,25 @@ final class SupplyMap399s36 {
         return CFG.game.getPlayer(CFG.PLAYER_TURNID).getCivID();
     }
     static void reset(){editing=false;draft=null;}
+    private static void clearActive(){
+        reset();RailTouch399s39.reset();invalidateTrace();
+        builder=0;session=traceGame=null;
+    }
     static boolean active(){
-        if(OrderMenu.active!=null)return false;
-        if(!HubSupply.mode() || CFG.SPECTATOR_MODE || CFG.menuManager==null ||
-            !CFG.menuManager.getVisible_InGame() || CFG.menuManager.getInGameView_Options() ||
+        if(OrderMenu.active!=null){
+            RailTouch399s39.reset();
+            return false;
+        }
+        if(!HubSupply.mode() || CFG.SPECTATOR_MODE || CFG.game==null || CFG.menuManager==null ||
+            !CFG.menuManager.getInGameView() || CFG.menuManager.getInGameView_Options() ||
             CFG.menuManager.getInGameView_EndOfGame() || CFG.brushTool){
-            reset();builder=0;session=traceGame=null;parent=null;hub=-1;return false;
+            clearActive();
+            return false;
         }
         int c=current();
         if(session!=CFG.game || c!=builder || started!=Game_Calendar.TURN_ID){
-            reset();session=CFG.game;builder=c;started=Game_Calendar.TURN_ID;hub=-1;parent=null;
+            clearActive();
+            session=CFG.game;builder=c;started=Game_Calendar.TURN_ID;
         }
         return c>0 && !SeaMap.specialPicking() && DivisionTouch.inputReady() &&
             !CFG.menuManager.getVisible_InGame_FlagAction() && !CFG.menuManager.getVisible_InGame_FlagAction_Console();
