@@ -8,7 +8,8 @@ final class RailWorks399s36 {
     static final int STEP=0, WORK=1, BOOKED=2, CREATED=3, FIRST=4;
     static final int MAX_CREW=3;
     static final int[] COST={0,6,9,12,15,18};
-    static int stateRev;
+    static volatile int stateRev;
+    private static int hubOwnershipRev;
 
     static Province province(int id){
         Game g=CFG.game;
@@ -131,8 +132,8 @@ final class RailWorks399s36 {
             }
             j[STEP]++;
         }
-        if(changed){Rail361.changed();SupplyRules.invalidate();}
         stateRev++;
+        if(changed){Rail361.changed();SupplyRules.invalidate();}
         return j[STEP]>=j.length-1;
     }
 
@@ -141,6 +142,7 @@ final class RailWorks399s36 {
         int from=p.getCivID();
         if(from==to)return;
         Save_Provinces_GameData s=p.saveProvinceData;
+        if(s.iSupply>0)hubOwnershipRev++;
         s.railReady36=s.hubReady36=0;
         if(from>0 && to>0 && CFG.game!=null && CFG.menuManager!=null &&
                 CFG.menuManager.getInGameView() && CFG.game.getCivsAtWar(from,to)){
@@ -177,17 +179,71 @@ final class RailWorks399s36 {
     private static int[] flowQueued=new int[0];
     private static int flowEpoch;
     private static boolean flowInUse;
+    private static Game flowGame;
+    private static FlowCache[] countries=new FlowCache[0];
+
+    // Public results stay province-indexed. Only reached endpoints need clearing.
+    private static final class FlowCache {
+        final float[] values;
+        int[] active=new int[16];
+        int count,rev,version,turn;
+        long signature;
+        int[] hubs;
+        boolean valid,repair,foreign;
+        FlowCache(int n){
+            values=new float[n];
+            Arrays.fill(values,-1f);
+        }
+        void mark(int id){
+            if(count==active.length)active=Arrays.copyOf(active,count*2);
+            active[count++]=id;
+        }
+        void reset(){
+            valid=false;
+            while(count>0)values[active[--count]]=-1f;
+            repair=foreign=false;
+        }
+    }
+
+    // capture tracks ownership changes without rescanning every hub per query.
+    private static long topoSignature(int capital,int[] hubs){
+        return ((long)capital<<32) ^ ((long)(hubs==null?0:hubs.length)<<16)
+                ^ (hubOwnershipRev & 0xffffffffL);
+    }
 
     // Follow the best bottleneck, including parallel detours. The same damaged
     // section never compounds its half-capacity penalty along successive edges.
-    static float[] flows(int c){
+    static synchronized float[] flows(int c){
         Game g=CFG.game;
         int n=g.getProvincesSize();
-        float[] f=new float[n];
-        Arrays.fill(f,-1f);
-        if(c<=0 || c>=g.getCivsSize() || g.getCiv(c)==null)return f;
-        int capital=g.getCiv(c).getCapitalProvinceID();
-        if(!own(c,capital))return f;
+        int size=g.getCivsSize();
+        if(c<=0 || c>=size || g.getCiv(c)==null)c=0;
+        int capital=c==0?-1:g.getCiv(c).getCapitalProvinceID();
+        if(!own(c,capital))capital=-1;
+        int turn=Game_Calendar.TURN_ID,rev=stateRev,version=Rail361.version;
+        int[] hubs=HubSupply.hubs;
+        long signature=topoSignature(capital,hubs);
+        FlowCache cache;
+        if(flowInUse)cache=new FlowCache(n);
+        else{
+            if(flowGame!=g){
+                countries=new FlowCache[Math.max(1,size)];
+                flowGame=g;
+            }else if(countries.length<size) countries=Arrays.copyOf(countries,size);
+            cache=countries[c];
+            if(cache==null || cache.values.length!=n) countries[c]=cache=new FlowCache(n);
+            if(cache.valid && cache.rev==rev && cache.version==version &&
+                    cache.hubs==hubs && cache.signature==signature &&
+                    (turn==cache.turn || (turn>cache.turn && !cache.repair && !cache.foreign))){
+                cache.turn=turn;
+                return cache.values;
+            }
+        }
+        cache.reset();
+        cache.rev=rev;cache.version=version;cache.turn=turn;
+        cache.signature=signature;cache.hubs=hubs;
+        float[] f=cache.values;
+        if(capital<0){cache.valid=true;return f;}
         int qlen=n+1;
         synchronized(RailWorks399s36.class){
             boolean owner=!flowInUse;
@@ -211,23 +267,34 @@ final class RailWorks399s36 {
                     queued=new int[n];
                     epoch=1;
                 }
+                cache.mark(capital);
                 f[capital]=1;queue[0]=capital;queued[capital]=epoch;
                 int head=0,tail=1;
                 while(head!=tail){
                     int a=queue[head];head=(head+1)%qlen;queued[a]=0;
                     Province p=g.getProvince(a);
                     int[] r=p.saveProvinceData.rail361;
-                    if(r==null)continue;
+                    if(r==null || r.length<2)continue;
                     int delay=railLeft(p);
                     for(int i=0;i+1<r.length;i+=2){
                         int b=r[i],tier=r[i+1];
-                        if(b<0 || b>=n || tier<1 || tier>5)continue;
+                        if(b<0 || b>=n || tier<1 || tier>5 || f[b]>=f[a])continue;
                         Province q=g.getProvince(b);
+                        if(q==null || q.saveProvinceData==null)continue;
+                        if(q.getCivID()!=c){
+                            cache.foreign=true;
+                            if(!Rail361.passable(g,c,q))continue;
+                        }
                         int wait=Math.max(delay,railLeft(q));
+                        if(wait>0)cache.repair=true;
                         if(wait>=2)continue;
                         float next=Math.min(f[a],Rail361.FLOW[tier]*(wait>0?.5f:1f));
-                        if(next<=f[b] || !Rail361.passable(g,c,q))continue;
+                        if(next<=f[b])continue;
+                        if(f[b]<0)cache.mark(b);
                         f[b]=next;
+                        int[] onward=q.saveProvinceData.rail361;
+                        if(onward==null || onward.length<2 ||
+                                (onward.length==2 && onward[0]==a))continue;
                         if(queued[b]!=epoch){queued[b]=epoch;queue[tail]=b;tail=(tail+1)%qlen;}
                     }
                 }
@@ -235,6 +302,7 @@ final class RailWorks399s36 {
                 if(owner)flowInUse=false;
             }
         }
+        cache.valid=true;
         return f;
     }
 }

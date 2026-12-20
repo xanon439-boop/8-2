@@ -92,7 +92,7 @@ final class Rally399s32 {
     }
 
     static double rate(DivisionModel$Division d, double supply) {
-        return rate(d, supply, 72.0);
+        return rate(d, supply, 24.0);
     }
 
     static double rate(DivisionModel$Division d, double supply, double hours) {
@@ -103,7 +103,7 @@ final class Rally399s32 {
     // An orderly retreat sets a floor once, including late arrivals. Early
     // arrivals can earn more from the remaining time, never both gains.
     static double credit(DivisionModel$Division d, double supply, double arrival) {
-        return credit(d, supply, arrival, 72.0);
+        return credit(d, supply, arrival, 24.0);
     }
 
     static double credit(DivisionModel$Division d, double supply, double arrival, double hours) {
@@ -130,7 +130,7 @@ final class Rally399s32 {
         if (supply == 0 && DivisionLogistics.carried(d) + 1e-7 >= Math.max(0.01, DivisionBalance.upkeep(d))) {
             supply = 0.35;
         }
-        double credit = credit(d, supply, leg.arrival, 72.0, leg.country);
+        double credit = credit(d, supply, leg.arrival, 24.0, leg.country);
         if (credit > 0.0) {
             d.stability += credit;
             d.rallyBudget = Math.max(0.0, d.rallyBudget - credit);

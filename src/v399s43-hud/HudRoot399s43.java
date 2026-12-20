@@ -7,7 +7,7 @@ import static age.of.civilizations2.jakowski.lukasz.HudLayout399s43.*;
 import static age.of.civilizations2.jakowski.lukasz.HudSkin399s43.*;
 public final class HudRoot399s43 {
     private HudRoot399s43() {}
-    private static final String[] MODES = {"地图", "外交", "占领"};
+    private static final String[] MODES = {"政治", "外交", "补给", "地形", "铁路"};
     private static final String[] ACTIONS={"政治","外交","国策","贸易","决议","陆军"};
     private static final int[] DEPTS={10,12,16,17,18,19};
     private static final int ACTION=10, ADD=20, NEXT=21, CARD=30;
@@ -69,7 +69,8 @@ public final class HudRoot399s43 {
 
     // Native HUD owns the flag, statistics, alerts and their touch targets.
     private static boolean actionsVisible() {
-        return FrontRoster.country()>0 && !ModalGuard399s9.isAnyOpen(CFG.menuManager);
+        return !RailConstruction399s38.drawing() && FrontRoster.country()>0
+            && !ModalGuard399s9.isAnyOpen(CFG.menuManager);
     }
 
     private static void actions(SpriteBatch b) {
@@ -83,7 +84,7 @@ public final class HudRoot399s43 {
     }
 
     private static void cards(SpriteBatch b) {
-        if(armyH<=0) return;
+        if(armyH<=0 || RailConstruction399s38.drawing()) return;
         for(int i=0;i<visibleCards;i++) {
             int x=cardX(i);
             if(i==visibleCards-1) {
@@ -125,10 +126,11 @@ public final class HudRoot399s43 {
         HudClock399s43.draw(oSB);
         if (modeSize <= 0) return;
         HudSkin399s43.draw(oSB, PANEL_MODES, modesX, modesY, modesW, modesH);
+        int selected = selectedMode();
         int inset = Math.min(modeSize / 8, Math.max(2, modeSize / 16));
         for (int i = 0; i < MODES.length; i++) {
             int y = modeY(i);
-            HudSkin399s43.draw(oSB, pressed == -1-i ? ACTION_SELECTED : ACTION_NORMAL,
+            HudSkin399s43.draw(oSB, pressed == -1-i || selected == i ? ACTION_SELECTED : ACTION_NORMAL,
                 modesX+inset, y+inset, modesW-2*inset, modeSize-2*inset);
             HudClock399s43.label(oSB, MODES[i], modesX+inset, y+inset,
                 modesW-2*inset, modeSize-2*inset);
@@ -196,12 +198,60 @@ public final class HudRoot399s43 {
         } else if(id>=ACTION && id<ACTION+ACTIONS.length) Dept314.open(DEPTS[id-ACTION]);
         else switch (id) {
             case HudClock399s43.GLOBE: WorldTension.open(); break;
-            case -1: CFG.menuManager.setVisible_InGame_MapModes(true); break;
-            case -2: Stance354.toggle(); break;
-            case -3: OccMap340.toggle(); break;
+            case -1: case -2: case -3: case -4: case -5:
+                selectMode(-1-id);
+                break;
             default: HudClock399s43.activate(id);
         }
         return true;
+    }
+
+    private static int selectedMode() {
+        if (CFG.viewsManager == null) return -1;
+        if (RailConstruction399s38.drawing()) return 4;
+        int view = CFG.viewsManager.getActiveViewID();
+        if (view < 0) return 0;
+        if (Stance354.active()) return 1;
+        if (view == ViewsManager.VIEW_SUPPLIES_MODE) return 2;
+        return view == ViewsManager.VIEW_TERRAIN_TYPE_MODE ? 3 : -1;
+    }
+
+    private static void selectMode(int mode) {
+        if (CFG.viewsManager == null || CFG.game == null || OrderMenu.active != null) return;
+        if (mode == 4 && (CFG.SPECTATOR_MODE || SeaMap.specialPicking())) return;
+        if (RailConstruction399s38.drawing()) {
+            SupplyMap399s36.reset();
+            CFG.setRender_3(true);
+            if (mode == 4) return;
+        }
+        int view = CFG.viewsManager.getActiveViewID();
+        if (mode == 1) {
+            if (!Stance354.active()) Stance354.toggle();
+            return;
+        }
+        int next = mode == 0 ? -1 : mode == 3 ? ViewsManager.VIEW_TERRAIN_TYPE_MODE
+                : ViewsManager.VIEW_SUPPLIES_MODE;
+        if (view != next && (mode == 0 || next >= 0)) {
+            CFG.viewsManager.setActiveViewID(mode == 0 ? view : next, false);
+            CFG.setRender_3(true);
+        }
+        if (mode != 4 || !HubSupply.mode() || !RailDesk399s37.ready()) return;
+        int country = SupplyMap399s36.builder;
+        int[] job = IndustryRules.country(country).railJob36;
+        if (job != null) {
+            RailDesk399s37.confirmJob(job, true);
+            return;
+        }
+        int[] origin = RailWorks399s36.extend(country, null, CFG.game.getActiveProvinceID(),
+                Game_Calendar.TURN_ID);
+        if (origin == null) {
+            SupplyMap399s36.note("请先选择己方陆地");
+            return;
+        }
+        CampaignFix.selectHub(-1);
+        SupplyMap399s36.draft = origin;
+        SupplyMap399s36.editing = true;
+        CFG.setRender_3(true);
     }
 
     public static void reset() {

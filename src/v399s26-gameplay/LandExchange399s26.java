@@ -267,7 +267,7 @@ public final class LandExchange399s26 {
 
     public static DivisionCombat$CombatEstimate estimate(List a, List d, int target,
                                                         double offense, double defense, int width) {
-        return estimate(a, d, target, offense, defense, width, 72f);
+        return estimate(a, d, target, offense, defense, width, 24f);
     }
 
     public static DivisionCombat$CombatEstimate estimate(List a, List d, int target,

@@ -4,7 +4,7 @@ final class Recovery43 {
     private Recovery43() {}
 
     static double normal(double adjusted, double current, double cap, boolean threatened) {
-        return normal(adjusted, current, cap, threatened, 72.0);
+        return normal(adjusted, current, cap, threatened, 24.0);
     }
 
     // As with normal(adjusted), callers must first pass skipNormal.

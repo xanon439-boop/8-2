@@ -84,12 +84,32 @@ public final class HudClock399s43 {
         }
     }
 
+    private static void pauseFrame(SpriteBatch sb, int h, int edge) {
+        Image pixel = ImageManager.getImage(Images.pix255_255_255);
+        if (pixel == null) return;
+        float phase = (System.nanoTime() & 0x3fffffffL) / 536870912f;
+        saved.set(sb.getColor());
+        try {
+            sb.setColor(1f, .11f, .07f, 1f - .44f * Math.abs(phase - 1f));
+            pixel.draw(sb, dateX, clockY, dateW, edge);
+            pixel.draw(sb, dateX, clockY + h - edge, dateW, edge);
+            pixel.draw(sb, dateX, clockY + edge, edge, h - 2 * edge);
+            pixel.draw(sb, dateX + dateW - edge, clockY + edge, edge, h - 2 * edge);
+        } finally {
+            sb.setColor(saved);
+        }
+    }
+
     private static void drawClock(SpriteBatch sb) {
         HudSkin399s43.draw(sb, PANEL_CLOCK, clockX, clockY, clockW, clockH);
         button(sb, CLOCK_MINUS, minusX, "-");
         boolean paused = Clock399s43.paused();
         button(sb, paused ? CLOCK_PLAY : CLOCK_PAUSE, toggleX, paused ? "\u25b6" : "||");
-        label(sb, timestamp(), dateX, clockY, dateW, speedY-clockY);
+        int dateH = speedY - clockY;
+        int edge = Math.min(4, Math.max(2, dateH / 16));
+        if (dateH <= 2 * edge + 4 || dateW <= 2 * edge + 4) edge = 0;
+        if (paused && edge > 0) pauseFrame(sb, dateH, edge);
+        label(sb, timestamp(), dateX + edge, clockY + edge, dateW - 2 * edge, dateH - 2 * edge);
         button(sb, CLOCK_PLUS, plusX, "+");
         int speed = Clock399s43.speed();
         for (int i = 0; i < 5; i++)

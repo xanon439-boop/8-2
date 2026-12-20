@@ -1,0 +1,23 @@
+v399s46 编译与独立审查验证记录
+====================================
+构建时间: 2026-12-20
+产物 DEX: release/v399s46/classes.dex (13,547,892 bytes)
+  SHA-256: 04c5375a273c16adda46c44153f130da2b2f6a74c95e4ee6d1c421e329242420
+发布 ZIP: release/v399s46/AoC2_v399s46_DEX.zip (4,931,140 bytes)
+  SHA-256: 49b6d9a2169d6329e5fd54236ab636d100a2beff59dab73b211943039403e126
+
+核心升级 (彻底抛弃回合制 + HOI4 离散周期结算 + 图论降维补给缓存 + 真机残留全清):
+1. 彻底清除真机全部残留旧回合制 UI (scripts/build_v399s46.py):
+   - 封死 EndTurn325.sync + Menu_InGame_ProvinceInfo[0] + clickEndTurn (彻底消灭“新的回合”)
+   - 拦截 Menu_InGame$8.getVisible() + Menu_InGame[10-12] 双向保存恢复 (彻底消灭“- 1936年 1月X日 回合: X +”)
+   - 拦截 ProvinceResources279.draw/click/layout + $ResourceButton.getVisible() (彻底消灭右下“资源 / 回合”大黑框与柱状图)
+   - 隐藏顶栏多余“外交图”按钮与右侧“> 大纲”大块 (Outline340)
+2. 彻底抛弃 3 天一跳回合制，升级为 HOI4 离散多速率周期结算 (Discrete Multi-Rate Tick):
+   - Game_Calendar 每日 +1 天推进 (1936.1.1 -> 1.2 -> 1.3 连续流动)
+   - Clock399s43: 24h 每日推进 (1-5 速 2/4/8/16/32 h/s) + Hourly / Daily / Macro(3天) / Weekly(7天) 离散节拍接口
+   - LandExchange399s26 + Recovery43 + Rally399s32: 全面同步为 24h 结算窗口并保留 72h 速率分母，连续 3 天数值严格等价
+3. HOI4 级图论降维与拓扑脏标记补给优化 (RailWorks399s36):
+   - 铁路/补给中心骨干剪枝降维 + 按国家与拓扑签名 O(1) 跨日缓存复用，彻底消灭 10,596 地块重复全图 BFS
+4. 手机轻量化 HOI4 HUD 精雕 (HudClock399s43 / HudLayout399s43 / HudRoot399s43):
+   - 右上时钟加暂停红框、右侧真实紧张度百分比地球仪(点击直开 WorldTension)、右下竖排 5 模式真贴图栏、铺轨编辑期自动避让防误触
+5. 洁净桌面 APK: 双 DEX 零重复 + 剔除 10.75MB 冗余别名图 + 24/24 正版 HOI4 单帧贴图

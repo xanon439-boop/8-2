@@ -66,25 +66,42 @@ public final class Clock399s43 {
     }
     public static long revision() { return revision; }
     public static int hour() { return hours % 24; }
+    public static int dayIndex() { return Game_Calendar.TURN_ID; }
+    public static boolean isMacroTick() {
+        int day = dayIndex();
+        return day > 0 && day % 3 == 1;
+    }
+    public static boolean isWeeklyTick() {
+        int day = dayIndex();
+        return day > 0 && day % 7 == 0;
+    }
+
+    /** Query in onHour. Bits 0..3 indicate hourly, daily, three-day and weekly work. */
+    public static int tickTier() {
+        if (!updating || hours <= 0) return 0;
+        if (hours != 24) return 1;
+        return 3 | (isMacroTick() ? 4 : 0) | (isWeeklyTick() ? 8 : 0);
+    }
+
     public static float hourFraction() { return (float) fraction; }
-    public static float turnProgress() { return (float) ((hours + fraction) / 72.0); }
+    public static float turnProgress() { return (float) ((hours + fraction) / 24.0f); }
 
     // The native turn may advance TURN_ID before the clock reanchors.
     // Mark each successful hourly pass once, never once per division.
     public static int remainingCombatHours(int turnId) {
-        return turnId == turn ? 72 - combatHours : 72;
+        return turnId == turn ? 24 - combatHours : 24;
     }
 
     public static int remainingRecoveryHours(int turnId) {
-        return turnId == turn ? 72 - recoveryHours : 72;
+        return turnId == turn ? 24 - recoveryHours : 24;
     }
 
     public static void markCombatHour(int turnId) {
-        if (turnId == turn && combatHours < 72) ++combatHours;
+        if (turnId == turn && combatHours < 24) ++combatHours;
     }
 
     public static void markRecoveryHour(int turnId) {
-        if (turnId == turn && recoveryHours < 72) ++recoveryHours;
+        if (turnId == turn && recoveryHours < 24) ++recoveryHours;
     }
 
     private static int date(int part) {
@@ -154,19 +171,19 @@ public final class Clock399s43 {
 
     public static boolean update(float deltaSeconds) {
         if (updating || !syncState() || RTS.PAUSE || !(deltaSeconds > 0)) return false;
-        if (hours == 72) {
+        if (hours == 24) {
             pending = true;
             return true;
         }
         updating = true;
         try {
-            double remaining = fraction + Math.min(0.1, deltaSeconds) * (1 << (speed() - 1));
+            double remaining = fraction + Math.min(0.1, deltaSeconds) * (1 << speed());
             fraction = 0;
             while (remaining >= 1.0 - 1e-9) {
                 remaining -= 1;
                 hours++;
                 revision++;
-                pending = hours == 72;
+                pending = hours == 24;
                 if (step != null) step.onHour(hours);
                 if (pending) return true;
                 if (hours == 0 || RTS.PAUSE) return false;
@@ -195,7 +212,7 @@ public final class Clock399s43 {
         else deferTurn();
     }
 
-    /** Leave hour 72 intact so resume retries only the native dispatch. */
+    /** Leave hour 24 intact so resume retries only the native dispatch. */
     public static void deferTurn() {
         if ((pending || nativeTurn) && !updating) {
             pending = false;
@@ -217,7 +234,7 @@ final class RestBridge43 {
     private RestBridge43() {}
 
     static double gain(DivisionModel$Division d, DivisionModel$Resources resources, double rate) {
-        return gain(d, resources, rate, 72.0);
+        return gain(d, resources, rate, 24.0);
     }
 
     static double gain(DivisionModel$Division d, DivisionModel$Resources resources, double rate, double hours) {

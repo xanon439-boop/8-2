@@ -13,7 +13,7 @@ public final class HudLayout399s43 {
 
     public static int actionX(int i) { return actionsX+i*actionW; }
     public static int speedCellX(int i) { return speedX+i*(speedW+1); }
-    public static int modeY(int i) { return modesY+modesH-(i+1)*modeSize; }
+    public static int modeY(int i) { return modesY+i*modeSize; }
     public static int cardX(int i) { return armyX+i*cardW; }
 
     public static void update(int modeCount,int cardCount) {
@@ -57,15 +57,15 @@ public final class HudLayout399s43 {
         alertsY=actionsY+actionsH;
         alertsW=flagW+actionsW;
 
-        modeSize=modes==0?0:Math.min(Math.min(w/8,Math.max(48,5*t/2)),room/modes);
+        modeSize=modes==0?0:Math.min(Math.min(w/8,Math.max(64,Math.max(h/10,3*t))),room/modes);
         modesW=modeSize+modeSize/4;
         modesH=modes*modeSize;
         modesX=w-gap-modesW;
         modesY=h-gap-modesH;
-        int span=Math.max(0,w-2*(modesW+2*gap));
+        int span=Math.max(0,w-2*Math.max(w/4,modesW+2*gap));
         int minimum=Math.max(32,Math.min(2*t,span/3));
         visibleCards=Math.min(cards,span/minimum);
-        cardW=visibleCards==0?0:Math.min(Math.max(minimum,3*t),span/visibleCards);
+        cardW=visibleCards==0?0:Math.min(Math.max(minimum,Math.min(3*t,h/10)),span/visibleCards);
         armyW=visibleCards*cardW;
         armyH=Math.min(Math.min(room,Math.max(0,h-gap-alertsY-alertsH)),cardW*4/3);
         armyX=(w-armyW)/2;
