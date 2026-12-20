@@ -118,7 +118,12 @@ def patch_host(text, host):
         # Keep native timing for TURN_ACTIONS and loading. No float branch.
         hook = f"""    invoke-static {{}}, {P}{marker}
     move-result v0
-    if-eqz v0, :hud43_native
+    if-nez v0, :hud43_ready
+    invoke-static {{}}, {P}Clock399s43;->allowNativeTiming()Z
+    move-result v0
+    if-nez v0, :hud43_native
+    return-void
+    :hud43_ready
     invoke-static {{}}, {P}RTS;->addTime()Z
     move-result v0
     if-eqz v0, :hud43_frozen

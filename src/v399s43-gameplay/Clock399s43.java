@@ -51,7 +51,19 @@ public final class Clock399s43 {
 
     public static boolean paused() { return RTS.PAUSE || pending || !available(); }
     public static boolean busy() { return pending; }
-    public static int speed() { return Math.max(1, Math.min(5, RTS.SPEED)); }
+    public static boolean allowNativeTiming() {
+        if (CFG.gameAction == null) return false;
+        Game_Action$TurnStates state = CFG.gameAction.getActiveTurnState();
+        return state != null && state != Game_Action$TurnStates.INPUT_ORDERS;
+    }
+
+    private static int clampSpeed(int value) { return Math.max(1, Math.min(5, value)); }
+    public static int speed() {
+        int current = RTS.SPEED;
+        int bounded = clampSpeed(current);
+        if (current != bounded) RTS.SPEED = bounded;
+        return bounded;
+    }
     public static long revision() { return revision; }
     public static int hour() { return hours % 24; }
     public static float hourFraction() { return (float) fraction; }
@@ -102,8 +114,8 @@ public final class Clock399s43 {
 
     public static boolean setSpeed(int value) {
         if (pending || !available()) return false;
-        int next = Math.max(1, Math.min(5, value));
-        if (RTS.SPEED == next) return false;
+        int next = clampSpeed(value);
+        if (speed() == next) return false;
         RTS.SPEED = next;
         revision++;
         return true;
@@ -119,6 +131,7 @@ public final class Clock399s43 {
 
     /** Called even outside INPUT_ORDERS so menu exits cannot strand a turn. */
     public static boolean syncState() {
+        speed(); // Normalize legacy speed changes even while the HUD is hidden.
         if (CFG.game == null || CFG.gameAction == null) {
             if (game != null || action != null || pending || hours != 0) {
                 reset();
