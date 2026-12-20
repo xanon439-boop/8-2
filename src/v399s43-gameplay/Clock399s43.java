@@ -46,7 +46,12 @@ public final class Clock399s43 {
 
     public static boolean available() {
         return inGame() && RTS.isEnabled() && CFG.menuManager.getVisible_InGame()
-                && CFG.gameAction.getActiveTurnState() == Game_Action$TurnStates.INPUT_ORDERS;
+                && CFG.gameAction.getActiveTurnState() == Game_Action$TurnStates.INPUT_ORDERS
+                && !ModalGuard399s9.isAnyOpen(CFG.menuManager)
+                && !CFG.menuManager.getVisibleInGame_Event()
+                && !CFG.menuManager.getVisibleInGame_SendMessage()
+                && !CFG.menuManager.getDialogMenu().getVisible()
+                && !CFG.menuManager.getKeyboard().getVisible();
     }
 
     public static boolean paused() { return RTS.PAUSE || pending || !available(); }
@@ -185,8 +190,12 @@ public final class Clock399s43 {
                 revision++;
                 pending = hours == 24;
                 if (step != null) step.onHour(hours);
+                if (hours == 0 || RTS.PAUSE || !available()) {
+                    // Keep hour 24 for dispatch after the blocker clears.
+                    pending = false;
+                    return false;
+                }
                 if (pending) return true;
-                if (hours == 0 || RTS.PAUSE) return false;
             }
             fraction = Math.max(0, remaining);
             return false;

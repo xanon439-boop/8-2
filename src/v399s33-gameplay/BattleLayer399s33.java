@@ -86,7 +86,7 @@ final class BattleLayer399s33 {
     private static void drawMoves(SpriteBatch sb) {
         Image pixel = ImageManager.getImage(Images.pix255_255_255);
         if (pixel == null) return;
-        float hour = Clock399s43.turnProgress() * 72f;
+        float hour = Clock399s43.turnProgress() * 24f;
         for (int i = 0; i < used; i += STRIDE) {
             float t = (hour - moves[i + 5]) / moves[i + 6];
             if (t < 0f) continue;

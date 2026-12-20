@@ -53,7 +53,7 @@ final class Industry399s28 implements java.util.Comparator<IndustryRules$Factory
             factory.efficiency = current;
             return;
         }
-        // Product 5 is the legacy refinery. Preserve its per-turn rule.
+        // IndustrySettlement runs once per macro tick, covering three days.
         if (product == 5) {
             factory.efficiency = Math.min(1.0, current + 0.01 * supply);
             return;

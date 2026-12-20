@@ -90,7 +90,7 @@ final class Pursuit399s32 {
             return !p.failed.contains(f) && !p.battle.defendersSeen.contains(f)
                     && (f.d.stability <= 0 || resting(f.d));
         }
-        if (p.arrival > 72.0 || f.d.retreatTurn != Game_Calendar.TURN_ID) return false;
+        if (p.arrival > 24.0 || f.d.retreatTurn != Game_Calendar.TURN_ID) return false;
         Rally399s32.Leg leg = Rally399s32.at(f.d, f.c, p.cell);
         if (leg == null || p.arrival >= leg.arrival
                 || !ArmyStrategy.hostile(f.c, FrontlineRules.province(leg.from))) return false;
@@ -122,7 +122,7 @@ final class Pursuit399s32 {
             to = paths.choose(f.d, routes);
         }
         // A second displacement cannot start before the intercepting column
-        // arrives. Do not spend the same 72 hours on two successive legs.
+        // arrives. Do not spend the same 24 hours on two successive legs.
         double departure = Rally399s32.battleHours(p.battle.days);
         if (f.d.retreatTurn == now && !p.holds && p.arrival < Double.POSITIVE_INFINITY) {
             Rally399s32.Leg previous = Rally399s32.at(f.d, f.c, p.cell);

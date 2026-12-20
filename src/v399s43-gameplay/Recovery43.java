@@ -16,8 +16,40 @@ final class Recovery43 {
                          int country, double adjusted, double hours) {
         if (d.moving || Recovery399s25.skipNormal(d, resources)) return 0.0;
         double cap = d.cap();
-        return normal(adjusted, d.stability, cap,
-                d.stability < cap * 0.25 && threatened(country, d.province), hours);
+        double rate = Recovery399s25.normal(adjusted) * distanceFactor(country, d.province);
+        return gain(rate, d.stability, cap,
+                d.stability < cap * 0.25 && threatened(country, d.province), false, hours);
+    }
+
+    // Only consult the published snapshot. stationFor reads nodes or the foreign station map.
+    static double distanceFactor(int country, int id) {
+        SupplyNetwork net = SupplyNetwork.published;
+        Game game = CFG.game;
+        if (game == null || net == null || SupplyNetwork.publishedGame != game
+                || net.nodes == null || id < 0 || id >= net.nodes.length
+                || id >= game.getProvincesSize()) return 1.0;
+        Province p = game.getProvince(id);
+        if (p == null) return 1.0;
+        int owner = p.getCivID();
+        if (country <= 0) country = owner;
+        if (country <= 0) return 1.0;
+        int distance;
+        if (country == owner) {
+            byte[] distances = net.replacementDistances;
+            if (net.nodes[id] < 0 || net.nodes[id] >= net.nodes.length
+                    || distances == null || id >= distances.length) return 1.0;
+            distance = distances[id];
+        } else {
+            java.util.Map<?, ?> guests = net.guestStations;
+            if (guests == null) return 1.0;
+            Object entry = guests.get(((long) country << 32) | (id & 0xffffffffL));
+            if (!(entry instanceof SupplyNetwork$Station)) return 1.0;
+            SupplyNetwork$Station station = (SupplyNetwork$Station) entry;
+            if (station.hub < 0 || station.hub >= net.nodes.length
+                    || net.stationFor(country, id) != station.hub) return 1.0;
+            distance = station.distance;
+        }
+        return distance == 11 || distance == 12 ? Logistics399s36.orgRecoveryFactor(distance) : 1.0;
     }
 
     // Rate already includes supply. Only time spent below the threshold earns a bonus.

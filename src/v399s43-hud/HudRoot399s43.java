@@ -15,13 +15,14 @@ public final class HudRoot399s43 {
     private static final Color hudColor=new Color();
     private static int pressed, first, count, shown;
     private static long downSlot;
-    private static boolean paging;
-    private static final MenuElement[] hiddenDate = new MenuElement[3];
-    private static final boolean[] dateVisible = new boolean[3];
+    private static boolean paging, gestureSuppressed, primaryConsumed;
+    private static final MenuElement[] hiddenDate = new MenuElement[5];
+    private static final boolean[] dateVisible = new boolean[5];
 
     public static void syncLegacyDate(MenuElement element, int index, boolean suppress) {
-        int slot = index - 10;
-        if (element == null) return;
+        // Keep the native date slots 10..12 separate from InGame[8] and ProvinceInfo[0].
+        if (element == null || (index != 0 && index != 8 && (index < 10 || index > 12))) return;
+        int slot = index == 8 ? 3 : index == 0 ? 4 : index - 10;
         if (suppress) {
             if (hiddenDate[slot] != element) {
                 dateVisible[slot] = element.getVisible();
@@ -69,8 +70,7 @@ public final class HudRoot399s43 {
 
     // Native HUD owns the flag, statistics, alerts and their touch targets.
     private static boolean actionsVisible() {
-        return !RailConstruction399s38.drawing() && FrontRoster.country()>0
-            && !ModalGuard399s9.isAnyOpen(CFG.menuManager);
+        return !RailConstruction399s38.drawing() && FrontRoster.country()>0;
     }
 
     private static void actions(SpriteBatch b) {
@@ -108,8 +108,12 @@ public final class HudRoot399s43 {
     }
 
     public static void draw(SpriteBatch oSB) {
-        if (pressed != 0) cancelMultiTouch();
-        if (oSB == null || !suppressLegacyTurnButton()) return;
+        if (pressed != 0 || gestureSuppressed) cancelMultiTouch();
+        if (!suppressLegacyTurnButton()) {
+            pressed = 0;
+            return;
+        }
+        if (oSB == null) return;
         layout();
         hudColor.set(oSB.getColor());
         try {
@@ -138,9 +142,8 @@ public final class HudRoot399s43 {
     }
 
     private static int target(int x, int y) {
-        if (!suppressLegacyTurnButton() || CFG.menuManager.getVisible_InGame_MapModes()
-                || CFG.menuManager.getDialogMenu().getVisible()
-                || CFG.menuManager.getKeyboard().getVisible()) return 0;
+        // Clock availability includes ModalGuard for every HUD target.
+        if (!suppressLegacyTurnButton() || CFG.menuManager.getVisible_InGame_MapModes()) return 0;
         layout();
         if (modeSize > 0 && x >= modesX && x < modesX + modesW) {
             for (int i = 0; i < MODES.length; i++) {
@@ -165,24 +168,47 @@ public final class HudRoot399s43 {
         return HudClock399s43.hit(x, y);
     }
 
-    private static boolean cancelMultiTouch() {
-        if (com.badlogic.gdx.Gdx.input == null || !com.badlogic.gdx.Gdx.input.isTouched(1)) return false;
+    public static void cancelGesture() {
         pressed = 0;
-        return true;
+        downSlot = 0;
+        gestureSuppressed = true;
+    }
+
+    private static boolean cancelMultiTouch() {
+        com.badlogic.gdx.Input input = com.badlogic.gdx.Gdx.input;
+        if (input == null) return gestureSuppressed;
+        if (!input.isTouched()) {
+            gestureSuppressed = false;
+            return false;
+        }
+        if (!gestureSuppressed) {
+            for (int i = 1, n = input.getMaxPointers(); i < n; i++) {
+                if (input.isTouched(i)) {
+                    cancelGesture();
+                    break;
+                }
+            }
+        }
+        return gestureSuppressed;
     }
 
     public static boolean touchDown(int x, int y) {
+        primaryConsumed = false;
         if (cancelMultiTouch()) return false;
         pressed = target(x, y);
         downSlot=pressed>=CARD?army(first+pressed-CARD):0;
-        return pressed != 0;
+        primaryConsumed = pressed != 0;
+        return primaryConsumed;
     }
 
     public static boolean touchUp(int x, int y) {
-        if (cancelMultiTouch()) return false;
+        // Cancellation clears the action, but the HUD still owns this release.
+        boolean consumed = primaryConsumed;
+        primaryConsumed = false;
+        if (cancelMultiTouch()) return consumed;
         int id = pressed;
         pressed = 0;
-        if (id == 0) return false;
+        if (id == 0) return consumed;
         if (target(x, y) != id) return true;
         if(id>=CARD) {
             if(downSlot>0 && downSlot==army(first+id-CARD)) ArmyDesk.pickArmy(downSlot);
@@ -256,7 +282,7 @@ public final class HudRoot399s43 {
 
     public static void reset() {
         for (int i = 0; i < hiddenDate.length; i++)
-            syncLegacyDate(hiddenDate[i], i + 10, false);
+            syncLegacyDate(hiddenDate[i], i == 3 ? 8 : i == 4 ? 0 : i + 10, false);
         pressed = 0;
         first=0;
         HudClock399s43.reset();

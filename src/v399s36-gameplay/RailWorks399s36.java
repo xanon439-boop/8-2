@@ -9,6 +9,7 @@ final class RailWorks399s36 {
     static final int MAX_CREW=3;
     static final int[] COST={0,6,9,12,15,18};
     static volatile int stateRev;
+    private static volatile int topoRev;
     private static int hubOwnershipRev;
 
     static Province province(int id){
@@ -133,7 +134,7 @@ final class RailWorks399s36 {
             j[STEP]++;
         }
         stateRev++;
-        if(changed){Rail361.changed();SupplyRules.invalidate();}
+        if(changed){topoRev++;Rail361.changed();SupplyRules.invalidate();}
         return j[STEP]>=j.length-1;
     }
 
@@ -151,6 +152,7 @@ final class RailWorks399s36 {
             if(s.rail361!=null && s.rail361.length>=2)s.railReady36=now+(home?1:2);
             if(s.iSupply>0)s.hubReady36=now+(home?2:3);
         }
+        if(s.iSupply>0 || (s.rail361!=null && s.rail361.length>=2))topoRev++;
         stateRev++;
     }
 
@@ -181,6 +183,22 @@ final class RailWorks399s36 {
     private static boolean flowInUse;
     private static Game flowGame;
     private static FlowCache[] countries=new FlowCache[0];
+    private static java.lang.reflect.Field outerGame;
+
+    // Rail361 stamps cacheGame before compute but inserts the result afterwards.
+    // Expire that stamp only, keeping domestic topology versions reusable.
+    private static void expireForeignFlow(){
+        try{
+            if(outerGame==null){
+                java.lang.reflect.Field field=Rail361.class.getDeclaredField("cacheGame");
+                field.setAccessible(true);
+                outerGame=field;
+            }
+            outerGame.set(null,null);
+        }catch(ReflectiveOperationException | SecurityException unavailable){
+            Rail361.changed();
+        }
+    }
 
     // Public results stay province-indexed. Only reached endpoints need clearing.
     private static final class FlowCache {
@@ -220,7 +238,7 @@ final class RailWorks399s36 {
         if(c<=0 || c>=size || g.getCiv(c)==null)c=0;
         int capital=c==0?-1:g.getCiv(c).getCapitalProvinceID();
         if(!own(c,capital))capital=-1;
-        int turn=Game_Calendar.TURN_ID,rev=stateRev,version=Rail361.version;
+        int turn=Game_Calendar.TURN_ID,rev=topoRev,version=Rail361.version;
         int[] hubs=HubSupply.hubs;
         long signature=topoSignature(capital,hubs);
         FlowCache cache;
@@ -232,9 +250,10 @@ final class RailWorks399s36 {
             }else if(countries.length<size) countries=Arrays.copyOf(countries,size);
             cache=countries[c];
             if(cache==null || cache.values.length!=n) countries[c]=cache=new FlowCache(n);
-            if(cache.valid && cache.rev==rev && cache.version==version &&
+            // Both accepted and denied foreign crossings can change within a turn.
+            if(cache.valid && !cache.foreign && cache.rev==rev && cache.version==version &&
                     cache.hubs==hubs && cache.signature==signature &&
-                    (turn==cache.turn || (turn>cache.turn && !cache.repair && !cache.foreign))){
+                    (turn==cache.turn || (turn>cache.turn && !cache.repair))){
                 cache.turn=turn;
                 return cache.values;
             }
@@ -302,6 +321,7 @@ final class RailWorks399s36 {
                 if(owner)flowInUse=false;
             }
         }
+        if(cache.foreign)expireForeignFlow();
         cache.valid=true;
         return f;
     }

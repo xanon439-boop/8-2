@@ -23,18 +23,26 @@ public final class HudSkin399s43 {
     };
     private static final Texture[] cache=new Texture[NAMES.length];
     private static final boolean[] checked=new boolean[NAMES.length];
+    private static final boolean[] deferred=new boolean[NAMES.length];
     private static final Color saved=new Color();
 
     public static Texture texture(int slot) {
         if(slot<0 || slot>=NAMES.length) return null;
         if(!checked[slot] && Gdx.files!=null && Gdx.gl!=null) {
-            checked[slot]=true;
             try {
                 String name=NAMES[slot];
                 FileHandle file=Gdx.files.internal("UI/hoi4_hud/" + name);
-                if(file.exists()) cache[slot]=new Texture(file);
+                deferred[slot]=false;
+                if(!file.exists()) {
+                    checked[slot]=true;
+                    return null;
+                }
+                cache[slot]=new Texture(file);
+                checked[slot]=true;
             } catch(RuntimeException invalidAsset) {
                 cache[slot]=null;
+                checked[slot]=false;
+                deferred[slot]=true;
             }
         }
         return cache[slot];
@@ -46,6 +54,7 @@ public final class HudSkin399s43 {
             Texture t=cache[i];
             cache[i]=null;
             checked[i]=false;
+            deferred[i]=false;
             if(t!=null) try { t.dispose(); } catch(RuntimeException ignored) {}
         }
     }
@@ -66,7 +75,8 @@ public final class HudSkin399s43 {
         if(sb==null || w<=0 || h<=0) return false;
         saved.set(sb.getColor());
         try {
-            Texture t=texture(slot);
+            // Only explicit texture requests or a rebuild retry a failed load.
+            Texture t=slot>=0 && slot<deferred.length && deferred[slot] ? null : texture(slot);
             Image p=ImageManager.getImage(Images.pix255_255_255);
             if(t!=null) {
                 sb.setColor(1f,1f,1f,1f);

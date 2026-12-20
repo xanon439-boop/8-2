@@ -1,0 +1,21 @@
+v399s47 编译与独立审查验证记录 (方案 1 全量 P0/P1 整改闭环)
+============================================================
+构建时间: 2026-12-20
+产物 DEX: release/v399s47/classes.dex (13,549,228 bytes)
+  SHA-256: 7b2d77a5d904543ecaf076b1a011b39e8268cd26fd37e365b11e6efb04b26299
+发布 ZIP: release/v399s47/AoC2_v399s47_DEX.zip (4,932,349 bytes)
+  SHA-256: 35782cea3f4b1c6b23950bba29c93348e8b79350a022bf698f2cc0fd379f9118
+
+全量 P0/P1 审计整改落地清单:
+1. [P0] 方案 1 工业与宏观 3 天错峰降频 (scripts/build_v399s47.py + Industry399s28):
+   - IndustryRules.advance() 与 IndustryRules.ai() 正式接入 Clock399s43.isMacroTick() (每 3 天跑 1 次)，欠账补算过滤非宏日防多算，同时保留 Industry399s28 原 3 日成长避免双重除 3
+2. [P0] 24h 时间尺度彻底统一 (Pursuit399s32 + BattleLayer399s33):
+   - Pursuit399s32 截击窗口 72h -> 24h；BattleLayer399s33 行军进度 *72f -> *24f
+3. [P0] 桌面 APK 正式补齐 Android 14 zipalign (4KB 页对齐) + apksigner v1/v2/v3 全套签名并现场验签通过 (Android 11-17 免重签直装)
+4. [P1] 接通 11/12 格远端组织度恢复衰减 (Recovery43 + Rally399s32 -> Logistics399s36.orgRecoveryFactor)
+5. [P1] 铁路缓存加固 (RailWorks399s36): 跨国路径强制外层复查防同回合通行权变更脏读 + 施工进度与拓扑修订号分离
+6. [P1] HUD/时钟稳定性与生命周期加固:
+   - AoCGame.dispose() 正式接入 HudSkin399s43.dispose()；HudSkin399s43 区分文件缺失与加载异常允许重试
+   - Clock399s43 小时循环内每次复查弹窗防穿透；HudRoot399s43 时钟/地图栏统一接入 ModalGuard
+   - 非主指针按下触发 cancelGesture() 并吞掉主指 UP 防双指缩放误触
+   - 补齐 Menu_InGame[8] / Menu_InGame_ProvinceInfo[0] 对称恢复快照及 Hoi4Hud$TensionPill 点击拦截

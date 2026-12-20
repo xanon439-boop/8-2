@@ -88,7 +88,8 @@ final class Rally399s32 {
         if (hours <= 0.0 || supply <= 0.0) return 0.0;
         boolean threatened = d.stability < cap * 0.25
                 && Recovery43.threatened(country, d.province);
-        return Recovery43.gain(5.0 * supply, d.stability, cap, threatened, false, hours);
+        double rate = 5.0 * supply * Recovery43.distanceFactor(country, d.province);
+        return Recovery43.gain(rate, d.stability, cap, threatened, false, hours);
     }
 
     static double rate(DivisionModel$Division d, double supply) {
