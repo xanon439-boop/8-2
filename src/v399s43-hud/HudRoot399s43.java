@@ -36,11 +36,11 @@ public final class HudRoot399s43 {
     }
 
     public static boolean suppressLegacyTensionGlobe() {
-        return Clock399s43.available();
+        return Clock399s43.hudVisible();
     }
 
     public static boolean suppressLegacyTurnButton() {
-        return Clock399s43.available();
+        return Clock399s43.hudVisible();
     }
 
     public static void draw(SpriteBatch oSB) {
@@ -169,7 +169,9 @@ public final class HudRoot399s43 {
         if (id == 0) return consumed;
         if (target(x, y) != id) return true;
         switch (id) {
-            case HudClock399s43.GLOBE: WorldTension.open(); break;
+            case HudClock399s43.GLOBE:
+                if (Clock399s43.available()) WorldTension.open();
+                break;
             case -1: case -2: case -3: case -4: case -5:
                 selectMode(-1-id);
                 break;
@@ -189,6 +191,7 @@ public final class HudRoot399s43 {
     }
 
     private static void selectMode(int mode) {
+        if (!Clock399s43.available()) return;
         if (CFG.viewsManager == null || CFG.game == null || OrderMenu.active != null) return;
         if (mode == 4 && (CFG.SPECTATOR_MODE || SeaMap.specialPicking())) return;
         if (RailConstruction399s38.drawing()) {

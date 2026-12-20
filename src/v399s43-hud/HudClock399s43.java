@@ -123,8 +123,10 @@ public final class HudClock399s43 {
         int edge = Math.min(4, Math.max(2, dateH / 16));
         if (dateH <= 2 * edge + 4 || dateW <= 2 * edge + 4) edge = 0;
         if (paused && RTS.PAUSE && edge > 0) pauseFrame(sb, dateH, edge);
+        int datePad = edge + Math.min(3, Math.min(dateW, dateH) / 16);
         float dateScale = Math.max(1f, Math.min(1.8f, clockH / 68f));
-        label(sb, timestamp(), dateX + edge, clockY + edge, dateW - 2 * edge, dateH - 2 * edge,
+        label(sb, timestamp(), dateX + datePad, clockY + datePad,
+              dateW - 2 * datePad, dateH - 2 * datePad,
               Color.WHITE, dateScale);
         button(sb, CLOCK_PLUS, plusX, "+");
         int speed = Clock399s43.speed();
@@ -138,7 +140,9 @@ public final class HudClock399s43 {
             percent.append(value).append('%');
             lastPercent = value;
         }
-        label(sb, percent, globeX, globeY, globeSize, globeSize,
+        int globePad = globeSize / 10;
+        label(sb, percent, globeX + globePad, globeY + globePad,
+              globeSize - 2 * globePad, globeSize - 2 * globePad,
               Color.WHITE, Math.max(1f, Math.min(1.6f, globeSize / 80f)));
     }
 

@@ -36,7 +36,7 @@ public final class HudLayout399s43 {
         int railY=SupplyMap399s36.y();
         int room=Math.max(0,h-railY-SupplyMap399s36.h()-2*gap);
         clockY=globeY=gap;
-        clockH=globeSize=Math.min(Math.min(w/10,h/7),Math.max(76,Math.min(136,Math.max(h/9,5*t))));
+        clockH=globeSize=Math.min(Math.min(w/14,h/8),Math.max(54,Math.min(76,Math.max(h/9,3*t+t/2))));
         globeX=w-gap-globeSize;
         int budget=Math.max(0,globeX-2*gap-w/2);
         if (clockY+clockH>railY) {
@@ -47,9 +47,10 @@ public final class HudLayout399s43 {
         int minDateW=Math.min(40,budget);
         int maxBtn=(budget-minDateW)/3;
         speedH=clockH/4;
-        int minBtn=Math.min(clockH-speedH,Math.min(24,maxBtn));
-        buttonSize=Math.min(maxBtn,Math.max(minBtn,Math.min(clockH-speedH,budget/6)));
-        dateW=Math.min(Math.max(minDateW,Math.max(12*t,4*buttonSize)),budget-3*buttonSize);
+        int buttonH=clockH*3/4;
+        int minBtn=Math.min(buttonH,Math.min(24,maxBtn));
+        buttonSize=Math.min(maxBtn,Math.max(minBtn,Math.min(buttonH,budget/6)));
+        dateW=Math.min(Math.max(minDateW,Math.max(10*t,4*buttonSize)),budget-3*buttonSize);
         clockW=3*buttonSize+dateW;
         clockX=minusX=globeX-gap-clockW;
         toggleX=minusX+buttonSize;
@@ -76,10 +77,10 @@ public final class HudLayout399s43 {
         int inset=Math.min(Math.min(w,h)/2,Math.max(8,Math.min(10,gap)));
         int modeRoom=Math.max(0,h-inset-Math.max(clockY+clockH,railY+SupplyMap399s36.h())-gap);
         // The army span below reserves the full dock width on both sides.
-        int limit=Math.max(0,w*30/100-inset-gap-2*MODE_PAD);
-        int preferred=Math.max(68,Math.min(136,Math.min(w/19,h/9)));
+        int limit=Math.max(0,w*28/100-inset-gap-2*MODE_PAD);
+        int preferred=Math.max(54,Math.min(76,Math.min(w/18,h/8)));
         modeSize=modes==0?0:Math.min(preferred,limit/modes);
-        modeHeight=Math.min(Math.max(0,modeRoom-2*MODE_PAD),Math.max(68,Math.min(140,modeSize*11/10)));
+        modeHeight=Math.min(Math.max(0,modeRoom-2*MODE_PAD),Math.max(56,Math.min(80,modeSize*11/10)));
         modesW=modes*modeSize+2*MODE_PAD;
         modesH=modeHeight+2*MODE_PAD;
         modesX=w-inset-modesW;

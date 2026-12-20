@@ -34,6 +34,10 @@ public final class ClausewitzEngine399s50 {
 
     private ClausewitzEngine399s50() {}
 
+    public static boolean isHudDisplayReady() {
+        return DivisionTouch.inputReady() || Clock399s43.hudVisible();
+    }
+
     public static void beginTurnHideGuard() {
         Integer depth = TURN_HIDE_DEPTH.get();
         TURN_HIDE_DEPTH.set(depth == null ? 1 : depth + 1);

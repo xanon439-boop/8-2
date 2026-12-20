@@ -56,9 +56,8 @@ public final class Clock399s43 {
         return CFG.game != null && CFG.menuManager != null && CFG.menuManager.getInGameView();
     }
 
-    public static boolean available() {
+    public static boolean hudVisible() {
         return inGame() && RTS.isEnabled() && CFG.menuManager.getVisible_InGame()
-                && CFG.gameAction.getActiveTurnState() == Game_Action$TurnStates.INPUT_ORDERS
                 && !ModalGuard399s9.isAnyOpen(CFG.menuManager)
                 && !CFG.menuManager.getVisibleInGame_Event()
                 && !CFG.menuManager.getVisibleInGame_SendMessage()
@@ -66,9 +65,12 @@ public final class Clock399s43 {
                 && !CFG.menuManager.getKeyboard().getVisible();
     }
 
+    public static boolean available() {
+        return hudVisible() && CFG.gameAction.getActiveTurnState() == Game_Action$TurnStates.INPUT_ORDERS;
+    }
+
     public static boolean paused() {
-        if (pending || allowNativeTiming()) return false;
-        return RTS.PAUSE || !available();
+        return RTS.PAUSE;
     }
     public static boolean busy() { return pending; }
     public static boolean allowNativeTiming() {
@@ -79,10 +81,7 @@ public final class Clock399s43 {
 
     private static int clampSpeed(int value) { return Math.max(1, Math.min(5, value)); }
     public static int speed() {
-        int current = RTS.SPEED;
-        int bounded = clampSpeed(current);
-        if (current != bounded) RTS.SPEED = bounded;
-        return bounded;
+        return clampSpeed(RTS.SPEED);
     }
     public static long revision() { return revision; }
     public static int hour() { return hours % 24; }
@@ -159,19 +158,19 @@ public final class Clock399s43 {
     public static int day() { return date(2); }
 
     public static boolean togglePause() {
-        if (updating || !syncState()) return false;
+        if (!hudVisible()) return false;
         RTS.PAUSE = !RTS.PAUSE;
         RTS.PAUSED_BY_NEXT_TURN = false;
-        RTS.resetTime();
+        if (!RTS.PAUSE) RTS.resetTime();
         revision++;
         return true;
     }
 
     public static boolean setSpeed(int value) {
-        if (pending || !available()) return false;
+        if (!hudVisible()) return false;
         int next = clampSpeed(value);
-        if (speed() == next) return false;
         RTS.SPEED = next;
+        if (!RTS.PAUSE) RTS.resetTime();
         revision++;
         return true;
     }
@@ -186,7 +185,6 @@ public final class Clock399s43 {
 
     /** Called even outside INPUT_ORDERS so menu exits cannot strand a turn. */
     public static boolean syncState() {
-        speed(); // Normalize legacy speed changes even while the HUD is hidden.
         if (CFG.game == null || CFG.gameAction == null) {
             if (game != null || action != null || pending || hours != 0) {
                 reset();
@@ -206,25 +204,49 @@ public final class Clock399s43 {
             }
             if (!available()) return false;
             if (changed()) anchorNextDay();
-            else deferTurn();
+            else pending = nativeTurn = false;
         } else if (changed()) {
             // The native AI can update the date and turn number in separate frames.
-            reset();
+            anchor();
+            ClausewitzEngine399s50.resetSession();
         }
         // Temporary HUD loss gates update without discarding partial hours.
         return available();
     }
 
+    private static boolean calendarBlocked() {
+        return CFG.menuManager != null && (TurnEventUi.blocksCalendar(CFG.menuManager)
+                || CFG.menuManager.getVisibleInGame_FocusDecision());
+    }
+
     public static boolean update(float deltaSeconds) {
         if (updating) return false;
+        if (!RTS.isEnabled() || CFG.game == null || CFG.gameAction == null) return false;
         if (!syncState()) {
-            if (!RTS.isEnabled() || CFG.gameAction == null) return false;
+            if (!hudVisible()) return false;
             updating = true;
             try {
-                if (CFG.gameAction.getActiveTurnState() == Game_Action$TurnStates.TURN_ACTIONS) {
+                Game_Action$TurnStates state = CFG.gameAction.getActiveTurnState();
+                if (state == Game_Action$TurnStates.LOAD_AI_RTO) {
+                    if (calendarBlocked()) return false;
+                    boolean aiReady = Menu_InGame_RTO2.TIME_CONTINUE > 0L;
+                    if (!aiReady && CFG.gameAction.turnActions != null
+                            && !CFG.gameAction.turnActions.isAlive() && CFG.menuManager != null) {
+                        SliderMenu info = CFG.menuManager.getInGame_ProvinceInfo();
+                        aiReady = info != null && info.getMenuElementsSize() > 0
+                                && info.getMenuElement(0) != null && info.getMenuElement(0).getClickable();
+                    }
+                    if (!aiReady) return false;
+                    Menu_InGame_RTO2.TIME_CONTINUE = -1L;
                     CFG.gameAction.tryToTakeNexTurn();
                 }
-                if (CFG.gameAction.getActiveTurnState() != Game_Action$TurnStates.LOADING_NEXT_TURN
+                state = CFG.gameAction.getActiveTurnState();
+                if (state == Game_Action$TurnStates.TURN_ACTIONS) {
+                    if (calendarBlocked()) return false;
+                    CFG.gameAction.tryToTakeNexTurn();
+                }
+                state = CFG.gameAction.getActiveTurnState();
+                if (state != Game_Action$TurnStates.LOADING_NEXT_TURN
                         || Menu_InGame.TIME_CONTINUE <= 0L) return false;
                 Menu_InGame.TIME_CONTINUE = -1L;
                 CFG.gameAction.startNewTurn_End();

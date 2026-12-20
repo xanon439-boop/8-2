@@ -1,0 +1,22 @@
+v399s55 跨日零回退/彻底消灭老结算进度条 + 虚拟视口尺寸精准回调验证记录
+========================================================================
+构建时间: 2026-12-20
+产物 DEX: release/v399s55/classes.dex (13,566,184 bytes)
+  SHA-256: 4659598500b2d404e09db4c8a28a92acd686bfa75e0b3f50e3dc67e1a846a958
+发布 ZIP: release/v399s55/AoC2_v399s55_DEX.zip (4,940,001 bytes)
+  SHA-256: 66854403435199d3fbcf828bbacd1ba147d0480736c617c1a82d9c00b7465b90
+独立代码审查 (gpt-6.3-astra codex_verify): 双批次均 PASS (Blocker 0 / Major 0 / Minor 0)
+
+本版核心根治内容:
+1. 跨日全时段锁定 HOI4 界面，彻底消灭老回合 UI 复活与左下国家计算进度条:
+   - Clock399s43 新增 hudVisible()（不再依赖 INPUT_ORDERS 状态），HudRoot399s43 的 suppressLegacyTurnButton / suppressLegacyResourceBox / suppressLegacyTensionGlobe 全部切至 hudVisible()，跨日瞬间老版「资源/回合 + 下一个 + +」与左下角国家计算栏永不再出现
+   - ClausewitzEngine399s50 新增 isHudDisplayReady()，scripts/build_v399s55.py 将 Hoi4Hud.sync() 与 FormationDockUi.mapAvailable() 切至 isHudDisplayReady()，顶部「政治/国策/科研/...」、预警栏与底部「第 1 集团军 / + 新建集团军」跨日全程常驻不闪灭
+   - Menu_InGame_RTO2.draw() 与 Menu_InGame_RTO_Bot2.draw() 在无缝 RTS 模式下直接早退，彻底抹除左下角国家计算进度条绘制
+2. 后台 3 阶段主动推进泵 + 事件/决议阻塞保护 + 跨日暂停/调速零丢点击:
+   - Clock399s43.update() 主动驱动 LOAD_AI_RTO（检测 Menu_InGame_RTO2.TIME_CONTINUE 或已结束的 turnActions + 空安全 ProvinceInfo 兜底）、TURN_ACTIONS、LOADING_NEXT_TURN 三阶段流转，彻底修复隐藏 RTO2 后跨日卡死在 LOAD_AI_RTO 的问题
+   - 推进前校验 TurnEventUi.blocksCalendar() 与 getVisibleInGame_FocusDecision() 并经由 tryToTakeNexTurn() 放行，完整保留原生事件/国策决议阻塞保护
+   - togglePause() 与 setSpeed() 切至 hudVisible() 门控，跨日后台演算期间点击暂停或 -/+ 变速立即响应不丢操作；世界紧张度地球与地图模式/铺轨按钮在后台演算期安全只读防误触
+3. 按 AoC2 实际虚拟 UI 视口 (~1280x600) 精准回调超大按钮尺寸:
+   - 右上时钟与紧张度地球从失控的 135px 回调至 70px（-/暂停/+ 按钮 52px，日期框 208px，5 格速度条 40x17px）
+   - 右下 5 图标地图模式槽位从 133x138px 回调至适手清晰的 67x73px，同时保持 224x160 极窄屏零负数/零重叠安全不变量
+4. 桌面成品 APK: zipalign 4KB 对齐 + apksigner v2/v3 正式签名验签通过 + 双 DEX 0 重复 + 39/39 正版 HOI4 单帧贴图
