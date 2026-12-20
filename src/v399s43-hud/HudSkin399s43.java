@@ -11,11 +11,15 @@ public final class HudSkin399s43 {
     private HudSkin399s43() {}
     public static final int PANEL_TOP=0, PANEL_FUNCTIONS=1, PANEL_CLOCK=2, PANEL_MODES=3,
         FLAG_FRAME=4, CLOCK_MINUS=5, CLOCK_PAUSE=6, CLOCK_PLAY=7, CLOCK_PLUS=8,
-        SPEED_ON=9, SPEED_OFF=10, TENSION_GLOBE=11, ARMY_CARD=12, ALERT_DEFAULT=13;
+        SPEED_ON=9, SPEED_OFF=10, TENSION_GLOBE=11, ARMY_CARD=12, ALERT_DEFAULT=13,
+        PANEL_STATS=14, ACTION_NORMAL=15, ACTION_SELECTED=16, ALERT_FRAME=17,
+        ARMY_SELECTED=18, ARMY_ADD=19;
     private static final String[] NAMES={
         "panel_top.png","panel_functions.png","panel_clock.png","panel_modes.png",
         "flag_frame.png","clock_minus.png","clock_pause.png","clock_play.png","clock_plus.png",
-        "speed_on.png","speed_off.png","tension_globe.png","army_card.png","alert_default.png"
+        "speed_on.png","speed_off.png","tension_globe.png","army_card.png","alert_default.png",
+        "panel_stats.png","action_normal.png","action_selected.png","alert_frame.png",
+        "army_selected.png","army_add.png"
     };
     private static final Texture[] cache=new Texture[NAMES.length];
     private static final boolean[] checked=new boolean[NAMES.length];
@@ -42,8 +46,13 @@ public final class HudSkin399s43 {
             Texture t=cache[i];
             cache[i]=null;
             checked[i]=false;
-            if(t!=null) t.dispose();
+            if(t!=null) try { t.dispose(); } catch(RuntimeException ignored) {}
         }
+    }
+
+    public static void reload() {
+        dispose();
+        for(int i=0;i<NAMES.length;i++) texture(i);
     }
 
     private static void fill(SpriteBatch sb,Image pixel,int x,int y,int w,int h,int rgb) {
@@ -70,15 +79,16 @@ public final class HudSkin399s43 {
                 fill(sb,p,x,y,w,h,slot==SPEED_ON?0xb4bd70:0x363e40);
                 return false;
             }
-            int rim=slot==ARMY_CARD || slot==PANEL_MODES?0x858959:0xb49760;
+            boolean selected=slot==ACTION_SELECTED || slot==ARMY_SELECTED;
+            int rim=selected?0xe6c583:slot==ARMY_CARD || slot==PANEL_MODES?0x858959:0xb49760;
             fill(sb,p,x,y,w,1,0xd3ba83);
             fill(sb,p,x,y+h-1,w,1,0x544936);
             fill(sb,p,x,y,1,h,rim);
             fill(sb,p,x+w-1,y,1,h,rim);
             if(slot!=FLAG_FRAME) {
                 fill(sb,p,x+1,y+1,w-2,h-2,0x191e23);
-                fill(sb,p,x+2,y+2,w-4,h-4,0x273746);
-                fill(sb,p,x+2,y+2,w-4,(h-4)/3,0x334757);
+                fill(sb,p,x+2,y+2,w-4,h-4,selected?0x625039:0x272b2c);
+                fill(sb,p,x+2,y+2,w-4,(h-4)/3,selected?0x80683f:0x353a3b);
                 if(h>=6) fill(sb,p,x+2,y+h-3,w-4,1,0x49504b);
             }
             return false;

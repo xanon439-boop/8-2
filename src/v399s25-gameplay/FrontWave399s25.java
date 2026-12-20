@@ -171,7 +171,7 @@ final class FrontWave399s25 extends LinkedHashSet<Integer> implements Comparator
         return stance == 1 ? 55 : stance == 2 ? 20 : 35;
     }
 
-    private static double mainOdds(int stance) {
+    static double mainOdds(int stance) {
         return stance == 1 ? 1.35 : stance == 2 ? .85 : 1.10;
     }
 

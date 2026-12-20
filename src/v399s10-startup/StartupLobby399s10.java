@@ -7,7 +7,9 @@ import java.util.List;
 public final class StartupLobby399s10 {
     private static int topH, aH, bH, rowH, cabinetH, trayH, trayTabH, cardW, cardH, gap;
     private static final int NONE = -1, PANEL = 0, START = 1, TOP_BAR = 2, INFO = 6;
-    private static final int SPIRIT = 10, TRAY = 14, BODY = 17, FLAG = 18;
+    private static final int SPIRIT = 10, TRAY = 14, BODY = 17, INTEREST = 18, RANDOM = 19, MENU = 20, LOAD = 21, FLAG = 22;
+    private static final Color SAVED = new Color();
+    private static final Color GREEN = new Color(0x236532FF);
     private static final int[][] bounds = new int[FLAG + Math.max(
             StartupLobbyData399s10.majorCivs.length, StartupLobbyData399s10.regionalCivs.length)][4];
     private static final Color NAVY = new Color(0x10233AFF);
@@ -34,7 +36,8 @@ public final class StartupLobby399s10 {
     public static void onEnter() {
         StartupConfig399s10.ensureLoaded();
         capture = NONE;
-        mode = Kr373.tab = trayScroll = 0;
+        mode = 2;
+        Kr373.tab = trayScroll = 0;
         lastCivId = -1;
         bodyScroll = 0f;
         spirit = introCiv = -1;
@@ -52,15 +55,24 @@ public final class StartupLobby399s10 {
         pad = Math.max(8, Math.round(height * .012f));
         gap = pad / 2;
         topH = clamp(Math.round(height * .092f * sc), 52, Math.round(height * .125f));
-        topButtonW = clamp(Math.round(width * .105f * sc), 78, Math.round(width * .135f));
-        int bx = width - pad - topButtonW * 3 - gap * 2;
-        box(TOP_BAR, pad, gap, topButtonW, topH - pad);
-        for (int i = 0; i < 3; i++)
-            box(TOP_BAR + 1 + i, bx + i * (topButtonW + gap), gap, topButtonW, topH - pad);
-
-        leftW = clamp(Math.round(width * .305f * sc), 250, Math.round(width * .39f));
-        leftY = topH + pad;
-        leftH = height - leftY - pad;
+        leftW = clamp(Math.round(width * .265f * sc), width / 4, width * 3 / 10);
+        leftY = pad;
+        leftH = height * 61 / 100;
+        startW = leftW;
+        startX = width - pad - startW;
+        int buttonH = topH - gap;
+        topButtonW = (leftW - gap) / 2;
+        box(INTEREST, pad, pad, topButtonW, buttonH);
+        box(RANDOM, pad + topButtonW + gap, pad, topButtonW, buttonH);
+        box(TOP_BAR, (width - topButtonW) / 2, pad + topH, topButtonW, buttonH);
+        int bottom = height - pad;
+        int startH = height / 8;
+        box(START, startX, bottom - startH, startW, startH);
+        box(TOP_BAR + 1, startX, bottom - startH - topH, topButtonW, buttonH);
+        box(TOP_BAR + 2, startX + topButtonW + gap, bottom - startH - topH, topButtonW, buttonH);
+        box(MENU, pad, bottom - buttonH, leftW, buttonH);
+        box(LOAD, pad, bottom - buttonH - topH, topButtonW, buttonH);
+        box(TOP_BAR + 3, pad + topButtonW + gap, bottom - buttonH - topH, topButtonW, buttonH);
         aH = Math.round(leftH * .22f);
         bH = Math.round(leftH * .26f);
         tabY = leftY + aH + bH;
@@ -68,7 +80,7 @@ public final class StartupLobby399s10 {
         bodyY = tabY + tabH;
         bodyH = leftY + leftH - bodyY;
         rowH = Math.max(Math.round(CFG.TEXT_HEIGHT * 1.45f), Math.round(bodyH * .11f));
-        int x = pad * 2, w = leftW - 2 * pad;
+        int x = startX + pad, w = leftW - 2 * pad;
         box(BODY, x, bodyY, w, bodyH);
         cabinetH = Math.round(bodyH * .56f);
         int titleH = cabinetH / 5;
@@ -77,21 +89,16 @@ public final class StartupLobby399s10 {
             box(SPIRIT + i, x + w * i / 4 + gap / 2, bodyY + titleH, w / 4 - gap, cabinetH - 2 * titleH);
         }
 
-        startW = clamp(Math.round(width * .165f * sc), 130, Math.round(width * .22f));
-        int startH = clamp(Math.round(height * .12f * sc), 56, Math.round(height * .16f));
-        startX = width - pad - startW;
         trayH = clamp(Math.round(height * .195f * sc), 96, Math.round(height * .24f));
         trayTabH = clamp(Math.round(trayH * .24f), 24, 48);
         cardW = clamp(Math.round(trayH * .68f), 74, 170);
         cardH = trayH - trayTabH - pad * 2;
-        trayX = pad * 2 + leftW;
-        trayY = height - pad - trayH;
-        trayW = Math.max(0, startX - trayX - pad);
+        trayX = pad;
+        trayY = pad + topH;
+        trayW = leftW;
+        cardW = Math.min(cardW, (trayW - 2 * pad - gap) / 2);
         flagsY = trayY + trayTabH + pad;
-        trayTop = mode == 2 ? height - pad - trayTabH : trayY;
-        int maxStartY = height - pad - startH;
-        int startY = clamp(flagsY + cardH / 2 - startH / 2, Math.min(trayTop, maxStartY), maxStartY);
-        box(START, startX, startY, startW, startH);
+        trayTop = trayY;
         for (int i = 0; i < 3; i++)
             box(TRAY + i, trayX + trayW * i / 3, trayTop, trayW / 3 - gap / 2, trayTabH);
         trayScroll = clamp(trayScroll, 0, trayMax());
@@ -119,29 +126,37 @@ public final class StartupLobby399s10 {
         StartupLobbyData399s10.ensure(civId);
         StartupLobbyData399s10.ensureNations();
         layout();
-        StartupAssets399s10.drawMenuPanel(oSB, 0, 0, width, topH);
-        steel(oSB, StartupConfig399s10.lobbyBack, TOP_BAR);
-        int buttonsX = bounds[TOP_BAR + 1][0];
-        int crestX = pad + topButtonW + gap;
-        StartupAssets399s10.drawStartupCrest(oSB, crestX, 0, buttonsX - gap - crestX, topH,
-                StartupLobbyData399s10.scenarioHeader, null);
-        steel(oSB, StartupLobbyData399s10.getDifficultyLabel(), TOP_BAR + 1);
-        steel(oSB, StartupLobbyData399s10.getFogLabel(), TOP_BAR + 2);
-        steel(oSB, StartupConfig399s10.lobbyRules, TOP_BAR + 3);
-        drawInfo(oSB, civId);
-        drawTray(oSB, civId);
-        int[] start = bounds[START];
-        GameUiPolish399s9.drawHoi4AcceptButton(oSB, start[0], start[1], start[2], start[3],
-                capture == START && !dragged && !buttonCancelled, true);
-        text(oSB, StartupConfig399s10.lobbyStart, start[0] + pad, start[1] + start[3] / 4,
-                start[2] - 2 * pad, start[3] / 2, PALE, true);
-        oSB.setColor(Color.WHITE);
+        SAVED.set(oSB.getColor());
+        try {
+            int centerX = pad * 2 + leftW;
+            StartupAssets399s10.drawMenuPanel(oSB, centerX, pad, width - 2 * centerX, topH - gap);
+            text(oSB, StartupLobbyData399s10.scenarioHeader, centerX + pad, pad,
+                    width - 2 * centerX - 2 * pad, topH - gap, GOLD, true);
+            steel(oSB, "更改剧本", TOP_BAR);
+            steel(oSB, "主要国家", INTEREST);
+            steel(oSB, "随机国家", RANDOM);
+            steel(oSB, "返回主菜单", MENU);
+            steel(oSB, "载入游戏", LOAD);
+            steel(oSB, StartupLobbyData399s10.getDifficultyLabel(), TOP_BAR + 1);
+            steel(oSB, StartupLobbyData399s10.getFogLabel(), TOP_BAR + 2);
+            steel(oSB, "游戏选项", TOP_BAR + 3);
+            drawInfo(oSB, civId);
+            if (mode != 2) drawTray(oSB, civId);
+            int[] start = bounds[START];
+            GameUiPolish399s9.drawHoi4AcceptButton(oSB, start[0], start[1], start[2], start[3],
+                    capture == START && !dragged && !buttonCancelled, true);
+            fill(oSB, start[0] + gap, start[1] + gap, start[2] - pad, start[3] - pad, GREEN);
+            text(oSB, "开始", start[0] + pad, start[1] + start[3] / 4,
+                    start[2] - 2 * pad, start[3] / 2, PALE, true);
+        } finally {
+            oSB.setColor(SAVED);
+        }
     }
 
     private static void drawInfo(SpriteBatch sb, int civId) {
-        StartupAssets399s10.drawMenuPanel(sb, pad, leftY, leftW, leftH);
+        StartupAssets399s10.drawMenuPanel(sb, startX, leftY, leftW, leftH);
         int x = bounds[BODY][0], w = bounds[BODY][2];
-        int fw = Math.round(leftW * .28f), fh = fw * 2 / 3;
+        int fw = Math.min(Math.round(leftW * .28f), aH * 3 / 2), fh = fw * 2 / 3;
         int portraitX = x + w - fw, ph = Math.round(aH * .92f), py = leftY + (aH - ph) / 2;
         drawSafeFlag(sb, civId, x, leftY + (aH - fh) / 2, fw, fh);
         int tx = x + fw + gap, tw = portraitX - tx - gap;
@@ -330,10 +345,12 @@ public final class StartupLobby399s10 {
             for (int i = 0; i < Math.min(4, StartupLobbyData399s10.spiritCount); i++)
                 if (hit(SPIRIT + i, x, y)) return SPIRIT + i;
         } else if (hit(BODY, x, y)) return BODY;
-        for (int i = 0; i < StartupConfig399s10.lobbyModes.length; i++) if (hit(TRAY + i, x, y)) return TRAY + i;
+        for (int i = INTEREST; i <= LOAD; i++) if (hit(i, x, y)) return i;
+        if (mode != 2) for (int i = 0; i < StartupConfig399s10.lobbyModes.length; i++) if (hit(TRAY + i, x, y)) return TRAY + i;
         for (int i = trayScroll; i < flagEnd(); i++) if (hit(FLAG + i, x, y)) return FLAG + i;
-        if (inside(x, y, 0, 0, width, topH) || inside(x, y, pad, leftY, leftW, leftH)
-                || inside(x, y, trayX, trayTop, trayW, height - pad - trayTop))
+        if (inside(x, y, pad * 2 + leftW, pad, width - 4 * pad - 2 * leftW, topH - gap)
+                || inside(x, y, startX, leftY, leftW, leftH)
+                || (mode != 2 && inside(x, y, trayX, trayTop, trayW, trayH)))
             return PANEL;
         return NONE;
     }
@@ -399,6 +416,22 @@ public final class StartupLobby399s10 {
                 }
             }
             if (!started) return true;
+        } else if (target == INTEREST) {
+            mode = mode == 2 ? 0 : 2;
+            trayScroll = 0;
+        } else if (target == MENU) Kr373.act(Kr373.A_MENU, 0);
+        else if (target == LOAD) {
+            StartupSave399s10.pendingNewGameDispatch = false;
+            CFG.menuManager.setViewID(Menu.eLOADGAME);
+            CFG.menuManager.setOrderOfMenu_LoadGame();
+        } else if (target == RANDOM) {
+            int chosen = 0, count = 0;
+            if (CFG.game != null) for (int id = 1; id < CFG.game.getCivsSize(); id++) {
+                Civilization c = CFG.game.getCiv(id);
+                if (c != null && c.getNumOfProvinces() > 0 && id != CFG.getActiveCivInfo()
+                        && Math.random() * ++count < 1) chosen = id;
+            }
+            if (chosen > 0) Pick368.select(chosen);
         } else if (target == TOP_BAR) Pick368.act(8, 0);
         else if (target == TOP_BAR + 1) StartupLobbyData399s10.cycleDifficulty();
         else if (target == TOP_BAR + 2) StartupLobbyData399s10.cycleFog();

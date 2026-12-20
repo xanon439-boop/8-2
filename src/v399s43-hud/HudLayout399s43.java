@@ -7,8 +7,11 @@ public final class HudLayout399s43 {
     public static int clockX,clockY,clockW,clockH,minusX,toggleX,dateX,dateW,plusX,buttonSize;
     public static int speedX,speedY,speedW,speedH,globeX,globeY,globeSize;
     public static int modesX,modesY,modesW,modesH,modeSize;
-    public static int armyX,armyY,armyW,armyH,cardW;
+    public static int armyX,armyY,armyW,armyH,cardW,visibleCards;
+    public static int flagX,flagY,flagW,flagH,statsX,statsY,statsW,statsH;
+    public static int actionsX,actionsY,actionsW,actionsH,actionW,alertsX,alertsY,alertsW,alertsH;
 
+    public static int actionX(int i) { return actionsX+i*actionW; }
     public static int speedCellX(int i) { return speedX+i*(speedW+1); }
     public static int modeY(int i) { return modesY+modesH-(i+1)*modeSize; }
     public static int cardX(int i) { return armyX+i*cardW; }
@@ -24,12 +27,12 @@ public final class HudLayout399s43 {
         int railY=SupplyMap399s36.y();
         int room=Math.max(0,h-railY-SupplyMap399s36.h()-2*gap);
         clockY=globeY=gap;
-        clockH=globeSize=Math.min(Math.min(w/10,h/5),
+        clockH=globeSize=Math.min(Math.min(w/14,h/5),
             Math.min(Math.max(28,2*t+6),Math.max(0,railY-2*gap)));
         globeX=w-gap-globeSize;
         speedH=Math.min(clockH/5,Math.max(2,t/4));
         buttonSize=clockH-speedH;
-        dateW=Math.min(10*t,Math.max(0,globeX-2*gap-3*buttonSize));
+        dateW=Math.min(10*t,Math.max(0,globeX-3*gap-3*buttonSize-w/2));
         clockW=3*buttonSize+dateW;
         clockX=minusX=globeX-gap-clockW;
         toggleX=minusX+buttonSize;
@@ -39,14 +42,31 @@ public final class HudLayout399s43 {
         speedW=Math.max(0,(clockW-4)/5);
         speedX=clockX+Math.max(0,(clockW-5*speedW-4)/2);
 
+        flagX=flagY=statsY=gap;
+        int available=Math.max(0,clockX-gap-flagX);
+        int row=Math.min(Math.max(24,t+t/2),Math.max(0,(h-2*gap)/6));
+        statsH=actionsH=alertsH=row;
+        flagH=2*row;
+        flagW=Math.min(3*row,available/5);
+        statsX=actionsX=flagX+flagW;
+        actionW=Math.min(3*row,(available-flagW)/6);
+        statsW=actionsW=6*actionW;
+        actionsY=statsY+statsH;
+        alertsX=flagX;
+        alertsY=actionsY+actionsH;
+        alertsW=flagW+actionsW;
+
         modeSize=modes==0?0:Math.min(Math.min(w/8,Math.max(24,2*t)),room/modes);
         modesW=modeSize;
         modesH=modes*modeSize;
         modesX=w-gap-modesW;
         modesY=h-gap-modesH;
-        cardW=cards==0?0:Math.min(3*t,Math.max(0,w-2*(modesW+2*gap))/cards);
-        armyW=cards*cardW;
-        armyH=Math.min(room,cardW*4/3);
+        int span=Math.max(0,w-2*(modesW+2*gap));
+        int minimum=Math.max(32,Math.min(2*t,span/3));
+        visibleCards=Math.min(cards,span/minimum);
+        cardW=visibleCards==0?0:Math.min(Math.max(minimum,3*t),span/visibleCards);
+        armyW=visibleCards*cardW;
+        armyH=Math.min(Math.min(room,Math.max(0,h-gap-alertsY-alertsH)),cardW*4/3);
         armyX=(w-armyW)/2;
         armyY=h-gap-armyH;
     }

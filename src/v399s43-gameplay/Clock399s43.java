@@ -6,6 +6,7 @@ public final class Clock399s43 {
 
     private static Object game, action;
     private static int turn, baseYear, baseMonth, baseDay, hours;
+    private static int combatHours, recoveryHours;
     private static double fraction;
     private static long revision;
     private static boolean pending, updating, nativeTurn;
@@ -23,6 +24,7 @@ public final class Clock399s43 {
         baseMonth = Game_Calendar.currentMonth;
         baseDay = Game_Calendar.currentDay;
         hours = 0;
+        combatHours = recoveryHours = 0;
         fraction = 0;
         pending = false;
         nativeTurn = false;
@@ -54,6 +56,24 @@ public final class Clock399s43 {
     public static int hour() { return hours % 24; }
     public static float hourFraction() { return (float) fraction; }
     public static float turnProgress() { return (float) ((hours + fraction) / 72.0); }
+
+    // The native turn may advance TURN_ID before the clock reanchors.
+    // Mark each successful hourly pass once, never once per division.
+    public static int remainingCombatHours(int turnId) {
+        return turnId == turn ? 72 - combatHours : 72;
+    }
+
+    public static int remainingRecoveryHours(int turnId) {
+        return turnId == turn ? 72 - recoveryHours : 72;
+    }
+
+    public static void markCombatHour(int turnId) {
+        if (turnId == turn && combatHours < 72) ++combatHours;
+    }
+
+    public static void markRecoveryHour(int turnId) {
+        if (turnId == turn && recoveryHours < 72) ++recoveryHours;
+    }
 
     private static int date(int part) {
         int y = game == null ? Game_Calendar.currentYear : baseYear;
@@ -99,7 +119,7 @@ public final class Clock399s43 {
 
     /** Called even outside INPUT_ORDERS so menu exits cannot strand a turn. */
     public static boolean syncState() {
-        if (!inGame()) {
+        if (CFG.game == null || CFG.gameAction == null) {
             if (game != null || action != null || pending || hours != 0) {
                 reset();
                 game = action = null;
@@ -115,11 +135,8 @@ public final class Clock399s43 {
         } else if (pending || (nativeTurn && available())) {
             deferTurn();
         }
-        boolean ready = available();
-        // A blocking dialog may hide the HUD while hour 72 awaits retry.
-        if (!ready && !nativeTurn && hours != 72
-                && (hours != 0 || fraction != 0 || pending || !RTS.PAUSE)) reset();
-        return ready;
+        // Temporary HUD loss gates update without discarding partial hours.
+        return available();
     }
 
     public static boolean update(float deltaSeconds) {
@@ -187,10 +204,14 @@ final class RestBridge43 {
     private RestBridge43() {}
 
     static double gain(DivisionModel$Division d, DivisionModel$Resources resources, double rate) {
+        return gain(d, resources, rate, 72.0);
+    }
+
+    static double gain(DivisionModel$Division d, DivisionModel$Resources resources, double rate, double hours) {
         int country = resources instanceof DivisionRuntime$World ? ((DivisionRuntime$World) resources).c : 0;
         double cap = d.cap();
         return Recovery43.gain(rate, d.stability, cap,
                 d.stability < cap * 0.25 && Recovery43.threatened(country, d.province),
-                d.moving, 72.0);
+                d.moving, hours);
     }
 }

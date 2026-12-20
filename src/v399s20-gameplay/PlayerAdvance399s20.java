@@ -124,7 +124,7 @@ final class PlayerAdvance399s20 {
 
     private static boolean enough(int civ, int target, List<DivisionCombat$Force> forces) {
         int stance = Math.max(0, Math.min(2, PlanOrders.issuing398u().stance));
-        return !forces.isEmpty() && DivisionAi.organizationRatio(civ, forces, target) >= Advance397t.odds(stance);
+        return !forces.isEmpty() && DivisionAi.organizationRatio(civ, forces, target) >= FrontWave399s25.mainOdds(stance);
     }
 
     // Do not vacate a threatened post if the original group is already sufficient.

@@ -9,20 +9,20 @@ import java.util.List;
 public final class StartupScenario399s10 {
     private StartupScenario399s10() {}
 
-    private static final Color VEIL = new Color(0x061322EB), GRID = new Color(0xC29C5426);
+    private static final Color VEIL = new Color(0x050505DC), GRID = new Color(0xC29C5426);
     private static final Color GOLD = new Color(0xFFDB8CFF), LIGHT = new Color(0xF2E8CCFF);
     private static final Color STEEL = new Color(0x1A232DFF);
-    private static final Color INK = new Color(0x352719FF), BROWN = new Color(0x70492CFF);
+    private static final Color INK = new Color(0xF2E8CCFF), BROWN = new Color(0xB58B48FF);
     private static final Color BRASS = new Color(0xB58B48FF), WHITE = new Color();
-    private static final int PAPER = 0, BACK = 1, LOAD = 2, CHOOSE = 3, CARD = 4, FIRST = 5;
-    private static final int SCROLLBAR = FIRST + 4;
+    private static final int PAPER = 0, BACK = 1, LOAD = 2, CHOOSE = 3, RECOMMEND = 4, FREE = 5, FIRST = 6;
+    private static final int SCROLLBAR = FIRST + 8;
     private static final int[][] bounds = new int[SCROLLBAR + 1][4];
-    private static final int[] civs = new int[4];
-    private static final String[] names = new String[4], notes = new String[4];
+    private static final int[] civs = new int[8];
+    private static final String[] names = new String[8];
     private static int factionCount;
     private static JsonValue source;
     private static boolean ready, dragging;
-    private static String title, date, heading, year, description;
+    private static String title, date, heading, description;
     private static List<String> lines;
     private static int wrapWidth, preferredCivId, pressed = -1, startX, startY, lastY;
     private static float scroll, speed, limit;
@@ -69,7 +69,7 @@ public final class StartupScenario399s10 {
             row = -1;
         }
         if (row < 0) {
-            PBEditSafety.toast("请检查地球地图和《世界大战的遗产》1936 年剧本");
+            PBEditSafety.toast("请检查地球地图和世界大战的遗产1936 年剧本");
             return false;
         }
         if (!confirming && loaded(game, row)) return true;
@@ -98,29 +98,63 @@ public final class StartupScenario399s10 {
         date = Pick368.str(source, "date", "");
         if (date.isEmpty()) date = Game_Calendar.getCurrentDate();
         heading = title + " · " + date;
-        year = "";
-        int digits = 0;
-        for (int i = 0; i < date.length(); i++) {
-            digits = Character.isDigit(date.charAt(i)) ? digits + 1 : 0;
-            if (digits == 4) {
-                year = date.substring(i - 3, i + 1);
-                break;
-            }
-        }
         description = Pick368.str(source, "desc", "");
         if (description.isEmpty()) description = Pick368.str(source, "description", "选择一个国家，开始这场战争。");
         lines = null;
         factionCount = 0;
-        for (int i = 0; i < StartupConfig399s10.factionCount && factionCount < civs.length; i++) {
-            int civ = Pick368.find(StartupConfig399s10.factionTags[i]);
-            if (!valid(civ)) continue;
-            civs[factionCount] = civ;
-            names[factionCount] = StartupConfig399s10.factionNames[i];
-            notes[factionCount] = StartupConfig399s10.factionNotes[i];
-            factionCount++;
+        for (int i = 0; i < Pick368.featured.size() && factionCount < civs.length; i++) {
+            Object item = Pick368.featured.get(i);
+            if (item instanceof Integer) add((Integer)item);
         }
+        for (int i = 0; i < StartupConfig399s10.factionCount && factionCount < civs.length; i++)
+            add(Pick368.find(StartupConfig399s10.factionTags[i]));
+        preview(0);
         for (int i = factionCount; i < civs.length; i++) box(FIRST + i, 0, 0, 0, 0);
         ready = true;
+    }
+
+    private static final Image[] icons = new Image[6];
+    private static int count;
+    private static String leader, ideology, party, history, country;
+
+    private static void add(int id) {
+        if (!valid(id)) return;
+        for (int i = 0; i < factionCount; i++) if (civs[i] == id) return;
+        civs[factionCount] = id;
+        names[factionCount++] = CFG.game.getCiv(id).getCivName();
+    }
+
+    private static void preview(int id) {
+        preferredCivId = id;
+        lines = null;
+        scroll = speed = limit = 0;
+        history = description;
+        country = "在地图上选择国家";
+        leader = ideology = party = "—";
+        count = 0;
+        if (!valid(id)) return;
+        Civilization c = CFG.game.getCiv(id);
+        country = c.getCivName();
+        JsonValue info = Pick368.country(id);
+        history = Pick368.str(info, "desc", description);
+        leader = Pick368.str(info, "leader", Pick368.leaderName(c));
+        try {
+            ideology = CFG.ideologiesManager.getIdeology(c.getIdeologyID()).getName();
+        } catch (RuntimeException missing) { ideology = "—"; }
+        try {
+            PartyPolitics$State state = PartyPolitics.existing(c);
+            if (state == null) state = PartyPolitics.opening(c);
+            if (state != null) {
+                int index = PartyPolitics.incumbent(state);
+                if (index >= 0) party = PartyPolitics.displayName(state, index);
+            }
+        } catch (RuntimeException missing) { party = "—"; }
+        for (int i = 0; i < c.getBonusesSize() && count < icons.length; i++) {
+            CivBonus_GameData bonus = c.getBonus(i);
+            if (bonus == null || bonus.BONUS_TYPE != CivBonus_Type.BONUS) continue;
+            Image icon = SpiritIcons400s7.icon(bonus);
+            if (icon != null) icons[count++] = icon;
+        }
     }
 
     private static boolean valid(int id) {
@@ -144,38 +178,63 @@ public final class StartupScenario399s10 {
         if (!Pick368.bookmark) return;
         if (source != Pick368.cfg) onEnter();
         if (!ready) prepare();
-        int sw = CFG.GAME_WIDTH, sh = CFG.GAME_HEIGHT, step = Math.max(24, sh / 16);
-        AdaptiveUi$Theme.rect(oSB, 0, 0, sw, sh, VEIL);
-        for (int i = sw / 2 % step; i < sw; i += step) AdaptiveUi$Theme.rect(oSB, i, 0, 1, sh, GRID);
-        for (int i = sh / 2 % step; i < sh; i += step) AdaptiveUi$Theme.rect(oSB, 0, i, sw, 1, GRID);
-        StartupAssets399s10.drawVignette(oSB, sw, sh, .85f);
-        int w = sw * 86 / 100, h = sh * 88 / 100, x = (sw - w) / 2, y = (sh - h) / 2;
-        StartupAssets399s10.drawMenuPanel(oSB, x, y, w, h);
-        int p = Math.max(4, h / 64), crest = h * 15 / 100, card = h * 16 / 100, bh = h / 9;
-        StartupAssets399s10.drawStartupCrest(oSB, x + w / 6, y + p, w * 2 / 3, crest,
-                StartupConfig399s10.scenarioTitle, StartupConfig399s10.scenarioSubtitle);
-        int left = x + 2 * p, width = w - 4 * p, top = y + crest + 2 * p;
-        drawOpening(oSB, left, top, width, card, p);
-        box(CARD, left, top, width, card);
-        top += card + 2 * p;
-        int bottom = y + h - 2 * p - bh, middle = bottom - 2 * p - top;
-        int paper = width * 56 / 100, right = width * 40 / 100;
-        drawPaper(oSB, left, top, paper, middle, p);
-        drawBlocs(oSB, left + width - right, top, right, middle, p);
-        button(oSB, BACK, StartupConfig399s10.scenarioBack, left, bottom, width / 4, bh);
-        button(oSB, LOAD, StartupConfig399s10.scenarioLoad, left + width / 4 + p, bottom, width / 5, bh);
-        button(oSB, CHOOSE, StartupConfig399s10.scenarioChoose, left + width - width / 3, bottom, width / 3, bh);
+        WHITE.set(oSB.getColor());
+        try { layout(oSB); } finally { oSB.setColor(WHITE); }
     }
 
-    private static void drawOpening(SpriteBatch b, int x, int y, int w, int h, int p) {
-        StartupAssets399s10.drawGoldCard(b, x, y, w, h, pressed == CARD, true);
-        int side = w / 4, inset = Math.min(p * 2, side / 8), gap = h / 5;
-        int start = x + side, end = x + w - side;
-        AdaptiveUi$Theme.rect(b, start, y + gap, 1, h - 2 * gap, BRASS);
-        AdaptiveUi$Theme.rect(b, end, y + gap, 1, h - 2 * gap, BRASS);
-        text(b, year, x + inset, y + gap, side - 2 * inset, h - 2 * gap, 2.1f, GOLD, true);
-        text(b, title, start + inset, y + gap, end - start - 2 * inset, h - 2 * gap, 1.65f, GOLD, true);
-        pair(b, "起始日期", date, end + inset, y, side - 2 * inset, h, true);
+    private static void layout(SpriteBatch b) {
+        int w = CFG.GAME_WIDTH * 92 / 100, h = CFG.GAME_HEIGHT * 92 / 100;
+        int x = (CFG.GAME_WIDTH - w) / 2, y = (CFG.GAME_HEIGHT - h) / 2;
+        int p = Math.max(3, h / 64), l = x + 2*p, span = w - 4*p, top = y + 2*p;
+        int row = h/5, bh = h/10, tab = top + row + bh, bottom = y+h-2*p-bh;
+        int mid = tab+bh+p, mh = bottom-mid-p, col = span*29/100;
+        int right = l+2*col+2*p, rw = span-2*col-2*p;
+        if (b != null) {
+            AdaptiveUi$Theme.rect(b,x,y,w,h,VEIL);
+            Pick368.frame(b,x,y,w,h,STEEL);
+            text(b,heading,l,top+row,span,bh,1.5f,GOLD,true);
+        }
+        for (int i=0; i<factionCount; i++) {
+            int cw = (span+p)/factionCount-p, cx = l+i*(cw+p), id = FIRST+i;
+            box(id,cx,top,cw,row);
+            if (b == null) continue;
+            StartupAssets399s10.drawBrassBox(b,cx,top,cw,row,civs[i]==preferredCivId,pressed==id);
+            Civilization c = CFG.game.getCiv(civs[i]);
+            int fh = Math.min(row*3/5,(cw-2*p)*2/3), fw = fh*3/2, fx = cx+(cw-fw)/2;
+            if (!c.getFlag_IsNull() && c.getFlag()!=null) {
+                Image flag = c.getFlag();
+                b.setColor(Color.WHITE);
+                flag.draw(b,fx,top+p-flag.getHeight(),fw,fh);
+                GameUiPolish399s9.drawTopFlagFrameOverlay(b,fx,top+p,fw,fh);
+            }
+            text(b,names[i],cx+p,top+row*2/3,cw-2*p,row/3,1f,GOLD,true);
+        }
+        button(b,RECOMMEND,"推荐游玩",l+span/4,tab,span/4-p,bh);
+        button(b,FREE,"自由选国",l+span/2+p,tab,span/4-p,bh);
+        button(b,BACK,StartupConfig399s10.scenarioBack,l,bottom,span/5,bh);
+        button(b,CHOOSE,"选择国家",l+span/3,bottom,span/3,bh);
+        button(b,LOAD,StartupConfig399s10.scenarioLoad,l+span-span/5,bottom,span/5,bh);
+        if (b == null) {
+            box(PAPER,right+3*p,mid+mh/5,rw-7*p,mh-2*p-mh/5);
+            box(SCROLLBAR,0,0,0,0);
+            return;
+        }
+        int center = l+col+p, head = mh/5, line = (mh-head)/3;
+        Pick368.frame(b,l,mid,col,mh,STEEL);
+        Pick368.frame(b,center,mid,col,mh,STEEL);
+        text(b,country,l+p,mid,col-2*p,head,1.2f,GOLD,true);
+        pair(b,"领袖",leader,l+p,mid+head,col-2*p,line,true);
+        pair(b,"意识形态",ideology,l+p,mid+head+line,col-2*p,line,true);
+        pair(b,"执政党",party,l+p,mid+head+2*line,col-2*p,line,true);
+        text(b,"民族精神",center,mid,col,head,1.2f,GOLD,true);
+        int size = Math.min(col/3,(mh-head)/2)-2*p;
+        if (count==0) text(b,"—",center,mid+head,col,mh-head,1f,LIGHT,true);
+        for (int i=0;i<count;i++) {
+            int ix=center+i%3*(col/3)+p, iy=mid+head+i/3*(size+2*p)+p;
+            b.setColor(Color.WHITE);
+            icons[i].draw(b,ix,iy-icons[i].getHeight(),size,size);
+        }
+        drawPaper(b,right,mid,rw,mh,p);
     }
 
     private static void pair(SpriteBatch b, String a, String sub, int x, int y, int w, int h, boolean center) {
@@ -184,13 +243,13 @@ public final class StartupScenario399s10 {
     }
 
     private static void drawPaper(SpriteBatch b, int x, int y, int w, int h, int p) {
-        StartupAssets399s10.drawDispatchPaper(b, x, y, w, h);
+        Pick368.frame(b, x, y, w, h, STEEL);
         int tx = x + 3 * p, ty = y + h / 5, tw = w - 7 * p, th = y + h - 2 * p - ty;
         box(PAPER, tx, ty, tw, th);
-        text(b, heading, tx, y + p, tw - w / 8, h / 5 - 2 * p, 1.25f, INK, false);
+        text(b, "历史简介", tx, y + p, tw - w / 8, h / 5 - 2 * p, 1.25f, INK, false);
         AdaptiveUi$Theme.rect(b, tx, ty - p / 2, tw, 1, BROWN);
         if (lines == null || tw != wrapWidth) {
-            lines = Pick368.wrapAll(description, tw);
+            lines = Pick368.wrapAll(history, tw);
             wrapWidth = tw;
         }
         int lh = Math.max(Math.round(CFG.TEXT_HEIGHT * 1.45f), Math.round(CFG.GAME_HEIGHT * 0.042f));
@@ -219,39 +278,11 @@ public final class StartupScenario399s10 {
         }
     }
 
-    private static void drawBlocs(SpriteBatch b, int x, int y, int w, int h, int p) {
-        int head = h / 7, row = (h - head) / 4 - p;
-        StartupAssets399s10.drawBrassBox(b, x, y, w, head, false, false);
-        text(b, StartupConfig399s10.blocsTitle, x + p, y + p / 2, w - 2 * p, head - p, 1.1f, GOLD, true);
-        for (int i = 0; i < factionCount; i++) {
-            int id = FIRST + i, cy = y + head + p + i * (row + p), civ = civs[i];
-            box(id, x, cy, valid(civ) ? w : 0, row);
-            if (!valid(civ)) continue;
-            StartupAssets399s10.drawBrassBox(b, x, cy, w, row, preferredCivId == civ, pressed == id);
-            int fh = Math.min(row - 2 * p, w / 6), fw = fh * 3 / 2, fy = cy + (row - fh) / 2;
-            Civilization c = CFG.game.getCiv(civ);
-            WHITE.set(b.getColor());
-            try {
-                b.setColor(Color.WHITE);
-                if (c != null && !c.getFlag_IsNull() && c.getFlag() != null) {
-                    Image flag = c.getFlag();
-                    flag.draw(b, x + p, fy - flag.getHeight(), fw, fh);
-                } else {
-                    AdaptiveUi$Theme.rect(b, x + p, fy, fw, fh, STEEL);
-                }
-                GameUiPolish399s9.drawTopFlagFrameOverlay(b, x + p, fy, fw, fh);
-            } finally {
-                b.setColor(WHITE);
-            }
-            int tx = x + fw + 3 * p, tw = w - fw - 5 * p;
-            if (notes[i] != null && !notes[i].isEmpty()) pair(b, names[i], notes[i], tx, cy, tw, row, false);
-            else text(b, names[i], tx, cy, tw, row, 1.15f, GOLD, false);
-        }
-    }
-
     private static void button(SpriteBatch b, int id, String label, int x, int y, int w, int h) {
         box(id, x, y, w, h);
-        boolean down = pressed == id, accept = id == CHOOSE;
+        if (b == null) return;
+        boolean down = pressed == id, accept = id == CHOOSE
+                || id == RECOMMEND && preferredCivId > 0 || id == FREE && preferredCivId == 0;
         boolean drawn = accept ? GameUiPolish399s9.drawHoi4AcceptButton(b, x, y, w, h, down, true)
                 : GameUiPolish399s9.drawHoi4SteelButton(b, x, y, w, h, down, false, true);
         if (!drawn) StartupAssets399s10.drawBrassBox(b, x, y, w, h, accept, down);
@@ -273,31 +304,12 @@ public final class StartupScenario399s10 {
         return Pick368.bookmark;
     }
 
-    private static void layoutBeforeDraw() {
-        int sw = CFG.GAME_WIDTH, sh = CFG.GAME_HEIGHT;
-        int w = sw * 86 / 100, h = sh * 88 / 100, x = (sw - w) / 2, y = (sh - h) / 2;
-        int p = Math.max(4, h / 64), crest = h * 15 / 100, card = h * 16 / 100, bh = h / 9;
-        int left = x + 2 * p, width = w - 4 * p, top = y + crest + 2 * p;
-        box(CARD, left, top, width, card);
-        top += card + 2 * p;
-        int bottom = y + h - 2 * p - bh, middle = bottom - 2 * p - top;
-        int paper = width * 56 / 100, right = width * 40 / 100;
-        int head = middle / 7, row = (middle - head) / 4 - p;
-        box(PAPER, left + 3 * p, top + middle / 5, paper - 7 * p, middle - 2 * p - middle / 5);
-        box(SCROLLBAR, 0, 0, 0, 0);
-        for (int i = 0; i < factionCount; i++)
-            box(FIRST + i, left + width - right, top + head + p + i * (row + p), valid(civs[i]) ? right : 0, row);
-        box(BACK, left, bottom, width / 4, bh);
-        box(LOAD, left + width / 4 + p, bottom, width / 5, bh);
-        box(CHOOSE, left + width - width / 3, bottom, width / 3, bh);
-    }
-
     public static boolean down(int x, int y) {
         if (!Pick368.bookmark) return false;
         if (source != Pick368.cfg) onEnter();
         if (!ready) {
             prepare();
-            layoutBeforeDraw();
+            layout(null);
         }
         pressed = -1;
         dragging = false;
@@ -348,14 +360,19 @@ public final class StartupScenario399s10 {
                 CFG.menuManager.setViewID(Menu.eLOADGAME);
                 CFG.menuManager.setOrderOfMenu_LoadGame();
                 break;
-            case CARD:
+            case RECOMMEND:
+                if (preferredCivId == 0 && factionCount > 0) preview(civs[0]);
+                break;
+            case FREE:
+                preview(0);
+                break;
             case CHOOSE:
                 int civ = preferredCivId;
                 Pick368.act(Pick368.A_CHOOSE, 0);
                 if (civ > 0) Pick368.select(civ);
                 break;
             default:
-                preferredCivId = civs[id - FIRST];
+                preview(civs[id - FIRST]);
         }
         return true;
     }
