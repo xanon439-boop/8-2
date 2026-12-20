@@ -31,7 +31,7 @@ public final class HudSkin399s43 {
             checked[slot]=true;
             try {
                 String name=NAMES[slot];
-                FileHandle file=Gdx.files.internal("ui/hoi4_hud/" + name);
+                FileHandle file=Gdx.files.internal("UI/hoi4_hud/" + name);
                 if(file.exists()) cache[slot]=new Texture(file);
             } catch(RuntimeException invalidAsset) {
                 cache[slot]=null;

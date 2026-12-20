@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 import sys
 
-OUTPUT = Path(__file__).resolve().parents[1] / "assets/ui/hoi4_hud"
+OUTPUT = Path(__file__).resolve().parents[1] / "assets/UI/hoi4_hud"
 # Exact slot names take precedence over aliases. Never guess sprite boundaries.
 ALIASES = {
     "panel_top": ("topbar_bg", "topbar_background", "top_bar_bg"),
