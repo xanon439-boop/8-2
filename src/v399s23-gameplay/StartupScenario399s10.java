@@ -107,7 +107,7 @@ public final class StartupScenario399s10 {
         }
         for (int i = 0; i < StartupConfig399s10.factionCount && factionCount < civs.length; i++)
             add(Pick368.find(StartupConfig399s10.factionTags[i]));
-        preview(0);
+        preview(factionCount > 0 ? civs[0] : 0);
         for (int i = factionCount; i < civs.length; i++) box(FIRST + i, 0, 0, 0, 0);
         ready = true;
     }

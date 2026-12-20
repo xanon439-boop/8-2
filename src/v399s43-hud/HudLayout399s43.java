@@ -57,8 +57,9 @@ public final class HudLayout399s43 {
         alertsY=actionsY+actionsH;
         alertsW=flagW+actionsW;
 
-        modeSize=modes==0?0:Math.min(Math.min(w/8,Math.max(64,Math.max(h/10,3*t))),room/modes);
-        modesW=modeSize+modeSize/4;
+        int modeHeight=Math.max(32,Math.min(h/16,2*t));
+        modeSize=modes==0?0:Math.min(Math.min(w/8,modeHeight),room/modes);
+        modesW=Math.min(w/8,modeSize+modeSize/2);
         modesH=modes*modeSize;
         modesX=w-gap-modesW;
         modesY=h-gap-modesH;

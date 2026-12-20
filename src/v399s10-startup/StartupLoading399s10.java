@@ -20,7 +20,7 @@ public final class StartupLoading399s10 {
     private static int cachedQuote = -1, cachedWidth, lineCount;
     private static int cachedHeight;
     private static BitmapFont cachedFont;
-    private static final Color STEEL = new Color(0x19232DFF);
+    private static final Color QUOTE_IVORY = new Color(0xFFF5D6FF), QUOTE_GOLD = new Color(0xFFDF94FF);
     private static final Color QUOTE_BATCH = new Color(), QUOTE_FONT = new Color();
     private static final StringBuilder LINE = new StringBuilder(128);
     private static final GlyphLayout[] BODY = {new GlyphLayout(), new GlyphLayout(), new GlyphLayout()};
@@ -219,7 +219,7 @@ public final class StartupLoading399s10 {
             tipW = Math.round(tipH * (float) tw / th);
         }
         int x = (w - tipW) / 2, y = h - tipH;
-        drawSteelPanel(b, x, y, tipW, tipH);
+        StartupAssets399s10.drawMenuPanel(b, x, y, tipW, tipH);
         if (CFG.fontMain != null && tipH > 0) drawQuote(b, w, y, tipW, tipH);
     }
 
@@ -257,7 +257,7 @@ public final class StartupLoading399s10 {
                 float unit = Math.max(1f, font.getLineHeight() / sy);
                 authorHeight = 0;
                 if (cachedSourceLine != null) {
-                    font.setColor(GOLD);
+                    font.setColor(QUOTE_GOLD);
                     authorScale = tipH * .14f / unit;
                     font.getData().setScale(authorScale);
                     AUTHOR.setText(font, cachedSourceLine);
@@ -269,7 +269,7 @@ public final class StartupLoading399s10 {
                     authorHeight = Math.max(font.getLineHeight(), AUTHOR.height);
                 }
                 float room = available - (cachedSourceLine == null ? 0 : authorHeight + sourceGap);
-                font.setColor(IVORY);
+                font.setColor(QUOTE_IVORY);
                 String body = singleLine(text);
                 for (int size = 20; size >= 14; size--) {
                     bodyScale = Math.min(tipH * size / 100f, (room - 2 * gap) / 3f) / unit;
@@ -348,12 +348,6 @@ public final class StartupLoading399s10 {
             row.setText(font, LINE);
         }
         return pos == text.length();
-    }
-
-    private static void drawSteelPanel(SpriteBatch b, int x, int y, int w, int h) {
-        rect(b, x, y, w, h, EDGE);
-        rect(b, x + 1, y + 1, w - 2, h - 2, DARK);
-        rect(b, x + 2, y + 2, w - 4, h - 4, STEEL);
     }
 
     private static void rect(SpriteBatch b, int x, int y, int w, int h, Color color) {

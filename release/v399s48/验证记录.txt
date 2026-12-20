@@ -1,0 +1,15 @@
+v399s48 编译与独立审查验证记录
+====================================
+构建时间: 2026-12-20
+产物 DEX: release/v399s48/classes.dex (13,549,496 bytes)
+  SHA-256: 4fbe95c035c933073a3a36f8670338f2ad096cb89d01b60502c25821413cda8e
+发布 ZIP: release/v399s48/AoC2_v399s48_DEX.zip (4,932,614 bytes)
+  SHA-256: 8f804c21b1846a7177b0ba47c8a8b6025b92adb5d34c7b1b0b59d820791d29fc
+
+针对用户 4 张真机截图的精准修复:
+1. 消除右下角 4 个大问号 '?': action_normal/selected 改用正版 mapmode_button_bg.dds & mapmode_button_depressed.dds，同时缩精巧至 HOI4 紧凑竖排比例
+2. 修复图 4 点有兵地块弹出四周橙色箭头: Game.drawMoveUnits_CurrentMove 增加发兵/选兵模式门控，点省只看省份、点兵才移动
+3. 消除每日推进“过回合慢播片感”: MoveUnits_Line 播片时长 600ms -> 30ms + Turn_Actions 极速化
+4. 清理顶栏残留“地图模式”(Menu_InGame[9]) 与右下残余地形风景条(Menu_InGame_ProvinceInfo[1/14/6] + 独立地形图)
+5. 图 1 加载页底部名言条升级 HOI4 黑钢面板 + 暖象牙金字；图 2 选国默认直接选中“推荐游玩”+ 首个列强，开屏满屏资料与民族精神
+6. 桌面 APK: zipalign 4KB 对齐 + apksigner v2/v3 正式签名验签通过 + 双 DEX 0 重复

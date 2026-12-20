@@ -129,15 +129,13 @@ public final class HudRoot399s43 {
         cards(oSB);
         HudClock399s43.draw(oSB);
         if (modeSize <= 0) return;
-        HudSkin399s43.draw(oSB, PANEL_MODES, modesX, modesY, modesW, modesH);
         int selected = selectedMode();
-        int inset = Math.min(modeSize / 8, Math.max(2, modeSize / 16));
+        int inset = Math.min(1, modeSize / 8);
         for (int i = 0; i < MODES.length; i++) {
             int y = modeY(i);
             HudSkin399s43.draw(oSB, pressed == -1-i || selected == i ? ACTION_SELECTED : ACTION_NORMAL,
-                modesX+inset, y+inset, modesW-2*inset, modeSize-2*inset);
-            HudClock399s43.label(oSB, MODES[i], modesX+inset, y+inset,
-                modesW-2*inset, modeSize-2*inset);
+                modesX, y+inset, modesW, modeSize-2*inset);
+            HudClock399s43.label(oSB, MODES[i], modesX, y+inset, modesW, modeSize-2*inset);
         }
     }
 
