@@ -19,6 +19,8 @@ public final class ClausewitzEngine399s50 {
     private static int minimapView;
     private static int lastMinimapTurn = -1;
     private static Game lastGameRef;
+    private static Game lastHumanGame;
+    private static int lastHumanCivId = -1;
     private static final Object AI_LOCK = new Object();
     private static Game aiLastGame;
     private static boolean[] aiWasAtWar;
@@ -33,6 +35,79 @@ public final class ClausewitzEngine399s50 {
     private static volatile boolean feedbackFieldResolved;
 
     private ClausewitzEngine399s50() {}
+
+    private static int safeCurrentCivId() {
+        Game g = CFG.game;
+        if (g == null) return -1;
+        int pIdx = CFG.PLAYER_TURNID;
+        if (pIdx < 0 || pIdx >= g.getPlayersSize()) return -1;
+        Player p = g.getPlayer(pIdx);
+        if (p == null) return -1;
+        int id = p.getCivID();
+        if (id <= 0 || id >= g.getCivsSize()) return -1;
+        return id;
+    }
+
+    static boolean hasUrgentMessage() {
+        if (CFG.SPECTATOR_MODE) return false;
+        int id = safeCurrentCivId();
+        if (id <= 0) return false;
+        Civilization civ = CFG.game.getCiv(id);
+        if (civ == null) return false;
+        Civilization_Diplomacy_GameData diplomacy = civ.getCivilization_Diplomacy_GameData();
+        MessageBox_GameData box = diplomacy == null ? null : diplomacy.messageBox;
+        if (box == null) return false;
+        for (int i = 0; i < box.getMessagesSize(); i++) {
+            Message message = box.getMessage(i);
+            if (message != null && message.requestsResponse && message.iNumOfTurnsLeft <= 1) return true;
+        }
+        return false;
+    }
+
+    private static boolean validateHumanCache() {
+        Game g = CFG.game;
+        boolean inSession = Clock399s43.inGameSession();
+        if (g != lastHumanGame || !inSession || lastHumanCivId <= 0
+                || lastHumanCivId >= g.getCivsSize() || CountryControl.player(lastHumanCivId) < 0) {
+            lastHumanGame = g;
+            lastHumanCivId = -1;
+        }
+        return inSession;
+    }
+
+    public static void recordHumanCiv() {
+        if (validateHumanCache() && !CFG.SPECTATOR_MODE && CFG.gameAction != null
+                && CFG.gameAction.getActiveTurnState() == Game_Action$TurnStates.INPUT_ORDERS) {
+            int id = safeCurrentCivId();
+            if (id > 0 && CountryControl.player(id) >= 0) lastHumanCivId = id;
+        }
+    }
+
+    public static int hudPlayerCiv() {
+        if (!validateHumanCache()) return -1;
+        int curId = safeCurrentCivId();
+        if (CFG.SPECTATOR_MODE) return curId;
+        if (isSeamlessRtsTurn() && lastHumanCivId > 0 && (CFG.gameAction == null
+                || CFG.gameAction.getActiveTurnState() != Game_Action$TurnStates.INPUT_ORDERS)) {
+            return lastHumanCivId;
+        }
+        if (curId > 0 && CountryControl.player(curId) >= 0) lastHumanCivId = curId;
+        return curId;
+    }
+
+    public static int hudRosterCountry() {
+        if (!validateHumanCache() || CFG.SPECTATOR_MODE) return -1;
+        if (CFG.gameAction != null
+                && CFG.gameAction.getActiveTurnState() == Game_Action$TurnStates.INPUT_ORDERS) {
+            if (safeCurrentCivId() <= 0) return -1;
+            return FrontRoster.country();
+        }
+        if (Clock399s43.hudVisible()) {
+            int id = hudPlayerCiv();
+            return id > 0 && CountryControl.player(id) >= 0 ? id : -1;
+        }
+        return -1;
+    }
 
     public static boolean isHudDisplayReady() {
         return DivisionTouch.inputReady() || Clock399s43.hudVisible();
@@ -371,6 +446,8 @@ public final class ClausewitzEngine399s50 {
     }
 
     public static synchronized void resetSession() {
+        lastHumanGame = null;
+        lastHumanCivId = -1;
         synchronized (AI_LOCK) {
             resetAiCache(null);
         }

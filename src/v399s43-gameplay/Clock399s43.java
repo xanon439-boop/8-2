@@ -9,7 +9,9 @@ public final class Clock399s43 {
     private static int combatHours, recoveryHours;
     private static double fraction, nextDayFraction;
     private static long revision;
-    private static boolean pending, updating, nativeTurn;
+    private static long lastPumpFrame = -1L;
+    private static long deferUntilMs = 0L;
+    private static boolean pending, updating, nativeTurn, pumping;
     private static HourStep step;
 
     /** Host supplies recovery/combat ticks without repeating daily settlement. */
@@ -33,13 +35,16 @@ public final class Clock399s43 {
     }
 
     private static void anchorNextDay() {
+        deferUntilMs = 0L;
         double carry = nextDayFraction;
         anchor();
-        fraction = carry;
+        fraction = RTS.PAUSE ? 0.0 : carry;
     }
 
     /** Also call explicitly on same-date in-place loads. */
     public static void reset() {
+        lastPumpFrame = -1L;
+        deferUntilMs = 0L;
         anchor();
         ClausewitzEngine399s50.resetSession();
         RTS.PAUSE = true;
@@ -52,7 +57,7 @@ public final class Clock399s43 {
                 && CFG.menuManager.getInGameView();
     }
 
-    private static boolean inGameSession() {
+    static boolean inGameSession() {
         return CFG.game != null && CFG.menuManager != null && CFG.menuManager.getInGameView();
     }
 
@@ -161,7 +166,10 @@ public final class Clock399s43 {
         if (!hudVisible()) return false;
         RTS.PAUSE = !RTS.PAUSE;
         RTS.PAUSED_BY_NEXT_TURN = false;
-        if (!RTS.PAUSE) RTS.resetTime();
+        if (!RTS.PAUSE) {
+            deferUntilMs = 0L;
+            RTS.resetTime();
+        }
         revision++;
         return true;
     }
@@ -192,6 +200,7 @@ public final class Clock399s43 {
             }
             return false;
         }
+        ClausewitzEngine399s50.recordHumanCiv();
         if (game == null) anchor();
         else if (game != CFG.game || action != CFG.gameAction) reset();
         else if (pending || nativeTurn) {
@@ -202,9 +211,7 @@ public final class Clock399s43 {
                 nativeTurn = true;
                 return false;
             }
-            if (!available()) return false;
-            if (changed()) anchorNextDay();
-            else pending = nativeTurn = false;
+            if (nativeTurn || changed()) anchorNextDay();
         } else if (changed()) {
             // The native AI can update the date and turn number in separate frames.
             anchor();
@@ -219,47 +226,90 @@ public final class Clock399s43 {
                 || CFG.menuManager.getVisibleInGame_FocusDecision());
     }
 
+    private static boolean canRetry() {
+        return pending && !RTS.PAUSE && !nativeTurn && !calendarBlocked()
+                && !ClausewitzEngine399s50.hasUrgentMessage()
+                && System.currentTimeMillis() >= deferUntilMs;
+    }
+
+    // A true update result dispatches through the native caller before HUD drawing.
+    private static boolean reserveDispatch() {
+        if (!canRetry()) return false;
+        long frameId = com.badlogic.gdx.Gdx.graphics != null ? com.badlogic.gdx.Gdx.graphics.getFrameId() : -1L;
+        if (frameId >= 0L && frameId == lastPumpFrame) return false;
+        lastPumpFrame = frameId;
+        return true;
+    }
+
+    public static void pumpBackgroundTurn() {
+        if (!RTS.isEnabled() || CFG.game == null || CFG.gameAction == null || !hudVisible()) return;
+        if (pumping || updating) return;
+        long frameId = com.badlogic.gdx.Gdx.graphics != null ? com.badlogic.gdx.Gdx.graphics.getFrameId() : -1L;
+        if (frameId >= 0L && frameId == lastPumpFrame) return;
+        pumping = true;
+        try {
+            lastPumpFrame = frameId;
+            Game_Action$TurnStates state = CFG.gameAction.getActiveTurnState();
+            if (state == Game_Action$TurnStates.INPUT_ORDERS) {
+                ClausewitzEngine399s50.recordHumanCiv();
+                if (game != CFG.game || action != CFG.gameAction) return;
+                if (nativeTurn || (pending && changed())) {
+                    anchorNextDay();
+                    return;
+                }
+                if (canRetry()) {
+                    CFG.gameAction.tryToTakeNexTurn();
+                    afterDispatch();
+                }
+                return;
+            }
+            if (pending) {
+                pending = false;
+                nativeTurn = true;
+            }
+            if (state == Game_Action$TurnStates.LOAD_AI_RTO) {
+                if (calendarBlocked()) return;
+                boolean aiReady = Menu_InGame_RTO2.TIME_CONTINUE > 0L;
+                if (!aiReady && CFG.gameAction.turnActions != null
+                        && !CFG.gameAction.turnActions.isAlive() && CFG.menuManager != null) {
+                    SliderMenu info = CFG.menuManager.getInGame_ProvinceInfo();
+                    aiReady = info != null && info.getMenuElementsSize() > 0
+                            && info.getMenuElement(0) != null && info.getMenuElement(0).getClickable();
+                }
+                if (!aiReady) return;
+                Menu_InGame_RTO2.TIME_CONTINUE = -1L;
+                CFG.gameAction.tryToTakeNexTurn();
+                return;
+            }
+            if (state == Game_Action$TurnStates.TURN_ACTIONS) {
+                if (calendarBlocked()) return;
+                CFG.gameAction.tryToTakeNexTurn();
+                return;
+            }
+            if (state != Game_Action$TurnStates.LOADING_NEXT_TURN
+                    || Menu_InGame.TIME_CONTINUE <= 0L || calendarBlocked()) return;
+            Menu_InGame.TIME_CONTINUE = -1L;
+            CFG.gameAction.startNewTurn_End();
+            if (nativeTurn && CFG.gameAction.getActiveTurnState() == Game_Action$TurnStates.INPUT_ORDERS) {
+                anchorNextDay();
+            }
+        } finally {
+            pumping = false;
+        }
+    }
+
     public static boolean update(float deltaSeconds) {
-        if (updating) return false;
+        if (updating || pumping) return false;
         if (!RTS.isEnabled() || CFG.game == null || CFG.gameAction == null) return false;
         if (!syncState()) {
-            if (!hudVisible()) return false;
-            updating = true;
-            try {
-                Game_Action$TurnStates state = CFG.gameAction.getActiveTurnState();
-                if (state == Game_Action$TurnStates.LOAD_AI_RTO) {
-                    if (calendarBlocked()) return false;
-                    boolean aiReady = Menu_InGame_RTO2.TIME_CONTINUE > 0L;
-                    if (!aiReady && CFG.gameAction.turnActions != null
-                            && !CFG.gameAction.turnActions.isAlive() && CFG.menuManager != null) {
-                        SliderMenu info = CFG.menuManager.getInGame_ProvinceInfo();
-                        aiReady = info != null && info.getMenuElementsSize() > 0
-                                && info.getMenuElement(0) != null && info.getMenuElement(0).getClickable();
-                    }
-                    if (!aiReady) return false;
-                    Menu_InGame_RTO2.TIME_CONTINUE = -1L;
-                    CFG.gameAction.tryToTakeNexTurn();
-                }
-                state = CFG.gameAction.getActiveTurnState();
-                if (state == Game_Action$TurnStates.TURN_ACTIONS) {
-                    if (calendarBlocked()) return false;
-                    CFG.gameAction.tryToTakeNexTurn();
-                }
-                state = CFG.gameAction.getActiveTurnState();
-                if (state != Game_Action$TurnStates.LOADING_NEXT_TURN
-                        || Menu_InGame.TIME_CONTINUE <= 0L) return false;
-                Menu_InGame.TIME_CONTINUE = -1L;
-                CFG.gameAction.startNewTurn_End();
-            } finally {
-                updating = false;
-            }
-            syncState();
+            pumpBackgroundTurn();
             return false;
         }
+        if (pending) return reserveDispatch();
         if (RTS.PAUSE || !(deltaSeconds > 0)) return false;
         if (hours == 24) {
             pending = true;
-            return true;
+            return reserveDispatch();
         }
         updating = true;
         try {
@@ -275,10 +325,9 @@ public final class Clock399s43 {
                 if (step != null) step.onHour(hours);
                 if (hours == 0 || RTS.PAUSE || !available()) {
                     // Keep hour 24 for dispatch after the blocker clears.
-                    pending = false;
                     return false;
                 }
-                if (pending) return true;
+                if (pending) return reserveDispatch();
             }
             fraction = Math.max(0, remaining);
             return false;
@@ -305,11 +354,10 @@ public final class Clock399s43 {
     /** Leave hour 24 intact so resume retries only the native dispatch. */
     public static void deferTurn() {
         if ((pending || nativeTurn) && !updating) {
-            pending = false;
+            pending = true;
+            hours = 24;
             nativeTurn = false;
-            RTS.PAUSE = true;
-            RTS.PAUSED_BY_NEXT_TURN = false;
-            RTS.resetTime();
+            deferUntilMs = System.currentTimeMillis() + 250L;
             revision++;
         }
     }

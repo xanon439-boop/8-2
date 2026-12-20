@@ -44,6 +44,7 @@ public final class HudRoot399s43 {
     }
 
     public static void draw(SpriteBatch oSB) {
+        if (Clock399s43.hudVisible()) Clock399s43.pumpBackgroundTurn();
         if (pressed != 0 || gestureSuppressed) cancelMultiTouch();
         if (!suppressLegacyTurnButton()) {
             pressed = 0;
@@ -180,12 +181,55 @@ public final class HudRoot399s43 {
         return true;
     }
 
+    public static int trimTopBarWidth(SliderMenu menu, int screenStartX, int origW) {
+        if (!Clock399s43.hudVisible() || menu == null || origW <= 0) return origW;
+        int rowH = AdaptiveUi.rowHeight > 0 ? AdaptiveUi.rowHeight : Math.max(40, CFG.TEXT_HEIGHT * 2);
+        int baseX = menu.getPosX();
+        int limitRight = screenStartX + origW + 4;
+        int maxRight = screenStartX;
+        for (int i = 0, n = menu.getMenuElementsSize(); i < n; i++) {
+            MenuElement e = menu.getMenuElement(i);
+            if (e == null || !e.getVisible() || e.getWidth() <= 0 || e.getHeight() <= 0) continue;
+            if (e.getPosY() >= rowH) continue;
+            int left = baseX + e.getPosX();
+            int right = left + e.getWidth();
+            if (left < screenStartX - 4 || right > limitRight) continue;
+            if (right > maxRight) maxRight = right;
+        }
+        if (maxRight <= screenStartX) return origW;
+        int pad = Math.max(6, CFG.PADDING * 2);
+        return Math.min(origW, Math.max(0, (maxRight - screenStartX) + pad));
+    }
+
+    public static int trimOverflowBarWidth(SliderMenu menu, int screenStartX, int screenStartY, int origW) {
+        if (!Clock399s43.hudVisible() || menu == null || origW <= 0) return origW;
+        int baseX = menu.getPosX();
+        int baseY = menu.getPosY();
+        int bottomLimit = AdaptiveUi.bottom > 0 ? baseY + AdaptiveUi.bottom + 4
+                : screenStartY + Math.max(48, CFG.TEXT_HEIGHT * 3);
+        int limitRight = screenStartX + origW + 4;
+        int maxRight = screenStartX;
+        for (int i = 0, n = menu.getMenuElementsSize(); i < n; i++) {
+            MenuElement e = menu.getMenuElement(i);
+            if (e == null || !e.getVisible() || e.getWidth() <= 0 || e.getHeight() <= 0) continue;
+            int top = baseY + e.getPosY();
+            int left = baseX + e.getPosX();
+            int right = left + e.getWidth();
+            if (top >= screenStartY - 2 && top < bottomLimit && left >= screenStartX - 4 && right <= limitRight) {
+                maxRight = Math.max(maxRight, right);
+            }
+        }
+        if (maxRight <= screenStartX) return 0;
+        int pad = Math.max(6, CFG.PADDING * 2);
+        return Math.min(origW, (maxRight - screenStartX) + pad);
+    }
+
     private static int selectedMode() {
         if (CFG.viewsManager == null) return -1;
         if (RailConstruction399s38.drawing()) return 4;
         int view = CFG.viewsManager.getActiveViewID();
         if (view < 0) return 0;
-        if (Stance354.active()) return 1;
+        if (view == ViewsManager.VIEW_DIPLOMACY_MODE) return 1;
         if (view == ViewsManager.VIEW_SUPPLIES_MODE) return 2;
         return view == ViewsManager.VIEW_TERRAIN_TYPE_MODE ? 3 : -1;
     }
@@ -199,16 +243,24 @@ public final class HudRoot399s43 {
             CFG.setRender_3(true);
             if (mode == 4) return;
         }
-        int view = CFG.viewsManager.getActiveViewID();
+        int prevView = CFG.viewsManager.getActiveViewID();
         if (mode == 1) {
-            if (!Stance354.active()) Stance354.toggle();
+            SliderMenu inGame = CFG.menuManager.getInGame();
+            if (inGame != null) {
+                inGame.actionElement(8);
+            }
+            CFG.setRender_3(true);
             return;
         }
         int next = mode == 0 ? -1 : mode == 3 ? ViewsManager.VIEW_TERRAIN_TYPE_MODE
                 : ViewsManager.VIEW_SUPPLIES_MODE;
-        if (view != next && (mode == 0 || next >= 0)) {
-            CFG.viewsManager.setActiveViewID(mode == 0 ? view : next, false);
+        if (prevView != next && (mode == 0 || next >= 0)) {
+            CFG.viewsManager.setActiveViewID(mode == 0 ? prevView : next, false);
             CFG.setRender_3(true);
+        }
+        if (prevView == ViewsManager.VIEW_DIPLOMACY_MODE
+                && CFG.viewsManager.getActiveViewID() != ViewsManager.VIEW_DIPLOMACY_MODE) {
+            CFG.menuManager.setVisible_InGame_CivInfo(false);
         }
         if (mode != 4 || !HubSupply.mode() || !RailDesk399s37.ready()) return;
         int country = SupplyMap399s36.builder;
