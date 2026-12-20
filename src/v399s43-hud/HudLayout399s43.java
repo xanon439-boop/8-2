@@ -31,8 +31,10 @@ public final class HudLayout399s43 {
             Math.min(Math.max(52,3*t),Math.max(0,railY-2*gap)));
         globeX=w-gap-globeSize;
         int budget=Math.max(0,globeX-2*gap-w/2);
+        int minBtn=Math.min(24,budget/3);
+        clockH=Math.max(clockH,minBtn+minBtn/3);
         speedH=clockH/4;
-        buttonSize=Math.min(clockH-speedH,budget/6);
+        buttonSize=Math.max(minBtn,Math.min(clockH-speedH,budget/6));
         dateW=Math.min(Math.max(12*t,4*buttonSize),budget-3*buttonSize);
         clockW=3*buttonSize+dateW;
         clockX=minusX=globeX-gap-clockW;

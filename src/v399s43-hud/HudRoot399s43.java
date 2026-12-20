@@ -8,14 +8,9 @@ import static age.of.civilizations2.jakowski.lukasz.HudSkin399s43.*;
 public final class HudRoot399s43 {
     private HudRoot399s43() {}
     private static final String[] MODES = {"政治", "外交", "补给", "地形", "铁路"};
-    private static final String[] ACTIONS={"政治","外交","国策","贸易","决议","陆军"};
-    private static final int[] DEPTS={10,12,16,17,18,19};
-    private static final int ACTION=10, ADD=20, NEXT=21, CARD=30;
-    private static final StringBuilder caption=new StringBuilder(96);
     private static final Color hudColor=new Color();
-    private static int pressed, first, count, shown;
-    private static long downSlot;
-    private static boolean paging, gestureSuppressed, primaryConsumed;
+    private static int pressed;
+    private static boolean gestureSuppressed, primaryConsumed;
     private static final MenuElement[] hiddenDate = new MenuElement[5];
     private static final boolean[] dateVisible = new boolean[5];
 
@@ -43,66 +38,6 @@ public final class HudRoot399s43 {
         return Clock399s43.available();
     }
 
-    private static long slotAt(int index) {
-        Object value=ArmyDesk.slots.get(index);
-        return value instanceof Long ? ((Long)value).longValue() : 0;
-    }
-
-    private static long army(int index) {
-        for(int i=0;i<ArmyDesk.slots.size();i++) {
-            long id=slotAt(i);
-            if(id>0 && index--==0) return id;
-        }
-        return 0;
-    }
-
-    private static void layout() {
-        count=0;
-        int me=FrontRoster.country();
-        if(me>0) for(int i=0;i<ArmyDesk.slots.size();i++)
-            if(slotAt(i)>0) count++;
-        update(MODES.length,me>0?count+1:0);
-        paging=count+1>visibleCards && visibleCards>=3;
-        int capacity=Math.max(0,visibleCards-(paging?2:1));
-        if(!paging || first>=count) first=0;
-        shown=Math.min(capacity,count-first);
-    }
-
-    // Native HUD owns the flag, statistics, alerts and their touch targets.
-    private static boolean actionsVisible() {
-        return !RailConstruction399s38.drawing() && FrontRoster.country()>0;
-    }
-
-    private static void actions(SpriteBatch b) {
-        if(!actionsVisible()) return;
-        HudSkin399s43.draw(b,PANEL_FUNCTIONS,actionsX,actionsY,actionsW,actionsH);
-        for(int i=0;i<ACTIONS.length;i++) {
-            HudSkin399s43.draw(b,pressed==ACTION+i?ACTION_SELECTED:ACTION_NORMAL,
-                actionX(i),actionsY,actionW,actionsH);
-            HudClock399s43.label(b,ACTIONS[i],actionX(i),actionsY,actionW,actionsH);
-        }
-    }
-
-    private static void cards(SpriteBatch b) {
-        if(armyH<=0 || RailConstruction399s38.drawing()) return;
-        for(int i=0;i<visibleCards;i++) {
-            int x=cardX(i);
-            if(i==visibleCards-1) {
-                if(!HudSkin399s43.draw(b,ARMY_ADD,x,armyY,cardW,armyH))
-                    HudClock399s43.label(b,"+",x,armyY,cardW,armyH);
-            } else if(paging && i==visibleCards-2) {
-                HudSkin399s43.draw(b,ACTION_NORMAL,x,armyY,cardW,armyH);
-                HudClock399s43.label(b,first+shown<count?">":"|<",x,armyY,cardW,armyH);
-            } else if(i<shown) {
-                long id=army(first+i);
-                HudSkin399s43.draw(b,id==ArmyDesk.slot?ARMY_SELECTED:ARMY_CARD,x,armyY,cardW,armyH);
-                caption.setLength(0);
-                caption.append('#').append(id);
-                HudClock399s43.label(b,caption,x,armyY+armyH*2/3,cardW,armyH-armyH*2/3);
-            }
-        }
-    }
-
     public static boolean suppressLegacyTurnButton() {
         return Clock399s43.available();
     }
@@ -114,7 +49,7 @@ public final class HudRoot399s43 {
             return;
         }
         if (oSB == null) return;
-        layout();
+        update(MODES.length, 0);
         hudColor.set(oSB.getColor());
         try {
             oSB.setColor(Color.WHITE);
@@ -124,43 +59,29 @@ public final class HudRoot399s43 {
         }
     }
 
+    private static final int MODE_INSET = 1;
+
     private static void drawHud(SpriteBatch oSB) {
-        actions(oSB);
-        cards(oSB);
         HudClock399s43.draw(oSB);
-        if (modeSize <= 0) return;
+        int height = modeSize - 2 * MODE_INSET;
+        if (height <= 0) return;
         int selected = selectedMode();
-        int inset = Math.min(1, modeSize / 8);
         for (int i = 0; i < MODES.length; i++) {
-            int y = modeY(i);
+            int y = modeY(i) + MODE_INSET;
             HudSkin399s43.draw(oSB, pressed == -1-i || selected == i ? ACTION_SELECTED : ACTION_NORMAL,
-                modesX, y+inset, modesW, modeSize-2*inset);
-            HudClock399s43.label(oSB, MODES[i], modesX, y+inset, modesW, modeSize-2*inset);
+                modesX, y, modesW, height);
+            HudClock399s43.label(oSB, MODES[i], modesX, y, modesW, height);
         }
     }
 
     private static int target(int x, int y) {
         // Clock availability includes ModalGuard for every HUD target.
         if (!suppressLegacyTurnButton() || CFG.menuManager.getVisible_InGame_MapModes()) return 0;
-        layout();
+        update(MODES.length, 0);
         if (modeSize > 0 && x >= modesX && x < modesX + modesW) {
             for (int i = 0; i < MODES.length; i++) {
-                int top = modeY(i);
-                if (y >= top && y < top + modeSize) return -1 - i;
-            }
-        }
-        if(actionsVisible()) {
-            if(y>=actionsY && y<actionsY+actionsH) {
-                for(int i=0;i<ACTIONS.length;i++) {
-                    int left=actionX(i);
-                    if(x>=left && x<left+actionW) return ACTION+i;
-                }
-            }
-            if(x>=armyX && x<armyX+armyW && y>=armyY && y<armyY+armyH && FormationDockUi.mapAvailable()) {
-                int i=(x-armyX)/cardW;
-                if(i==visibleCards-1) return ADD;
-                if(paging && i==visibleCards-2) return NEXT;
-                if(i<shown) return CARD+i;
+                int top = modeY(i) + MODE_INSET;
+                if (y >= top && y < top + modeSize - 2 * MODE_INSET) return -1 - i;
             }
         }
         return HudClock399s43.hit(x, y);
@@ -168,7 +89,6 @@ public final class HudRoot399s43 {
 
     public static void cancelGesture() {
         pressed = 0;
-        downSlot = 0;
         gestureSuppressed = true;
     }
 
@@ -194,7 +114,6 @@ public final class HudRoot399s43 {
         primaryConsumed = false;
         if (cancelMultiTouch()) return false;
         pressed = target(x, y);
-        downSlot=pressed>=CARD?army(first+pressed-CARD):0;
         primaryConsumed = pressed != 0;
         return primaryConsumed;
     }
@@ -208,19 +127,7 @@ public final class HudRoot399s43 {
         pressed = 0;
         if (id == 0) return consumed;
         if (target(x, y) != id) return true;
-        if(id>=CARD) {
-            if(downSlot>0 && downSlot==army(first+id-CARD)) ArmyDesk.pickArmy(downSlot);
-        } else if(id==NEXT) {
-            first=first+shown<count?first+shown:0;
-        } else if(id==ADD) {
-            int me=FrontRoster.country();
-            if(DivisionRuntime.active(me)) {
-                FieldTouch.refreshSelection();
-                if(FieldTouch.units.isEmpty()) ArmyDesk400.openCreate();
-                else FieldTouch.createSelectedArmy(me);
-            }
-        } else if(id>=ACTION && id<ACTION+ACTIONS.length) Dept314.open(DEPTS[id-ACTION]);
-        else switch (id) {
+        switch (id) {
             case HudClock399s43.GLOBE: WorldTension.open(); break;
             case -1: case -2: case -3: case -4: case -5:
                 selectMode(-1-id);
@@ -282,7 +189,6 @@ public final class HudRoot399s43 {
         for (int i = 0; i < hiddenDate.length; i++)
             syncLegacyDate(hiddenDate[i], i == 3 ? 8 : i == 4 ? 0 : i + 10, false);
         pressed = 0;
-        first=0;
         HudClock399s43.reset();
     }
 }

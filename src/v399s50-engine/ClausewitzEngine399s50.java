@@ -1,0 +1,239 @@
+package age.of.civilizations2.jakowski.lukasz;
+
+import java.lang.reflect.Field;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+
+public final class ClausewitzEngine399s50 {
+    private static final Object TURN_LOCK = new Object();
+    private static int[] lastMinimapOwners = new int[0];
+    private static int[] lastStabilityOwners = new int[0];
+    private static int minimapSize = -1;
+    private static int stabilitySize = -1;
+    private static int stabilityRevision;
+    private static int minimapRevision;
+    private static boolean minimapDirty = true;
+    private static int minimapView;
+    private static int lastMinimapTurn = -1;
+    private static Game lastGameRef;
+    private static int lastTurnSeen = -1;
+    private static boolean macroDirty = true;
+    private static final ThreadLocal<Boolean> IN_PARALLEL = new ThreadLocal<Boolean>();
+
+    private ClausewitzEngine399s50() {}
+
+    public static boolean shouldSkipDuplicateTurnStart() {
+        synchronized (TURN_LOCK) {
+            Game_Action action = CFG.gameAction;
+            Turn_NewTurn turn = action == null ? null : action.turnNewTurn;
+            if (turn == null || !turn.isAlive()) return false;
+            try {
+                turn.join(50L);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            return turn.isAlive();
+        }
+    }
+
+    public static boolean shouldRunTurnNewTurnSync() {
+        synchronized (TURN_LOCK) {
+            return !RTS.isEnabled() || CFG.gameAction == null;
+        }
+    }
+
+    public interface RangeTask {
+        void run(int start, int end);
+    }
+
+    private static final class PoolHolder {
+        static final ExecutorService SHARED_POOL = lookup();
+
+        private static ExecutorService lookup() {
+            try {
+                Class<?> pool = Class.forName("age.of.civilizations2.jakowski.lukasz.CoreTurn370$Pool");
+                Field field = pool.getDeclaredField("INSTANCE");
+                field.setAccessible(true);
+                ExecutorService poolService = (ExecutorService) field.get(null);
+                if (poolService == null) throw new IllegalStateException("Missing pool");
+                return poolService;
+            } catch (Exception | LinkageError unavailable) {
+                try {
+                    com.badlogic.gdx.Application app = com.badlogic.gdx.Gdx.app;
+                    if (app != null) app.log("Clausewitz", "Pool unavailable, running serially", unavailable);
+                } catch (RuntimeException | LinkageError ignored) {
+                    // Logging must not prevent fallback.
+                }
+                return null;
+            }
+        }
+    }
+
+    private static void runSlice(RangeTask task, int start, int end) {
+        IN_PARALLEL.set(Boolean.TRUE);
+        try {
+            task.run(start, end);
+        } finally {
+            IN_PARALLEL.remove();
+        }
+    }
+
+    private static Future<Void> submit(ExecutorService pool, final RangeTask task,
+                                       final int start, final int end) {
+        try {
+            return pool.submit(new Callable<Void>() {
+                public Void call() {
+                    runSlice(task, start, end);
+                    return null;
+                }
+            });
+        } catch (RejectedExecutionException busy) {
+            runSlice(task, start, end);
+            return null;
+        }
+    }
+
+    // Keep the barrier intact even when the caller is interrupted.
+    private static void await(Future<Void> future) {
+        if (future == null) return;
+        boolean interrupted = false;
+        try {
+            for (;;) {
+                try {
+                    future.get();
+                    return;
+                } catch (InterruptedException retry) {
+                    interrupted = true;
+                } catch (ExecutionException failure) {
+                    // Never allow a serial commit of incomplete results.
+                    throw new IllegalStateException(failure.getCause());
+                }
+            }
+        } finally {
+            if (interrupted) Thread.currentThread().interrupt();
+        }
+    }
+
+    public static void parallelFor(int count, int minChunk, RangeTask task) {
+        if (task == null || count <= 0) return;
+        if (Boolean.TRUE.equals(IN_PARALLEL.get()) || minChunk <= 0 || count <= minChunk || PoolHolder.SHARED_POOL == null) {
+            task.run(0, count);
+            return;
+        }
+        int parts = Math.min(3, 1 + (count - 1) / minChunk);
+        int firstEnd = count / parts;
+        int lastStart = parts == 3 ? count - count / 3 : firstEnd;
+        ExecutorService pool = PoolHolder.SHARED_POOL;
+        Future<Void> first = submit(pool, task, 0, firstEnd);
+        Future<Void> second = null;
+        try {
+            if (parts == 3) second = submit(pool, task, firstEnd, lastStart);
+            runSlice(task, lastStart, count);
+        } finally {
+            try {
+                await(first);
+            } finally {
+                await(second);
+            }
+        }
+    }
+
+    private static void checkSession(int turn) {
+        if (CFG.game != lastGameRef || turn < lastTurnSeen || turn < lastMinimapTurn
+                || lastMinimapTurn < 0) {
+            resetSession();
+            lastGameRef = CFG.game;
+            lastMinimapTurn = turn;
+        }
+        lastTurnSeen = turn;
+    }
+
+    private static int ownerCount() {
+        return lastGameRef == null ? 0 : lastGameRef.getProvincesSize();
+    }
+
+    private static boolean hasOwnersChanged(int[] snapshot) {
+        boolean changed = false;
+        int size = ownerCount();
+        for (int i = 0; i < size; i++) {
+            Province prov = lastGameRef.getProvince(i);
+            int owner = prov == null ? Integer.MIN_VALUE : prov.getCivID();
+            if (owner != snapshot[i]) {
+                snapshot[i] = owner;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    private static boolean regularMacroTick() {
+        return !RTS.isEnabled() || lastTurnSeen <= 2 || Clock399s43.isMacroTick();
+    }
+
+    public static synchronized boolean shouldRunMacroEconomyTick() {
+        checkSession(Game_Calendar.TURN_ID);
+        boolean run = macroDirty || regularMacroTick();
+        macroDirty = false;
+        return run;
+    }
+
+    public static synchronized boolean shouldRunStabilityTick() {
+        checkSession(Game_Calendar.TURN_ID);
+        int size = ownerCount();
+        if (lastStabilityOwners.length < size) lastStabilityOwners = new int[size];
+        boolean changed = hasOwnersChanged(lastStabilityOwners);
+        int revision = RailWorks399s36.stateRevision();
+        boolean run = changed || stabilitySize != size || stabilityRevision != revision || regularMacroTick();
+        stabilitySize = size;
+        stabilityRevision = revision;
+        return run;
+    }
+
+    public static boolean shouldRunHistoryTick() {
+        int turn = Game_Calendar.TURN_ID;
+        return !RTS.isEnabled() || turn <= 2 || turn % 7 == 0;
+    }
+
+    public static synchronized boolean shouldDisposeMinimap() {
+        int turn = Game_Calendar.TURN_ID;
+        checkSession(turn);
+        ViewsManager views = CFG.viewsManager;
+        int view = views == null ? -1 : views.getActiveViewID();
+        int size = ownerCount();
+        if (lastMinimapOwners.length < size) lastMinimapOwners = new int[size];
+        boolean changed = hasOwnersChanged(lastMinimapOwners);
+        int revision = RailWorks399s36.stateRevision();
+        if (!minimapDirty && turn > 2 && turn - lastMinimapTurn < 15
+                && view == minimapView && !changed && minimapSize == size
+                && revision == minimapRevision) return false;
+        minimapDirty = false;
+        lastMinimapTurn = turn;
+        minimapView = view;
+        minimapSize = size;
+        minimapRevision = revision;
+        return true;
+    }
+
+    public static synchronized void markMinimapDirty() {
+        minimapDirty = true;
+    }
+
+    public static synchronized void resetSession() {
+        stabilitySize = -1;
+        minimapSize = -1;
+        minimapDirty = true;
+        minimapView = -1;
+        lastMinimapTurn = -1;
+        lastGameRef = null;
+        lastTurnSeen = -1;
+        macroDirty = true;
+    }
+
+    public static boolean shouldHideProvinceInfoElement(MenuElement e, int index) {
+        return index == 0 || index == 5 || index == 6 || index == 14 || index == 24
+                || (e != null && e.getPosX() > CFG.GAME_WIDTH / 2);
+    }
+}

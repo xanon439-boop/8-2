@@ -34,6 +34,7 @@ public final class Clock399s43 {
     /** Also call explicitly on same-date in-place loads. */
     public static void reset() {
         anchor();
+        ClausewitzEngine399s50.resetSession();
         RTS.PAUSE = true;
         RTS.PAUSED_BY_NEXT_TURN = false;
         RTS.resetTime();
@@ -163,12 +164,20 @@ public final class Clock399s43 {
         }
         if (game == null) anchor();
         else if (game != CFG.game || action != CFG.gameAction) reset();
-        else if (changed()) {
+        else if (pending || nativeTurn) {
+            // LOAD_AI_RTO and LOADING_NEXT_TURN can precede either calendar write.
+            if (updating) return false;
+            if (CFG.gameAction.getActiveTurnState() != Game_Action$TurnStates.INPUT_ORDERS) {
+                pending = false;
+                nativeTurn = true;
+                return false;
+            }
+            if (!available()) return false;
+            if (changed()) anchor();
+            else deferTurn();
+        } else if (changed()) {
             // The native AI can update the date and turn number in separate frames.
-            if (!nativeTurn && !pending) reset();
-            else if (available()) anchor();
-        } else if (pending || (nativeTurn && available())) {
-            deferTurn();
+            reset();
         }
         // Temporary HUD loss gates update without discarding partial hours.
         return available();
@@ -205,10 +214,8 @@ public final class Clock399s43 {
     }
 
     public static void onTurnRejected() {
-        // LOAD_AI_RTO can accept the dispatch before TURN_ID advances.
-        if (inGame() && CFG.gameAction.getActiveTurnState() != Game_Action$TurnStates.INPUT_ORDERS)
-            afterDispatch();
-        else deferTurn();
+        // The worker may finish between the caller's TURN_ID check and this callback.
+        afterDispatch();
     }
 
     public static void afterDispatch() {

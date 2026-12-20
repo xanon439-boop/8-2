@@ -12,6 +12,9 @@ final class RailWorks399s36 {
     private static volatile int topoRev;
     private static int hubOwnershipRev;
 
+    public static int topologyRevision(){return topoRev;}
+    public static int stateRevision(){return stateRev;}
+
     static Province province(int id){
         Game g=CFG.game;
         return g!=null && id>=0 && id<g.getProvincesSize()?g.getProvince(id):null;
@@ -177,12 +180,34 @@ final class RailWorks399s36 {
         return rem==0?tier:rem==1?Math.max(1,tier/2):0;
     }
 
-    private static int[] flowQueue=new int[0];
-    private static int[] flowQueued=new int[0];
-    private static int flowEpoch;
-    private static boolean flowInUse;
+    // flows holds the class monitor. Nested calls need independent queue stamps
+    // and country results because the returned values can outlive the call.
+    private static final class FlowSlot {
+        int[] queue,queued;
+        int epoch;
+        FlowCache[] countries;
+
+        FlowCache country(int c,int size,int n){
+            if(countries==null)countries=new FlowCache[Math.max(1,size)];
+            else if(countries.length<size)countries=Arrays.copyOf(countries,size);
+            FlowCache cache=countries[c];
+            if(cache==null || cache.values.length!=n)countries[c]=cache=new FlowCache(n);
+            return cache;
+        }
+
+        int prepare(int n){
+            if(queue==null || queue.length<n+1)queue=new int[n+1];
+            if(queued==null || queued.length<n)queued=new int[n];
+            if(epoch==Integer.MAX_VALUE){
+                Arrays.fill(queued,0);
+                epoch=0;
+            }
+            return ++epoch;
+        }
+    }
+    private static final FlowSlot[] flowSlots={new FlowSlot(),new FlowSlot(),new FlowSlot()};
+    private static int flowDepth;
     private static Game flowGame;
-    private static FlowCache[] countries=new FlowCache[0];
     private static java.lang.reflect.Field outerGame;
 
     // Rail361 stamps cacheGame before compute but inserts the result afterwards.
@@ -233,6 +258,20 @@ final class RailWorks399s36 {
     // section never compounds its half-capacity penalty along successive edges.
     static synchronized float[] flows(int c){
         Game g=CFG.game;
+        if(flowGame!=g){
+            for(FlowSlot slot:flowSlots)slot.countries=null;
+            flowGame=g;
+        }
+        int depth=flowDepth++;
+        try{
+            FlowSlot slot=depth<flowSlots.length?flowSlots[depth]:new FlowSlot();
+            return computeFlow(c,g,slot,depth==0);
+        }finally{
+            flowDepth=depth;
+        }
+    }
+
+    private static float[] computeFlow(int c,Game g,FlowSlot slot,boolean outer){
         int n=g.getProvincesSize();
         int size=g.getCivsSize();
         if(c<=0 || c>=size || g.getCiv(c)==null)c=0;
@@ -241,15 +280,8 @@ final class RailWorks399s36 {
         int turn=Game_Calendar.TURN_ID,rev=topoRev,version=Rail361.version;
         int[] hubs=HubSupply.hubs;
         long signature=topoSignature(capital,hubs);
-        FlowCache cache;
-        if(flowInUse)cache=new FlowCache(n);
-        else{
-            if(flowGame!=g){
-                countries=new FlowCache[Math.max(1,size)];
-                flowGame=g;
-            }else if(countries.length<size) countries=Arrays.copyOf(countries,size);
-            cache=countries[c];
-            if(cache==null || cache.values.length!=n) countries[c]=cache=new FlowCache(n);
+        FlowCache cache=slot.country(c,size,n);
+        if(outer){
             // Both accepted and denied foreign crossings can change within a turn.
             if(cache.valid && !cache.foreign && cache.rev==rev && cache.version==version &&
                     cache.hubs==hubs && cache.signature==signature &&
@@ -264,61 +296,37 @@ final class RailWorks399s36 {
         float[] f=cache.values;
         if(capital<0){cache.valid=true;return f;}
         int qlen=n+1;
-        synchronized(RailWorks399s36.class){
-            boolean owner=!flowInUse;
-            int[] queue=null;
-            int[] queued=null;
-            int epoch=0;
-            try{
-                if(owner){
-                    flowInUse=true;
-                    if(flowQueue.length<qlen)flowQueue=new int[qlen];
-                    if(flowQueued.length<n)flowQueued=new int[n];
-                    if(flowEpoch==Integer.MAX_VALUE){
-                        Arrays.fill(flowQueued,0);
-                        flowEpoch=1;
-                    }else flowEpoch++;
-                    epoch=flowEpoch;
-                    queue=flowQueue;
-                    queued=flowQueued;
-                }else{
-                    queue=new int[qlen];
-                    queued=new int[n];
-                    epoch=1;
+        int epoch=slot.prepare(n);
+        int[] queue=slot.queue,queued=slot.queued;
+        cache.mark(capital);
+        f[capital]=1;queue[0]=capital;queued[capital]=epoch;
+        int head=0,tail=1;
+        while(head!=tail){
+            int a=queue[head];head=(head+1)%qlen;queued[a]=0;
+            Province p=g.getProvince(a);
+            int[] r=p.saveProvinceData.rail361;
+            if(r==null || r.length<2)continue;
+            int delay=railLeft(p);
+            for(int i=0;i+1<r.length;i+=2){
+                int b=r[i],tier=r[i+1];
+                if(b<0 || b>=n || tier<1 || tier>5 || f[b]>=f[a])continue;
+                Province q=g.getProvince(b);
+                if(q==null || q.saveProvinceData==null)continue;
+                if(q.getCivID()!=c){
+                    cache.foreign=true;
+                    if(!Rail361.passable(g,c,q))continue;
                 }
-                cache.mark(capital);
-                f[capital]=1;queue[0]=capital;queued[capital]=epoch;
-                int head=0,tail=1;
-                while(head!=tail){
-                    int a=queue[head];head=(head+1)%qlen;queued[a]=0;
-                    Province p=g.getProvince(a);
-                    int[] r=p.saveProvinceData.rail361;
-                    if(r==null || r.length<2)continue;
-                    int delay=railLeft(p);
-                    for(int i=0;i+1<r.length;i+=2){
-                        int b=r[i],tier=r[i+1];
-                        if(b<0 || b>=n || tier<1 || tier>5 || f[b]>=f[a])continue;
-                        Province q=g.getProvince(b);
-                        if(q==null || q.saveProvinceData==null)continue;
-                        if(q.getCivID()!=c){
-                            cache.foreign=true;
-                            if(!Rail361.passable(g,c,q))continue;
-                        }
-                        int wait=Math.max(delay,railLeft(q));
-                        if(wait>0)cache.repair=true;
-                        if(wait>=2)continue;
-                        float next=Math.min(f[a],Rail361.FLOW[tier]*(wait>0?.5f:1f));
-                        if(next<=f[b])continue;
-                        if(f[b]<0)cache.mark(b);
-                        f[b]=next;
-                        int[] onward=q.saveProvinceData.rail361;
-                        if(onward==null || onward.length<2 ||
-                                (onward.length==2 && onward[0]==a))continue;
-                        if(queued[b]!=epoch){queued[b]=epoch;queue[tail]=b;tail=(tail+1)%qlen;}
-                    }
-                }
-            }finally{
-                if(owner)flowInUse=false;
+                int wait=Math.max(delay,railLeft(q));
+                if(wait>0)cache.repair=true;
+                if(wait>=2)continue;
+                float next=Math.min(f[a],Rail361.FLOW[tier]*(wait>0?.5f:1f));
+                if(next<=f[b])continue;
+                if(f[b]<0)cache.mark(b);
+                f[b]=next;
+                int[] onward=q.saveProvinceData.rail361;
+                if(onward==null || onward.length<2 ||
+                        (onward.length==2 && onward[0]==a))continue;
+                if(queued[b]!=epoch){queued[b]=epoch;queue[tail]=b;tail=(tail+1)%qlen;}
             }
         }
         if(cache.foreign)expireForeignFlow();

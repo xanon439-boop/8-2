@@ -14,7 +14,7 @@ public final class HudClock399s43 {
     private static final Color clockColor = new Color();
     private static final GlyphLayout glyphs = new GlyphLayout();
     private static final StringBuilder digits = new StringBuilder("0000.00.00 00:00");
-    private static long revision;
+    private static int lastYear, lastMonth, lastDay, lastHour;
     private static boolean valid;
     static final int GLOBE = 9;
     private static final StringBuilder percent = new StringBuilder(4);
@@ -30,13 +30,17 @@ public final class HudClock399s43 {
     }
 
     private static CharSequence timestamp() {
-        long current = Clock399s43.revision();
-        if (!valid || current != revision) {
-            put(3, 4, Clock399s43.year());
-            put(6, 2, Clock399s43.month());
-            put(9, 2, Clock399s43.day());
-            put(12, 2, Clock399s43.hour());
-            revision = current;
+        int year = Clock399s43.year(), month = Clock399s43.month();
+        int day = Clock399s43.day(), hour = Clock399s43.hour();
+        if (!valid || year != lastYear || month != lastMonth || day != lastDay || hour != lastHour) {
+            put(3, 4, year);
+            put(6, 2, month);
+            put(9, 2, day);
+            put(12, 2, hour);
+            lastYear = year;
+            lastMonth = month;
+            lastDay = day;
+            lastHour = hour;
             valid = true;
         }
         return digits;
@@ -67,8 +71,12 @@ public final class HudClock399s43 {
         }
     }
 
+    private static int buttonTop() {
+        return clockY + (speedY - clockY - buttonSize) / 2;
+    }
+
     private static void button(SpriteBatch sb, int slot, int x, String fallback) {
-        int top = clockY + (speedY - clockY - buttonSize) / 2;
+        int top = buttonTop();
         if (!HudSkin399s43.draw(sb, slot, x, top, buttonSize, buttonSize))
             label(sb, fallback, x, top, buttonSize, buttonSize);
     }
@@ -137,6 +145,8 @@ public final class HudClock399s43 {
             }
             return 0;
         }
+        int top = buttonTop();
+        if (y < top || y >= top + buttonSize) return 0;
         if (x < toggleX) return 1;
         if (x < dateX) return 2;
         return x >= plusX ? 3 : 0;

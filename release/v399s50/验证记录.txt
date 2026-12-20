@@ -1,0 +1,29 @@
+v399s50 Clausewitz 五大引擎架构升级 + HUD 清理验证记录
+============================================================
+构建时间: 2026-12-20
+产物 DEX: release/v399s50/classes.dex (13,559,488 bytes)
+  SHA-256: a5b20cd8c327be2c0f3a6881c8ef4c84729c86b3d141c5798a3ce252fa12733f
+发布 ZIP: release/v399s50/AoC2_v399s50_DEX.zip (4,935,934 bytes)
+  SHA-256: fd0d3d04e11ede6811e77d6bdce8a0cf4f07dfba3a444cbb4255dd735b9f5577
+独立代码审查 (gpt-6.3-astra codex_verify): PASS (Blocker 0 / Major 0 / Minor 0)
+
+本版核心升级 (全面落地 HOI4 Clausewitz 五套引擎机制):
+1. 渲染与逻辑硬解耦 (Dual-Loop):
+   - 解锁安卓版 Game_Action.startNewTurn() 后台 Turn_NewTurn 线程，不再把 11,491 行日结逻辑同步卡死在 GL 渲染线程上
+   - 方法入口挂载非阻塞防重入守卫 (shouldSkipDuplicateTurnStart + 单次 50ms join)，杜绝 ANR、双跑与按钮卡灰竞态
+   - Clock399s43 加固 LOADING_NEXT_TURN 异步状态机与跨局 resetSession()
+2. Fork-Join 并行计算 + 确定性串行提交:
+   - ClausewitzEngine399s50.parallelFor 直接复用现有 CoreTurn370$Pool.INSTANCE（不重复造线程池），内置 ThreadLocal 防嵌套死锁与 RejectedExecutionException 安全串行回退
+   - AiBreakthrough399s20 候选数 >= 16 时并行只读评估静态门槛（输出至独立局部数组，零共享写入），随后按确定性顺序串行提交
+3. 错峰结算与时间分片:
+   - Turn_NewTurn.doAction() 10,596 省人口/经济大循环 (updateGameData) 改为每 3 日宏周期运行，恢复 3 日平衡校准并削减 67% 日结负载
+   - updateProvinceStability() 改为 3 日宏周期 + 逐省精确快照检测到任意易主立即触发；HistoryManager / TimelapseManager 改为周结
+   - AiBreakthrough399s20 / AiGap399s28 保留国家分桶并加入 64 位顺序无关 SplitMix64 领土指纹与 >1 间隔再宣战立即唤醒
+4. 数据导向与连续内存 (SoA 零 GC):
+   - AiBreakthrough399s20、AiGap399s28 热路径消除装箱 HashMap/HashSet/ArrayList，全面改为可复用原始数组 + epoch 标记 + O(active) 局部清理
+   - RailWorks399s36 新增 3 层重入原始数组缓冲池（稳态零 GC）并暴露 topologyRevision()/stateRevision()
+5. 脏标记 (Dirty Flag) 与按需刷新 + HUD 彻底清理:
+   - startNewTurn_End() 小地图重建 (disposeMinimapOfCivilizations) 挂载双独立逐省精确归属快照脏标记（零碰撞、稳态零分配、跨局/读档倒退自动重置）
+   - UrbanGlow399s28 强化视野裁剪与昼夜系数复用；HudClock399s43 缓存年月日时文本
+   - 彻底清除 HudRoot399s43 与原生顶栏/军团栏重叠的幽灵绘制与抢触摸区域，统一地图/时钟按钮绘制与命中矩形，窄屏 +/- 按钮增加 24px 保护下限
+6. 桌面成品 APK: zipalign 4KB 对齐 + apksigner v2/v3 正式签名验签通过 + 双 DEX 0 重复 + 24/24 正版 HOI4 单帧贴图

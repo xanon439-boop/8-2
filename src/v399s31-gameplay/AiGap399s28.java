@@ -1,9 +1,8 @@
 package age.of.civilizations2.jakowski.lukasz;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.List;
@@ -353,38 +352,116 @@ public final class AiGap399s28 {
         return false;
     }
 
+    // A worker may enter another fill while its caller still has hidden donors.
+    private static final ThreadLocal<Workspace> free = new ThreadLocal<Workspace>();
+
+    private static Workspace acquire() {
+        Workspace w = free.get();
+        if (w == null) return new Workspace();
+        free.set(w.next);
+        w.next = null;
+        return w;
+    }
+
+    private static final class Workspace {
+        Workspace next;
+        int[] epoch = new int[0], activeIdx = new int[0], count = new int[0];
+        long[] weight = new long[0];
+        int curEpoch = 1, activeCount;
+        final List<AiLineCoverage290$Sector> near = new ArrayList<AiLineCoverage290$Sector>();
+        final List<AiLineCoverage290$Sector> far = new ArrayList<AiLineCoverage290$Sector>();
+        Integer[] heldKeys = new Integer[0];
+        Object[] heldValues = new Object[0];
+        int heldCount;
+
+        void ensureSize(int n) {
+            if (n <= epoch.length) return;
+            int size = Math.max(n, Math.max(64, epoch.length * 2));
+            epoch = Arrays.copyOf(epoch, size);
+            activeIdx = Arrays.copyOf(activeIdx, size);
+            count = Arrays.copyOf(count, size);
+            weight = Arrays.copyOf(weight, size);
+        }
+
+        boolean contains(int cell) {
+            return cell >= 0 && cell < epoch.length && epoch[cell] == curEpoch;
+        }
+
+        void mark(int cell) {
+            if (cell < 0 || contains(cell)) return;
+            ensureSize(cell + 1);
+            epoch[cell] = curEpoch;
+            activeIdx[activeCount++] = cell;
+        }
+
+        void hold(Integer key, Object value) {
+            if (heldCount == heldKeys.length) {
+                int size = Math.max(16, heldCount * 2);
+                heldKeys = Arrays.copyOf(heldKeys, size);
+                heldValues = Arrays.copyOf(heldValues, size);
+            }
+            heldKeys[heldCount] = key;
+            heldValues[heldCount++] = value;
+        }
+
+        void release() {
+            while (activeCount > 0) {
+                int cell = activeIdx[--activeCount];
+                count[cell] = 0;
+                weight[cell] = 0L;
+                // Retire every stamp locally, including before epoch wrap.
+                epoch[cell] = 0;
+            }
+            curEpoch = curEpoch == Integer.MAX_VALUE ? 1 : curEpoch + 1;
+            while (heldCount > 0) {
+                heldKeys[--heldCount] = null;
+                heldValues[heldCount] = null;
+            }
+            near.clear();
+            far.clear();
+            next = free.get();
+            free.set(this);
+        }
+    }
+
     // Index this turn's single-division advances once for all tied sectors.
-    private Set<Integer> advancing(AiLineCoverage290$Fill fill) {
-        Set<Integer> cells = new HashSet<Integer>();
+    private void advancing(AiLineCoverage290$Fill fill, Workspace cells) {
+        int n = fill.game.getProvincesSize();
         for (Object item : DivisionRuntime.state(civ).orders) {
             DivisionModel$Order order = (DivisionModel$Order) item;
             if (order == null || order.created != Game_Calendar.TURN_ID || order.combatSuspended
+                    || order.from < 0 || order.from >= n || order.to < 0 || order.to >= n
                     || order.planSource != FrontPreparation399q.AI
                     || order.divisions == null || order.divisions.size() != 1
                     || !assigned.contains(order.divisions.get(0))) continue;
             AiLineCoverage290$Sector s = (AiLineCoverage290$Sector) fill.line.get(order.from);
             if (s != null && s.count == 0 && BattlePlans.enemy(civ, order.to, -1)
                     && !FrontlineRules.enemyAt(FrontlineRules.province(order.to), civ))
-                cells.add(order.from);
+                cells.mark(order.from);
         }
-        return cells;
     }
 
     // Prefer a reserve that can follow its own column. Preserve the rotation
     // within each group and leave all other gaps at their original positions.
     private void follow(AiLineCoverage290$Fill fill, List<AiLineCoverage290$Sector> gaps) {
         if (assigned == null || gaps.size() < 2) return;
-        Set<Integer> moving = null;
-        List<AiLineCoverage290$Sector> near = null, far = null;
+        Workspace moving = acquire();
+        try {
+            follow(fill, gaps, moving);
+        } finally {
+            moving.release();
+        }
+    }
+
+    private void follow(AiLineCoverage290$Fill fill, List<AiLineCoverage290$Sector> gaps, Workspace moving) {
+        List<AiLineCoverage290$Sector> near = moving.near, far = moving.far;
         for (int start = 0, end; start < gaps.size(); start = end) {
             end = start + 1;
             while (end < gaps.size() && gaps.get(end).threat == gaps.get(start).threat) end++;
             if (end == start + 1) continue;
-            if (moving == null) {
-                moving = advancing(fill);
-                if (moving.size() < 2) return;
-                near = new ArrayList<AiLineCoverage290$Sector>();
-                far = new ArrayList<AiLineCoverage290$Sector>();
+            if (moving.activeCount == 0) {
+                advancing(fill, moving);
+                if (moving.activeCount < 2) return;
             }
             near.clear();
             far.clear();
@@ -406,35 +483,50 @@ public final class AiGap399s28 {
     // Cap the entire transferable tail once, before any pass can spend it.
     // Incoming orders cannot replace the stationary source guard.
     private void protectSources(AiLineCoverage290$Fill fill) {
-        Map<Integer, long[]> stock = new HashMap<Integer, long[]>();
+        Workspace stock = acquire();
+        try {
+            protectSources(fill, stock);
+        } finally {
+            stock.release();
+        }
+    }
+
+    private void protectSources(AiLineCoverage290$Fill fill, Workspace stock) {
+        int n = fill.game.getProvincesSize();
+        for (Object key : fill.donors.keySet()) {
+            if (key == null) continue;
+            int id = (Integer) key;
+            if (id < 0 || id >= n) continue;
+            stock.mark(id);
+        }
         for (DivisionModel$Division d : army) {
             if (d == null || d.moving || d.men <= 0 || d.marchTarget != 0L
-                    || !fill.donors.containsKey(d.province)) continue;
-            long[] at = stock.get(d.province);
-            if (at == null) {
-                at = new long[2];
-                stock.put(d.province, at);
-            }
-            at[0]++;
-            at[1] += Math.max(0, BattleAssessment.weight(d));
+                    || !stock.contains(d.province)) continue;
+            stock.count[d.province]++;
+            stock.weight[d.province] += Math.max(0, BattleAssessment.weight(d));
         }
         Iterator<?> keys = fill.donors.keySet().iterator();
         while (keys.hasNext()) {
-            int from = (Integer) keys.next();
-            List<?> units = (List<?>) fill.donors.get(from);
-            AiLineCoverage290$Sector source = (AiLineCoverage290$Sector) fill.line.get(from);
-            long[] at = stock.get(from);
-            int keep = minimum(civ, from, source);
-            if (at == null || units == null || at[0] <= keep) {
+            Integer key = (Integer) keys.next();
+            if (key == null || !stock.contains(key)) {
                 keys.remove();
                 continue;
             }
-            long budget = at[1] - (source == null ? 0 : source.depth);
+            int from = key;
+            List<?> units = (List<?>) fill.donors.get(key);
+            AiLineCoverage290$Sector source = (AiLineCoverage290$Sector) fill.line.get(key);
+            int keep = minimum(civ, from, source);
+            int stationed = stock.count[from];
+            if (stationed <= 0 || units == null || stationed <= keep) {
+                keys.remove();
+                continue;
+            }
+            long budget = stock.weight[from] - (source == null ? 0 : source.depth);
             for (int i = units.size() - 1; i >= 0; i--) {
                 int weight = BattleAssessment.weight((DivisionModel$Division) units.get(i));
-                if (at[0] <= keep || weight <= 0 || weight > budget) units.remove(i);
+                if (stationed <= keep || weight <= 0 || weight > budget) units.remove(i);
                 else {
-                    at[0]--;
+                    stationed--;
                     budget -= weight;
                 }
             }
@@ -444,9 +536,10 @@ public final class AiGap399s28 {
 
     // Hide ineligible origins only for this target. Keep native consumption,
     // path rejection and fuel accounting across all three passes.
+    @SuppressWarnings("unchecked")
     private static <V> void reinforce(AiLineCoverage290$Fill fill, Map<Integer, V> donors,
                                   AiLineCoverage290$Sector target, int pass, boolean weak) {
-        Map<Integer, V> held = new HashMap<Integer, V>();
+        Workspace held = acquire();
         try {
             Iterator<Map.Entry<Integer, V>> it = donors.entrySet().iterator();
             while (it.hasNext()) {
@@ -458,14 +551,60 @@ public final class AiGap399s28 {
                                 fill.country, FrontlineRules.province(entry.getKey()))))
                         : src != null && src.cell != target.cell && (pass == 1 ? urgent : weak);
                 if (!allow) {
-                    held.put(entry.getKey(), entry.getValue());
+                    held.hold(entry.getKey(), entry.getValue());
                     it.remove();
                 }
             }
-            if (!donors.isEmpty()) fill.route(Collections.singletonList(target), pass == 0);
+            if (!donors.isEmpty()) {
+                held.near.add(target);
+                fill.route(held.near, pass == 0);
+            }
         } finally {
-            donors.putAll(held);
+            try {
+                for (int i = 0; i < held.heldCount; i++)
+                    donors.put(held.heldKeys[i], (V) held.heldValues[i]);
+            } finally {
+                held.release();
+            }
         }
+    }
+
+    private static java.lang.ref.WeakReference<Game> scheduleGame;
+    private static boolean[] observed, wasAtWar, awake;
+    private static long[] lastTerrHash;
+    private static int[] lastSeenTurn;
+
+    // Share observations across country workers. Never hold this lock while routing.
+    private static synchronized boolean due(Game game, int country, boolean war, long terrHash, int day) {
+        if (country <= 0 || country >= game.getCivsSize()) return false;
+        if (scheduleGame == null || scheduleGame.get() != game) {
+            int n = game.getCivsSize();
+            observed = new boolean[n];
+            wasAtWar = new boolean[n];
+            awake = new boolean[n];
+            lastTerrHash = new long[n];
+            lastSeenTurn = new int[n];
+            scheduleGame = new java.lang.ref.WeakReference<Game>(game);
+        } else if (country >= observed.length) {
+            int n = Math.max(game.getCivsSize(), observed.length * 2);
+            observed = Arrays.copyOf(observed, n);
+            wasAtWar = Arrays.copyOf(wasAtWar, n);
+            awake = Arrays.copyOf(awake, n);
+            lastTerrHash = Arrays.copyOf(lastTerrHash, n);
+            lastSeenTurn = Arrays.copyOf(lastSeenTurn, n);
+        }
+        // A country without a front may never have reached route in peacetime.
+        // Let both early and post-order passes run on the day of a surprise.
+        boolean known = observed[country] && day >= lastSeenTurn[country];
+        awake[country] = (war && !known)
+                || (known && (war != wasAtWar[country] || day - lastSeenTurn[country] > 1))
+                || (known && (terrHash != lastTerrHash[country]
+                        || (day == lastSeenTurn[country] && awake[country])));
+        observed[country] = true;
+        wasAtWar[country] = war;
+        lastTerrHash[country] = terrHash;
+        lastSeenTurn[country] = day;
+        return awake[country] || ((country + day) & 0x7FFFFFFF) % (war ? 2 : 7) == 0;
     }
 
     public static void route(AiLineCoverage290$Fill fill, List<AiLineCoverage290$Sector> line) {
@@ -476,8 +615,18 @@ public final class AiGap399s28 {
             if (game == null || country <= 0 || country >= game.getCivsSize()) return;
             Civilization civ = game.getCiv(country);
             if (civ == null) return;
-            int period = civ.isAtWar() ? 2 : 7;
-            if (((country + Clock399s43.dayIndex()) & 0x7FFFFFFF) % period != 0) return;
+            int numProvinces = civ.getNumOfProvinces();
+            long sum = 0L, xor = 0L;
+            for (int i = 0; i < numProvinces; i++) {
+                long x = civ.getProvinceID(i) + 0x9e3779b97f4a7c15L;
+                x = (x ^ (x >>> 30)) * 0xbf58476d1ce4e5b9L;
+                x = (x ^ (x >>> 27)) * 0x94d049bb133111ebL;
+                x ^= (x >>> 31);
+                sum += x;
+                xor ^= x;
+            }
+            long h = (sum * 31L) ^ xor ^ ((long) numProvinces << 32);
+            if (!due(game, country, civ.isAtWar(), h, Clock399s43.dayIndex())) return;
         }
         AiGap399s28 current = context(fill);
         if (current != null && !fill.donors.isEmpty()) {

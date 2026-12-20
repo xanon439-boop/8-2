@@ -15,6 +15,9 @@ final class UrbanGlow399s28 {
             0, -.383f, -.707f, -.924f, -1f, -.924f, -.707f, -.383f};
     private static int[] seen = new int[0];
     private static int[] seeds = new int[0];
+    private static float[] weights = new float[0];
+    private static float[] preparedSizes = new float[0];
+    private static int preparedCount;
 
     private static boolean earthMap;
 
@@ -23,14 +26,20 @@ final class UrbanGlow399s28 {
     // Only touch the renderer's size cache. City levels, names and province owners stay intact.
     static void prepare(float[] x, float[] y, float[] sizes, int n, double[] fit, double[] earth) {
         earthMap = fit != null && fit == earth && MapStyle399s17.isCityLights();
+        preparedCount = 0;
         if (!earthMap || n <= 0) return;
         if (seeds.length < n) seeds = new int[n];
+        if (weights.length < n) {
+            weights = new float[n];
+            preparedSizes = new float[n];
+        }
         int length = 16;
         while (length < n * 2) length <<= 1;
         if (seen.length < length) seen = new int[length];
         else Arrays.fill(seen, 0, length, 0);
         int mask = length - 1;
         for (int i = 0; i < n; i++) {
+            preparedSizes[i] = 0f;
             int px = (int) x[i], py = (int) y[i];
             if (px < 0 || px >= 4440 || py < 0 || py >= 2600) {
                 sizes[i] = 0;
@@ -50,7 +59,14 @@ final class UrbanGlow399s28 {
             float rank = UrbanAtlas399s28.size(px, py);
             if (rank < 0) rank = 2; // Unlisted settlements in an edited map.
             sizes[i] = rank == 0f ? 0f : .72f + .16f * rank;
+            preparedSizes[i] = sizes[i];
+            weights[i] = weightOf(sizes[i]);
         }
+        preparedCount = n;
+    }
+
+    private static float weightOf(float size) {
+        return Math.max(0f, Math.min(1f, (size - .72f) / 1.6f));
     }
 
     private static void point(SpriteBatch batch, Texture glow, float x, float y,
@@ -95,21 +111,22 @@ final class UrbanGlow399s28 {
             return;
         }
         if (!(size > 0 && diameter > 0 && diameter <= Float.MAX_VALUE)) return;
-        int seed = index >= 0 && index < seeds.length ? seeds[index] : index;
-        float weight = Math.max(0f, Math.min(1f, (size - .72f) / 1.6f));
-        float fade = MapStyle399s17.cityDrawFade(diameter, seed, .82f + 1.03f * weight);
-        // Inherit the sun, dimmer and blackout alpha. Do not change the blend mode.
-        float power = batch.getColor().a * fade;
-        if (!(power > .005f)) return;
+        boolean prepared = index >= 0 && index < preparedCount;
+        float weight = prepared && preparedSizes[index] == size ? weights[index] : weightOf(size);
         float x = left + diameter * .5f, y = bottom + diameter * .5f;
         float setting = MapStyle399s17.lightSizeMul();
         float core = diameter * Math.min(1.18f, setting * 1.67f) * (.92f + .12f * weight);
         if (!(core > 0)) return;
-        int count = weight < .44f ? 0
-                : MapStyle399s17.satelliteCount(Math.min(7, Math.round(weight * 10f) - 3));
-        // Maximum satellite offset plus half its diameter, rounded outwards.
-        float radius = core * Math.max(.89f, .519f + .048f * (count - 1));
+        // Seven satellites reach at most .807 core radii including their edges.
+        float radius = core * (weight >= .35f ? .89f : .5f);
         if (outside(batch, x, y, radius)) return;
+        // Sun and blackout vary per light. Reuse only within this submission.
+        float night = batch.getColor().a;
+        if (!(night > 0f)) return;
+        int seed = prepared ? seeds[index] : index;
+        float fade = MapStyle399s17.cityDrawFade(diameter, seed, .82f + 1.03f * weight);
+        float power = night * fade;
+        if (!(power > .005f)) return;
         float color = batch.getPackedColor();
         try {
             if (weight >= .35f) {
@@ -121,13 +138,15 @@ final class UrbanGlow399s28 {
             // Small lights in broken arcs on the two sides of the core.
             // Additional streets fade in only as the map is magnified.
             int hash = seed;
+            int count = MapStyle399s17.satelliteCount(Math.min(7, Math.round(weight * 10f) - 3));
+            float streetAlpha = power * (.28f + .32f * weight);
             for (int i = 0; i < count; i++) {
                 hash = 1664525 * hash + 1013904223;
                 int angle = (seed + 7 * i + (hash >>> 30)) & 15;
                 float offset = core * (.23f + .048f * i + ((hash >>> 20) & 7) * .012f);
                 float scale = .24f + ((hash >>> 12) & 7) * .024f;
                 point(batch, glow, x + DX[angle] * offset, y + DY[angle] * offset,
-                        core * scale, MapStyle399s17.satelliteAlpha(power * (.28f + .32f * weight), i),
+                        core * scale, MapStyle399s17.satelliteAlpha(streetAlpha, i),
                         .82f + .06f * (i & 1), .62f);
             }
         } finally {
