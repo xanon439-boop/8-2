@@ -274,10 +274,6 @@ public final class AiBreakthrough399s20 {
 
     private static int coordinate(int civ, List<DivisionModel$Division> attackers,
                                   List<DivisionModel$Division> available) {
-        if (RTS.isEnabled() && ((civ + Clock399s43.dayIndex()) & 0x7FFFFFFF) % 3 != 0) {
-            available.addAll(attackers);
-            return 0;
-        }
         DivisionModel$State state = DivisionRuntime.state(civ);
         Set<Long> allowed = new HashSet<Long>();
         for (DivisionModel$Division d : attackers) {
@@ -311,6 +307,10 @@ public final class AiBreakthrough399s20 {
 
         DivisionRuntime$World world = new DivisionRuntime$World(civ);
         double budget = DivisionAi.budget(civ);
+        if (RTS.isEnabled() && ((civ + Clock399s43.dayIndex()) & 0x7FFFFFFF) % 3 != 0) {
+            for (Origin origin : posts.values()) prepare(civ, origin, available, world, budget);
+            return 0;
+        }
         Map<Integer, Set<Origin>> targets = new LinkedHashMap<Integer, Set<Origin>>();
         Fronts fronts = new Fronts(civ);
         Ai318$Plan plan = Ai318.plan(civ);

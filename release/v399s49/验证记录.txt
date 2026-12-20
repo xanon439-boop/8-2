@@ -1,10 +1,10 @@
 v399s49 编译与独立审查验证记录
 ====================================
 构建时间: 2026-12-20
-产物 DEX: release/v399s49/classes.dex (13,549,904 bytes)
-  SHA-256: 82e50437def0b0a403af81c0690298494d0cb36f8fcc7f6e3b0888358bdb881f
-发布 ZIP: release/v399s49/AoC2_v399s49_DEX.zip (4,932,819 bytes)
-  SHA-256: bbcd4d0394291fcc0f80374cf9a3c298377316e7005729ee58a8c9d54fdc7806
+产物 DEX: release/v399s49/classes.dex (13,549,956 bytes)
+  SHA-256: 3f7e15aa1f6657056bc9a4dbc7a638259d147df2149ff3d2ab377dfa73912a00
+发布 ZIP: release/v399s49/AoC2_v399s49_DEX.zip (4,932,946 bytes)
+  SHA-256: 013b9232f40124746266928b9dac1c4a5667bfbd067fc86f80bb42a128911d14
 
 本版精准修复:
 1. 彻底移除右下角残留深蓝黑框 + 柱状图[5] + 数字'5'[24] (scripts/build_v399s49.py)，保留左下省份信息与建筑数据，并微调 HudLayout399s43 右下 8-10px 留白，4 个 HOI4 地图模式按钮 (政治/外交/补给/地形) 完整清晰露出无遮挡
