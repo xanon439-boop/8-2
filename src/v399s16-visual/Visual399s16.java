@@ -11,11 +11,10 @@ import com.badlogic.gdx.utils.JsonValue;
 
 public final class Visual399s16 {
     private static final String ROOT = "UI/v399s16_visual/";
-    private static final int BRASS = 0xAA8A52, GOLD = 0xEDD194;
-    private static final int STEEL = 0x24303A, SEAM = 0x0D151C, GLINT = 0xB9CBD3;
+    private static final int BRASS = 0x9E8452, OLIVE = 0x737E53;
+    private static final int STEEL = 0x2B333A, IRON = 0x1E2429, SEAM = 0x0D1012, GLINT = 0x929895;
     private static boolean loaded, enabled = true, hud = true, dock = true, turns = true, fuel = true;
     private static float brass = .92f;
-    private static NinePatch steel, nav, army, turn;
     private static Texture pixel;
     private static final Color SAVED = new Color();
 
@@ -51,13 +50,20 @@ public final class Visual399s16 {
             fuel = c.getBoolean("fuel_gauge_overhaul", true);
             brass = clamp(c.getFloat("brass_accent_alpha", .92f));
         } catch (Exception ignored) { /* Keep defaults for missing settings. */ }
-        if (!enabled) return;
-        if (hud) {
-            steel = loadPatch(ROOT + "hoi4_hud_steel_bar.png",18);
-            nav = loadPatch(ROOT + "hoi4_hud_nav_btn.png",14);
+    }
+
+    private static boolean begin(SpriteBatch sb,int w,int h) {
+        try {
+            if (sb == null || w <= 0 || h <= 0 || !sb.isDrawing()) return false;
+            SAVED.set(sb.getColor());
+            return true;
+        } catch (RuntimeException unavailable) {
+            return false;
         }
-        if (dock) army = loadPatch(ROOT + "hoi4_hud_army_card.png",18);
-        if (turns) turn = loadPatch(ROOT + "hoi4_hud_turn_btn.png",14);
+    }
+
+    private static void restore(SpriteBatch sb) {
+        try { sb.setColor(SAVED); } catch (RuntimeException ignored) {}
     }
 
     private static void rect(SpriteBatch sb,int x,int y,int w,int h,int rgb,float a) {
@@ -81,8 +87,8 @@ public final class Visual399s16 {
     }
 
     private static void classic(SpriteBatch sb,int x,int y,int w,int h,float a) {
-        rect(sb,x,y,w,h,0x333333,a);
-        frame(sb,x,y,w,h,0x171717,a);
+        rect(sb,x,y,w,h,IRON,a);
+        frame(sb,x,y,w,h,SEAM,a);
     }
 
     private static boolean fits(NinePatch patch, int w, int h) {
@@ -90,11 +96,46 @@ public final class Visual399s16 {
     }
 
     private static void metal(SpriteBatch sb,int x,int y,int w,int h,int rgb,float a) {
-        rect(sb,x,y,w,h,rgb,a);
-        if (w >= 4 && h >= 4) {
-            rect(sb,x,y,w,h/3,GLINT,.065f*a);
-            rect(sb,x,y+h-h/3,w,h/3,SEAM,.32f*a);
-            rect(sb,x,y+h-1,w,1,SEAM,.85f*a);
+        // Non-overlapping bands keep translucent panels at the requested alpha.
+        int rows = Math.min(h,12);
+        for (int i=0; i<rows; i++) {
+            int start = h*i/rows;
+            int end = h*(i+1)/rows;
+            int shade = i*13/Math.max(1,rows-1);
+            rect(sb,x,y+start,w,end-start,rgb-shade*0x010101,a);
+        }
+    }
+
+    private static void plate(SpriteBatch sb,int slot,int x,int y,int w,int h,float a) {
+        if (a <= 0) return;
+        boolean textured = false;
+        if (a == 1f && w >= 4 && h >= 4) {
+            try {
+                // HudSkin accounts for Image.draw's offset. Our rect uses raw batch coordinates.
+                Image white = ImageManager.getImage(Images.pix255_255_255);
+                int offset = white == null ? 1 : white.getHeight();
+                textured = HudSkin399s43.draw(sb,slot,x,y-offset,w,h);
+            } catch (RuntimeException unavailable) {
+                // Repaint the full area, including any partial fallback rim.
+            }
+        }
+        if (textured) rect(sb,x,y,w,h,SEAM,.22f);
+        else metal(sb,x,y,w,h,STEEL,a);
+        frame(sb,x,y,w,h,SEAM,a);
+        if (h >= 4) rect(sb,x+1,y+1,w-2,1,GLINT,.28f*a);
+    }
+
+    private static void card(SpriteBatch sb,int x,int y,int w,int h,int slot) {
+        plate(sb,slot,x,y,w,h,1f);
+        if (w < 10 || h < 10) return;
+        if (slot == HudSkin399s43.ARMY_SELECTED) {
+            rect(sb,x+1,y+1,w-2,h-2,OLIVE,.23f);
+            frame(sb,x+1,y+1,w-2,h-2,BRASS,.80f*brass);
+        }
+        for (int i=0; i<2; i++) {
+            int left = i == 0 ? x+2 : x+w-4;
+            rect(sb,left,y+h-4,2,2,SEAM,.94f);
+            rect(sb,left,y+h-4,2,1,GLINT,.57f);
         }
     }
 
@@ -115,8 +156,7 @@ public final class Visual399s16 {
     }
 
     public static void drawSteelBar(SpriteBatch sb, int x, int y, int w, int h, float alpha) {
-        if (sb == null) return;
-        SAVED.set(sb.getColor());
+        if (!begin(sb,w,h)) return;
         try {
             load();
             if (!enabled || !hud) {
@@ -125,141 +165,113 @@ public final class Visual399s16 {
             }
             if (w < 1 || h < 1) return;
             float a = clamp(alpha);
-            skin(sb,steel,18,x,y,w,h,STEEL,a);
-            rect(sb,x,y,w,1,GLINT,.24f*a);
-            // CommandHud326.band draws its own seam on the final row.
-            if (h >= 3) rect(sb,x,y+h-2,w,1,BRASS,brass*a);
+            plate(sb,HudSkin399s43.PANEL_TOP,x,y,w,h,a);
         } catch (Exception ignored) {
             // Optional HUD decoration.
         } finally {
-            sb.setColor(SAVED);
+            restore(sb);
         }
     }
 
     public static void drawNavButton(SpriteBatch sb, int x, int y, int w, int h, boolean active, boolean hovered) {
-        if (sb == null) return;
-        SAVED.set(sb.getColor());
+        if (!begin(sb,w,h)) return;
         try {
             load();
             if (!enabled || !hud || w < 4 || h < 4) {
                 classic(sb,x,y,w,h,1f);
                 return;
             }
-            skin(sb,nav,14,x,y,w,h,STEEL,1);
-            if (hovered) {
-                rect(sb,x+1,y+1,w-2,h-2,GLINT,.12f);
-                frame(sb,x,y,w,h,GLINT,.52f);
-            }
-            if (active) {
-                rect(sb,x+1,y+1,w-2,h-2,BRASS,.17f*brass);
-                rect(sb,x+1,y+h-3,w-2,2,BRASS,brass);
-                rect(sb,x+1,y+h-2,w-2,1,GOLD,brass);
-            }
+            plate(sb,HudSkin399s43.PANEL_FUNCTIONS,x,y,w,h,1f);
+            if (hovered || active) rect(sb,x+1,y+1,w-2,h-2,GLINT,active ? .16f : .09f);
+            if (active) rect(sb,x+1,y+h-3,w-2,2,BRASS,brass);
         } catch (Exception ignored) {
             // Optional HUD decoration.
         } finally {
-            sb.setColor(SAVED);
+            restore(sb);
         }
     }
 
     public static void drawArmyCard(SpriteBatch sb, int x, int y, int w, int h, boolean selected) {
-        if (sb == null) return;
-        SAVED.set(sb.getColor());
+        if (!begin(sb,w,h)) return;
         try {
             load();
             if (!enabled || !dock) {
                 classic(sb,x,y,w,h,1f);
                 return;
             }
-            skin(sb,army,18,x,y,w,h,STEEL,1);
-            frame(sb,x,y,w,h,selected ? GOLD : SEAM,selected ? brass : .58f);
+            card(sb,x,y,w,h,selected ? HudSkin399s43.ARMY_SELECTED : HudSkin399s43.ARMY_CARD);
         } catch (Exception ignored) {
             // Optional HUD decoration.
         } finally {
-            sb.setColor(SAVED);
+            restore(sb);
         }
     }
 
     // Command376 owns portraits, labels, selection and the group color. Match
-    // the original two-pixel strip, including its gold default for group tabs.
+    // the original two-pixel strip, including its brass default for group tabs.
     public static boolean drawArmyCardPlate(SpriteBatch sb, int x, int y, int w, int h, Color accent) {
-        if (sb == null || !sb.isDrawing() || w <= 0 || h <= 0) return false;
-        SAVED.set(sb.getColor());
+        if (!begin(sb,w,h)) return false;
         try {
-            try {
-                load();
-                if (enabled && dock && fits(army,w,h)) {
-                    skin(sb,army,18,x,y,w,h,STEEL,1);
-                    frame(sb,x,y,w,h,BRASS,.70f*brass);
-                    Image white = ImageManager.getImage(Images.pix255_255_255);
-                    if (accent == null) sb.setColor(196f/255f,165f/255f,100f/255f,1f);
-                    else sb.setColor(accent);
-                    white.draw(sb,x+1,y-white.getHeight(),w-2,2);
-                    return true;
-                }
-            } catch (Exception unavailable) {
-                sb.setColor(SAVED);
+            load();
+            if (!enabled || !dock) return GameUiPolish399s9.drawArmyCardPlate(sb,x,y,w,h,accent);
+            Image white = ImageManager.getImage(Images.pix255_255_255);
+            if (white == null || white.getTexture() == null || w < 3 || h < 2) return false;
+            card(sb,x,y,w,h,HudSkin399s43.ARMY_CARD);
+            if (accent == null) rect(sb,x+1,y,w-2,2,BRASS,brass);
+            else {
+                sb.setColor(accent);
+                white.draw(sb,x+1,y-white.getHeight(),w-2,2);
             }
-            return GameUiPolish399s9.drawArmyCardPlate(sb,x,y,w,h,accent);
+            return true;
+        } catch (Exception unavailable) {
+            return false;
         } finally {
-            sb.setColor(SAVED);
+            restore(sb);
         }
     }
 
     public static void drawEmptyArmyCard(SpriteBatch sb, int x, int y, int w, int h) {
-        if (sb == null) return;
-        SAVED.set(sb.getColor());
+        if (!begin(sb,w,h)) return;
         try {
             load();
             if (!enabled || !dock) {
                 classic(sb,x,y,w,h,1f);
                 return;
             }
-            rect(sb,x,y,w,h,0x151F28,1);
-            if (w < 4 || h < 4) return;
-            // FormationDockUi draws the plus in the right lane and owns the portrait.
+            card(sb,x,y,w,h,HudSkin399s43.ARMY_ADD);
+            // FormationDockUi owns the portrait and plus glyph.
             int lane = Math.max(18,h/3);
-            if (w >= lane+12) {
-                rect(sb,x+w-lane,y+1,lane-1,h-2,STEEL,1);
-                rect(sb,x+w-lane,y+2,1,h-4,BRASS,.42f*brass);
-            }
-            frame(sb,x,y,w,h,SEAM,1);
-            rect(sb,x+1,y+1,w-2,1,0x050A0F,.72f);
-            rect(sb,x+1,y+h-2,w-2,1,GLINT,.32f);
+            if (w >= lane+12) rect(sb,x+w-lane,y+2,1,h-4,SEAM,.72f);
         } catch (Exception ignored) {
             // Optional HUD decoration.
         } finally {
-            sb.setColor(SAVED);
+            restore(sb);
         }
     }
 
     public static void drawTurnButton(SpriteBatch sb, int x, int y, int w, int h, boolean pressed) {
-        if (sb == null) return;
-        SAVED.set(sb.getColor());
+        if (!begin(sb,w,h)) return;
         try {
             load();
-            if (!enabled || !turns || !fits(turn,w,h)) {
+            if (!enabled || !turns) {
                 classic(sb,x,y,w,h,1f);
                 return;
             }
-            skin(sb,turn,14,x,y,w,h,0x465438,1);
-            if (pressed) rect(sb,x+1,y+1,w-2,h-2,0x050B06,.32f);
-            frame(sb,x,y,w,h,BRASS,brass);
-            rect(sb,x+2,y+2,w-4,1,pressed ? SEAM : GOLD,pressed ? .84f : .46f*brass);
+            plate(sb,pressed ? HudSkin399s43.ACTION_SELECTED : HudSkin399s43.ACTION_NORMAL,x,y,w,h,1f);
+            rect(sb,x+1,y+1,w-2,h-2,pressed ? SEAM : OLIVE,pressed ? .32f : .18f);
         } catch (Exception ignored) {
             // Optional HUD decoration.
         } finally {
-            sb.setColor(SAVED);
+            restore(sb);
         }
     }
 
     public static void drawFuelGauge(SpriteBatch sb, int x, int y, int w, int h, float ratio, int state) {
-        if (sb == null) return;
-        SAVED.set(sb.getColor());
+        if (!begin(sb,w,h)) return;
         try {
             load();
             // 0 normal, 1 low, 2 depleted. The caller supplies the state.
-            int fill = state == 2 ? 0x8C3933 : state == 1 ? 0x895A26 : 0x34654D;
+            int fill = state == 2 ? 0x853931 : state == 1 ? 0xAA702C : 0x627443;
             if (!enabled || !fuel || w < 4 || h < 4) {
                 classic(sb,x,y,w,h,1f);
                 if (w > 2 && h > 2) {
@@ -267,7 +279,7 @@ public final class Visual399s16 {
                 }
                 return;
             }
-            int light = state == 2 ? 0xEA7762 : state == 1 ? 0xE8AC53 : 0x91C6A2;
+            int light = state == 2 ? 0xC56653 : state == 1 ? 0xD39C51 : 0x9EAC78;
             int pad = w >= 8 && h >= 8 ? 2 : 1;
             int track = w-pad*2;
             int filled = Math.round(track*clamp(ratio));
@@ -275,7 +287,8 @@ public final class Visual399s16 {
             rect(sb,x+pad,y+pad,filled,h-pad*2,fill,1);
             rect(sb,x+pad,y+pad,filled,1,light,.72f);
             // Keep the warning visible even at zero fuel. Ticks stay below the text.
-            frame(sb,x,y,w,h,state == 0 ? BRASS : light,state == 0 ? .73f*brass : .90f);
+            if (pad == 2) frame(sb,x+1,y+1,w-2,h-2,GLINT,.36f);
+            if (state != 0) rect(sb,x,y,1,h,light,.94f);
             if (track >= 36 && h >= 12) {
                 for (int i=1; i<4; i++) {
                     rect(sb,x+pad+track*i/4,y+h-3,1,2,GLINT,.58f);
@@ -284,47 +297,43 @@ public final class Visual399s16 {
         } catch (Exception ignored) {
             // Optional HUD decoration.
         } finally {
-            sb.setColor(SAVED);
+            restore(sb);
         }
     }
 
     public static void drawAlertPill(SpriteBatch sb, int x, int y, int w, int h, int severity) {
-        if (sb == null) return;
-        SAVED.set(sb.getColor());
+        if (!begin(sb,w,h)) return;
         try {
             load();
             if (!enabled || !hud || w < 5 || h < 3) {
                 classic(sb,x,y,w,h,1f);
                 return;
             }
-            int lamp = severity >= 2 ? 0xEB6852 : 0xE4AE52;
-            metal(sb,x,y,w,h,STEEL,1);
-            frame(sb,x,y,w,h,SEAM,1);
-            rect(sb,x+1,y+1,w-2,1,lamp,.76f);
-            rect(sb,x,y+1,2,h-2,lamp,1);
+            plate(sb,HudSkin399s43.PANEL_STATS,x,y,w,h,1f);
+            rect(sb,x,y,w,1,BRASS,.81f*brass);
+            rect(sb,x,y+h-1,w,1,BRASS,.67f*brass);
+            if (severity >= 2) rect(sb,x,y+1,2,h-2,0x994339,1f);
         } catch (Exception ignored) {
             // Optional HUD decoration.
         } finally {
-            sb.setColor(SAVED);
+            restore(sb);
         }
     }
 
     public static void drawOutlineTab(SpriteBatch sb, int x, int y, int w, int h, boolean expanded) {
-        if (sb == null) return;
-        SAVED.set(sb.getColor());
+        if (!begin(sb,w,h)) return;
         try {
             load();
-            if (!enabled || !hud || !fits(nav,w,h)) {
+            if (!enabled || !hud) {
                 classic(sb,x,y,w,h,1f);
                 return;
             }
-            skin(sb,nav,14,x,y,w,h,STEEL,1);
-            frame(sb,x,y,w,h,BRASS,brass);
-            rect(sb,x+2,y+2,1,h-4,expanded ? GOLD : BRASS,brass);
+            plate(sb,expanded ? HudSkin399s43.ACTION_SELECTED : HudSkin399s43.ACTION_NORMAL,x,y,w,h,1f);
+            if (expanded) rect(sb,x+2,y+2,1,h-4,BRASS,brass);
         } catch (Exception ignored) {
             // Optional HUD decoration.
         } finally {
-            sb.setColor(SAVED);
+            restore(sb);
         }
     }
 
@@ -339,26 +348,18 @@ public final class Visual399s16 {
     // The cloned tab has already painted its full plate. This second call is
     // inset by one pixel and still carries the original CARD / ACTIVE color.
     private static void inset(SpriteBatch sb, int x, int y, int w, int h, Color tint, boolean isTurn) {
-        if (sb == null || w <= 0 || h <= 0) return;
-        SAVED.set(sb.getColor());
+        if (!begin(sb,w,h)) return;
         try {
             load();
             boolean active = tint == AdaptiveUi$Theme.ACTIVE;
-            if (enabled && (isTurn ? turns : hud) && fits(isTurn ? turn : nav,w+2,h+2)) {
-                if (active) rect(sb,x,y,w,h/3,GOLD,.075f*brass);
-                return;
-            }
-            // Reproduce CampaignSkin.surface without building tile paths per frame.
-            Image tile = ArmyDesk.loadImage(active ? "UI/command/brass.png" : "UI/command/slate.png");
-            if (tile == null) tile = ImageManager.getImage(active ? Images.btnh_menu_h : Images.btn_menu_h);
-            if (tile != null && tint != null) {
-                sb.setColor(.65f+.35f*tint.r,.65f+.35f*tint.g,.65f+.35f*tint.b,tint.a);
-                tile.draw(sb,x,y-tile.getHeight(),w,h);
+            if (enabled && (isTurn ? turns : hud) && active) {
+                rect(sb,x,y,w,h,OLIVE,.15f);
+                rect(sb,x,y+h-1,w,1,BRASS,brass);
             }
         } catch (Exception ignored) {
             // The classic dark underlay remains if a fallback image is unavailable.
         } finally {
-            sb.setColor(SAVED);
+            restore(sb);
         }
     }
 }

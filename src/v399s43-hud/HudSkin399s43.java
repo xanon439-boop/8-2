@@ -13,18 +13,31 @@ public final class HudSkin399s43 {
         FLAG_FRAME=4, CLOCK_MINUS=5, CLOCK_PAUSE=6, CLOCK_PLAY=7, CLOCK_PLUS=8,
         SPEED_ON=9, SPEED_OFF=10, TENSION_GLOBE=11, ARMY_CARD=12, ALERT_DEFAULT=13,
         PANEL_STATS=14, ACTION_NORMAL=15, ACTION_SELECTED=16, ALERT_FRAME=17,
-        ARMY_SELECTED=18, ARMY_ADD=19;
+        ARMY_SELECTED=18, ARMY_ADD=19,
+        MM_POL_OFF=20, MM_POL_ON=21, MM_DIP_OFF=22, MM_DIP_ON=23,
+        MM_SUP_OFF=24, MM_SUP_ON=25, MM_TER_OFF=26, MM_TER_ON=27,
+        MM_RAIL_OFF=28, MM_RAIL_ON=29, PANEL_MAPMODE_BG=30, PANEL_DATE_OVERLAY=31,
+        BTN_HUD_NORMAL=32, BTN_HUD_WIDE=33, ARMY_BADGE_BG=34;
     private static final String[] NAMES={
         "panel_top.png","panel_functions.png","panel_clock.png","panel_modes.png",
         "flag_frame.png","clock_minus.png","clock_pause.png","clock_play.png","clock_plus.png",
         "speed_on.png","speed_off.png","tension_globe.png","army_card.png","alert_default.png",
         "panel_stats.png","action_normal.png","action_selected.png","alert_frame.png",
-        "army_selected.png","army_add.png"
+        "army_selected.png","army_add.png",
+        "mm_pol_off.png","mm_pol_on.png","mm_dip_off.png","mm_dip_on.png",
+        "mm_sup_off.png","mm_sup_on.png","mm_ter_off.png","mm_ter_on.png",
+        "mm_rail_off.png","mm_rail_on.png","panel_mapmode_bg.png","panel_date_overlay.png",
+        "btn_hud_normal.png","btn_hud_wide.png","army_badge_bg.png"
     };
     private static final Texture[] cache=new Texture[NAMES.length];
     private static final boolean[] checked=new boolean[NAMES.length];
     private static final boolean[] deferred=new boolean[NAMES.length];
     private static final Color saved=new Color();
+
+    /** Render-time lookup. Only explicit texture requests or a rebuild retry failed loads. */
+    public static Texture tex(int slot) {
+        return slot>=0 && slot<deferred.length && !deferred[slot] ? texture(slot) : null;
+    }
 
     public static Texture texture(int slot) {
         if(slot<0 || slot>=NAMES.length) return null;
@@ -75,8 +88,7 @@ public final class HudSkin399s43 {
         if(sb==null || w<=0 || h<=0) return false;
         saved.set(sb.getColor());
         try {
-            // Only explicit texture requests or a rebuild retry a failed load.
-            Texture t=slot>=0 && slot<deferred.length && deferred[slot] ? null : texture(slot);
+            Texture t=tex(slot);
             Image p=ImageManager.getImage(Images.pix255_255_255);
             if(t!=null) {
                 sb.setColor(1f,1f,1f,1f);
@@ -85,6 +97,17 @@ public final class HudSkin399s43 {
                 return true;
             }
             if(p==null) return false;
+            if(slot==PANEL_MAPMODE_BG) {
+                sb.setColor(.10f,.13f,.16f,.88f);
+                p.draw(sb,x,y,w,h);
+                if(w>=4 && h>=4) {
+                    fill(sb,p,x+1,y+1,w-2,1,0xb49760);
+                    fill(sb,p,x+1,y+h-2,w-2,1,0xb49760);
+                    fill(sb,p,x+1,y+2,1,h-4,0xb49760);
+                    fill(sb,p,x+w-2,y+2,1,h-4,0xb49760);
+                }
+                return false;
+            }
             if(slot==SPEED_ON || slot==SPEED_OFF) {
                 fill(sb,p,x,y,w,h,slot==SPEED_ON?0xb4bd70:0x363e40);
                 return false;

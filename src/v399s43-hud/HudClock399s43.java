@@ -47,17 +47,23 @@ public final class HudClock399s43 {
     }
 
     static void label(SpriteBatch sb, CharSequence text, int x, int y, int w, int h) {
+        label(sb, text, x, y, w, h, Color.WHITE, 1f);
+    }
+
+    static void label(SpriteBatch sb, CharSequence text, int x, int y, int w, int h,
+                      Color color, float maxScale) {
         BitmapFont font = CFG.fontMain;
         if (font == null || w <= 4 || h <= 4) return;
         float sx = font.getScaleX(), sy = font.getScaleY();
         ink.set(font.getColor());
         saved.set(sb.getColor());
         try {
-            font.setColor(Color.WHITE);
+            font.setColor(color);
             font.getData().setScale(1f);
             glyphs.setText(font, text);
             float scale = Math.min((w - 4) / Math.max(1f, glyphs.width),
                                    (h - 4) / Math.max(1f, glyphs.height));
+            scale = Math.min(scale, maxScale);
             if (scale < 1f) {
                 font.getData().setScale(scale);
                 glyphs.setText(font, text);
@@ -120,9 +126,9 @@ public final class HudClock399s43 {
         label(sb, timestamp(), dateX + edge, clockY + edge, dateW - 2 * edge, dateH - 2 * edge);
         button(sb, CLOCK_PLUS, plusX, "+");
         int speed = Clock399s43.speed();
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < SPEED_CELLS; i++)
             HudSkin399s43.draw(sb, i < speed ? SPEED_ON : SPEED_OFF,
-                               speedCellX(i), speedY, speedW, speedH);
+                               speedCellX(i), speedY, speedCellW(i), speedH);
         HudSkin399s43.draw(sb, TENSION_GLOBE, globeX, globeY, globeSize, globeSize);
         int value = Math.round(WorldTension.get());
         if (value != lastPercent) {
@@ -139,9 +145,9 @@ public final class HudClock399s43 {
         if (x < clockX || x >= clockX + clockW || y < clockY || y >= clockY + clockH)
             return 0;
         if (y >= speedY && y < speedY + speedH) {
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < SPEED_CELLS; i++) {
                 int left = speedCellX(i);
-                if (x >= left && x < left + speedW) return 4 + i;
+                if (x >= left && x < left + speedCellW(i)) return 4 + i;
             }
             return 0;
         }

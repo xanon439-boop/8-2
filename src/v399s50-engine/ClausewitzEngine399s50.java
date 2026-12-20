@@ -22,8 +22,33 @@ public final class ClausewitzEngine399s50 {
     private static int lastTurnSeen = -1;
     private static boolean macroDirty = true;
     private static final ThreadLocal<Boolean> IN_PARALLEL = new ThreadLocal<Boolean>();
+    private static final ThreadLocal<Integer> TURN_HIDE_DEPTH = new ThreadLocal<Integer>();
 
     private ClausewitzEngine399s50() {}
+
+    public static void beginTurnHideGuard() {
+        Integer depth = TURN_HIDE_DEPTH.get();
+        TURN_HIDE_DEPTH.set(depth == null ? 1 : depth + 1);
+    }
+
+    public static void endTurnHideGuard() {
+        Integer depth = TURN_HIDE_DEPTH.get();
+        if (depth == null || depth <= 1) {
+            TURN_HIDE_DEPTH.remove();
+        } else {
+            TURN_HIDE_DEPTH.set(depth - 1);
+        }
+    }
+
+    public static boolean keepProvinceActionVisible() {
+        if (!RTS.isEnabled()) return false;
+        Integer depth = TURN_HIDE_DEPTH.get();
+        return depth != null && depth > 0;
+    }
+
+    public static boolean hideLegacyTurnClock() {
+        return RTS.isEnabled();
+    }
 
     public static boolean shouldSkipDuplicateTurnStart() {
         synchronized (TURN_LOCK) {

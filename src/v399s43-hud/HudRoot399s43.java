@@ -1,6 +1,7 @@
 package age.of.civilizations2.jakowski.lukasz;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import static age.of.civilizations2.jakowski.lukasz.HudLayout399s43.*;
 
@@ -59,18 +60,54 @@ public final class HudRoot399s43 {
         }
     }
 
-    private static final int MODE_INSET = 1;
+    private static final Color gold = new Color(1f, .84f, .52f, 1f);
+    private static final Color silver = new Color(.84f, .87f, .89f, 1f);
+    private static final Color frameColor = new Color();
 
-    private static void drawHud(SpriteBatch oSB) {
-        HudClock399s43.draw(oSB);
-        int height = modeSize - 2 * MODE_INSET;
-        if (height <= 0) return;
+    private static void highlight(SpriteBatch sb, int x, int y, int w, int h) {
+        Image pixel = ImageManager.getImage(Images.pix255_255_255);
+        if (pixel == null) return;
+        frameColor.set(sb.getColor());
+        try {
+            sb.setColor(gold);
+            pixel.draw(sb, x, y, w, 1);
+            pixel.draw(sb, x, y + h - 1, w, 1);
+            pixel.draw(sb, x, y + 1, 1, h - 2);
+            pixel.draw(sb, x + w - 1, y + 1, 1, h - 2);
+        } finally {
+            sb.setColor(frameColor);
+        }
+    }
+
+    private static void drawHud(SpriteBatch sb) {
+        HudClock399s43.draw(sb);
+        int w = modeW(), h = modeH();
+        if (w <= 4 || h <= 4) return;
+        HudSkin399s43.draw(sb, PANEL_MAPMODE_BG, modesX, modesY, modesW, modesH);
         int selected = selectedMode();
         for (int i = 0; i < MODES.length; i++) {
-            int y = modeY(i) + MODE_INSET;
-            HudSkin399s43.draw(oSB, pressed == -1-i || selected == i ? ACTION_SELECTED : ACTION_NORMAL,
-                modesX, y, modesW, height);
-            HudClock399s43.label(oSB, MODES[i], modesX, y, modesW, height);
+            int x = modeX(i), y = modeY(i);
+            boolean active = selected == i || pressed == -1-i;
+            HudSkin399s43.draw(sb, active ? ACTION_SELECTED : ACTION_NORMAL, x, y, w, h);
+            int slot = MM_POL_OFF + 2*i + (active ? 1 : 0);
+            Texture icon = tex(slot);
+            if (icon == null) {
+                slot ^= 1;
+                icon = tex(slot);
+            }
+            int labelH = Math.min(h / 2, Math.max(12, Math.round(CFG.TEXT_HEIGHT * .55f) + 4));
+            int room = h - labelH - 4;
+            if (icon != null && room > 0 && w > 6 && icon.getWidth() > 0 && icon.getHeight() > 0) {
+                float scale = Math.min((w - 6f) / icon.getWidth(), (float)room / icon.getHeight());
+                int iw = Math.max(1, Math.round(icon.getWidth() * scale));
+                int ih = Math.max(1, Math.round(icon.getHeight() * scale));
+                HudSkin399s43.draw(sb, slot, x + (w - iw) / 2, y + 3 + (room - ih) / 2, iw, ih);
+            } else {
+                labelH = h - 1;
+            }
+            HudClock399s43.label(sb, MODES[i], x, y + h - labelH - 1, w, labelH,
+                                 active ? gold : silver, .55f);
+            if (active) highlight(sb, x, y, w, h);
         }
     }
 
@@ -78,10 +115,11 @@ public final class HudRoot399s43 {
         // Clock availability includes ModalGuard for every HUD target.
         if (!suppressLegacyTurnButton() || CFG.menuManager.getVisible_InGame_MapModes()) return 0;
         update(MODES.length, 0);
-        if (modeSize > 0 && x >= modesX && x < modesX + modesW) {
+        int w = modeW(), h = modeH();
+        if (w > 4 && h > 4) {
             for (int i = 0; i < MODES.length; i++) {
-                int top = modeY(i) + MODE_INSET;
-                if (y >= top && y < top + modeSize - 2 * MODE_INSET) return -1 - i;
+                int left = modeX(i), top = modeY(i);
+                if (x >= left && x < left + w && y >= top && y < top + h) return -1 - i;
             }
         }
         return HudClock399s43.hit(x, y);
