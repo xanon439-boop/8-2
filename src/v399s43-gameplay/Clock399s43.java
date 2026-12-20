@@ -52,6 +52,10 @@ public final class Clock399s43 {
                 && CFG.menuManager.getInGameView();
     }
 
+    private static boolean inGameSession() {
+        return CFG.game != null && CFG.menuManager != null && CFG.menuManager.getInGameView();
+    }
+
     public static boolean available() {
         return inGame() && RTS.isEnabled() && CFG.menuManager.getVisible_InGame()
                 && CFG.gameAction.getActiveTurnState() == Game_Action$TurnStates.INPUT_ORDERS
@@ -82,6 +86,24 @@ public final class Clock399s43 {
     }
     public static long revision() { return revision; }
     public static int hour() { return hours % 24; }
+
+    public static double smoothHour() {
+        if (!inGameSession()) return 12.0;
+        int h = hour();
+        if (h < 0 || h >= 24) h = ((h % 24) + 24) % 24;
+        double frac = fraction;
+        if (Double.isNaN(frac) || Double.isInfinite(frac)) frac = 0.0;
+        return h + Math.max(0.0, Math.min(frac, 0.9999));
+    }
+
+    public static int solarTick1800() {
+        if (!inGameSession()) return 0;
+        double shifted = smoothHour() + 12.0;
+        if (shifted >= 24.0) shifted -= 24.0;
+        int tick = (int) Math.floor(shifted * 75.0);
+        return ((tick % 1800) + 1800) % 1800;
+    }
+
     public static int dayIndex() { return Game_Calendar.TURN_ID; }
     public static boolean isMacroTick() {
         int day = dayIndex();
