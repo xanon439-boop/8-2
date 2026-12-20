@@ -19,6 +19,11 @@ public final class ClausewitzEngine399s50 {
     private static int minimapView;
     private static int lastMinimapTurn = -1;
     private static Game lastGameRef;
+    private static final Object AI_LOCK = new Object();
+    private static Game aiLastGame;
+    private static boolean[] aiWasAtWar;
+    private static long[] aiLastTerrHash;
+    private static boolean[] aiSeen;
     private static int lastTurnSeen = -1;
     private static boolean macroDirty = true;
     private static final ThreadLocal<Boolean> IN_PARALLEL = new ThreadLocal<Boolean>();
@@ -48,6 +53,70 @@ public final class ClausewitzEngine399s50 {
 
     public static boolean hideLegacyTurnClock() {
         return RTS.isEnabled();
+    }
+
+    public static boolean isSeamlessRtsTurn() {
+        return RTS.isEnabled();
+    }
+
+    public static boolean allowRadialMoveArrows() {
+        return CFG.menuManager != null && CFG.menuManager.getInGame_ProvinceMoveUnits_Visible();
+    }
+
+    private static long splitMix64(long value) {
+        value += 0x9e3779b97f4a7c15L;
+        value = (value ^ (value >>> 30)) * 0xbf58476d1ce4e5b9L;
+        value = (value ^ (value >>> 27)) * 0x94d049bb133111ebL;
+        return value ^ (value >>> 31);
+    }
+
+    private static void resetAiCache(Game game) {
+        aiLastGame = game;
+        aiWasAtWar = null;
+        aiLastTerrHash = null;
+        aiSeen = null;
+    }
+
+    public static boolean shouldRunAiCountryTurn(int civId) {
+        Game game = CFG.game;
+        int turn = Game_Calendar.TURN_ID;
+        if (!RTS.isEnabled() || game == null || civId <= 0) return true;
+        int size = game.getCivsSize();
+        if (civId >= size) return true;
+        Civilization civ = game.getCiv(civId);
+        if (civ == null || civ.getControlledByPlayer()) return true;
+
+        // Record every eligible observation, including the last day of a war.
+        boolean atWar = civ.isAtWar();
+        int count = civ.getNumOfProvinces();
+        long hash = splitMix64(~(long) count);
+        for (int i = 0; i < count; i++) hash += splitMix64(civ.getProvinceID(i));
+        boolean changed;
+        synchronized (AI_LOCK) {
+            if (game != aiLastGame) resetAiCache(game);
+            if (aiSeen == null) {
+                aiWasAtWar = new boolean[size];
+                aiLastTerrHash = new long[size];
+                aiSeen = new boolean[size];
+            } else if (aiSeen.length < size) {
+                aiWasAtWar = java.util.Arrays.copyOf(aiWasAtWar, size);
+                aiLastTerrHash = java.util.Arrays.copyOf(aiLastTerrHash, size);
+                aiSeen = java.util.Arrays.copyOf(aiSeen, size);
+            }
+            changed = !aiSeen[civId] || aiWasAtWar[civId] != atWar || aiLastTerrHash[civId] != hash;
+            aiWasAtWar[civId] = atWar;
+            aiLastTerrHash[civId] = hash;
+            aiSeen[civId] = true;
+        }
+        if (turn <= 3 || atWar || changed) return true;
+        if (civ.civGameData != null) {
+            if (civ.civGameData.civPlans != null
+                    && civ.civGameData.civPlans.iWarPreparationsSize > 0) return true;
+            if (civ.civGameData.civilization_Diplomacy_GameData != null
+                    && civ.civGameData.civilization_Diplomacy_GameData.messageBox != null
+                    && civ.civGameData.civilization_Diplomacy_GameData.messageBox.getMessagesSize() > 0) return true;
+        }
+        return (civId + turn) % 7 == 0;
     }
 
     public static boolean shouldSkipDuplicateTurnStart() {
@@ -247,6 +316,9 @@ public final class ClausewitzEngine399s50 {
     }
 
     public static synchronized void resetSession() {
+        synchronized (AI_LOCK) {
+            resetAiCache(null);
+        }
         stabilitySize = -1;
         minimapSize = -1;
         minimapDirty = true;

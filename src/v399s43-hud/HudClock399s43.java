@@ -64,7 +64,7 @@ public final class HudClock399s43 {
             float scale = Math.min((w - 4) / Math.max(1f, glyphs.width),
                                    (h - 4) / Math.max(1f, glyphs.height));
             scale = Math.min(scale, maxScale);
-            if (scale < 1f) {
+            if (scale != 1f) {
                 font.getData().setScale(scale);
                 glyphs.setText(font, text);
             }
@@ -122,8 +122,10 @@ public final class HudClock399s43 {
         int dateH = speedY - clockY;
         int edge = Math.min(4, Math.max(2, dateH / 16));
         if (dateH <= 2 * edge + 4 || dateW <= 2 * edge + 4) edge = 0;
-        if (paused && edge > 0) pauseFrame(sb, dateH, edge);
-        label(sb, timestamp(), dateX + edge, clockY + edge, dateW - 2 * edge, dateH - 2 * edge);
+        if (paused && RTS.PAUSE && edge > 0) pauseFrame(sb, dateH, edge);
+        float dateScale = Math.max(1f, Math.min(1.5f, clockH / 72f));
+        label(sb, timestamp(), dateX + edge, clockY + edge, dateW - 2 * edge, dateH - 2 * edge,
+              Color.WHITE, dateScale);
         button(sb, CLOCK_PLUS, plusX, "+");
         int speed = Clock399s43.speed();
         for (int i = 0; i < SPEED_CELLS; i++)

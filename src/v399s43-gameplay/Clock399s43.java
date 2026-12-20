@@ -7,7 +7,7 @@ public final class Clock399s43 {
     private static Object game, action;
     private static int turn, baseYear, baseMonth, baseDay, hours;
     private static int combatHours, recoveryHours;
-    private static double fraction;
+    private static double fraction, nextDayFraction;
     private static long revision;
     private static boolean pending, updating, nativeTurn;
     private static HourStep step;
@@ -26,9 +26,16 @@ public final class Clock399s43 {
         hours = 0;
         combatHours = recoveryHours = 0;
         fraction = 0;
+        nextDayFraction = 0;
         pending = false;
         nativeTurn = false;
         revision++;
+    }
+
+    private static void anchorNextDay() {
+        double carry = nextDayFraction;
+        anchor();
+        fraction = carry;
     }
 
     /** Also call explicitly on same-date in-place loads. */
@@ -55,7 +62,10 @@ public final class Clock399s43 {
                 && !CFG.menuManager.getKeyboard().getVisible();
     }
 
-    public static boolean paused() { return RTS.PAUSE || pending || !available(); }
+    public static boolean paused() {
+        if (pending || allowNativeTiming()) return false;
+        return RTS.PAUSE || !available();
+    }
     public static boolean busy() { return pending; }
     public static boolean allowNativeTiming() {
         if (CFG.gameAction == null) return false;
@@ -173,7 +183,7 @@ public final class Clock399s43 {
                 return false;
             }
             if (!available()) return false;
-            if (changed()) anchor();
+            if (changed()) anchorNextDay();
             else deferTurn();
         } else if (changed()) {
             // The native AI can update the date and turn number in separate frames.
@@ -198,6 +208,8 @@ public final class Clock399s43 {
                 hours++;
                 revision++;
                 pending = hours == 24;
+                // Keep turnProgress at 1 until the native calendar advances.
+                if (pending) nextDayFraction = Math.max(0.0, remaining % 1.0);
                 if (step != null) step.onHour(hours);
                 if (hours == 0 || RTS.PAUSE || !available()) {
                     // Keep hour 24 for dispatch after the blocker clears.
@@ -241,7 +253,7 @@ public final class Clock399s43 {
     }
 
     public static void onTurnCompleted() {
-        if (pending && !updating) anchor();
+        if (pending && !updating) anchorNextDay();
     }
 }
 

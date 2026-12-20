@@ -34,15 +34,16 @@ public final class HudLayout399s43 {
         int railY=SupplyMap399s36.y();
         int room=Math.max(0,h-railY-SupplyMap399s36.h()-2*gap);
         clockY=globeY=gap;
-        clockH=globeSize=Math.min(Math.min(w/12,h/5),
-            Math.min(Math.max(52,3*t),Math.max(0,railY-2*gap)));
+        int idealClockH=Math.max(64,Math.min(116,Math.max(h/10,4*t)));
+        int clockRoom=railY>0?Math.max(0,railY-2*gap):h;
+        clockH=globeSize=Math.min(Math.min(w/12,h/5),Math.min(idealClockH,clockRoom));
         globeX=w-gap-globeSize;
         int budget=Math.max(0,globeX-2*gap-w/2);
         int minDateW=Math.min(40,budget);
         int maxBtn=(budget-minDateW)/3;
         int minBtn=Math.min(24,maxBtn);
-        clockH=Math.max(clockH,minBtn+minBtn/3);
-        speedH=clockH/4;
+        clockH=Math.min(clockRoom,Math.max(clockH,minBtn+minBtn/3));
+        speedH=clockH<40?clockH/4:Math.max(10,clockH/4);
         buttonSize=Math.min(maxBtn,Math.max(minBtn,Math.min(clockH-speedH,budget/6)));
         dateW=Math.min(Math.max(minDateW,Math.max(12*t,4*buttonSize)),budget-3*buttonSize);
         clockW=3*buttonSize+dateW;
@@ -70,11 +71,11 @@ public final class HudLayout399s43 {
 
         int inset=Math.min(Math.min(w,h)/2,Math.max(8,Math.min(10,gap)));
         int modeRoom=Math.max(0,h-inset-Math.max(globeY+globeSize,railY+SupplyMap399s36.h())-gap);
-        // Reserve the central half even when the caller has no army card count.
-        int limit=Math.max(0,w/4-inset-gap-2*MODE_PAD);
-        int preferred=Math.max(48,Math.min(58,Math.min(w/24,h/13)));
+        // The army span below reserves the full dock width on both sides.
+        int limit=Math.max(0,w*28/100-inset-gap-2*MODE_PAD);
+        int preferred=Math.max(60,Math.min(116,Math.min(w/22,h/10)));
         modeSize=modes==0?0:Math.min(preferred,limit/modes);
-        modeHeight=Math.min(Math.max(0,modeRoom-2*MODE_PAD),Math.min(62,modeSize*9/8));
+        modeHeight=Math.min(Math.max(0,modeRoom-2*MODE_PAD),Math.max(60,Math.min(120,modeSize*11/10)));
         modesW=modes*modeSize+2*MODE_PAD;
         modesH=modeHeight+2*MODE_PAD;
         modesX=w-inset-modesW;

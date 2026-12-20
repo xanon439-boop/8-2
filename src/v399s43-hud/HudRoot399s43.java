@@ -85,6 +85,9 @@ public final class HudRoot399s43 {
         if (w <= 4 || h <= 4) return;
         HudSkin399s43.draw(sb, PANEL_MAPMODE_BG, modesX, modesY, modesW, modesH);
         int selected = selectedMode();
+        float labelScale = Math.max(.55f, Math.min(.78f, .55f + (modeHeight - 60) * .23f / 60f));
+        int captionH = Math.min(h / 2, Math.max(12, Math.round(CFG.TEXT_HEIGHT * labelScale) + 4));
+        int iconPad = Math.max(3, Math.min(w, h) / 18);
         for (int i = 0; i < MODES.length; i++) {
             int x = modeX(i), y = modeY(i);
             boolean active = selected == i || pressed == -1-i;
@@ -95,18 +98,18 @@ public final class HudRoot399s43 {
                 slot ^= 1;
                 icon = tex(slot);
             }
-            int labelH = Math.min(h / 2, Math.max(12, Math.round(CFG.TEXT_HEIGHT * .55f) + 4));
-            int room = h - labelH - 4;
-            if (icon != null && room > 0 && w > 6 && icon.getWidth() > 0 && icon.getHeight() > 0) {
-                float scale = Math.min((w - 6f) / icon.getWidth(), (float)room / icon.getHeight());
+            int labelH = captionH;
+            int room = h - labelH - iconPad - 1;
+            if (icon != null && room > 0 && w > 2 * iconPad && icon.getWidth() > 0 && icon.getHeight() > 0) {
+                float scale = Math.min((w - 2f * iconPad) / icon.getWidth(), (float)room / icon.getHeight());
                 int iw = Math.max(1, Math.round(icon.getWidth() * scale));
                 int ih = Math.max(1, Math.round(icon.getHeight() * scale));
-                HudSkin399s43.draw(sb, slot, x + (w - iw) / 2, y + 3 + (room - ih) / 2, iw, ih);
+                HudSkin399s43.draw(sb, slot, x + (w - iw) / 2, y + iconPad + (room - ih) / 2, iw, ih);
             } else {
                 labelH = h - 1;
             }
             HudClock399s43.label(sb, MODES[i], x, y + h - labelH - 1, w, labelH,
-                                 active ? gold : silver, .55f);
+                                 active ? gold : silver, labelScale);
             if (active) highlight(sb, x, y, w, h);
         }
     }
