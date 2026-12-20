@@ -122,7 +122,7 @@ final class AiCommit399s28 {
                 || d.rail398t != null || d.exercising || Land397l.pending(d);
     }
 
-    private static boolean hasGuard(DivisionModel$State state, int origin, List<DivisionModel$Division> units) {
+    static boolean hasGuard(DivisionModel$State state, int origin, List<DivisionModel$Division> units) {
         for (Object item : ArmyIndex371.candidates(state, origin)) {
             DivisionModel$Division d = (DivisionModel$Division) item;
             if (d != null && d.province == origin && !d.moving && d.men > 0 && d.stability > 0
@@ -131,7 +131,7 @@ final class AiCommit399s28 {
         return false;
     }
 
-    private static boolean important(int country, int cell, Province p) {
+    static boolean important(int country, int cell, Province p) {
         return p.getIsCapital() || p.getLevelOfPort() > 0 || p.getLevelOfFort() > 0
                 || CFG.game.getCiv(country).getCapitalProvinceID() == cell;
     }
@@ -171,6 +171,13 @@ final class AiCommit399s28 {
         boolean domestic = !d.marchAttack && d.marchEnemy <= 0
                 && target >= 0 && target < CFG.game.getProvincesSize() && BattlePlans.own(country, target);
         boolean hold = front && domestic;
+        // A saved relief march may have reached a sector that now needs its
+        // own guard. Recheck the final destination, not the intermediate hop.
+        if (domestic && (front || BattlePlans.border(country, target, -1))
+                && AiGap399s28.locked(country, cell, target, Collections.singletonList(d), true)) {
+            LandMarch.target(d, 0L);
+            return false;
+        }
         if (!hold && important(country, cell, FrontlineRules.province(cell)))
             hold = front || !toGap(country, state, d);
         if (hold && !hasGuard(state, cell, Collections.<DivisionModel$Division>emptyList())) {
@@ -219,7 +226,13 @@ final class AiCommit399s28 {
         // Protect the last front-line unit while assigning rear garrisons.
         // Emergency withdrawals and ordinary direct orders remain independent.
         if (!hostile && AiGap399s28.assigning(country) && BattlePlans.own(country, to)
-                && BattlePlans.border(country, from, -1)) hold = true;
+                && BattlePlans.border(country, from, -1)) {
+            hold = true;
+            // The broader assignment context also wraps supply evacuation.
+            if (plan == null && AiGap399s28.garrisonPass(country)
+                    && AiGap399s28.locked(country, from, to, units, false))
+                throw new IllegalArgumentException("前线驻军无需调动");
+        }
         if (hold && !hasGuard(state, from, units)) {
             if (hostile || plan != null || BattlePlans.border(country, from, -1)
                     || !relief(country, state, units, to))

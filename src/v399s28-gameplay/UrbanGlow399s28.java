@@ -61,6 +61,28 @@ final class UrbanGlow399s28 {
         batch.draw(glow, x - half, y - half, diameter, diameter);
     }
 
+    private static boolean aligned(float[] m) {
+        return m != null && m.length >= 16 && m[15] == 1f
+                && m[1] == 0f && m[4] == 0f && m[8] == 0f && m[9] == 0f
+                && m[3] == 0f && m[7] == 0f && m[11] == 0f
+                && Math.abs(m[0]) > 0f && Math.abs(m[5]) > 0f;
+    }
+
+    // Test each submitted world copy in clip space, after pan and zoom.
+    private static boolean outside(SpriteBatch batch, float x, float y, float radius) {
+        if (batch.getProjectionMatrix() == null || batch.getTransformMatrix() == null) return false;
+        float[] p = batch.getProjectionMatrix().val;
+        float[] t = batch.getTransformMatrix().val;
+        if (!aligned(p) || !aligned(t)) return false;
+        float sx = p[0] * t[0], sy = p[5] * t[5];
+        float cx = sx * x + (p[0] * t[12] + p[12]);
+        float cy = sy * y + (p[5] * t[13] + p[13]);
+        float rx = Math.abs(sx) * radius, ry = Math.abs(sy) * radius;
+        if (!(rx > 0f && ry > 0f && Math.abs(cx) + Math.abs(cy) + rx + ry <= Float.MAX_VALUE))
+            return false;
+        return Math.abs(cx) > 1.0001f + rx || Math.abs(cy) > 1.0001f + ry;
+    }
+
     static void draw(SpriteBatch batch, Texture glow, float left, float bottom, float diameter,
                      int index, float size) {
         if (!earthMap || !MapStyle399s17.isCityLights()) {
@@ -83,6 +105,11 @@ final class UrbanGlow399s28 {
         float setting = MapStyle399s17.lightSizeMul();
         float core = diameter * Math.min(1.18f, setting * 1.67f) * (.92f + .12f * weight);
         if (!(core > 0)) return;
+        int count = weight < .44f ? 0
+                : MapStyle399s17.satelliteCount(Math.min(7, Math.round(weight * 10f) - 3));
+        // Maximum satellite offset plus half its diameter, rounded outwards.
+        float radius = core * Math.max(.89f, .519f + .048f * (count - 1));
+        if (outside(batch, x, y, radius)) return;
         float color = batch.getPackedColor();
         try {
             if (weight >= .35f) {
@@ -93,7 +120,6 @@ final class UrbanGlow399s28 {
             if (weight < .44f) return;
             // Small lights in broken arcs on the two sides of the core.
             // Additional streets fade in only as the map is magnified.
-            int count = MapStyle399s17.satelliteCount(Math.min(7, Math.round(weight * 10f) - 3));
             int hash = seed;
             for (int i = 0; i < count; i++) {
                 hash = 1664525 * hash + 1013904223;

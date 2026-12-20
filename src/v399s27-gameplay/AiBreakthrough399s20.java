@@ -18,6 +18,7 @@ public final class AiBreakthrough399s20 {
     private static final int MAX_PER_ORIGIN = 3;
     // Only an adjacent diversion may accept worse odds than a main attack.
     private static final double PIN_ODDS = 0.60;
+    private static final double POCKET_FLOOR = 0.85;
     private static final double EPS = 1.0e-7;
 
     // The ordinary scorer runs inside AiAssault288, which checks individual
@@ -86,8 +87,106 @@ public final class AiBreakthrough399s20 {
                 ? Double.NEGATIVE_INFINITY : score;
     }
 
+    // One snapshot per coordinate call. Walk only land cells touching the
+    // opposing side, including quiet sectors and posts with protected guards.
+    private static final class Fronts {
+        final int civ;
+        final Map<Integer, Boolean> pockets = new LinkedHashMap<Integer, Boolean>();
+        final Map<Integer, Double> factors = new LinkedHashMap<Integer, Double>();
+        final Map<Integer, Integer> sides = new LinkedHashMap<Integer, Integer>();
+        final ArmyStats399s26 stats = new ArmyStats399s26();
+
+        Fronts(int civ) {
+            this.civ = civ;
+        }
+
+        private int side(int id) {
+            Province p = FrontlineRules.province(id);
+            if (p == null || !BattlePlans.land(id)) return 0;
+            return p.getCivID() == civ ? 1 : BattlePlans.enemy(civ, id, -1) ? -1 : 0;
+        }
+
+        private int contact(int id) {
+            Integer known = sides.get(id);
+            if (known != null) return known;
+            int sign = side(id);
+            if (sign != 0) {
+                Province p = FrontlineRules.province(id);
+                for (int i = 0; i < p.getNeighboringProvincesSize(); i++) {
+                    int other = p.getNeighboringProvinces(i);
+                    if (side(other) != -sign) continue;
+                    int from = sign > 0 ? id : other, to = sign > 0 ? other : id;
+                    if (!BattlePlans.openLandEdge399q(civ, from, to)) continue;
+                    sides.put(id, sign);
+                    return sign;
+                }
+            }
+            sides.put(id, 0);
+            return 0;
+        }
+
+        private double power(DivisionModel$Division d) {
+            if (d.template == null || d.men <= 0 || d.stability <= 0) return 0;
+            stats.read(d);
+            double value = stats.loaded(true) * Math.min(1.0, d.stability / Math.max(1.0, d.cap()));
+            return Double.isFinite(value) && value > 0 ? value : 0;
+        }
+
+        double factor(int target) {
+            Double cached = factors.get(target);
+            if (cached != null) return cached;
+            if (contact(target) != -1) return 1.0;
+            List<Integer> cells = new ArrayList<Integer>();
+            Set<Integer> seen = new HashSet<Integer>();
+            Map<Integer, Set<Long>> counted = new LinkedHashMap<Integer, Set<Long>>();
+            List<DivisionCombat$Force> defenders = new ArrayList<DivisionCombat$Force>();
+            cells.add(target);
+            seen.add(target);
+            double own = 0, enemy = 0;
+            for (int k = 0; k < cells.size(); k++) {
+                int id = cells.get(k);
+                Province p = FrontlineRules.province(id);
+                for (int i = 0; i < p.getNeighboringProvincesSize(); i++) {
+                    int next = p.getNeighboringProvinces(i);
+                    if (seen.contains(next) || contact(next) == 0) continue;
+                    int from = contact(id) > 0 ? id : next, to = from == id ? next : id;
+                    if (contact(id) != contact(next) && !BattlePlans.openLandEdge399q(civ, from, to)) continue;
+                    seen.add(next);
+                    cells.add(next);
+                }
+                if (contact(id) > 0) {
+                    for (Object item : ArmyIndex371.candidates(DivisionRuntime.state(civ), id)) {
+                        DivisionModel$Division d = (DivisionModel$Division) item;
+                        if (d != null && d.province == id && first(counted, civ, d.id)) own += power(d);
+                    }
+                } else {
+                    defenders.clear();
+                    DivisionCombat.collectDefenders(defenders, civ, id);
+                    for (DivisionCombat$Force force : defenders) {
+                        DivisionModel$Division d = force.d;
+                        if (d != null && d.province == id && first(counted, force.c, d.id)) enemy += power(d);
+                    }
+                }
+            }
+            double ratio = own > 0 && enemy > 0 ? own / enemy : 1.0;
+            double result = ratio < 0.85 ? 1.15 : ratio < 1.10 ? 1.00 : ratio < 1.40 ? 0.90 : 0.82;
+            for (int id : cells) factors.put(id, result);
+            return result;
+        }
+
+        private static boolean first(Map<Integer, Set<Long>> counted, int country, long id) {
+            Set<Long> ids = counted.get(country);
+            if (ids == null) {
+                ids = new HashSet<Long>();
+                counted.put(country, ids);
+            }
+            return ids.add(id);
+        }
+    }
+
     private static final class Origin {
         final int id;
+        Fronts fronts;
         int stationed, sectors, firstDepth = 1;
         boolean opposed, launched;
         Map<Integer, DivisionModel$Division> reservations;
@@ -209,6 +308,8 @@ public final class AiBreakthrough399s20 {
         DivisionRuntime$World world = new DivisionRuntime$World(civ);
         double budget = DivisionAi.budget(civ);
         Map<Integer, Set<Origin>> targets = new LinkedHashMap<Integer, Set<Origin>>();
+        Fronts fronts = new Fronts(civ);
+        Ai318$Plan plan = Ai318.plan(civ);
         for (Origin origin : posts.values()) {
             if (!prepare(civ, origin, available, world, budget)) continue;
             Province p = FrontlineRules.province(origin.id);
@@ -219,11 +320,13 @@ public final class AiBreakthrough399s20 {
                         || !BattlePlans.openLandEdge399q(civ, origin.id, to)
                         || !world.moveAllowed(origin.id, to)) continue;
                 origin.opposed = true;
+                origin.fronts = fronts;
                 if (OffensiveGuard399s27.blocked(civ, to)) continue;
                 Set<Origin> origins = targets.get(to);
                 if (origins == null) {
                     origins = new LinkedHashSet<Origin>();
                     targets.put(to, origins);
+                    fronts.pockets.put(to, Ai318.pocket(plan, civ, to));
                 }
                 if (origins.add(origin)) origin.sectors++;
             }
@@ -232,15 +335,16 @@ public final class AiBreakthrough399s20 {
         AiSupplyConfig399s13.ensureLoaded();
         double need = GrowthRules292.aiMain();
         Wave best = null, fallback = null;
-        // Score both single and joint opportunities. The search bound takes
-        // effect only once a genuinely viable assault has been found.
-        for (int pass = 0; pass < 2; pass++) {
+        // Search all pockets before spending either ordinary search budget.
+        for (int pass = 0; pass < 4; pass++) {
+            boolean pocket = pass < 2;
             int checked = 0;
             for (Map.Entry<Integer, Set<Origin>> entry : targets.entrySet()) {
+                int to = entry.getKey();
                 Set<Origin> origins = entry.getValue();
-                if ((origins.size() > 1) != (pass == 0)) continue;
-                if (++checked > MAX_TARGETS && best != null) break;
-                Wave wave = evaluate(civ, entry.getKey(), origins, world, budget, need);
+                if ((origins.size() > 1) != (pass % 2 == 0) || fronts.pockets.get(to) != pocket) continue;
+                if (!pocket && ++checked > MAX_TARGETS && best != null) break;
+                Wave wave = evaluate(civ, to, origins, world, budget, need);
                 if (wave == null) continue;
                 if (wave.preferredTo(best)) {
                     fallback = best;
@@ -258,7 +362,7 @@ public final class AiBreakthrough399s20 {
             }
         }
         if (best == null) return 0;
-        best = share(best, targets, posts, world, budget, need);
+        best = share(best, targets, posts, world, budget);
         booked.clear();
         int issued = send(civ, best, posts, booked, ordered);
         if (issued == 0 && fallback != null)
@@ -296,7 +400,7 @@ public final class AiBreakthrough399s20 {
     }
 
     private static Wave share(Wave main, Map<Integer, Set<Origin>> targets, Map<Integer, Origin> posts,
-                              DivisionRuntime$World world, double budget, double need) {
+                              DivisionRuntime$World world, double budget) {
         // No extra search on independent fronts or one-division attack legs.
         if (main.ids.size() <= main.stationed.size()) return main;
         boolean shared = false;
@@ -333,7 +437,7 @@ public final class AiBreakthrough399s20 {
                             if (!main.stationed.containsKey(origin.id)) continue;
                             if (mainWidths == null)
                                 mainWidths = new WidthBatch399s24(main.civ, main.to, main.stationed.size(), budget);
-                            candidate = detach(main, origin, posts, world, mainWidths, budget, need);
+                            candidate = detach(main, origin, posts, world, mainWidths, budget);
                             if (candidate == null) continue;
                         }
                         Origin spare = new Origin(origin.id);
@@ -357,7 +461,8 @@ public final class AiBreakthrough399s20 {
                         pin.include(world, spare, 1, widths, index);
                         if (pin.ids.isEmpty()) continue;
                         double ratio = DivisionAi.organizationRatio(main.civ, pin.forces, to);
-                        if (!Double.isFinite(ratio) || ratio < Math.min(PIN_ODDS, need)) continue;
+                        boolean pocket = Boolean.TRUE.equals(origin.fronts.pockets.get(to));
+                        if (!Double.isFinite(ratio) || ratio < (pocket ? POCKET_FLOOR : PIN_ODDS)) continue;
                         earmarked.addAll(pin.ids);
                         if (supply) incoming.put(node, prior + pin.incoming - before);
                         spent += fuel - pin.fuel;
@@ -378,7 +483,7 @@ public final class AiBreakthrough399s20 {
     // and recheck the exact remaining roster against width, fuel and odds.
     private static Wave detach(Wave main, Origin source, Map<Integer, Origin> posts,
                                DivisionRuntime$World world, WidthBatch399s24 widths,
-                               double budget, double need) {
+                               double budget) {
         Wave reduced = new Wave(main.civ, main.to, budget, widths);
         int index = 0;
         for (int from : main.stationed.keySet()) {
@@ -394,9 +499,10 @@ public final class AiBreakthrough399s20 {
             reduced.include(world, selected, selected.units.size(), widths, index++);
         }
         if (reduced.ids.size() != main.ids.size() - 1) return null;
-        reduced.minimum = need;
+        reduced.minimum = main.minimum;
+        reduced.pocket = main.pocket;
         reduced.ratio = DivisionAi.organizationRatio(main.civ, reduced.forces, main.to);
-        return Double.isFinite(reduced.ratio) && reduced.ratio >= need ? reduced : null;
+        return Double.isFinite(reduced.ratio) && reduced.ratio >= reduced.minimum ? reduced : null;
     }
 
     // Native coordinated issue owns rollback of this wave alone. Neither a
@@ -486,6 +592,7 @@ public final class AiBreakthrough399s20 {
                 DivisionModel$Division reserved = origin.reservations == null ? null : origin.reservations.get(to);
                 if (reserved != null && origin.units.contains(reserved)) {
                     Origin spare = new Origin(origin.id);
+                    spare.fronts = origin.fronts;
                     spare.stationed = origin.stationed;
                     spare.units.add(reserved);
                     active.clear();
@@ -532,8 +639,11 @@ public final class AiBreakthrough399s20 {
         boolean local = need < 0;
         double threshold = Math.abs(need);
         Ai318$Plan plan = Ai318.plan(civ);
-        if (defended && Ai318.pocket(plan, civ, to))
-            threshold = Math.min(threshold, GrowthRules292.aiPocket());
+        Fronts fronts = origins.iterator().next().fronts;
+        Boolean cached = fronts.pockets.get(to);
+        boolean pocket = defended && (cached != null ? cached : Ai318.pocket(plan, civ, to));
+        if (pocket) threshold = Math.max(POCKET_FLOOR, Math.min(threshold, GrowthRules292.aiPocket()));
+        else if (defended && !local) threshold = Math.max(0.85, threshold * fronts.factor(to));
         WidthBatch399s24 widths = new WidthBatch399s24(civ, to, origins.size(), budget);
         Wave candidate = null;
         int previous = 0;
@@ -566,12 +676,13 @@ public final class AiBreakthrough399s20 {
                 candidate = wave;
                 break;
             }
-            if (local && wave.ids.size() <= 2 && wave.ratio >= PIN_ODDS && candidate == null) {
+            if (local && !pocket && wave.ids.size() <= 2 && wave.ratio >= PIN_ODDS && candidate == null) {
                 wave.minimum = PIN_ODDS;
                 candidate = wave;
             }
         }
         if (candidate == null) return null;
+        candidate.pocket = defended && pocket;
         double value = candidate.ratio;
         if (defended && !joint && candidate.ids.size() > 1 && value >= threshold)
             value = LandExchange399s26.mainScore(value, origins.iterator().next().sectors);
@@ -590,6 +701,7 @@ public final class AiBreakthrough399s20 {
         final Map<Integer, Integer> stationed = new LinkedHashMap<Integer, Integer>();
         final List<DivisionCombat$Force> forces;
         double fuel, width, score, ratio, minimum;
+        boolean pocket;
         Map<Integer, DivisionModel$Division> pins;
         long incoming;
 
@@ -602,6 +714,12 @@ public final class AiBreakthrough399s20 {
         }
 
         boolean preferredTo(Wave other) {
+            if (other != null && pocket != other.pocket) {
+                // Prefer encirclement only within 15% of the alternative's odds.
+                Wave encircled = pocket ? this : other;
+                Wave ordinary = pocket ? other : this;
+                return pocket == (encircled.ratio >= Math.max(POCKET_FLOOR, ordinary.ratio * 0.85));
+            }
             return other == null || score > other.score;
         }
 

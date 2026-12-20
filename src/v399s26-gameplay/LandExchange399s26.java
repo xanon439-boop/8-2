@@ -71,57 +71,67 @@ public final class LandExchange399s26 {
         // commander and other modifiers without applying loaded power twice.
         double environment = nominal > 0.0 ? perMan * men / nominal : 0.0;
         if (!(environment >= 0.0)) environment = 0.0;
-        double factor = Math.min(8.0, environment) * CombatWidth.engagement(used, width);
-        if (attack) factor *= CombatWidth.attackFactor(used, width);
+        double factor = Math.min(8.0, environment) * widthFactor(used, width, attack);
         soft *= factor;
         hard *= factor;
         block *= factor;
     }
 
-    // Keep fractional attacks in the 72-hour expectation. Rounding each hour
-    // would make single battalions with less than 5 attack incapable of firing.
+    // The native width helpers already account for over-width engagement.
+    static double widthFactor(double used, int width, boolean attack) {
+        double factor = CombatWidth.engagement(used, width);
+        return attack ? factor * CombatWidth.attackFactor(used, width) : factor;
+    }
+
     static double hits(double attacks, double defenses) {
-        double shots = Math.max(0.0, attacks) / 10.0;
-        double blocked = Math.min(shots, Math.max(0.0, defenses) / 10.0);
-        return 0.10 * blocked + 0.40 * (shots - blocked);
+        double fire = Math.max(0.0, attacks);
+        double blocked = Math.min(fire, Math.max(0.0, defenses));
+        return (0.10 * blocked + 0.40 * (fire - blocked)) / 10.0;
     }
 
-    // Fraction of the maximum 50% damage reduction.
+    // Incoming damage multiplier, shared with the battle preview.
     static double protection(double armor, double piercing) {
-        if (!(armor > piercing) || armor <= 0.0) return 0.0;
-        if (piercing >= 0.75 * armor) return 0.40;
-        if (piercing >= 0.50 * armor) return 0.70;
-        return 1.0;
+        return piercing < armor ? 0.5 : 1.0;
     }
 
-    private void receive(LandExchange399s26 enemy) {
+    static double orgDie(double firingArmor, double targetPiercing) {
+        return firingArmor > targetPiercing ? 3.5 : 2.5;
+    }
+
+    private void receive(LandExchange399s26 enemy, float hours) {
+        double window = hours / HOURS;
         double fire = enemy.soft * (1.0 - hardness) + enemy.hard * hardness;
-        double landed = HOURS * hits(fire, block) * (1.0 - 0.5 * protection(armor, enemy.piercing));
-        // Daily398t applies the same pressure to every active division. Personnel
-        // losses, on the other hand, are a total apportioned among the front.
-        double die = enemy.armor > piercing ? 3.5 : 2.5;
-        pressure = Math.min(MAX_PRESSURE, landed * die * ORG_PER_PIP * ORG_SCALE / divisions);
-        double loss = landed * HP_PER_HIT * 0.70 * LOSS_SCALE * fullMen / Math.max(1.0, hp);
-        casualties = (int) Math.min(Math.floor(men * 0.10), Math.round(loss));
+        double landed = hours * hits(fire, block) * protection(armor, enemy.piercing);
+        double die = orgDie(enemy.armor, piercing);
+        pressure = Math.min(MAX_PRESSURE * window, landed * die * ORG_PER_PIP * ORG_SCALE / divisions);
+        double hpLoss = landed * HP_PER_HIT;
+        double loss = hpLoss * 0.70 * LOSS_SCALE * fullMen / Math.max(1.0, hp);
+        casualties = (int) Math.min(Math.min(men, Math.floor(men * 0.10 * window)), Math.round(loss));
     }
 
     public static DivisionCombat$CombatEstimate estimate(List a, List d, int target,
                                                         double offense, double defense, int width) {
-        if (!enabled(a, d, target)) return null;
+        return estimate(a, d, target, offense, defense, width, 72f);
+    }
+
+    public static DivisionCombat$CombatEstimate estimate(List a, List d, int target,
+                                                        double offense, double defense, int width,
+                                                        float hours) {
+        if (!(hours >= 0f) || Float.isInfinite(hours) || !enabled(a, d, target)) return null;
         ArmyStats399s26 stats = new ArmyStats399s26();
         LandExchange399s26 left = new LandExchange399s26(a, true, offense, width, stats);
         // The attacker's crossing modifier is already part of offense.
         double river = RiverCombat397j.defenseMultiplierForAttackers(a, target);
         LandExchange399s26 right = new LandExchange399s26(d, false, defense * river, width, stats);
-        left.receive(right);
-        right.receive(left);
+        left.receive(right, hours);
+        right.receive(left, hours);
         DivisionCombat$CombatEstimate e = new DivisionCombat$CombatEstimate();
         e.aLoss = left.casualties;
         e.dLoss = right.casualties;
         e.aPressure = left.pressure;
         e.dPressure = right.pressure;
         // Two exhausted, completely unequipped fronts still fatigue in contact.
-        if (e.aPressure == 0.0 && e.dPressure == 0.0) e.aPressure = e.dPressure = 1.0;
+        if (e.aPressure == 0.0 && e.dPressure == 0.0) e.aPressure = e.dPressure = hours / HOURS;
         return e;
     }
 

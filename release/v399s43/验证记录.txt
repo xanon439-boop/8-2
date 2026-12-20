@@ -1,0 +1,40 @@
+v399s43 编译与独立审查验证记录
+====================================
+构建时间: 2026-12-20
+基座 DEX: release/v399s9/classes.dex (5e3cb43927256433e0586deccf889b3dc397d1b4a8de78044a888e516ab9729d)
+产物 DEX: release/v399s43/classes.dex (13,531,492 bytes)
+  SHA-256: d7e15bf354d530c6578272c87a30e9cda476d1c243cc8fbdfd92abe096ef69c7
+发布 ZIP: release/v399s43/AoC2_v399s43_DEX.zip (4,923,113 bytes)
+  SHA-256: 16cfa089541e12e0919741099235e8af7163bdfb40af6393d32446d5c7ab1fce
+
+核心变更 (9 项全部落地):
+1. HOI4 完整陆军战斗机制 + 低组织度加速恢复:
+   - src/v399s26-gameplay/LandExchange399s26.java (HOI4 二元穿甲 0.5x + 装甲优势 1.4x 组织度暴击 + 小时级步长换算)
+   - src/v399s29-gameplay/BubbleBalance399s29.java & BattleFigures399s29.java (战况气泡与面板减伤显示同步)
+   - src/v399s43-gameplay/Recovery43.java & src/v399s33-gameplay/Rally399s32.java (低于 25% 组织度时后方无威胁 x4、前线有威胁 x2，保留 Recovery399s25 历史 SHA-256 校验)
+2. 补给中心容量 x2 + 覆盖范围 +2 格 (10 -> 12 格):
+   - src/v399s36-gameplay/RailWorks399s36.java (正常 200%/维修1回合 130%/维修2回合 60%/停用 0%，防 long 溢出)
+   - scripts/build_v399s36.py (HubSupply.effectiveRange 正半径 +2)
+   - src/v399s36-gameplay/Logistics399s36.java (衰减表平滑扩展至 12 格: 11格 7.5%、12格 5%)
+3. AI & 玩家 HOI4 式画线稳定:
+   - src/v399s31-gameplay/AiGap399s28.java & src/v399s29-gameplay/AiCommit399s28.java (满线驻防锁、1.6x 威胁滞回、65% 弱线增援/90% 停止、后方唯一后备师可补空线、发令与续行统一)
+   - src/v399s31-gameplay/PlayerMomentum399s31.java (按省统计满线锁定驻军，保留安全空地连续推进)
+4. AI 主动吃饺子 + 全线战力比进攻 + 玩家三档重调:
+   - src/v399s27-gameplay/AiBreakthrough399s20.java (口袋缓存与优先围歼、0.85 防送兵底线、全线战力比 R 乘算主攻门槛 0.82~1.15)
+   - src/v399s25-gameplay/FrontWave399s25.java (谨慎 55/0.80/1.35/1.05、平衡 35/0.60/1.10/0.82、激进 20/0.45/0.85/0.70)
+5. 万省 (10,596 地块) 卡顿优化:
+   - src/v399s23-gameplay/TurnPerf399s15.java (驻军 BFS 队列复用与邻接缓存)
+   - src/v399s28-gameplay/UrbanGlow399s28.java (城市灯光整簇包围盒视口裁剪，零每帧分配)
+   - src/v399s24-gameplay/Cities399s24.java (线程内复用万省数组与轮次标记失效)
+6. 分层实时引擎 (HOI4 1-5 速可暂停 + 移动插值 + 慢层 3 天宏观结算):
+   - src/v399s43-gameplay/Clock399s43.java (1-5 速 1/2/4/8/16 h/s、72h 结算防弹窗软锁、退菜单/读档自动重置、RTS.isEnabled() 多人门控)
+   - src/v399s43-gameplay/MoveInterp399s43.java (零分配环绕平滑行军插值)
+7. HOI4 游戏内 HUD 排布重构 + 热替换贴图槽位:
+   - src/v399s43-hud/HudSkin399s43.java, HudLayout399s43.java, HudClock399s43.java, HudRoot399s43.java
+   - assets/ui/hoi4_hud/hud.json (14 槽位热替换规范，缺图自动回退高还原 HOI4 深钢蓝/黄铜风格)
+   - scripts/build_v399s43.py (完整编译与 ART 安全 smali 挂钩，0 错误 0 警告)
+
+独立审查结论 (gpt-6.3-astra):
+- 代码严审 (thread_id=01a2919d-9d1e-7191-a70e-7a47d0a70c12): PASS WITH MINOR (Blocker 0 / Major 0 / Minor 1)
+  首轮发现的 1 Blocker (72h 遇弹窗软锁) + 5 Major (退菜单重置、唯一后备师补线、弱线续行、穿甲 UI 显示、普通恢复接入) + 1 复验 Major (RTS.isEnabled 门控) 均已全部闭环修复并通过复验。
+- 全局平衡性体检 (thread_id=01a2919f-35cf-7ba3-9b6d-528661ac5d27): 已出具风险诊断表（AI 吃饺子 0.85 防送兵底线已同步修复，其余用户硬指标原样保留并附调参建议）。

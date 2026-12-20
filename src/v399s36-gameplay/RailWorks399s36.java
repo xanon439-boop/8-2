@@ -157,8 +157,11 @@ final class RailWorks399s36 {
     static long output(long n,int id) {
         Province p=province(id);
         if(p==null)return n;
+        long base=n>Long.MAX_VALUE/2?Long.MAX_VALUE:Math.max(0L,n)*2;
         int rem=hubLeft(p);
-        return rem==0?n:rem==1?n*65/100:rem==2?n*30/100:0;
+        if(rem==0)return base;
+        int percent=rem==1?65:rem==2?30:0;
+        return (base/100)*percent+(base%100)*percent/100;
     }
     static int transport(int a,int b){
         if(province(a)==null || province(b)==null)return 0;

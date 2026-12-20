@@ -6,9 +6,10 @@ final class Logistics399s36 {
     static final double[] ATTACK={0,.05,.15,.30,.45,.60};
     static final double[] DEFENSE={0,.02,.08,.15,.25,.40};
     static final double[] RECOVERY={0,.15,.35,.60,.80,.95};
-    static final double[] RATE={1,.95,.85,.75,.60,.45,.30,.25,.20,.15,.10};
+    static final double[] RATE={1,.95,.85,.75,.60,.45,.30,.25,.20,.15,.10,.075,.05};
 
     static int radius(int setting) {
+        // HubSupply.effectiveRange adds two tiles to positive base radii.
         return EarthAlignment386.isRefinedEarth() ? (setting==3?10:setting+3) : setting;
     }
 

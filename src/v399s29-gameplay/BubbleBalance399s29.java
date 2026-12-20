@@ -110,8 +110,8 @@ final class BubbleBalance399s29 {
 
     private BubbleBalance399s29(Side a, Side d, int width, int days) {
         defense = d;
-        double left = a.weight(d, width);
-        double right = d.weight(a, width);
+        double left = a.weight(d, width, true);
+        double right = d.weight(a, width, false);
         // A long fight is evidence of a stall only while the defender still
         // has both personnel and organization. Use the same observable inputs
         // on load, even though old saves have no daily casualty history.
@@ -186,14 +186,15 @@ final class BubbleBalance399s29 {
 
         // Estimate the next exchange over the available width. Extra divisions
         // sustain the line with diminishing returns but cannot all fire at once.
-        double weight(Side enemy, int limit) {
-            double line = Math.min(1.0, limit / width);
+        double weight(Side enemy, int limit, boolean attack) {
+            double line = LandExchange399s26.widthFactor(width, limit, attack);
             double fraction = enemy.hardness / enemy.width;
             double shots = line * (soft * (1.0 - fraction) + hard * fraction);
-            double cover = enemy.block * Math.min(1.0, limit / enemy.width);
-            double protection = LandExchange399s26.protection(enemy.armor / enemy.width, piercing / width);
-            double hits = LandExchange399s26.hits(shots, cover) * (1.0 - .5 * protection);
-            return org * Math.sqrt(line * (.1 + hits));
+            double cover = enemy.block * LandExchange399s26.widthFactor(enemy.width, limit, !attack);
+            double damage = LandExchange399s26.protection(enemy.armor / enemy.width, piercing / width);
+            double die = LandExchange399s26.orgDie(armor / width, enemy.piercing / enemy.width);
+            double hits = LandExchange399s26.hits(shots, cover) * damage * (die / 2.5);
+            return org * Math.sqrt(.1 * line + hits);
         }
     }
 }

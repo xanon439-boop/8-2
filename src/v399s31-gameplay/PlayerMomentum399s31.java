@@ -2,6 +2,7 @@ package age.of.civilizations2.jakowski.lukasz;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -72,7 +73,8 @@ final class PlayerMomentum399s31 {
     }
 
     // Once the objective is held, Advance399s19 resets the line to the goals.
-    // Keep one established guard per exposed post out of this redeployment.
+    // Keep exposed flanks while filling gaps. Once covered, release only
+    // surplus guards for a substantially more threatened post.
     // The plan, its active roster and all explicit orders remain untouched.
     @SuppressWarnings("unchecked")
     private static final class Garrison {
@@ -82,16 +84,36 @@ final class PlayerMomentum399s31 {
         Garrison(int country, BattlePlans$Plan p, DivisionModel$State state) {
             plan = p;
             Set<Long> free = free(state, p, p.units);
-            Set<Integer> checked = new HashSet<Integer>(p.goals);
+            Set<Integer> line = new HashSet<Integer>(p.front);
+            Map<Integer, List<Long>> posts = new HashMap<Integer, List<Long>>();
             for (Object item : state.divisions) {
                 DivisionModel$Division d = (DivisionModel$Division) item;
                 if (d == null || d.men <= 0 || d.moving || d.province < 0 || d.marchTarget != 0
                         || d.readyPlan398t != p.id || d.readyProvince398t != d.province
                         || !free.contains(d.id) || AiCommit399s28.reserved(d)) continue;
                 int cell = d.province;
-                if (checked.add(cell) && BattlePlans.own(country, cell)
-                        && !WarDiplomacyRules.isDmzFor(country, cell)
-                        && !DivisionRuntime.onlyThreat(country, cell, -1)) guards.add(d.id);
+                List<Long> at = posts.get(cell);
+                if (at == null) {
+                    if (!BattlePlans.own(country, cell) || WarDiplomacyRules.isDmzFor(country, cell)
+                            || (!line.contains(cell) && DivisionRuntime.onlyThreat(country, cell, -1))) continue;
+                    at = new ArrayList<Long>();
+                    posts.put(cell, at);
+                }
+                at.add(d.id);
+            }
+            boolean full = !line.isEmpty() && posts.keySet().containsAll(line);
+            double peak = 0;
+            if (full) {
+                for (int cell : line)
+                    peak = Math.max(peak, AiEmergencyRetreat.threat(country, FrontlineRules.province(cell)));
+            }
+            for (Map.Entry<Integer, List<Long>> post : posts.entrySet()) {
+                int cell = post.getKey();
+                if (!full && line.contains(cell)) continue;
+                List<Long> at = post.getValue();
+                if (full && at.size() > 1 && peak <= 1.6 * AiEmergencyRetreat.threat(country, FrontlineRules.province(cell)))
+                    guards.addAll(at);
+                else guards.add(at.get(0));
             }
         }
     }
@@ -181,7 +203,9 @@ final class PlayerMomentum399s31 {
     // current capacity. Native equipment, supply, width, odds and issue follow.
     static double organization(int civ, int from, int to, double stance) {
         PlayerMomentum399s31 pass = current.get();
-        if (pass == null || !pass.opening(civ, from, to)) return stance;
+        if (pass == null || pass.civ != civ || pass.plan != PlanOrders.issuing398u()) return stance;
+        stance = FrontWave399s25.organization(pass.plan.stance);
+        if (!pass.opening(civ, from, to)) return stance;
         boolean found = false;
         for (Object item : ArmyIndex371.candidates(pass.state, from)) {
             DivisionModel$Division d = (DivisionModel$Division) item;

@@ -82,6 +82,9 @@ def overlay(smali):
     body('HubSupply','effectiveRange',f'''.registers 2
     invoke-static {{p0}}, {LOG}->radius(I)I
     move-result v0
+    if-lez v0, :range_done
+    add-int/lit8 v0, v0, 0x2
+    :range_done
     return v0''')
     body('SupplyReplenishment','connectedRate',f'''.registers 5
     invoke-static {{p0, p1, p2}}, {LOG}->replacement({NET}II)D

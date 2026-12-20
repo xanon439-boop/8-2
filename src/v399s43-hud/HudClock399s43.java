@@ -1,0 +1,105 @@
+package age.of.civilizations2.jakowski.lukasz;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import static age.of.civilizations2.jakowski.lukasz.HudLayout399s43.*;
+import static age.of.civilizations2.jakowski.lukasz.HudSkin399s43.*;
+
+/** Render thread only. The root updates layout before drawing and input. */
+public final class HudClock399s43 {
+    private HudClock399s43() {}
+    private static final Color saved = new Color(), ink = new Color();
+    private static final GlyphLayout glyphs = new GlyphLayout();
+    private static final StringBuilder digits = new StringBuilder("0000.00.00 00:00");
+    private static long revision;
+    private static boolean valid;
+
+    static void reset() { valid = false; }
+
+    private static void put(int end, int count, int number) {
+        while (count-- > 0) {
+            digits.setCharAt(end--, (char)('0' + number % 10));
+            number /= 10;
+        }
+    }
+
+    private static CharSequence timestamp() {
+        long current = Clock399s43.revision();
+        if (!valid || current != revision) {
+            put(3, 4, Clock399s43.year());
+            put(6, 2, Clock399s43.month());
+            put(9, 2, Clock399s43.day());
+            put(12, 2, Clock399s43.hour());
+            revision = current;
+            valid = true;
+        }
+        return digits;
+    }
+
+    static void label(SpriteBatch sb, CharSequence text, int x, int y, int w, int h) {
+        BitmapFont font = CFG.fontMain;
+        if (font == null || w <= 4 || h <= 4) return;
+        float sx = font.getScaleX(), sy = font.getScaleY();
+        ink.set(font.getColor());
+        saved.set(sb.getColor());
+        try {
+            font.setColor(Color.WHITE);
+            font.getData().setScale(1f);
+            glyphs.setText(font, text);
+            float scale = Math.min((w - 4) / Math.max(1f, glyphs.width),
+                                   (h - 4) / Math.max(1f, glyphs.height));
+            if (scale < 1f) {
+                font.getData().setScale(scale);
+                glyphs.setText(font, text);
+            }
+            font.draw(sb, glyphs, x + (int)((w - glyphs.width) / 2),
+                      -y - (int)((h - glyphs.height) / 2));
+        } finally {
+            font.getData().setScale(sx, sy);
+            font.setColor(ink);
+            sb.setColor(saved);
+        }
+    }
+
+    private static void button(SpriteBatch sb, int slot, int x, String fallback) {
+        if (!HudSkin399s43.draw(sb, slot, x, clockY, buttonSize, buttonSize))
+            label(sb, fallback, x, clockY, buttonSize, buttonSize);
+    }
+
+    static void draw(SpriteBatch sb) {
+        HudSkin399s43.draw(sb, PANEL_CLOCK, clockX, clockY, clockW, clockH);
+        button(sb, CLOCK_MINUS, minusX, "-");
+        boolean paused = Clock399s43.paused();
+        button(sb, paused ? CLOCK_PLAY : CLOCK_PAUSE, toggleX, paused ? "\u25b6" : "||");
+        label(sb, timestamp(), dateX, clockY, dateW, buttonSize);
+        button(sb, CLOCK_PLUS, plusX, "+");
+        int speed = Clock399s43.speed();
+        for (int i = 0; i < 5; i++)
+            HudSkin399s43.draw(sb, i < speed ? SPEED_ON : SPEED_OFF,
+                               speedCellX(i), speedY, speedW, speedH);
+        if (!HudSkin399s43.draw(sb, TENSION_GLOBE, globeX, globeY, globeSize, globeSize))
+            label(sb, "\u2295", globeX, globeY, globeSize, globeSize);
+    }
+
+    static int hit(int x, int y) {
+        if (x < clockX || x >= clockX + clockW || y < clockY || y >= clockY + clockH)
+            return 0;
+        if (y >= speedY) {
+            for (int i = 0; i < 5; i++)
+                if (x >= speedCellX(i) && x < speedCellX(i) + speedW) return 4 + i;
+            return 0;
+        }
+        if (x < toggleX) return 1;
+        if (x < dateX) return 2;
+        return x >= plusX ? 3 : 0;
+    }
+
+    static void activate(int id) {
+        if (id == 1) Clock399s43.speedDown();
+        else if (id == 2) Clock399s43.togglePause();
+        else if (id == 3) Clock399s43.speedUp();
+        else if (id >= 4 && id <= 8) Clock399s43.setSpeed(id - 3);
+    }
+}

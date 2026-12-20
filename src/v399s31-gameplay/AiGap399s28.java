@@ -2,7 +2,10 @@ package age.of.civilizations2.jakowski.lukasz;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 
@@ -15,6 +18,7 @@ public final class AiGap399s28 {
     private final List<DivisionModel$Division> army;
     private final Set<Long> assigned, guard;
     private boolean routingRear;
+    private boolean inGarrison;
 
     private AiGap399s28(int civ, List<DivisionModel$Division> army, Set<Long> assigned, Set<Long> guard) {
         this.civ = civ;
@@ -52,7 +56,11 @@ public final class AiGap399s28 {
     public static Set<Long> garrison(int civ, List<DivisionModel$Division> army) {
         AiGap399s28 previous = active.get();
         try {
-            if (AiCommit399s28.enabled(civ)) active.set(new AiGap399s28(civ, army, null, null));
+            if (AiCommit399s28.enabled(civ)) {
+                AiGap399s28 current = new AiGap399s28(civ, army, null, null);
+                current.inGarrison = true;
+                active.set(current);
+            }
             return AiGarrisons.assign(civ, army);
         } finally {
             if (previous == null) active.remove();
@@ -88,6 +96,38 @@ public final class AiGap399s28 {
     static boolean assigning(int civ) {
         AiGap399s28 current = active.get();
         return current != null && current.civ == civ && current.assigned == null;
+    }
+
+    static boolean garrisonPass(int civ) {
+        AiGap399s28 current = active.get();
+        return current != null && current.civ == civ && current.inGarrison;
+    }
+
+    private static boolean urgent(double source, double target) {
+        return target > source && target * 5.0 >= source * 8.0;
+    }
+
+    static boolean locked(int civ, int from, int to, List<DivisionModel$Division> units,
+                          boolean resuming) {
+        DivisionModel$State state = DivisionRuntime.state(civ);
+        if ((!resuming || BattlePlans.border(civ, from, -1))
+                && !AiCommit399s28.hasGuard(state, from, units)) return true;
+        if (!BattlePlans.border(civ, to, -1)) return true;
+        if (!AiCommit399s28.hasGuard(state, to, Collections.<DivisionModel$Division>emptyList()))
+            return false;
+        // Match Fill.run's enemy approaches and supply-adjusted depth.
+        Province target = FrontlineRules.province(to);
+        int enemies = 0;
+        for (int i = 0; i < target.getNeighboringProvincesSize() && enemies < 2; i++) {
+            if (BattlePlans.enemy(civ, target.getNeighboringProvinces(i), -1)) enemies++;
+        }
+        BattleAssessment$Sector local = BattleAssessment.sector(civ, to, enemies >= 2 ? 3 : 2);
+        int depth = AiSupplyPlanner399s13.adjustSectorDepth(civ, to,
+                BattleAssessment.aiSector(local, to, 0.0)).depth;
+        if (local.localWeight * 10L >= depth * 9L) return true;
+        if (resuming || local.localWeight * 20L < depth * 13L) return false;
+        return !urgent(AiEmergencyRetreat.threat(civ, FrontlineRules.province(from)),
+                AiEmergencyRetreat.threat(civ, target));
     }
 
     private static AiGap399s28 context(AiLineCoverage290$Fill fill) {
@@ -151,7 +191,8 @@ public final class AiGap399s28 {
     public static boolean donor(AiLineCoverage290$Fill fill, DivisionModel$Division d) {
         if (!Land397l.fit(d)) return false;
         AiGap399s28 current = context(fill);
-        return current == null || current.available(d);
+        return current == null || (!d.moving && d.men > 0 && current.available(d)
+                && BattleAssessment.weight(d) > 0);
     }
 
     // A fully supplied line can still enter the separate overload evacuation loop.
@@ -167,12 +208,18 @@ public final class AiGap399s28 {
                 && BattlePlans.ready(civ, d, attack);
     }
 
+    private static int minimum(int civ, int cell, AiLineCoverage290$Sector sector) {
+        if (sector == null && !BattlePlans.border(civ, cell, -1)
+                && !AiCommit399s28.important(civ, cell, FrontlineRules.province(cell))) return 0;
+        return Math.max(1, AiSupplyPlanner399s13.minKeepDivs(civ, cell, sector));
+    }
+
     public static int surplus(AiLineCoverage290$Fill fill, int cell, AiLineCoverage290$Sector sector,
                               int stationed) {
-        int keep = AiSupplyPlanner399s13.minKeepDivs(fill.country, cell, sector);
+        if (context(fill) == null) return AiSupplyPlanner399s13.minKeepDivs(fill.country, cell, sector);
         // protect() already restricted the list by combat weight. Its remaining
         // size is further limited by headcount here. Incoming units cannot donate.
-        return context(fill) == null ? keep : Math.max(0, stationed - keep);
+        return Math.max(0, stationed - minimum(fill.country, cell, sector));
     }
 
     private static boolean ordinary(Province p) {
@@ -356,9 +403,75 @@ public final class AiGap399s28 {
         }
     }
 
+    // Cap the entire transferable tail once, before any pass can spend it.
+    // Incoming orders cannot replace the stationary source guard.
+    private void protectSources(AiLineCoverage290$Fill fill) {
+        Map<Integer, long[]> stock = new HashMap<Integer, long[]>();
+        for (DivisionModel$Division d : army) {
+            if (d == null || d.moving || d.men <= 0 || d.marchTarget != 0L
+                    || !fill.donors.containsKey(d.province)) continue;
+            long[] at = stock.get(d.province);
+            if (at == null) {
+                at = new long[2];
+                stock.put(d.province, at);
+            }
+            at[0]++;
+            at[1] += Math.max(0, BattleAssessment.weight(d));
+        }
+        Iterator<?> keys = fill.donors.keySet().iterator();
+        while (keys.hasNext()) {
+            int from = (Integer) keys.next();
+            List<?> units = (List<?>) fill.donors.get(from);
+            AiLineCoverage290$Sector source = (AiLineCoverage290$Sector) fill.line.get(from);
+            long[] at = stock.get(from);
+            int keep = minimum(civ, from, source);
+            if (at == null || units == null || at[0] <= keep) {
+                keys.remove();
+                continue;
+            }
+            long budget = at[1] - (source == null ? 0 : source.depth);
+            for (int i = units.size() - 1; i >= 0; i--) {
+                int weight = BattleAssessment.weight((DivisionModel$Division) units.get(i));
+                if (at[0] <= keep || weight <= 0 || weight > budget) units.remove(i);
+                else {
+                    at[0]--;
+                    budget -= weight;
+                }
+            }
+            if (units.isEmpty()) keys.remove();
+        }
+    }
+
+    // Hide ineligible origins only for this target. Keep native consumption,
+    // path rejection and fuel accounting across all three passes.
+    private static <V> void reinforce(AiLineCoverage290$Fill fill, Map<Integer, V> donors,
+                                  AiLineCoverage290$Sector target, int pass, boolean weak) {
+        Map<Integer, V> held = new HashMap<Integer, V>();
+        try {
+            Iterator<Map.Entry<Integer, V>> it = donors.entrySet().iterator();
+            while (it.hasNext()) {
+                Map.Entry<Integer, V> entry = it.next();
+                AiLineCoverage290$Sector src = (AiLineCoverage290$Sector) fill.line.get(entry.getKey());
+                boolean urgent = src != null && urgent(src.threat, target.threat);
+                boolean allow = pass == 0 ? src == null && (weak || (target.threat > 0
+                        && target.threat * 5.0 >= 8.0 * AiEmergencyRetreat.threat(
+                                fill.country, FrontlineRules.province(entry.getKey()))))
+                        : src != null && src.cell != target.cell && (pass == 1 ? urgent : weak);
+                if (!allow) {
+                    held.put(entry.getKey(), entry.getValue());
+                    it.remove();
+                }
+            }
+            if (!donors.isEmpty()) fill.route(Collections.singletonList(target), pass == 0);
+        } finally {
+            donors.putAll(held);
+        }
+    }
+
     public static void route(AiLineCoverage290$Fill fill, List<AiLineCoverage290$Sector> line) {
         AiGap399s28 current = context(fill);
         if (current != null && !fill.donors.isEmpty()) {
+            current.protectSources(fill);
             // run() has already ranked sectors by threat and rotated ties. One
             // point of depth accepts one fit division, even if badly depleted.
             List<AiLineCoverage290$Sector> gaps = null;
@@ -394,9 +507,23 @@ public final class AiGap399s28 {
                 }
             }
         }
-        if (current != null && current.assigned == null) return;
-        // Original depth passes share the same donors, blocked legs and fuel.
-        fill.route(line, false);
-        fill.route(line, true);
+        if (current == null) {
+            fill.route(line, false);
+            fill.route(line, true);
+            return;
+        }
+        if (current.assigned == null || fill.donors.isEmpty()) return;
+        for (AiLineCoverage290$Sector s : line) {
+            if (s.count == 0 || s.count * 10L >= s.depth * 9L) continue;
+            boolean weak = s.count * 20L < s.depth * 13L;
+            int stop = (int) ((s.depth * 9L + 9L) / 10L);
+            AiLineCoverage290$Sector target = new AiLineCoverage290$Sector(s.cell, stop, s.threat);
+            target.count = s.count;
+            for (int pass = 0; pass < 3 && target.count < stop; pass++) {
+                if (pass == 2 && !weak) break;
+                reinforce(fill, fill.donors, target, pass, weak);
+            }
+            s.count = target.count;
+        }
     }
 }

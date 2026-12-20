@@ -30,11 +30,12 @@ public final class TurnPerf399s15 {
         synchronized (TurnPerf399s15.class) {
             if (bfsInUse) return null;
             bfsInUse = true;
+            int rejected = maxProvinces;
+            AiGarrisons$Paths paths = null;
             try {
                 boolean reusable = reuse != null && reuse.distance != null && reuse.next != null
                         && reuse.distance.length == maxProvinces
                         && reuse.next.length == maxProvinces;
-                AiGarrisons$Paths paths;
                 if (reusable) {
                     paths = reuse;
                     if (touchedPaths == paths) {
@@ -59,7 +60,6 @@ public final class TurnPerf399s15 {
                 int head = 0;
                 int tail = 0;
                 // Each id leaves -1 once. The FIFO and rejected suffix are disjoint.
-                int rejected = maxProvinces;
                 queue[tail++] = startProv;
                 paths.distance[startProv] = 0;
                 if (reusable) touched[touchedCount++] = startProv;
@@ -68,12 +68,12 @@ public final class TurnPerf399s15 {
                     Province province = FrontlineRules.province(current);
                     if (province == null) continue;
                     int distance = paths.distance[current] + 1;
-                    for (int i = 0; i < province.getNeighboringProvincesSize(); i++) {
+                    int neighbors = province.getNeighboringProvincesSize();
+                    for (int i = 0; i < neighbors; i++) {
                         int id = province.getNeighboringProvinces(i);
                         if (id < 0 || id >= maxProvinces || paths.distance[id] != -1) continue;
                         if (!ownedLand(FrontlineRules.province(id), civId)
                                 || !FrontlineRules.safe(civId, id)) {
-                            if (reusable) touched[touchedCount++] = id;
                             paths.distance[id] = -2;
                             queue[--rejected] = id;
                             continue;
@@ -84,9 +84,10 @@ public final class TurnPerf399s15 {
                         if (distance < 10) queue[tail++] = id;
                     }
                 }
-                while (rejected < maxProvinces) paths.distance[queue[rejected++]] = -1;
                 return paths;
             } finally {
+                // Rejected ids never enter touched, even on an interrupted search.
+                while (rejected < maxProvinces) paths.distance[queue[rejected++]] = -1;
                 bfsInUse = false;
             }
         }

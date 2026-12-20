@@ -59,14 +59,14 @@ final class FrontWave399s25 extends LinkedHashSet<Integer> implements Comparator
     private void assign(Set<Integer> line, Set<Long> roster, Map<Integer, Integer> posts) {
         Map<Integer, Long> strength = new HashMap<Integer, Long>();
         int stance = Math.max(0, Math.min(2, plan.stance));
-        double org = stance == 1 ? 60 : stance == 2 ? 20 : 40;
-        double equipment = stance == 1 ? .80 : stance == 2 ? .45 : .65;
+        double org = organization(stance);
+        double equipment = stance == 1 ? .80 : stance == 2 ? .45 : .60;
         for (Object item : state.divisions) {
             DivisionModel$Division d = (DivisionModel$Division) item;
             if (d == null || !roster.contains(d.id) || !line.contains(d.province)) continue;
             if (d.ferryCoast != 0 || d.staged180 != 0 || d.stagingRoute180 != 0 || d.retreatLanding != 0)
                 return; // Keep mixed transit groups on the native route.
-            if (!BattlePlans.ready(civ, d, false) || !AttackReadiness.stable(d, org)
+            if (!BattlePlans.ready(civ, d, false) || !(d.stability >= org) || !AttackReadiness.stable(d, org)
                     || !(d.yellow() >= equipment) || !AttackReadiness.supplied(civ, d)) continue;
             Long old = strength.get(d.province);
             strength.put(d.province, (old == null ? 0L : old) + d.men);
@@ -167,10 +167,16 @@ final class FrontWave399s25 extends LinkedHashSet<Integer> implements Comparator
         }
     }
 
-    // An accepted order is not necessarily a breakthrough. Against defenders
-    // require a margin in both men and effective strength. A prepared force
-    // can pass the opening odds at parity yet run out of organization in
-    // sustained combat. Recheck after reinforcements actually join the queue.
+    static double organization(int stance) {
+        return stance == 1 ? 55 : stance == 2 ? 20 : 35;
+    }
+
+    private static double mainOdds(int stance) {
+        return stance == 1 ? 1.35 : stance == 2 ? .85 : 1.10;
+    }
+
+    // Require the stance ratio in both men and effective strength.
+    // Recheck after reinforcements actually join the queue.
     private boolean supported(int main) {
         Boolean ready = canSplit.get(main);
         if (ready == null) {
@@ -178,8 +184,8 @@ final class FrontWave399s25 extends LinkedHashSet<Integer> implements Comparator
             ready = holding == 0;
             if (!ready) {
                 List<?> forces = DivisionAi.queuedForces(civ, main);
-                double margin = Advance397t.odds(1);
-                ready = DivisionCombat.count(forces) >= holding * margin
+                double margin = mainOdds(plan.stance);
+                ready = DivisionCombat.count(forces) / (double) holding >= margin
                         && DivisionAi.organizationRatio(civ, forces, main) >= margin;
             }
             canSplit.put(main, ready);
@@ -248,13 +254,18 @@ final class FrontWave399s25 extends LinkedHashSet<Integer> implements Comparator
     }
 
     static double odds(Set<Integer> line, int target, double normal) {
-        if (!(line instanceof FrontWave399s25)) return normal;
+        if (!(line instanceof FrontWave399s25)) {
+            // executeCore calls this only for priority player attacks, including single origins.
+            BattlePlans$Plan p = PlanOrders.issuing398u();
+            if (p == null || p.id <= 0 || p.marshalGroup389 != 0 || p.aiLanding
+                    || !Front397q.ownsLine(p) || ArmyTransit.onMission()) return normal;
+            WarfareNavalConfig399s14.ensureLoaded();
+            return WarfareNavalConfig399s14.landEnabled ? mainOdds(p.stance) : normal;
+        }
         FrontWave399s25 wave = (FrontWave399s25) line;
-        if (!wave.besideAttack(target)) return normal;
+        if (!wave.besideAttack(target)) return mainOdds(wave.plan.stance);
         wave.pins.add(target);
-        if (wave.plan.stance == 0) return .85;
-        if (wave.plan.stance == 2) return .72;
-        return normal;
+        return wave.plan.stance == 1 ? 1.05 : wave.plan.stance == 2 ? .70 : .82;
     }
 
     static int coordinated(int civ, int to, Set<Integer> line, Set<Long> roster,

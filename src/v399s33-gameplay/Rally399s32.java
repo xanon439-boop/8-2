@@ -83,23 +83,39 @@ final class Rally399s32 {
         legs.put(d, new Leg(f.c, from, to, start + hours(d, to) / 1.25));
     }
 
-    // Integrate the faster part only up to 25%. A small template cannot
-    // receive a full double-rate turn just by starting below that threshold.
-    private static double gain(DivisionModel$Division d, double base) {
-        double gap = Math.max(0, d.cap() * 0.25 - d.stability);
-        return base + Math.min(base, gap * 0.5);
+    private static double gain(DivisionModel$Division d, double supply, double cap,
+                               double hours, int country) {
+        if (hours <= 0.0 || supply <= 0.0) return 0.0;
+        boolean threatened = d.stability < cap * 0.25
+                && Recovery43.threatened(country, d.province);
+        return Recovery43.gain(5.0 * supply, d.stability, cap, threatened, false, hours);
     }
 
     static double rate(DivisionModel$Division d, double supply) {
-        return gain(d, 5.0 * supply);
+        return rate(d, supply, 72.0);
+    }
+
+    static double rate(DivisionModel$Division d, double supply, double hours) {
+        if (d.moving || Land397l.pending(d)) return 0.0;
+        return gain(d, supply, d.cap(), hours, 0);
     }
 
     // An orderly retreat sets a floor once, including late arrivals. Early
     // arrivals can earn more from the remaining time, never both gains.
     static double credit(DivisionModel$Division d, double supply, double arrival) {
+        return credit(d, supply, arrival, 72.0);
+    }
+
+    static double credit(DivisionModel$Division d, double supply, double arrival, double hours) {
+        return credit(d, supply, arrival, hours, 0);
+    }
+
+    private static double credit(DivisionModel$Division d, double supply, double arrival,
+                                 double hours, int country) {
+        if (hours <= 0.0 || d.moving || Land397l.pending(d)) return 0.0;
         double cap = d.cap();
         double floor = cap * 0.08 * supply - d.stability;
-        double timed = gain(d, 5.0 * supply * Math.max(0.0, 72.0 - arrival) / 72.0);
+        double timed = gain(d, supply, cap, Math.max(0.0, hours - arrival), country);
         double earned = Math.min(timed, Math.max(0.0, d.rallyBudget));
         double room = Math.min(50.0, cap) - d.stability;
         return Math.max(0.0, Math.min(room, Math.max(earned, floor)));
@@ -114,7 +130,7 @@ final class Rally399s32 {
         if (supply == 0 && DivisionLogistics.carried(d) + 1e-7 >= Math.max(0.01, DivisionBalance.upkeep(d))) {
             supply = 0.35;
         }
-        double credit = credit(d, supply, leg.arrival);
+        double credit = credit(d, supply, leg.arrival, 72.0, leg.country);
         if (credit > 0.0) {
             d.stability += credit;
             d.rallyBudget = Math.max(0.0, d.rallyBudget - credit);

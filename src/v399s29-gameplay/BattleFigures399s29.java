@@ -124,7 +124,7 @@ final class BattleFigures399s29 {
                 + "\n地形 " + change(own.terrain) + "  " + (defending ? "河防 " : "渡河 ") + change(own.river)
                 + "\n燃油 " + change(own.fuel) + "  " + prep
                 + "\n战场宽度 " + change(space)
-                + (standard ? "\n装甲承伤 " + change(1 - .5 * LandExchange399s26.protection(own.armor, enemy.piercing))
+                + (standard ? "\n装甲承伤 " + change(LandExchange399s26.protection(own.armor, enemy.piercing))
                             : "\n按陆战点数估算");
     }
 }
