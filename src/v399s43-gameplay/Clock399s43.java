@@ -7,10 +7,28 @@ public final class Clock399s43 {
     private static Object game, action;
     private static int turn, baseYear, baseMonth, baseDay, hours;
     private static int combatHours, recoveryHours;
-    private static double fraction, nextDayFraction;
+    private static double fraction, carryMs;
     private static long revision;
     private static long lastPumpFrame = -1L;
-    private static long deferUntilMs = 0L;
+    private static final long FRAME_NS = 4000000L;
+    private static long budgetFrame = -1L, budgetStart, dispatchFrame = -1L;
+    private static volatile int sessionGen;
+    private static int sessionCountry = -1;
+
+    public static int sessionGeneration() { return sessionGen; }
+
+    private static long frameId() {
+        return com.badlogic.gdx.Gdx.graphics == null ? -1L : com.badlogic.gdx.Gdx.graphics.getFrameId();
+    }
+
+    static long frameStartNanos() {
+        long frame = frameId();
+        if (frame < 0L || frame != budgetFrame) {
+            budgetFrame = frame;
+            budgetStart = System.nanoTime();
+        }
+        return budgetStart;
+    }
     private static boolean pending, updating, nativeTurn, pumping;
     private static HourStep step;
 
@@ -28,26 +46,33 @@ public final class Clock399s43 {
         hours = 0;
         combatHours = recoveryHours = 0;
         fraction = 0;
-        nextDayFraction = 0;
+        carryMs = 0;
         pending = false;
         nativeTurn = false;
         revision++;
     }
 
     private static void anchorNextDay() {
-        deferUntilMs = 0L;
-        double carry = nextDayFraction;
+        double carry = carryMs;
         anchor();
-        fraction = RTS.PAUSE ? 0.0 : carry;
+        // Store game milliseconds so a speed change cannot rescale elapsed time.
+        fraction = (carry % 3600000.0) / 3600000.0;
+        carryMs = carry - fraction * 3600000.0;
+    }
+
+    private static void resetSession() {
+        HourlyRecovery399s57.reset();
+        lastPumpFrame = -1L;
+        dispatchFrame = -1L;
+        sessionCountry = -1;
+        anchor();
+        sessionGen++;
+        HourlyScheduler399s57.resetSession();
     }
 
     /** Also call explicitly on same-date in-place loads. */
     public static void reset() {
-        HourlyScheduler399s57.reset();
-        HourlyRecovery399s57.reset();
-        lastPumpFrame = -1L;
-        deferUntilMs = 0L;
-        anchor();
+        resetSession();
         ClausewitzEngine399s50.resetSession();
         RTS.PAUSE = true;
         RTS.PAUSED_BY_NEXT_TURN = false;
@@ -169,7 +194,6 @@ public final class Clock399s43 {
         RTS.PAUSE = !RTS.PAUSE;
         RTS.PAUSED_BY_NEXT_TURN = false;
         if (!RTS.PAUSE) {
-            deferUntilMs = 0L;
             RTS.resetTime();
         }
         revision++;
@@ -202,9 +226,13 @@ public final class Clock399s43 {
             }
             return false;
         }
-        ClausewitzEngine399s50.recordHumanCiv();
-        if (game == null) anchor();
-        else if (game != CFG.game || action != CFG.gameAction) reset();
+        int country = ClausewitzEngine399s50.inputPlayerCountry();
+        int currentTurn = Game_Calendar.TURN_ID;
+        if (game == null) {
+            resetSession();
+        } else if (game != CFG.game || action != CFG.gameAction
+                || currentTurn < turn || currentTurn - turn > 1
+                || (country > 0 && sessionCountry > 0 && country != sessionCountry)) reset();
         else if (pending || nativeTurn) {
             // LOAD_AI_RTO and LOADING_NEXT_TURN can precede either calendar write.
             if (updating) return false;
@@ -216,9 +244,11 @@ public final class Clock399s43 {
             if (nativeTurn || changed()) anchorNextDay();
         } else if (changed()) {
             // The native AI can update the date and turn number in separate frames.
-            anchor();
+            resetSession();
             ClausewitzEngine399s50.resetSession();
         }
+        if (country > 0) sessionCountry = country;
+        ClausewitzEngine399s50.recordHumanCiv();
         // Temporary HUD loss gates update without discarding partial hours.
         return available();
     }
@@ -230,16 +260,17 @@ public final class Clock399s43 {
 
     private static boolean canRetry() {
         return pending && !RTS.PAUSE && !nativeTurn && !calendarBlocked()
-                && !ClausewitzEngine399s50.hasUrgentMessage()
-                && System.currentTimeMillis() >= deferUntilMs;
+                && !ClausewitzEngine399s50.hasUrgentMessage();
     }
 
     // A true update result dispatches through the native caller before HUD drawing.
     private static boolean reserveDispatch() {
         if (!canRetry()) return false;
-        long frameId = com.badlogic.gdx.Gdx.graphics != null ? com.badlogic.gdx.Gdx.graphics.getFrameId() : -1L;
-        if (frameId >= 0L && frameId == lastPumpFrame) return false;
-        lastPumpFrame = frameId;
+        long frameId = frameId();
+        if (frameId >= 0L && frameId == dispatchFrame) return false;
+        long start = frameStartNanos();
+        if (System.nanoTime() - start >= FRAME_NS) return false;
+        dispatchFrame = frameId;
         HourlyScheduler399s57.freezeClosingTurn(turn);
         HourlyRecovery399s57.freezeClosingTurn(turn);
         return true;
@@ -248,54 +279,62 @@ public final class Clock399s43 {
     public static void pumpBackgroundTurn() {
         if (!RTS.isEnabled() || CFG.game == null || CFG.gameAction == null || !hudVisible()) return;
         if (pumping || updating) return;
-        long frameId = com.badlogic.gdx.Gdx.graphics != null ? com.badlogic.gdx.Gdx.graphics.getFrameId() : -1L;
+        long frameId = frameId();
         if (frameId >= 0L && frameId == lastPumpFrame) return;
         pumping = true;
         try {
             lastPumpFrame = frameId;
-            Game_Action$TurnStates state = CFG.gameAction.getActiveTurnState();
-            if (state == Game_Action$TurnStates.INPUT_ORDERS) {
-                ClausewitzEngine399s50.recordHumanCiv();
-                if (game != CFG.game || action != CFG.gameAction) return;
-                if (nativeTurn || (pending && changed())) {
-                    anchorNextDay();
+            long start = frameStartNanos();
+            for (int stage = 0; stage < 48 && System.nanoTime() - start < FRAME_NS; stage++) {
+                if (game != CFG.game || action != CFG.gameAction || !hudVisible()) return;
+                Game_Action$TurnStates state = CFG.gameAction.getActiveTurnState();
+                if (state == Game_Action$TurnStates.INPUT_ORDERS) {
+                    ClausewitzEngine399s50.recordHumanCiv();
+                    if (game != CFG.game || action != CFG.gameAction) return;
+                    if (nativeTurn || (pending && changed())) {
+                        anchorNextDay();
+                        return;
+                    }
+                    if (reserveDispatch()) {
+                        CFG.gameAction.tryToTakeNexTurn();
+                        afterDispatch();
+                        if (nativeTurn) continue;
+                    }
                     return;
                 }
-                if (canRetry()) {
+                if (pending) {
+                    pending = false;
+                    nativeTurn = true;
+                }
+                if (state == Game_Action$TurnStates.LOAD_AI_RTO) {
+                    if (calendarBlocked()) return;
+                    boolean aiReady = Menu_InGame_RTO2.TIME_CONTINUE > 0L;
+                    if (!aiReady && CFG.gameAction.turnActions != null
+                            && !CFG.gameAction.turnActions.isAlive() && CFG.menuManager != null) {
+                        SliderMenu info = CFG.menuManager.getInGame_ProvinceInfo();
+                        aiReady = info != null && info.getMenuElementsSize() > 0
+                                && info.getMenuElement(0) != null && info.getMenuElement(0).getClickable();
+                    }
+                    if (!aiReady) return;
+                    Menu_InGame_RTO2.TIME_CONTINUE = -1L;
                     CFG.gameAction.tryToTakeNexTurn();
-                    afterDispatch();
+                    if (CFG.gameAction.getActiveTurnState() == state) return;
+                    continue;
+                }
+                if (state == Game_Action$TurnStates.TURN_ACTIONS) {
+                    if (calendarBlocked()) return;
+                    CFG.gameAction.tryToTakeNexTurn();
+                    if (CFG.gameAction.getActiveTurnState() == state) return;
+                    continue;
+                }
+                if (state != Game_Action$TurnStates.LOADING_NEXT_TURN
+                        || Menu_InGame.TIME_CONTINUE <= 0L || calendarBlocked()) return;
+                Menu_InGame.TIME_CONTINUE = -1L;
+                CFG.gameAction.startNewTurn_End();
+                if (nativeTurn && CFG.gameAction.getActiveTurnState() == Game_Action$TurnStates.INPUT_ORDERS) {
+                    anchorNextDay();
                 }
                 return;
-            }
-            if (pending) {
-                pending = false;
-                nativeTurn = true;
-            }
-            if (state == Game_Action$TurnStates.LOAD_AI_RTO) {
-                if (calendarBlocked()) return;
-                boolean aiReady = Menu_InGame_RTO2.TIME_CONTINUE > 0L;
-                if (!aiReady && CFG.gameAction.turnActions != null
-                        && !CFG.gameAction.turnActions.isAlive() && CFG.menuManager != null) {
-                    SliderMenu info = CFG.menuManager.getInGame_ProvinceInfo();
-                    aiReady = info != null && info.getMenuElementsSize() > 0
-                            && info.getMenuElement(0) != null && info.getMenuElement(0).getClickable();
-                }
-                if (!aiReady) return;
-                Menu_InGame_RTO2.TIME_CONTINUE = -1L;
-                CFG.gameAction.tryToTakeNexTurn();
-                return;
-            }
-            if (state == Game_Action$TurnStates.TURN_ACTIONS) {
-                if (calendarBlocked()) return;
-                CFG.gameAction.tryToTakeNexTurn();
-                return;
-            }
-            if (state != Game_Action$TurnStates.LOADING_NEXT_TURN
-                    || Menu_InGame.TIME_CONTINUE <= 0L || calendarBlocked()) return;
-            Menu_InGame.TIME_CONTINUE = -1L;
-            CFG.gameAction.startNewTurn_End();
-            if (nativeTurn && CFG.gameAction.getActiveTurnState() == Game_Action$TurnStates.INPUT_ORDERS) {
-                anchorNextDay();
             }
         } finally {
             pumping = false;
@@ -305,6 +344,7 @@ public final class Clock399s43 {
     public static boolean update(float deltaSeconds) {
         if (updating || pumping) return false;
         if (!RTS.isEnabled() || CFG.game == null || CFG.gameAction == null) return false;
+        long start = frameStartNanos();
         if (!syncState()) {
             pumpBackgroundTurn();
             return false;
@@ -319,15 +359,20 @@ public final class Clock399s43 {
         try {
             HourlyScheduler399s57.install();
             HourlyScheduler399s57.pump(hours);
-            double remaining = fraction + Math.min(0.1, deltaSeconds) * (1 << speed());
+            double remaining = fraction + carryMs / 3600000.0 + Math.min(0.1, deltaSeconds) * (1 << speed());
+            carryMs = 0;
             fraction = 0;
             while (remaining >= 1.0 - 1e-9) {
+                if (System.nanoTime() - start >= FRAME_NS) {
+                    carryMs = remaining * 3600000.0;
+                    return false;
+                }
                 remaining -= 1;
                 hours++;
                 revision++;
                 pending = hours == 24;
                 // Keep turnProgress at 1 until the native calendar advances.
-                if (pending) nextDayFraction = Math.max(0.0, remaining % 1.0);
+                if (pending) carryMs = Math.max(0.0, remaining) * 3600000.0;
                 if (step != null) step.onHour(hours);
                 if (hours == 0 || RTS.PAUSE || !available()) {
                     // Keep hour 24 for dispatch after the blocker clears.
@@ -363,7 +408,6 @@ public final class Clock399s43 {
             pending = true;
             hours = 24;
             nativeTurn = false;
-            deferUntilMs = System.currentTimeMillis() + 250L;
             revision++;
         }
     }

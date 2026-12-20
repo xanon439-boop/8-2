@@ -8,7 +8,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 
 public final class ClausewitzEngine399s50 {
-    private static final Object TURN_LOCK = new Object();
     private static int[] lastMinimapOwners = new int[0];
     private static int[] lastStabilityOwners = new int[0];
     private static int minimapSize = -1;
@@ -64,23 +63,34 @@ public final class ClausewitzEngine399s50 {
         return false;
     }
 
+    private static boolean betweenOrders() {
+        return isSeamlessRtsTurn() && CFG.gameAction != null
+                && CFG.gameAction.getActiveTurnState() != Game_Action$TurnStates.INPUT_ORDERS;
+    }
+
     private static boolean validateHumanCache() {
         Game g = CFG.game;
         boolean inSession = Clock399s43.inGameSession();
         if (g != lastHumanGame || !inSession || lastHumanCivId <= 0
-                || lastHumanCivId >= g.getCivsSize() || CountryControl.player(lastHumanCivId) < 0) {
+                || lastHumanCivId >= g.getCivsSize()
+                || (!betweenOrders() && CountryControl.player(lastHumanCivId) < 0)) {
             lastHumanGame = g;
             lastHumanCivId = -1;
         }
         return inSession;
     }
 
+    static int inputPlayerCountry() {
+        if (CFG.SPECTATOR_MODE || CFG.gameAction == null || !Clock399s43.inGameSession()
+                || CFG.gameAction.getActiveTurnState() != Game_Action$TurnStates.INPUT_ORDERS) return -1;
+        int id = safeCurrentCivId();
+        return id > 0 && CountryControl.player(id) >= 0 ? id : -1;
+    }
+
     public static void recordHumanCiv() {
-        if (validateHumanCache() && !CFG.SPECTATOR_MODE && CFG.gameAction != null
-                && CFG.gameAction.getActiveTurnState() == Game_Action$TurnStates.INPUT_ORDERS) {
-            int id = safeCurrentCivId();
-            if (id > 0 && CountryControl.player(id) >= 0) lastHumanCivId = id;
-        }
+        if (!validateHumanCache()) return;
+        int id = inputPlayerCountry();
+        if (id > 0) lastHumanCivId = id;
     }
 
     public static int hudPlayerCiv() {
@@ -103,6 +113,7 @@ public final class ClausewitzEngine399s50 {
             return FrontRoster.country();
         }
         if (Clock399s43.hudVisible()) {
+            if (lastHumanCivId > 0) return lastHumanCivId;
             int id = hudPlayerCiv();
             return id > 0 && CountryControl.player(id) >= 0 ? id : -1;
         }
@@ -110,7 +121,7 @@ public final class ClausewitzEngine399s50 {
     }
 
     public static boolean isHudDisplayReady() {
-        return DivisionTouch.inputReady() || Clock399s43.hudVisible();
+        return Clock399s43.hudVisible() || DivisionTouch.inputReady();
     }
 
     public static void beginTurnHideGuard() {
@@ -134,6 +145,10 @@ public final class ClausewitzEngine399s50 {
     }
 
     public static boolean hideLegacyTurnClock() {
+        return RTS.isEnabled();
+    }
+
+    public static boolean suppressLegacyTurnPlayback() {
         return RTS.isEnabled();
     }
 
@@ -212,7 +227,7 @@ public final class ClausewitzEngine399s50 {
     }
 
     public static long drainStartNanos() {
-        return System.nanoTime();
+        return Clock399s43.frameStartNanos();
     }
 
     public static Object snapshotFeedbackActive() {
@@ -241,7 +256,7 @@ public final class ClausewitzEngine399s50 {
                                            Object prevState, Object prevMove, Object prevFeedback) {
         if (!isSeamlessRtsTurn() || action == null) return false;
         if (action.getActiveTurnState() != Game_Action$TurnStates.TURN_ACTIONS) return false;
-        if (steps >= 48 || System.nanoTime() - startNanos >= 10000000L) return false;
+        if (steps >= 48 || System.nanoTime() - startNanos >= 4000000L) return false;
         Object curState = action.getActiveTurnState();
         if (curState != Game_Action$TurnStates.TURN_ACTIONS) return false;
         Object curMove = action.getCurrentMoveunits();
@@ -250,23 +265,13 @@ public final class ClausewitzEngine399s50 {
     }
 
     public static boolean shouldSkipDuplicateTurnStart() {
-        synchronized (TURN_LOCK) {
-            Game_Action action = CFG.gameAction;
-            Turn_NewTurn turn = action == null ? null : action.turnNewTurn;
-            if (turn == null || !turn.isAlive()) return false;
-            try {
-                turn.join(2L);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-            }
-            return turn.isAlive();
-        }
+        Game_Action action = CFG.gameAction;
+        Turn_NewTurn turn = action == null ? null : action.turnNewTurn;
+        return turn != null && turn.isAlive();
     }
 
     public static boolean shouldRunTurnNewTurnSync() {
-        synchronized (TURN_LOCK) {
-            return !RTS.isEnabled() || CFG.gameAction == null;
-        }
+        return !RTS.isEnabled() || CFG.gameAction == null;
     }
 
     public interface RangeTask {
@@ -368,7 +373,7 @@ public final class ClausewitzEngine399s50 {
     private static void checkSession(int turn) {
         if (CFG.game != lastGameRef || turn < lastTurnSeen || turn < lastMinimapTurn
                 || lastMinimapTurn < 0) {
-            resetSession();
+            resetTurnCaches();
             lastGameRef = CFG.game;
             lastMinimapTurn = turn;
         }
@@ -448,6 +453,10 @@ public final class ClausewitzEngine399s50 {
     public static synchronized void resetSession() {
         lastHumanGame = null;
         lastHumanCivId = -1;
+        resetTurnCaches();
+    }
+
+    private static void resetTurnCaches() {
         synchronized (AI_LOCK) {
             resetAiCache(null);
         }

@@ -10,6 +10,8 @@ public final class HourlyScheduler399s57 {
     private static final int NONE = Integer.MIN_VALUE;
     private static final int RANK = 0, CITIES = 1, SUPPLY = 2, STABILITY = 3, GAME_DATA = 4;
     private static Object sessionGame, sessionAction;
+    private static int lastSessionGen = -1;
+    private static int warfareHourMask;
     private static int sessionTurn = NONE, closingTurn = NONE;
     private static int[] aiDoneTurn = new int[0];
     private static final int[] nextCiv = new int[24];
@@ -35,6 +37,8 @@ public final class HourlyScheduler399s57 {
     }
 
     public static void reset() {
+        lastSessionGen = -1;
+        warfareHourMask = 0;
         sessionGame = sessionAction = null;
         sessionTurn = closingTurn = aiDataTurn = NONE;
         pendingRetryStabilityTurn = NONE;
@@ -48,19 +52,27 @@ public final class HourlyScheduler399s57 {
         Arrays.fill(settledTurn, NONE);
     }
 
+    public static void resetSession() {
+        reset();
+        sessionGame = CFG.game;
+        sessionAction = CFG.gameAction;
+        lastSessionGen = Clock399s43.sessionGeneration();
+        HourlyWarfare399s60.resetSession();
+    }
+
     public static void freezeClosingTurn(int turn) {
         closingTurn = turn;
         sealed = true;
     }
 
     private static void ensureSession(int turn) {
-        if (sessionGame != CFG.game || sessionAction != CFG.gameAction || turn < sessionTurn) {
-            reset();
-            sessionGame = CFG.game;
-            sessionAction = CFG.gameAction;
+        if (lastSessionGen != Clock399s43.sessionGeneration()
+                || sessionGame != CFG.game || sessionAction != CFG.gameAction || turn < sessionTurn) {
+            resetSession();
         }
         if (turn == sessionTurn) return;
         sessionTurn = turn;
+        warfareHourMask = 0;
         closingTurn = aiDataTurn = NONE;
         pendingRetryStabilityTurn = NONE;
         pendingRetryGameDataTurn = NONE;
@@ -85,6 +97,13 @@ public final class HourlyScheduler399s57 {
         ensureSession(turn);
         beginFrameBudget();
         HourlyRecovery399s57.onHour(turn, elapsedHours);
+        if (elapsedHours >= 1 && elapsedHours <= 24) {
+            int bit = 1 << (elapsedHours - 1);
+            if ((warfareHourMask & bit) == 0) {
+                warfareHourMask |= bit;
+                HourlyWarfare399s60.onHourTick(turn, elapsedHours);
+            }
+        }
         if (elapsedHours >= 24) {
             freezeClosingTurn(turn);
         } else if (elapsedHours >= 1 && !sealed) {

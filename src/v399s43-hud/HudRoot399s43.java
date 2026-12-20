@@ -80,17 +80,63 @@ public final class HudRoot399s43 {
         }
     }
 
+    private static int panelX, panelY, cellSize = -1, cellHeight, textHeight;
+    private static final int[] buttonX = new int[MODES.length];
+    private static int buttonY, buttonW, buttonH, captionY, captionH, iconPad, iconRoom;
+    private static float labelScale;
+
+    // Each normal/selected pair can have different source dimensions.
+    private static final int[] sourceW = new int[2 * MODES.length], sourceH = new int[2 * MODES.length];
+    private static final int[] iconX = new int[2 * MODES.length], iconY = new int[2 * MODES.length];
+    private static final int[] iconW = new int[2 * MODES.length], iconH = new int[2 * MODES.length];
+
+    private static void updateModeGeometry() {
+        if (panelX == modesX && panelY == modesY && cellSize == modeSize
+                && cellHeight == modeHeight && textHeight == CFG.TEXT_HEIGHT) return;
+        panelX = modesX;
+        panelY = modesY;
+        cellSize = modeSize;
+        cellHeight = modeHeight;
+        textHeight = CFG.TEXT_HEIGHT;
+        buttonW = modeW();
+        buttonH = modeH();
+        buttonY = modeY(0);
+        for (int i = 0; i < MODES.length; i++) buttonX[i] = modeX(i);
+        labelScale = Math.max(.55f, Math.min(.85f, .55f + (modeHeight - 60) * .30f / 60f));
+        captionH = Math.min(buttonH / 2, Math.max(12, Math.round(textHeight * labelScale) + 4));
+        captionY = buttonY + buttonH - captionH - 1;
+        iconPad = Math.max(2, Math.min(buttonW, buttonH) / 26);
+        iconRoom = buttonH - captionH - iconPad - 1;
+        java.util.Arrays.fill(sourceW, 0);
+    }
+
+    private static boolean drawModeIcon(SpriteBatch sb, int slot, Texture icon, int x) {
+        if (icon == null || iconRoom <= 0 || buttonW <= 2 * iconPad) return false;
+        int tw = icon.getWidth(), th = icon.getHeight();
+        if (tw <= 0 || th <= 0) return false;
+        int k = slot - MM_POL_OFF;
+        if (sourceW[k] != tw || sourceH[k] != th) {
+            sourceW[k] = tw;
+            sourceH[k] = th;
+            float scale = Math.min((buttonW - 2f * iconPad) / tw, (float)iconRoom / th);
+            iconW[k] = Math.max(1, Math.round(tw * scale));
+            iconH[k] = Math.max(1, Math.round(th * scale));
+            iconX[k] = x + (buttonW - iconW[k]) / 2;
+            iconY[k] = buttonY + iconPad + (iconRoom - iconH[k]) / 2;
+        }
+        HudSkin399s43.draw(sb, slot, iconX[k], iconY[k], iconW[k], iconH[k]);
+        return true;
+    }
+
     private static void drawHud(SpriteBatch sb) {
         HudClock399s43.draw(sb);
-        int w = modeW(), h = modeH();
+        updateModeGeometry();
+        int w = buttonW, h = buttonH;
         if (w <= 4 || h <= 4) return;
         HudSkin399s43.draw(sb, PANEL_MAPMODE_BG, modesX, modesY, modesW, modesH);
         int selected = selectedMode();
-        float labelScale = Math.max(.55f, Math.min(.85f, .55f + (modeHeight - 60) * .30f / 60f));
-        int captionH = Math.min(h / 2, Math.max(12, Math.round(CFG.TEXT_HEIGHT * labelScale) + 4));
-        int iconPad = Math.max(2, Math.min(w, h) / 26);
         for (int i = 0; i < MODES.length; i++) {
-            int x = modeX(i), y = modeY(i);
+            int x = buttonX[i], y = buttonY;
             boolean active = selected == i || pressed == -1-i;
             HudSkin399s43.draw(sb, active ? ACTION_SELECTED : ACTION_NORMAL, x, y, w, h);
             int slot = MM_POL_OFF + 2*i + (active ? 1 : 0);
@@ -99,17 +145,8 @@ public final class HudRoot399s43 {
                 slot ^= 1;
                 icon = tex(slot);
             }
-            int labelH = captionH;
-            int room = h - labelH - iconPad - 1;
-            if (icon != null && room > 0 && w > 2 * iconPad && icon.getWidth() > 0 && icon.getHeight() > 0) {
-                float scale = Math.min((w - 2f * iconPad) / icon.getWidth(), (float)room / icon.getHeight());
-                int iw = Math.max(1, Math.round(icon.getWidth() * scale));
-                int ih = Math.max(1, Math.round(icon.getHeight() * scale));
-                HudSkin399s43.draw(sb, slot, x + (w - iw) / 2, y + iconPad + (room - ih) / 2, iw, ih);
-            } else {
-                labelH = h - 1;
-            }
-            HudClock399s43.label(sb, MODES[i], x, y + h - labelH - 1, w, labelH,
+            boolean hasIcon = drawModeIcon(sb, slot, icon, x);
+            HudClock399s43.label(sb, MODES[i], x, hasIcon ? captionY : y, w, hasIcon ? captionH : h - 1,
                                  active ? gold : silver, labelScale);
             if (active) highlight(sb, x, y, w, h);
         }
