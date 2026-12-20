@@ -43,6 +43,8 @@ public final class Clock399s43 {
 
     /** Also call explicitly on same-date in-place loads. */
     public static void reset() {
+        HourlyScheduler399s57.reset();
+        HourlyRecovery399s57.reset();
         lastPumpFrame = -1L;
         deferUntilMs = 0L;
         anchor();
@@ -238,6 +240,8 @@ public final class Clock399s43 {
         long frameId = com.badlogic.gdx.Gdx.graphics != null ? com.badlogic.gdx.Gdx.graphics.getFrameId() : -1L;
         if (frameId >= 0L && frameId == lastPumpFrame) return false;
         lastPumpFrame = frameId;
+        HourlyScheduler399s57.freezeClosingTurn(turn);
+        HourlyRecovery399s57.freezeClosingTurn(turn);
         return true;
     }
 
@@ -313,6 +317,8 @@ public final class Clock399s43 {
         }
         updating = true;
         try {
+            HourlyScheduler399s57.install();
+            HourlyScheduler399s57.pump(hours);
             double remaining = fraction + Math.min(0.1, deltaSeconds) * (1 << speed());
             fraction = 0;
             while (remaining >= 1.0 - 1e-9) {

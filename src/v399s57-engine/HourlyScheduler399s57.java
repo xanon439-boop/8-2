@@ -1,0 +1,225 @@
+package age.of.civilizations2.jakowski.lukasz;
+
+import com.badlogic.gdx.Gdx;
+import java.util.Arrays;
+
+public final class HourlyScheduler399s57 {
+    private HourlyScheduler399s57() {}
+
+    private static final long BUDGET_NS = 2500000L;
+    private static final int NONE = Integer.MIN_VALUE;
+    private static final int RANK = 0, CITIES = 1, SUPPLY = 2, STABILITY = 3, GAME_DATA = 4;
+    private static Object sessionGame, sessionAction;
+    private static int sessionTurn = NONE, closingTurn = NONE;
+    private static int[] aiDoneTurn = new int[0];
+    private static final int[] nextCiv = new int[24];
+    private static int releasedMask, finishedMask, aiDataTurn = NONE;
+    private static int pendingRetryStabilityTurn = NONE;
+    private static int pendingRetryGameDataTurn = NONE;
+    private static int pendingSlotMask;
+    private static long lastFrame = -1L, frameStartNs;
+    private static boolean sealed, running, installed;
+    private static final int[] settledTurn = new int[5];
+    static { Arrays.fill(settledTurn, NONE); }
+
+    private static final Clock399s43.HourStep LISTENER = new Clock399s43.HourStep() {
+        public void onHour(int elapsedHours) {
+            HourlyScheduler399s57.onHour(elapsedHours);
+        }
+    };
+
+    public static void install() {
+        if (installed) return;
+        Clock399s43.setHourStep(LISTENER);
+        installed = true;
+    }
+
+    public static void reset() {
+        sessionGame = sessionAction = null;
+        sessionTurn = closingTurn = aiDataTurn = NONE;
+        pendingRetryStabilityTurn = NONE;
+        pendingRetryGameDataTurn = NONE;
+        releasedMask = finishedMask = pendingSlotMask = 0;
+        sealed = running = false;
+        lastFrame = -1L;
+        frameStartNs = 0L;
+        Arrays.fill(aiDoneTurn, NONE);
+        Arrays.fill(nextCiv, NONE);
+        Arrays.fill(settledTurn, NONE);
+    }
+
+    public static void freezeClosingTurn(int turn) {
+        closingTurn = turn;
+        sealed = true;
+    }
+
+    private static void ensureSession(int turn) {
+        if (sessionGame != CFG.game || sessionAction != CFG.gameAction || turn < sessionTurn) {
+            reset();
+            sessionGame = CFG.game;
+            sessionAction = CFG.gameAction;
+        }
+        if (turn == sessionTurn) return;
+        sessionTurn = turn;
+        closingTurn = aiDataTurn = NONE;
+        pendingRetryStabilityTurn = NONE;
+        pendingRetryGameDataTurn = NONE;
+        releasedMask = finishedMask = pendingSlotMask = 0;
+        sealed = false;
+        for (int h = 0; h < 24; h++) nextCiv[h] = h == 0 ? 24 : h;
+        Arrays.fill(settledTurn, NONE);
+    }
+
+    private static void beginFrameBudget() {
+        if (Gdx.graphics == null) return;
+        long frame = Gdx.graphics.getFrameId();
+        if (frame != lastFrame || frameStartNs == 0L) {
+            lastFrame = frame;
+            frameStartNs = System.nanoTime();
+        }
+    }
+
+    public static void onHour(int elapsedHours) {
+        if (!RTS.isEnabled() || CFG.game == null || CFG.gameAction == null || !Clock399s43.available()) return;
+        int turn = Clock399s43.dayIndex();
+        ensureSession(turn);
+        beginFrameBudget();
+        HourlyRecovery399s57.onHour(turn, elapsedHours);
+        if (elapsedHours >= 24) {
+            freezeClosingTurn(turn);
+        } else if (elapsedHours >= 1 && !sealed) {
+            releasedMask |= 1 << elapsedHours;
+            if (elapsedHours % 4 == 0) {
+                int slot = elapsedHours / 4 - 1;
+                if (System.nanoTime() - frameStartNs >= BUDGET_NS) pendingSlotMask |= 1 << slot;
+                else settle(slot, turn);
+            }
+            pumpShards(turn);
+        }
+    }
+
+    private static void settle(int slot, int turn) {
+        if (alreadySettled(slot, turn)) return;
+        try {
+            switch (slot) {
+                case RANK: CFG.gameAction.buildRank_Score(); break;
+                case CITIES: Cities399s24.update(CFG.game_NextTurnUpdate); break;
+                case SUPPLY: CFG.gameAction.updateIsSupplied(); break;
+                case STABILITY:
+                    if (!ClausewitzEngine399s50.shouldRunStabilityTick()) return;
+                    pendingRetryStabilityTurn = turn;
+                    CFG.game_NextTurnUpdate.updateProvinceStability();
+                    settledTurn[STABILITY] = turn;
+                    pendingRetryStabilityTurn = NONE;
+                    return;
+                case GAME_DATA:
+                    if (!ClausewitzEngine399s50.shouldRunMacroEconomyTick()) return;
+                    pendingRetryGameDataTurn = turn;
+                    Turn_NewTurn.updateGameData();
+                    settledTurn[GAME_DATA] = turn;
+                    pendingRetryGameDataTurn = NONE;
+                    return;
+                default: return;
+            }
+            settledTurn[slot] = turn;
+        } catch (Exception ignored) {
+            // Leave failed work eligible for native midnight processing.
+        }
+    }
+
+    public static void pump(int currentHour) {
+        if (CFG.game == null || CFG.gameAction == null) return;
+        if (Clock399s43.paused() || !Clock399s43.available()) return;
+        int turn = Clock399s43.dayIndex();
+        ensureSession(turn);
+        beginFrameBudget();
+        if (sealed) return;
+        if (currentHour == 0) releasedMask |= 1;
+        while (pendingSlotMask != 0) {
+            int slot = Integer.numberOfTrailingZeros(pendingSlotMask);
+            if (System.nanoTime() - frameStartNs >= BUDGET_NS) return;
+            pendingSlotMask &= ~(1 << slot);
+            settle(slot, turn);
+        }
+        pumpShards(turn);
+    }
+
+    private static void pumpShards(int turn) {
+        if (running || sealed || releasedMask == finishedMask || Gdx.graphics == null || CFG.oAI == null) return;
+        running = true;
+        try {
+            int civsSize = CFG.game.getCivsSize();
+            if (aiDoneTurn.length < civsSize) {
+                int oldSize = aiDoneTurn.length;
+                aiDoneTurn = Arrays.copyOf(aiDoneTurn, civsSize);
+                Arrays.fill(aiDoneTurn, oldSize, civsSize, NONE);
+            }
+            if (aiDataTurn != turn) {
+                if (System.nanoTime() - frameStartNs >= BUDGET_NS) return;
+                CFG.oAI.buildAIData();
+                aiDataTurn = turn;
+            }
+            for (int h = 0; h < 24; h++) {
+                int bit = 1 << h;
+                if ((releasedMask & ~finishedMask & bit) == 0) continue;
+                while (nextCiv[h] < civsSize) {
+                    if (System.nanoTime() - frameStartNs >= BUDGET_NS) return;
+                    int id = nextCiv[h];
+                    Civilization civ = CFG.game.getCiv(id);
+                    if (civ == null || civ.getControlledByPlayer() || alreadyDoneAiForTurn(id, turn)) {
+                        nextCiv[h] = id + 24;
+                        continue;
+                    }
+                    if (System.nanoTime() - frameStartNs >= BUDGET_NS) return;
+                    nextCiv[h] = id + 24;
+                    if (!ClausewitzEngine399s50.shouldRunAiCountryTurn(id) || invokeNativeAiCountry(id)) {
+                        aiDoneTurn[id] = turn;
+                    }
+                }
+                finishedMask |= bit;
+            }
+        } finally {
+            running = false;
+        }
+    }
+
+    // Replaced by the v399s57 smali bridge.
+    public static boolean invokeNativeAiCountry(int civId) { return false; }
+
+    private static boolean alreadyDoneAiForTurn(int id, int turn) {
+        return turn != NONE && sessionGame == CFG.game && sessionAction == CFG.gameAction
+                && sessionTurn == turn && id > 0 && id < aiDoneTurn.length && aiDoneTurn[id] == turn;
+    }
+
+    private static boolean alreadySettled(int slot, int turn) {
+        return turn != NONE && sessionGame == CFG.game && sessionAction == CFG.gameAction
+                && sessionTurn == turn && settledTurn[slot] == turn;
+    }
+
+    public static boolean shouldRunMidnightAi(int civId) {
+        if (closingTurn != NONE && alreadyDoneAiForTurn(civId, closingTurn)) return false;
+        return ClausewitzEngine399s50.shouldRunAiCountryTurn(civId);
+    }
+
+    public static boolean shouldRunMidnightRank() { return !alreadySettled(RANK, closingTurn); }
+    public static boolean shouldRunMidnightCities() { return !alreadySettled(CITIES, closingTurn); }
+    public static boolean shouldRunMidnightSupply() { return !alreadySettled(SUPPLY, closingTurn); }
+
+    public static boolean shouldRunMidnightStability() {
+        if (closingTurn != NONE && alreadySettled(STABILITY, closingTurn)) return false;
+        if (closingTurn != NONE && pendingRetryStabilityTurn == closingTurn) {
+            pendingRetryStabilityTurn = NONE;
+            return true;
+        }
+        return ClausewitzEngine399s50.shouldRunStabilityTick();
+    }
+
+    public static boolean shouldRunMidnightGameData() {
+        if (closingTurn != NONE && alreadySettled(GAME_DATA, closingTurn)) return false;
+        if (closingTurn != NONE && pendingRetryGameDataTurn == closingTurn) {
+            pendingRetryGameDataTurn = NONE;
+            return true;
+        }
+        return ClausewitzEngine399s50.shouldRunMacroEconomyTick();
+    }
+}

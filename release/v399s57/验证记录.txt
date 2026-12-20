@@ -1,0 +1,25 @@
+v399s57 方案 B 核心底座：纯均匀 24 小时 AI 分片（无大国加权）+ 每日 5 项子系统 24 小时错峰 + 实时小时组织度恢复验证记录
+====================================================================================================
+构建时间: 2026-12-20
+产物 DEX: release/v399s57/classes.dex (13,574,416 bytes)
+  SHA-256: bd552f93b76013a55de013b983d1a4acc2169d1f78d0714fa4bc73f1da25ae50
+发布 ZIP: release/v399s57/AoC2_v399s57_DEX.zip (4,946,201 bytes)
+  SHA-256: e6500ba7ccc1685f99a993a96ba23ef654789eada32d0755cf2d9b22d5118739
+独立代码审查 (gpt-6.3-astra codex_verify): 全部批次 PASS (Blocker 0 / Major 0 / Minor 0)
+
+本版核心内容（方案 B 第一里程碑，严格按需求不做任何大国加权）:
+1. 24 小时均匀分片调度器 (src/v399s57-engine/HourlyScheduler399s57.java):
+   - 按纯粹均匀分片 civId % 24 == hour（00:00 释放第 0 片，01:00–23:00 逐小时释放第 1..23 片），不做大国加权、不做实力排序
+   - 接入 Clock399s43 HourStep 回调与每帧共享 2.5ms 软预算（防止 5 倍速单帧跨多小时产生微卡顿，延期时不推进游标、不误消耗脏唤醒标记）
+   - 在 AI.smali 注入原生单国执行桥 runHourlyCountry399s57(I)Z，日间逐小时静默完成全图 AI 思考（保留 s52 和平 7 日节流与交战/丢地即刻唤醒），午夜 00:00 AI.turnOrders() 经 shouldRunMidnightAi(I)Z 自动跳过已完成国家，大幅削平 00:00 AI 峰值
+2. 每日 5 大重负载子系统 24 小时错峰 + 零重复结算 (Turn_NewTurn.doAction 去重门):
+   - 04:00 国家评分排名 (buildRank_Score)
+   - 08:00 城市更新 (Cities399s24.update，完整保留 s24 城市公式与节奏)
+   - 12:00 补给连通刷新 (updateIsSupplied)
+   - 16:00 省份稳定度 (保留 s50 三日/脏触发与异常重试兜底)
+   - 20:00 宏观省份经济 (updateGameData，保留 s50 三日/脏触发与异常重试兜底)
+   - 00:00 冻结 closingTurn 并跳过日间已完成项，保留 Game_Calendar / SaveManager / PBBridge / EventsManager / 财政 / 外交原子一致性边界
+3. 实时小时组织度恢复 (src/v399s57-gameplay/HourlyRecovery399s57.java):
+   - 每个整点（1..24）按 1/24 天精准推进全图静止/安全/有补给师团的组织度恢复（与 DivisionModel.replenish 完整对齐：含 refillTurn 检查、低组织度加速、补给修正，满组织度国家零分配跳过）
+   - 00:00 DivisionModel.replenish 改走 HourlyRecovery399s57.dailyGain() 读取冻结的剩余未算小时数（全天跑满 24 小时则补 0.0，零重复恢复；传统非 RTS 模式保持原 24 小时语义）
+4. 桌面成品 APK: zipalign 4KB 对齐 + apksigner v2/v3 正式签名验签通过 + 双 DEX 0 重复 + 39/39 正版 HOI4 单帧贴图
