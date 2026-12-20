@@ -57,13 +57,15 @@ public final class HudLayout399s43 {
         alertsY=actionsY+actionsH;
         alertsW=flagW+actionsW;
 
-        int modeHeight=Math.max(32,Math.min(h/16,2*t));
-        modeSize=modes==0?0:Math.min(Math.min(w/8,modeHeight),room/modes);
+        int inset=Math.min(Math.min(w,h)/2,Math.max(8,Math.min(10,gap)));
+        int modeRoom=Math.max(0,h-inset-Math.max(globeY+globeSize,railY+SupplyMap399s36.h())-gap);
+        int modeBtnH=Math.max(32,Math.min(h/16,2*t));
+        modeSize=modes==0?0:Math.min(Math.min(w/8,modeBtnH),modeRoom/modes);
         modesW=Math.min(w/8,modeSize+modeSize/2);
         modesH=modes*modeSize;
-        modesX=w-gap-modesW;
-        modesY=h-gap-modesH;
-        int span=Math.max(0,w-2*Math.max(w/4,modesW+2*gap));
+        modesX=w-inset-modesW;
+        modesY=h-inset-modesH;
+        int span=Math.max(0,w-2*Math.max(w/4,modesW+inset+gap));
         int minimum=Math.max(32,Math.min(2*t,span/3));
         visibleCards=Math.min(cards,span/minimum);
         cardW=visibleCards==0?0:Math.min(Math.max(minimum,Math.min(3*t,h/10)),span/visibleCards);

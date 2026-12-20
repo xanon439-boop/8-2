@@ -274,6 +274,10 @@ public final class AiBreakthrough399s20 {
 
     private static int coordinate(int civ, List<DivisionModel$Division> attackers,
                                   List<DivisionModel$Division> available) {
+        if (RTS.isEnabled() && ((civ + Clock399s43.dayIndex()) & 0x7FFFFFFF) % 3 != 0) {
+            available.addAll(attackers);
+            return 0;
+        }
         DivisionModel$State state = DivisionRuntime.state(civ);
         Set<Long> allowed = new HashSet<Long>();
         for (DivisionModel$Division d : attackers) {

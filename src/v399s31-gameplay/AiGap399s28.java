@@ -469,6 +469,16 @@ public final class AiGap399s28 {
     }
 
     public static void route(AiLineCoverage290$Fill fill, List<AiLineCoverage290$Sector> line) {
+        if (RTS.isEnabled()) {
+            if (fill == null || line == null) return;
+            int country = fill.country;
+            Game game = CFG.game;
+            if (game == null || country <= 0 || country >= game.getCivsSize()) return;
+            Civilization civ = game.getCiv(country);
+            if (civ == null) return;
+            int period = civ.isAtWar() ? 2 : 7;
+            if (((country + Clock399s43.dayIndex()) & 0x7FFFFFFF) % period != 0) return;
+        }
         AiGap399s28 current = context(fill);
         if (current != null && !fill.donors.isEmpty()) {
             current.protectSources(fill);
