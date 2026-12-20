@@ -27,18 +27,19 @@ public final class HudLayout399s43 {
         int railY=SupplyMap399s36.y();
         int room=Math.max(0,h-railY-SupplyMap399s36.h()-2*gap);
         clockY=globeY=gap;
-        clockH=globeSize=Math.min(Math.min(w/14,h/5),
-            Math.min(Math.max(28,2*t+6),Math.max(0,railY-2*gap)));
+        clockH=globeSize=Math.min(Math.min(w/12,h/5),
+            Math.min(Math.max(52,3*t),Math.max(0,railY-2*gap)));
         globeX=w-gap-globeSize;
-        speedH=Math.min(clockH/5,Math.max(2,t/4));
-        buttonSize=clockH-speedH;
-        dateW=Math.min(10*t,Math.max(0,globeX-3*gap-3*buttonSize-w/2));
+        int budget=Math.max(0,globeX-2*gap-w/2);
+        speedH=clockH/4;
+        buttonSize=Math.min(clockH-speedH,budget/6);
+        dateW=Math.min(Math.max(12*t,4*buttonSize),budget-3*buttonSize);
         clockW=3*buttonSize+dateW;
         clockX=minusX=globeX-gap-clockW;
         toggleX=minusX+buttonSize;
         dateX=toggleX+buttonSize;
         plusX=dateX+dateW;
-        speedY=clockY+buttonSize;
+        speedY=clockY+clockH-speedH;
         speedW=Math.max(0,(clockW-4)/5);
         speedX=clockX+Math.max(0,(clockW-5*speedW-4)/2);
 
@@ -56,8 +57,8 @@ public final class HudLayout399s43 {
         alertsY=actionsY+actionsH;
         alertsW=flagW+actionsW;
 
-        modeSize=modes==0?0:Math.min(Math.min(w/8,Math.max(24,2*t)),room/modes);
-        modesW=modeSize;
+        modeSize=modes==0?0:Math.min(Math.min(w/8,Math.max(48,5*t/2)),room/modes);
+        modesW=modeSize+modeSize/4;
         modesH=modes*modeSize;
         modesX=w-gap-modesW;
         modesY=h-gap-modesH;

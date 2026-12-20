@@ -13,13 +13,15 @@ public final class StartupAssets399s10 {
 
     private enum Asset {
         CREST("hoi4_startup_crest.png"), MENU_PANEL("hoi4_menu_panel.png"),
-        DISPATCH_PAPER("hoi4_dispatch_paper.png"), LOADING_BAR("hoi4_loading_bar.png");
+        DISPATCH_PAPER("hoi4_dispatch_paper.png"), LOADING_BAR("hoi4_loading_bar.png"),
+        HUD_METAL("UI/hoi4_hud/panel_metal.png"), HUD_PAPER("UI/hoi4_hud/panel_paper.png"),
+        HUD_ACCEPT("UI/hoi4_hud/btn_accept.png"), HUD_STEEL("UI/hoi4_hud/btn_steel.png");
 
         final String path;
         Texture texture;
         boolean attempted;
 
-        Asset(String name) { path = "UI/v399s9_panel/" + name; }
+        Asset(String name) { path = name.startsWith("UI/") ? name : "UI/v399s9_panel/" + name; }
 
         Texture get() {
             if (!attempted) {
@@ -119,7 +121,8 @@ public final class StartupAssets399s10 {
         if (w<=0 || h<=0) return;
         SAVED.set(b.getColor());
         try {
-            Texture t=Asset.MENU_PANEL.get();
+            Texture t=Asset.HUD_METAL.get();
+            if (t==null) t=Asset.MENU_PANEL.get();
             if (t==null) { steel(b,x,y,w,h); return; }
             int tw=t.getWidth(), th=t.getHeight();
             int s=Math.min(40,Math.min(tw,th)/3), d=Math.min(s,Math.min(w,h)/2);
@@ -136,6 +139,20 @@ public final class StartupAssets399s10 {
                             c==1 ? tw-2*s : s,r==1 ? th-2*s : s,false,false);
                 }
             }
+        } finally { b.setColor(SAVED); }
+    }
+
+    // Return false so callers can retain their original button styles when missing.
+    public static boolean drawHudButton(SpriteBatch b, int x, int y, int w, int h,
+                                        boolean accept, boolean pressed) {
+        if (w<=0 || h<=0) return false;
+        Texture t=(accept ? Asset.HUD_ACCEPT : Asset.HUD_STEEL).get();
+        if (t==null) return false;
+        SAVED.set(b.getColor());
+        try {
+            b.setColor(pressed ? TINT.set(0.76f,0.76f,0.76f,1f) : Color.WHITE);
+            b.draw(t,x,-y-h,w,h,0,0,t.getWidth(),t.getHeight(),false,false);
+            return true;
         } finally { b.setColor(SAVED); }
     }
 
@@ -166,7 +183,7 @@ public final class StartupAssets399s10 {
         if (w<=0 || h<=0) return;
         SAVED.set(b.getColor());
         try {
-            if (image(b,Asset.DISPATCH_PAPER,x,y,w,h)) return;
+            if (image(b,Asset.HUD_PAPER,x,y,w,h) || image(b,Asset.DISPATCH_PAPER,x,y,w,h)) return;
             rect(b,x,y,w,h,PAPER);
             frame(b,x,y,w,h,BRASS);
             frame(b,x+3,y+3,w-6,h-6,INK);

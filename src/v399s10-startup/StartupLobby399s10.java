@@ -9,16 +9,13 @@ public final class StartupLobby399s10 {
     private static final int NONE = -1, PANEL = 0, START = 1, TOP_BAR = 2, INFO = 6;
     private static final int SPIRIT = 10, TRAY = 14, BODY = 17, INTEREST = 18, RANDOM = 19, MENU = 20, LOAD = 21, FLAG = 22;
     private static final Color SAVED = new Color();
-    private static final Color GREEN = new Color(0x236532FF);
+    private static final Color INK = new Color(0x38281BFF);
     private static final int[][] bounds = new int[FLAG + Math.max(
             StartupLobbyData399s10.majorCivs.length, StartupLobbyData399s10.regionalCivs.length)][4];
     private static final Color NAVY = new Color(0x10233AFF);
     private static final Color GOLD = new Color(0.91f, 0.74f, 0.40f, 1f);
     private static final Color PALE = new Color(0.88f, 0.87f, 0.82f, 1f);
     private static final Color STEEL = new Color(0.11f, 0.14f, 0.16f, 1f);
-    private static final Color EDGE = new Color(0.27f, 0.30f, 0.31f, 1f);
-    private static final Color CARD_STEEL = new Color(0x19242CFF);
-    private static final Color CARD_BRASS = new Color(0x907748FF);
     private static final String[] METRICS = {"民工", "军工", "船坞", "稳定", "战支", "人口"};
     private static final String[] metricValues = new String[6];
     private static int pad, width, height, leftW, leftY, leftH, tabY, bodyY;
@@ -143,9 +140,7 @@ public final class StartupLobby399s10 {
             drawInfo(oSB, civId);
             if (mode != 2) drawTray(oSB, civId);
             int[] start = bounds[START];
-            GameUiPolish399s9.drawHoi4AcceptButton(oSB, start[0], start[1], start[2], start[3],
-                    capture == START && !dragged && !buttonCancelled, true);
-            fill(oSB, start[0] + gap, start[1] + gap, start[2] - pad, start[3] - pad, GREEN);
+            hud(oSB, START, true);
             text(oSB, "开始", start[0] + pad, start[1] + start[3] / 4,
                     start[2] - 2 * pad, start[3] / 2, PALE, true);
         } finally {
@@ -162,7 +157,7 @@ public final class StartupLobby399s10 {
         int tx = x + fw + gap, tw = portraitX - tx - gap;
         text(sb, StartupLobbyData399s10.civName, tx, leftY + aH / 6, tw, aH / 3, PALE);
         text(sb, StartupLobbyData399s10.tierText, tx, leftY + aH / 2, tw, aH / 4, GOLD);
-        StartupAssets399s10.drawBrassBox(sb, portraitX, py, fw, ph, false, false);
+        StartupAssets399s10.drawMenuPanel(sb, portraitX, py, fw, ph);
         int plateH = ph / 4, plateY = py + ph - gap - plateH;
         if (CFG.activeCivLeader != null) {
             int iw = Math.max(1, CFG.activeCivLeader.getWidth()), ih = Math.max(1, CFG.activeCivLeader.getHeight());
@@ -189,8 +184,7 @@ public final class StartupLobby399s10 {
         int metricLabelH = Math.round((statH - 2) * .45f);
         for (int i = 0; i < METRICS.length; i++) {
             int sx = tx + i % 3 * (statW + gap), sy = by + gap + i / 3 * (statH + gap);
-            fill(sb, sx, sy, statW, statH, CARD_BRASS);
-            fill(sb, sx + 1, sy + 1, statW - 2, statH - 2, CARD_STEEL);
+            StartupAssets399s10.drawMenuPanel(sb, sx, sy, statW, statH);
             text(sb, METRICS[i], sx + gap, sy + 1, statW - 2 * gap, metricLabelH, PALE, true);
             text(sb, metricValues[i], sx + gap, sy + 1 + metricLabelH, statW - 2 * gap, statH - 2 - metricLabelH, GOLD, true);
         }
@@ -213,11 +207,11 @@ public final class StartupLobby399s10 {
 
     private static void drawOverview(SpriteBatch sb, int x, int w) {
         int titleH = cabinetH / 5;
-        CountryPanelChrome399s9.drawSpiritCabinet(sb, x, bodyY, w, cabinetH, 0, 0, 0);
+        StartupAssets399s10.drawMenuPanel(sb, x, bodyY, w, cabinetH);
         text(sb, StartupConfig399s10.spiritsTitle, x + gap, bodyY, w - 2 * gap, titleH, GOLD);
         for (int i = 0; i < 4; i++) {
             int[] r = bounds[SPIRIT + i];
-            CountryPanelChrome399s9.drawSpiritSlotBg(sb, r[0], r[1], r[2], r[3], spirit == i);
+            hud(sb, SPIRIT + i, spirit == i);
             if (i >= StartupLobbyData399s10.spiritCount) continue;
             int nameH = (r[3] - 4) / 3, emblemH = r[3] - 4 - nameH;
             int radius = Math.max(1, (Math.min(r[2] - 4, emblemH) - gap) / 2);
@@ -242,7 +236,7 @@ public final class StartupLobby399s10 {
         if (count > 1) fill(sb, x + fw / 2, fy + fh / 2, (count - 1) * (fw + gap), Math.max(1, gap / 2), GOLD);
         for (int i = 0; i < count; i++) {
             int fx = x + i * (fw + gap);
-            StartupAssets399s10.drawBrassBox(sb, fx, fy, fw, fh, false, false);
+            StartupAssets399s10.drawMenuPanel(sb, fx, fy, fw, fh);
             text(sb, StartupLobbyData399s10.focusNames[i], fx + gap + 2, fy + 2, fw - 2 * gap - 4, fh - 4, PALE, true);
         }
     }
@@ -270,10 +264,11 @@ public final class StartupLobby399s10 {
         if (Kr373.tab == 1) drawParties(sb, x, w - pad, offset);
         else if (Kr373.tab == 2) drawMilitary(sb, x, w - pad, offset);
         else if (introLines != null) {
+            StartupAssets399s10.drawDispatchPaper(sb, x, bodyY, w, bodyH);
             for (int i = (offset + rowH - 1) / rowH; i < introLines.size(); i++) {
                 int y = bodyY + i * rowH - offset;
                 if (y + rowH > bodyY + bodyH) break;
-                text(sb, introLines.get(i), x + gap, y, introWidth, rowH, PALE);
+                text(sb, introLines.get(i), x + gap, y, introWidth, rowH, INK);
             }
         }
         if (max > 0 && bodyH > 0) {
@@ -307,7 +302,7 @@ public final class StartupLobby399s10 {
         for (int i = (offset + rowH - 1) / rowH, n = militaryLines.size(); i < n; i++) {
             int y = bodyY + i * rowH - offset;
             if (y + rowH > bodyY + bodyH) break;
-            fill(sb, x, y, w, rowH - gap, STEEL);
+            StartupAssets399s10.drawMenuPanel(sb, x, y, w, rowH - gap);
             text(sb, militaryLines.get(i), x + gap, y, w - 2 * gap, rowH - gap, PALE);
         }
     }
@@ -319,8 +314,7 @@ public final class StartupLobby399s10 {
         int[] civs = trayCivs();
         for (int i = trayScroll; i < flagEnd(); i++) {
             int[] r = bounds[FLAG + i];
-            if (civs[i] == civId) StartupAssets399s10.drawGoldCard(sb, r[0], r[1], r[2], r[3], false, true);
-            else fill(sb, r[0], r[1], r[2], r[3], EDGE);
+            hud(sb, FLAG + i, civs[i] == civId);
             int flagH = Math.round(r[3] * .68f), nameH = Math.round(r[3] * .28f);
             int top = r[1] + (r[3] - flagH - nameH) / 2;
             drawSafeFlag(sb, civs[i], r[0] + gap, top, r[2] - 2 * gap, flagH);
@@ -476,15 +470,26 @@ public final class StartupLobby399s10 {
         StartupAssets399s10.drawFittedText(sb, label, x, y, w, h, 1f, color, centerX);
     }
 
+    private static void hud(SpriteBatch sb, int id, boolean accept) {
+        int[] r = bounds[id];
+        if (!StartupAssets399s10.drawHudButton(sb, r[0], r[1], r[2], r[3], accept,
+                capture == id && !dragged && !buttonCancelled)) {
+            StartupAssets399s10.drawMenuPanel(sb, r[0], r[1], r[2], r[3]);
+        }
+    }
+
     private static void steel(SpriteBatch sb, String label, int id) {
         int[] r = bounds[id];
-        GameUiPolish399s9.drawHoi4SteelButton(sb, r[0], r[1], r[2], r[3],
-                capture == id && !dragged && !buttonCancelled, false, true);
+        hud(sb, id, false);
         StartupAssets399s10.drawFittedText(sb, label, r[0] + 6, r[1], r[2] - 12, r[3], 1f, PALE, true);
     }
 
     private static void tab(SpriteBatch sb, String label, int id, boolean selected) {
         int[] r = bounds[id];
-        if (r[2] > 0) StartupAssets399s10.drawPillTab(sb, r[0], r[1], r[2], r[3], label, selected, false);
+        if (r[2] <= 0 || r[3] <= 0) return;
+        hud(sb, id, selected);
+        int radius = Math.min(r[2], r[3]) / 2;
+        StartupAssets399s10.drawFittedText(sb, label, r[0] + radius / 2, r[1] + 2,
+                r[2] - radius, r[3] - 4, 1f, selected ? GOLD : PALE, true);
     }
 }

@@ -11,10 +11,14 @@ import static age.of.civilizations2.jakowski.lukasz.HudSkin399s43.*;
 public final class HudClock399s43 {
     private HudClock399s43() {}
     private static final Color saved = new Color(), ink = new Color();
+    private static final Color clockColor = new Color();
     private static final GlyphLayout glyphs = new GlyphLayout();
     private static final StringBuilder digits = new StringBuilder("0000.00.00 00:00");
     private static long revision;
     private static boolean valid;
+    static final int GLOBE = 9;
+    private static final StringBuilder percent = new StringBuilder(4);
+    private static int lastPercent = -1;
 
     static void reset() { valid = false; }
 
@@ -64,31 +68,53 @@ public final class HudClock399s43 {
     }
 
     private static void button(SpriteBatch sb, int slot, int x, String fallback) {
-        if (!HudSkin399s43.draw(sb, slot, x, clockY, buttonSize, buttonSize))
-            label(sb, fallback, x, clockY, buttonSize, buttonSize);
+        int top = clockY + (speedY - clockY - buttonSize) / 2;
+        if (!HudSkin399s43.draw(sb, slot, x, top, buttonSize, buttonSize))
+            label(sb, fallback, x, top, buttonSize, buttonSize);
     }
 
     static void draw(SpriteBatch sb) {
+        if (clockH <= 0 || clockW <= 0) return;
+        clockColor.set(sb.getColor());
+        try {
+            sb.setColor(Color.WHITE);
+            drawClock(sb);
+        } finally {
+            sb.setColor(clockColor);
+        }
+    }
+
+    private static void drawClock(SpriteBatch sb) {
         HudSkin399s43.draw(sb, PANEL_CLOCK, clockX, clockY, clockW, clockH);
         button(sb, CLOCK_MINUS, minusX, "-");
         boolean paused = Clock399s43.paused();
         button(sb, paused ? CLOCK_PLAY : CLOCK_PAUSE, toggleX, paused ? "\u25b6" : "||");
-        label(sb, timestamp(), dateX, clockY, dateW, buttonSize);
+        label(sb, timestamp(), dateX, clockY, dateW, speedY-clockY);
         button(sb, CLOCK_PLUS, plusX, "+");
         int speed = Clock399s43.speed();
         for (int i = 0; i < 5; i++)
             HudSkin399s43.draw(sb, i < speed ? SPEED_ON : SPEED_OFF,
                                speedCellX(i), speedY, speedW, speedH);
-        if (!HudSkin399s43.draw(sb, TENSION_GLOBE, globeX, globeY, globeSize, globeSize))
-            label(sb, "\u2295", globeX, globeY, globeSize, globeSize);
+        HudSkin399s43.draw(sb, TENSION_GLOBE, globeX, globeY, globeSize, globeSize);
+        int value = Math.round(WorldTension.get());
+        if (value != lastPercent) {
+            percent.setLength(0);
+            percent.append(value).append('%');
+            lastPercent = value;
+        }
+        label(sb, percent, globeX, globeY, globeSize, globeSize);
     }
 
     static int hit(int x, int y) {
+        if (clockW > 0 && x >= globeX && x < globeX + globeSize
+                && y >= globeY && y < globeY + globeSize) return GLOBE;
         if (x < clockX || x >= clockX + clockW || y < clockY || y >= clockY + clockH)
             return 0;
-        if (y >= speedY) {
-            for (int i = 0; i < 5; i++)
-                if (x >= speedCellX(i) && x < speedCellX(i) + speedW) return 4 + i;
+        if (y >= speedY && y < speedY + speedH) {
+            for (int i = 0; i < 5; i++) {
+                int left = speedCellX(i);
+                if (x >= left && x < left + speedW) return 4 + i;
+            }
             return 0;
         }
         if (x < toggleX) return 1;

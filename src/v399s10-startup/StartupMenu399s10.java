@@ -113,7 +113,7 @@ public final class StartupMenu399s10 {
         layout(w, h, save.available);
         StartupAssets399s10.drawVignette(oSB, w, h, .55f);
         int[] r = RECTS[PANEL];
-        StartupAssets399s10.drawGoldCard(oSB, r[0], r[1], r[2], r[3], false, false);
+        StartupAssets399s10.drawMenuPanel(oSB, r[0], r[1], r[2], r[3]);
         if (page == MAIN) {
             for (int id : PRIMARY) drawButton(oSB, id);
             for (int id : TOOLS) drawButton(oSB, id);
@@ -130,7 +130,7 @@ public final class StartupMenu399s10 {
             musicLabel = "♪ " + title;
         }
         r = RECTS[MUSIC];
-        StartupAssets399s10.drawBrassBox(oSB, r[0], r[1], r[2], r[3], false, false);
+        StartupAssets399s10.drawMenuPanel(oSB, r[0], r[1], r[2], r[3]);
         int pad = r[3] / 4;
         int titleW = Math.max(0, RECTS[8][0] - r[0] - 2 * pad);
         if (titleW > 0) StartupAssets399s10.drawFittedText(oSB, musicLabel, r[0] + pad, r[1],
@@ -138,13 +138,13 @@ public final class StartupMenu399s10 {
         drawButton(oSB, 8);
         drawButton(oSB, 9);
         r = RECTS[VERSION];
-        StartupAssets399s10.drawGoldCard(oSB, r[0], r[1], r[2], r[3], false, false);
+        StartupAssets399s10.drawMenuPanel(oSB, r[0], r[1], r[2], r[3]);
         StartupAssets399s10.drawFittedText(oSB, StartupConfig399s10.versionStamp,
                 r[0] + pad, r[1], r[2] - 2 * pad, r[3], 1.1f, STAMP, true);
         if (credits) {
             StartupAssets399s10.drawVignette(oSB, w, h, .85f);
             int x = w / 3, y = h / 3, line = h / 15;
-            StartupAssets399s10.drawGoldCard(oSB, x, y, x, 5 * line, false, true);
+            StartupAssets399s10.drawMenuPanel(oSB, x, y, x, 5 * line);
             int tx = x + pad, tw = x - 2 * pad;
             StartupAssets399s10.drawFittedText(oSB, "制作名单", tx, y + line / 2, tw, line, 1.2f, GOLD, true);
             StartupAssets399s10.drawFittedText(oSB, "原作  Łukasz Jakowski", tx, y + 2 * line, tw, line, 1f, IVORY, true);
@@ -155,7 +155,8 @@ public final class StartupMenu399s10 {
     private static void drawContinue(SpriteBatch b, StartupSave399s10.SavePreview save) {
         int[] r = RECTS[0];
         int x = r[0], y = r[1], w = r[2], h = r[3];
-        StartupAssets399s10.drawGoldCard(b, x, y, w, h, pressedId == 0, available);
+        if (!StartupAssets399s10.drawHudButton(b, x, y, w, h, available, pressedId == 0))
+            StartupAssets399s10.drawMenuPanel(b, x, y, w, h);
         if (available && (preview == null || civ != save.civName || date != save.gameDate)) {
             civ = save.civName;
             date = save.gameDate;
@@ -186,11 +187,8 @@ public final class StartupMenu399s10 {
         int[] r = RECTS[id];
         int x = r[0], y = r[1], w = r[2], h = r[3];
         boolean down = !credits && pressedId == id;
-        boolean drawn;
-        if (id == 1) drawn = GameUiPolish399s9.drawHoi4AcceptButton(b, x, y, w, h, down, true);
-        else if (id == 7) drawn = GameUiPolish399s9.drawHoi4CloseButton(b, x, y, w, h, down);
-        else drawn = GameUiPolish399s9.drawHoi4SteelButton(b, x, y, w, h, down, false, true);
-        if (!drawn) StartupAssets399s10.drawBrassBox(b, x, y, w, h, down, down);
+        if (!StartupAssets399s10.drawHudButton(b, x, y, w, h, id == 1, down))
+            StartupAssets399s10.drawMenuPanel(b, x, y, w, h);
         String label = LABELS[id];
         StartupAssets399s10.drawFittedText(b, label, x + w / 12, y + h / 5 + (down ? 1 : 0),
                 w - 2 * (w / 12), h - 2 * (h / 5), id == 1 ? 1.3f : 1f, id >= 8 ? GOLD : IVORY, true);

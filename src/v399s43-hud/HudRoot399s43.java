@@ -1,5 +1,6 @@
 package age.of.civilizations2.jakowski.lukasz;
 
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import static age.of.civilizations2.jakowski.lukasz.HudLayout399s43.*;
 
@@ -11,12 +12,34 @@ public final class HudRoot399s43 {
     private static final int[] DEPTS={10,12,16,17,18,19};
     private static final int ACTION=10, ADD=20, NEXT=21, CARD=30;
     private static final StringBuilder caption=new StringBuilder(96);
+    private static final Color hudColor=new Color();
     private static int pressed, first, count, shown;
     private static long downSlot;
     private static boolean paging;
+    private static final MenuElement[] hiddenDate = new MenuElement[3];
+    private static final boolean[] dateVisible = new boolean[3];
+
+    public static void syncLegacyDate(MenuElement element, int index, boolean suppress) {
+        int slot = index - 10;
+        if (element == null) return;
+        if (suppress) {
+            if (hiddenDate[slot] != element) {
+                dateVisible[slot] = element.getVisible();
+                hiddenDate[slot] = element;
+            }
+            element.setVisible(false);
+        } else if (hiddenDate[slot] == element) {
+            element.setVisible(dateVisible[slot]);
+            hiddenDate[slot] = null;
+        }
+    }
 
     public static boolean suppressLegacyResourceBox() {
         return suppressLegacyTurnButton();
+    }
+
+    public static boolean suppressLegacyTensionGlobe() {
+        return Clock399s43.available();
     }
 
     private static long slotAt(int index) {
@@ -87,14 +110,28 @@ public final class HudRoot399s43 {
         if (pressed != 0) cancelMultiTouch();
         if (oSB == null || !suppressLegacyTurnButton()) return;
         layout();
+        hudColor.set(oSB.getColor());
+        try {
+            oSB.setColor(Color.WHITE);
+            drawHud(oSB);
+        } finally {
+            oSB.setColor(hudColor);
+        }
+    }
+
+    private static void drawHud(SpriteBatch oSB) {
         actions(oSB);
         cards(oSB);
         HudClock399s43.draw(oSB);
         if (modeSize <= 0) return;
+        HudSkin399s43.draw(oSB, PANEL_MODES, modesX, modesY, modesW, modesH);
+        int inset = Math.min(modeSize / 8, Math.max(2, modeSize / 16));
         for (int i = 0; i < MODES.length; i++) {
             int y = modeY(i);
-            HudSkin399s43.draw(oSB, HudSkin399s43.PANEL_MODES, modesX, y, modeSize, modeSize);
-            HudClock399s43.label(oSB, MODES[i], modesX, y, modeSize, modeSize);
+            HudSkin399s43.draw(oSB, pressed == -1-i ? ACTION_SELECTED : ACTION_NORMAL,
+                modesX+inset, y+inset, modesW-2*inset, modeSize-2*inset);
+            HudClock399s43.label(oSB, MODES[i], modesX+inset, y+inset,
+                modesW-2*inset, modeSize-2*inset);
         }
     }
 
@@ -103,7 +140,7 @@ public final class HudRoot399s43 {
                 || CFG.menuManager.getDialogMenu().getVisible()
                 || CFG.menuManager.getKeyboard().getVisible()) return 0;
         layout();
-        if (modeSize > 0 && x >= modesX && x < modesX + modeSize) {
+        if (modeSize > 0 && x >= modesX && x < modesX + modesW) {
             for (int i = 0; i < MODES.length; i++) {
                 int top = modeY(i);
                 if (y >= top && y < top + modeSize) return -1 - i;
@@ -158,6 +195,7 @@ public final class HudRoot399s43 {
             }
         } else if(id>=ACTION && id<ACTION+ACTIONS.length) Dept314.open(DEPTS[id-ACTION]);
         else switch (id) {
+            case HudClock399s43.GLOBE: WorldTension.open(); break;
             case -1: CFG.menuManager.setVisible_InGame_MapModes(true); break;
             case -2: Stance354.toggle(); break;
             case -3: OccMap340.toggle(); break;
@@ -167,6 +205,8 @@ public final class HudRoot399s43 {
     }
 
     public static void reset() {
+        for (int i = 0; i < hiddenDate.length; i++)
+            syncLegacyDate(hiddenDate[i], i + 10, false);
         pressed = 0;
         first=0;
         HudClock399s43.reset();

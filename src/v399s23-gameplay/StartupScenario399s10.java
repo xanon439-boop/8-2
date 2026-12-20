@@ -9,10 +9,9 @@ import java.util.List;
 public final class StartupScenario399s10 {
     private StartupScenario399s10() {}
 
-    private static final Color VEIL = new Color(0x050505DC), GRID = new Color(0xC29C5426);
     private static final Color GOLD = new Color(0xFFDB8CFF), LIGHT = new Color(0xF2E8CCFF);
     private static final Color STEEL = new Color(0x1A232DFF);
-    private static final Color INK = new Color(0xF2E8CCFF), BROWN = new Color(0xB58B48FF);
+    private static final Color INK = new Color(0x342113FF), BROWN = new Color(0x56361EFF);
     private static final Color BRASS = new Color(0xB58B48FF), WHITE = new Color();
     private static final int PAPER = 0, BACK = 1, LOAD = 2, CHOOSE = 3, RECOMMEND = 4, FREE = 5, FIRST = 6;
     private static final int SCROLLBAR = FIRST + 8;
@@ -113,7 +112,8 @@ public final class StartupScenario399s10 {
         ready = true;
     }
 
-    private static final Image[] icons = new Image[6];
+    private static final String[] spiritNames = new String[6];
+    private static final int[] spiritCategories = new int[6];
     private static int count;
     private static String leader, ideology, party, history, country;
 
@@ -125,14 +125,21 @@ public final class StartupScenario399s10 {
     }
 
     private static void preview(int id) {
-        preferredCivId = id;
+        preferredCivId = 0;
+        count = 0;
+        java.util.Arrays.fill(spiritNames, null);
+        java.util.Arrays.fill(spiritCategories, 0);
         lines = null;
         scroll = speed = limit = 0;
         history = description;
         country = "在地图上选择国家";
         leader = ideology = party = "—";
-        count = 0;
         if (!valid(id)) return;
+        preferredCivId = id;
+        StartupLobbyData399s10.ensure(id);
+        count = Math.min(spiritNames.length, StartupLobbyData399s10.spiritCount);
+        System.arraycopy(StartupLobbyData399s10.spiritNames, 0, spiritNames, 0, count);
+        System.arraycopy(StartupLobbyData399s10.spiritCategories, 0, spiritCategories, 0, count);
         Civilization c = CFG.game.getCiv(id);
         country = c.getCivName();
         JsonValue info = Pick368.country(id);
@@ -149,12 +156,6 @@ public final class StartupScenario399s10 {
                 if (index >= 0) party = PartyPolitics.displayName(state, index);
             }
         } catch (RuntimeException missing) { party = "—"; }
-        for (int i = 0; i < c.getBonusesSize() && count < icons.length; i++) {
-            CivBonus_GameData bonus = c.getBonus(i);
-            if (bonus == null || bonus.BONUS_TYPE != CivBonus_Type.BONUS) continue;
-            Image icon = SpiritIcons400s7.icon(bonus);
-            if (icon != null) icons[count++] = icon;
-        }
     }
 
     private static boolean valid(int id) {
@@ -190,8 +191,7 @@ public final class StartupScenario399s10 {
         int mid = tab+bh+p, mh = bottom-mid-p, col = span*29/100;
         int right = l+2*col+2*p, rw = span-2*col-2*p;
         if (b != null) {
-            AdaptiveUi$Theme.rect(b,x,y,w,h,VEIL);
-            Pick368.frame(b,x,y,w,h,STEEL);
+            StartupAssets399s10.drawMenuPanel(b,x,y,w,h);
             text(b,heading,l,top+row,span,bh,1.5f,GOLD,true);
         }
         for (int i=0; i<factionCount; i++) {
@@ -220,30 +220,32 @@ public final class StartupScenario399s10 {
             return;
         }
         int center = l+col+p, head = mh/5, line = (mh-head)/3;
-        Pick368.frame(b,l,mid,col,mh,STEEL);
+        StartupAssets399s10.drawDispatchPaper(b,l,mid,col,mh);
         Pick368.frame(b,center,mid,col,mh,STEEL);
-        text(b,country,l+p,mid,col-2*p,head,1.2f,GOLD,true);
+        text(b,country,l+p,mid,col-2*p,head,1.2f,INK,true);
         pair(b,"领袖",leader,l+p,mid+head,col-2*p,line,true);
         pair(b,"意识形态",ideology,l+p,mid+head+line,col-2*p,line,true);
         pair(b,"执政党",party,l+p,mid+head+2*line,col-2*p,line,true);
         text(b,"民族精神",center,mid,col,head,1.2f,GOLD,true);
-        int size = Math.min(col/3,(mh-head)/2)-2*p;
+        int cell = col/3, rowHeight = (mh-head)/2, labelHeight = rowHeight/3;
+        int radius = Math.min(cell-p, rowHeight-labelHeight-p)/2;
         if (count==0) text(b,"—",center,mid+head,col,mh-head,1f,LIGHT,true);
         for (int i=0;i<count;i++) {
-            int ix=center+i%3*(col/3)+p, iy=mid+head+i/3*(size+2*p)+p;
-            b.setColor(Color.WHITE);
-            icons[i].draw(b,ix,iy-icons[i].getHeight(),size,size);
+            int ix = center+i%3*cell, iy = mid+head+i/3*rowHeight;
+            StartupLobbyData399s10.drawSpiritCategoryEmblem(b, ix+cell/2,
+                    iy+(rowHeight-labelHeight)/2, radius, spiritCategories[i]);
+            text(b,spiritNames[i],ix+p/2,iy+rowHeight-labelHeight,cell-p,labelHeight,.9f,LIGHT,true);
         }
         drawPaper(b,right,mid,rw,mh,p);
     }
 
     private static void pair(SpriteBatch b, String a, String sub, int x, int y, int w, int h, boolean center) {
-        text(b, a, x, y + h / 10, w, h * 45 / 100, 1.25f, GOLD, center);
-        text(b, sub, x, y + h * 55 / 100, w, h * 34 / 100, .92f, LIGHT, center);
+        text(b, a, x, y + h / 10, w, h * 45 / 100, 1.25f, BROWN, center);
+        text(b, sub, x, y + h * 55 / 100, w, h * 34 / 100, .92f, INK, center);
     }
 
     private static void drawPaper(SpriteBatch b, int x, int y, int w, int h, int p) {
-        Pick368.frame(b, x, y, w, h, STEEL);
+        StartupAssets399s10.drawDispatchPaper(b, x, y, w, h);
         int tx = x + 3 * p, ty = y + h / 5, tw = w - 7 * p, th = y + h - 2 * p - ty;
         box(PAPER, tx, ty, tw, th);
         text(b, "历史简介", tx, y + p, tw - w / 8, h / 5 - 2 * p, 1.25f, INK, false);
@@ -283,8 +285,7 @@ public final class StartupScenario399s10 {
         if (b == null) return;
         boolean down = pressed == id, accept = id == CHOOSE
                 || id == RECOMMEND && preferredCivId > 0 || id == FREE && preferredCivId == 0;
-        boolean drawn = accept ? GameUiPolish399s9.drawHoi4AcceptButton(b, x, y, w, h, down, true)
-                : GameUiPolish399s9.drawHoi4SteelButton(b, x, y, w, h, down, false, true);
+        boolean drawn = StartupAssets399s10.drawHudButton(b, x, y, w, h, accept, down);
         if (!drawn) StartupAssets399s10.drawBrassBox(b, x, y, w, h, accept, down);
         text(b, label, x + w / 12, y + h / 6, w * 5 / 6, h * 2 / 3, accept ? 1.4f : 1f, LIGHT, true);
     }
