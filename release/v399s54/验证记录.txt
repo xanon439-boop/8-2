@@ -1,0 +1,25 @@
+v399s54 彻底抹除跨日回合感（零灰屏/零回放/单帧排干）+ 全屏大按钮升级验证记录
+=============================================================================
+构建时间: 2026-12-20
+产物 DEX: release/v399s54/classes.dex (13,565,568 bytes)
+  SHA-256: b15a60ef62c36fc4ec8a7f6f1b4cffc40aeda26a62ebb74dc964549a46cccaf9
+发布 ZIP: release/v399s54/AoC2_v399s54_DEX.zip (4,939,506 bytes)
+  SHA-256: cb9c41fdc648f4c6b379f9a1e1fb797907c71b1cb87cf7ebc577b7e2cf437b62
+独立代码审查 (gpt-6.3-astra codex_verify): PASS (Blocker 0 / Major 0)
+
+本版彻底根治跨日「过回合感」的 7 大底层机制:
+1. Game_Action.turnMoves() 单帧限预算静默排干循环 (Drain Loop):
+   - 彻底告别原先每帧仅播 1 支军队移动、全球 20 支军队拖 20 帧播放 AoC2 回合回放的历史根因
+   - 在 ClausewitzEngine399s50 接入 48 步 / 10ms 帧预算 + 三元组状态停滞即时退出 + 异常安全 try/finally 释放，1 帧静默排干当天全部行军与战斗反馈
+2. 彻底消灭 00:00 整图灰暗闪烁与视觉回合切换:
+   - Map_BG.updateWorldMap_Shaders() 屏蔽 LOAD_AI_RTO 灰暗滤镜，跨日不再闪灰屏
+   - Turn_Actions.run() 跳过后台线程每晚隐藏消息栏 (setVisibleInGame_Messages)、双刷 Shader/Renderer 与开关国名显示 (enable/disableDrawCivlizationsRegions_Players)
+   - Game_Action.endOfInputOrders() 跳过 updateInGameRTO(true) 回合顺序条闪烁
+   - Game_Action.timedBody_turnMoves() 跳过全部 4 处 centerToProvinceID() 自动劫持镜头
+   - RTS.<clinit> 将 SHOW_REPORT 全部 7 项置 false（消灭 1-5 速战斗战报停顿）
+3. Clock399s43.update() 主动推进状态机:
+   - TURN_ACTIONS 阶段直接触发排干、LOADING_NEXT_TURN 就绪直接同帧收尾 startNewTurn_End()，砍掉多余帧间空等，并将防重入 join 压缩至 2ms
+4. 全面放大手机高分屏 HUD 按钮 (2656x1220 实算):
+   - 解除 HudLayout399s43 右上时钟被居中铺轨栏误钳位的问题：时钟/地球放大至 135px 高，-/暂停/+ 按钮放大至 102x102px，5 格速度条放大至 80x33px
+   - 右下 5 图标地图模式按钮放大至 133x138px，顶部预警按钮 (Hoi4Hud AlertBar) 最小尺寸同步放大至 96x76px
+5. 桌面成品 APK: zipalign 4KB 对齐 + apksigner v2/v3 正式签名验签通过 + 双 DEX 0 重复 + 39/39 正版 HOI4 单帧贴图

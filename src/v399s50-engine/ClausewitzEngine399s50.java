@@ -28,6 +28,9 @@ public final class ClausewitzEngine399s50 {
     private static boolean macroDirty = true;
     private static final ThreadLocal<Boolean> IN_PARALLEL = new ThreadLocal<Boolean>();
     private static final ThreadLocal<Integer> TURN_HIDE_DEPTH = new ThreadLocal<Integer>();
+    private static final ThreadLocal<Boolean> DRAINING = new ThreadLocal<Boolean>();
+    private static Field DIVISION_FEEDBACK_ACTIVE;
+    private static volatile boolean feedbackFieldResolved;
 
     private ClausewitzEngine399s50() {}
 
@@ -119,13 +122,61 @@ public final class ClausewitzEngine399s50 {
         return (civId + turn) % 7 == 0;
     }
 
+    public static boolean beginDrainMoves() {
+        if (!isSeamlessRtsTurn() || DRAINING.get() == Boolean.TRUE) return false;
+        DRAINING.set(Boolean.TRUE);
+        return true;
+    }
+
+    public static void endDrainMoves() {
+        DRAINING.remove();
+    }
+
+    public static long drainStartNanos() {
+        return System.nanoTime();
+    }
+
+    public static Object snapshotFeedbackActive() {
+        try {
+            if (!feedbackFieldResolved) {
+                synchronized (DRAINING) {
+                    if (!feedbackFieldResolved) {
+                        try {
+                            Class<?> feedback = Class.forName("age.of.civilizations2.jakowski.lukasz.DivisionFeedback");
+                            Field field = feedback.getDeclaredField("active");
+                            field.setAccessible(true);
+                            DIVISION_FEEDBACK_ACTIVE = field;
+                        } finally {
+                            feedbackFieldResolved = true;
+                        }
+                    }
+                }
+            }
+            return DIVISION_FEEDBACK_ACTIVE == null ? null : DIVISION_FEEDBACK_ACTIVE.get(null);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    public static boolean canContinueDrain(Game_Action action, long startNanos, int steps,
+                                           Object prevState, Object prevMove, Object prevFeedback) {
+        if (!isSeamlessRtsTurn() || action == null) return false;
+        if (action.getActiveTurnState() != Game_Action$TurnStates.TURN_ACTIONS) return false;
+        if (steps >= 48 || System.nanoTime() - startNanos >= 10000000L) return false;
+        Object curState = action.getActiveTurnState();
+        if (curState != Game_Action$TurnStates.TURN_ACTIONS) return false;
+        Object curMove = action.getCurrentMoveunits();
+        Object curFeedback = snapshotFeedbackActive();
+        return curState != prevState || curMove != prevMove || curFeedback != prevFeedback;
+    }
+
     public static boolean shouldSkipDuplicateTurnStart() {
         synchronized (TURN_LOCK) {
             Game_Action action = CFG.gameAction;
             Turn_NewTurn turn = action == null ? null : action.turnNewTurn;
             if (turn == null || !turn.isAlive()) return false;
             try {
-                turn.join(50L);
+                turn.join(2L);
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
             }

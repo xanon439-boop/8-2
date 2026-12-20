@@ -216,7 +216,25 @@ public final class Clock399s43 {
     }
 
     public static boolean update(float deltaSeconds) {
-        if (updating || !syncState() || RTS.PAUSE || !(deltaSeconds > 0)) return false;
+        if (updating) return false;
+        if (!syncState()) {
+            if (!RTS.isEnabled() || CFG.gameAction == null) return false;
+            updating = true;
+            try {
+                if (CFG.gameAction.getActiveTurnState() == Game_Action$TurnStates.TURN_ACTIONS) {
+                    CFG.gameAction.tryToTakeNexTurn();
+                }
+                if (CFG.gameAction.getActiveTurnState() != Game_Action$TurnStates.LOADING_NEXT_TURN
+                        || Menu_InGame.TIME_CONTINUE <= 0L) return false;
+                Menu_InGame.TIME_CONTINUE = -1L;
+                CFG.gameAction.startNewTurn_End();
+            } finally {
+                updating = false;
+            }
+            syncState();
+            return false;
+        }
+        if (RTS.PAUSE || !(deltaSeconds > 0)) return false;
         if (hours == 24) {
             pending = true;
             return true;

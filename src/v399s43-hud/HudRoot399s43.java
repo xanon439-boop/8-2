@@ -85,9 +85,9 @@ public final class HudRoot399s43 {
         if (w <= 4 || h <= 4) return;
         HudSkin399s43.draw(sb, PANEL_MAPMODE_BG, modesX, modesY, modesW, modesH);
         int selected = selectedMode();
-        float labelScale = Math.max(.55f, Math.min(.78f, .55f + (modeHeight - 60) * .23f / 60f));
+        float labelScale = Math.max(.55f, Math.min(.85f, .55f + (modeHeight - 60) * .30f / 60f));
         int captionH = Math.min(h / 2, Math.max(12, Math.round(CFG.TEXT_HEIGHT * labelScale) + 4));
-        int iconPad = Math.max(3, Math.min(w, h) / 18);
+        int iconPad = Math.max(2, Math.min(w, h) / 26);
         for (int i = 0; i < MODES.length; i++) {
             int x = modeX(i), y = modeY(i);
             boolean active = selected == i || pressed == -1-i;
