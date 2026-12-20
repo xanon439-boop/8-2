@@ -9,11 +9,13 @@ public final class HourlyScheduler399s57 {
     private static final long BUDGET_NS = 2500000L;
     private static final int NONE = Integer.MIN_VALUE;
     private static final int RANK = 0, CITIES = 1, SUPPLY = 2, STABILITY = 3, GAME_DATA = 4;
+    public static final int SLOT_CONSTRUCTION = 5;
     private static Object sessionGame, sessionAction;
     private static int lastSessionGen = -1;
     private static int warfareHourMask;
     private static int sessionTurn = NONE, closingTurn = NONE;
     private static int[] aiDoneTurn = new int[0];
+    private static int[] constructionDoneTurn = new int[0];
     private static final int[] nextCiv = new int[24];
     private static int releasedMask, finishedMask, aiDataTurn = NONE;
     private static int pendingRetryStabilityTurn = NONE;
@@ -21,7 +23,7 @@ public final class HourlyScheduler399s57 {
     private static int pendingSlotMask;
     private static long lastFrame = -1L, frameStartNs;
     private static boolean sealed, running, installed;
-    private static final int[] settledTurn = new int[5];
+    private static final int[] settledTurn = new int[6];
     static { Arrays.fill(settledTurn, NONE); }
 
     private static final Clock399s43.HourStep LISTENER = new Clock399s43.HourStep() {
@@ -52,12 +54,29 @@ public final class HourlyScheduler399s57 {
         Arrays.fill(settledTurn, NONE);
     }
 
+    public static boolean shouldRunConstructionForCiv(int turnId, int civId) {
+        return civId < 0 || civId >= constructionDoneTurn.length || constructionDoneTurn[civId] != turnId;
+    }
+
+    public static void markConstructionDoneForCiv(int turnId, int civId) {
+        if (civId < 0) return;
+        int oldSize = constructionDoneTurn.length;
+        if (civId >= oldSize) {
+            int newSize = Math.max(civId + 1, oldSize * 2);
+            constructionDoneTurn = Arrays.copyOf(constructionDoneTurn, newSize);
+            Arrays.fill(constructionDoneTurn, oldSize, newSize, -1);
+        }
+        constructionDoneTurn[civId] = turnId;
+    }
+
     public static void resetSession() {
+        Arrays.fill(constructionDoneTurn, -1);
         reset();
         sessionGame = CFG.game;
         sessionAction = CFG.gameAction;
         lastSessionGen = Clock399s43.sessionGeneration();
         HourlyWarfare399s60.resetSession();
+        LightCache399s61.reset();
     }
 
     public static void freezeClosingTurn(int turn) {
@@ -108,8 +127,8 @@ public final class HourlyScheduler399s57 {
             freezeClosingTurn(turn);
         } else if (elapsedHours >= 1 && !sealed) {
             releasedMask |= 1 << elapsedHours;
-            if (elapsedHours % 4 == 0) {
-                int slot = elapsedHours / 4 - 1;
+            if (elapsedHours == 2 || elapsedHours % 4 == 0) {
+                int slot = elapsedHours == 2 ? SLOT_CONSTRUCTION : elapsedHours / 4 - 1;
                 if (System.nanoTime() - frameStartNs >= BUDGET_NS) pendingSlotMask |= 1 << slot;
                 else settle(slot, turn);
             }
@@ -138,6 +157,9 @@ public final class HourlyScheduler399s57 {
                     settledTurn[GAME_DATA] = turn;
                     pendingRetryGameDataTurn = NONE;
                     return;
+                case SLOT_CONSTRUCTION:
+                    if (!invokeNativeConstruction()) return;
+                    break;
                 default: return;
             }
             settledTurn[slot] = turn;
@@ -205,6 +227,9 @@ public final class HourlyScheduler399s57 {
     // Replaced by the v399s57 smali bridge.
     public static boolean invokeNativeAiCountry(int civId) { return false; }
 
+    // Replaced by the v399s61 smali bridge.
+    private static boolean invokeNativeConstruction() { return false; }
+
     private static boolean alreadyDoneAiForTurn(int id, int turn) {
         return turn != NONE && sessionGame == CFG.game && sessionAction == CFG.gameAction
                 && sessionTurn == turn && id > 0 && id < aiDoneTurn.length && aiDoneTurn[id] == turn;
@@ -220,6 +245,7 @@ public final class HourlyScheduler399s57 {
         return ClausewitzEngine399s50.shouldRunAiCountryTurn(civId);
     }
 
+    public static boolean shouldRunMidnight(int slot) { return !alreadySettled(slot, closingTurn); }
     public static boolean shouldRunMidnightRank() { return !alreadySettled(RANK, closingTurn); }
     public static boolean shouldRunMidnightCities() { return !alreadySettled(CITIES, closingTurn); }
     public static boolean shouldRunMidnightSupply() { return !alreadySettled(SUPPLY, closingTurn); }

@@ -10,9 +10,8 @@ public final class HourlyWarfare399s60 {
     private static int lastSessionGen = -1;
     private static int lastTurnId = -1;
     private static int lastHour = -1;
-    private static int actualCombatHours = 0;
-    private static boolean inHourlyCombatTick = false;
-    private static boolean marchActuallyExecuted = false;
+    private static int[] combatSettledTurn = new int[0];
+    private static int activeCombatShard = -1;
     private static int hourMask;
 
     // Zero means unused. Store each signed key as an unsigned long plus one.
@@ -23,6 +22,8 @@ public final class HourlyWarfare399s60 {
     public static void resetSession() {
         lastSessionGen = -1;
         beginTurn(-1);
+        activeCombatShard = -1;
+        Arrays.fill(combatSettledTurn, -1);
         Arrays.fill(keys, 0L);
         Arrays.fill(fractions, 0.0);
         size = 0;
@@ -31,9 +32,7 @@ public final class HourlyWarfare399s60 {
     private static void beginTurn(int turnId) {
         lastTurnId = turnId;
         lastHour = -1;
-        hourMask = actualCombatHours = 0;
-        inHourlyCombatTick = false;
-        marchActuallyExecuted = false;
+        hourMask = 0;
     }
 
     private static void ensureSession() {
@@ -55,26 +54,68 @@ public final class HourlyWarfare399s60 {
             if (hour == lastHour || (hourMask & bit) != 0) return;
             hourMask |= bit;
             lastHour = hour;
-            // Clock callbacks alone do not execute march or combat.
+            int shard = ((hour % 24) + 24) % 24;
+            try {
+                long start = System.nanoTime();
+                int civsSize = CFG.game.getCivsSize();
+                for (int civId = 1; civId < civsSize; civId++) {
+                    if (civId % HOURS != shard) continue;
+                    if (System.nanoTime() - start >= 1_500_000L) break;
+                    invokeSettleMarch(civId, turnId);
+                }
+            } catch (RuntimeException | LinkageError failure) {
+                // Native midnight settlement covers unfinished marches.
+            }
+            activeCombatShard = shard;
+            try {
+                invokeDivisionCombatAdvance();
+            } finally {
+                activeCombatShard = -1;
+            }
         } catch (RuntimeException | LinkageError failure) {
-            resetSession();
+            // Preserve completed provinces for midnight deduplication.
         }
     }
 
-    /** Only complete days of executed combat replace native settlement days. */
-    public static int remainingCombatDays(int turnId) {
+    // Replaced by build_v399s61.py after Java compilation.
+    private static void invokeSettleMarch(int civId, int turnId) {}
+    private static void invokeDivisionCombatAdvance() {}
+
+    public static int activeCombatShard() {
+        return activeCombatShard;
+    }
+
+    public static boolean shouldResolveCombatProvince(int turnId, int provId) {
+        if (provId < 0) return true;
+        if (provId < combatSettledTurn.length && combatSettledTurn[provId] == turnId) return false;
+        if (activeCombatShard >= 0 && (provId & 0x7fffffff) % 24 != activeCombatShard) return false;
+        return true;
+    }
+
+    public static void markCombatProvinceResolved(int turnId, int provId) {
+        if (provId < 0) return;
         ensureSession();
-        return turnId == lastTurnId ? Math.max(0, 3 - actualCombatHours / HOURS) : 3;
+        int length = combatSettledTurn.length;
+        if (provId >= length) {
+            int capacity = Math.max(provId + 1, Math.max(64, length * 2));
+            int[] expanded = Arrays.copyOf(combatSettledTurn, capacity);
+            Arrays.fill(expanded, length, capacity, -1);
+            combatSettledTurn = expanded;
+        }
+        combatSettledTurn[provId] = turnId;
+    }
+
+    /** Each eligible province receives the full native settlement. */
+    public static int remainingCombatDays(int turnId) {
+        return 3;
     }
 
     public static double scaleCombatHit(double dailyScale) {
-        ensureSession();
-        return inHourlyCombatTick ? dailyScale / 24.0 : dailyScale;
+        return dailyScale;
     }
 
     public static boolean shouldSkipMidnightMarch(int turnId) {
-        ensureSession();
-        return turnId == lastTurnId && marchActuallyExecuted;
+        return false;
     }
 
     private static int slot(long id, long[] table) {
