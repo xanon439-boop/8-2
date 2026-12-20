@@ -198,24 +198,34 @@ public final class HudRoot399s43 {
         return i == n;
     }
 
+    // Slot 20 is the map legend. Only resource stats can extend the fuel edge.
+    private static final int[] TOP_STATS = {19, 2, 3, 16, 17, 18, 21};
+
+    private static int topStatRight(SliderMenu menu) {
+        int rowH = AdaptiveUi.rowHeight > 0 ? AdaptiveUi.rowHeight : Math.max(40, CFG.TEXT_HEIGHT * 2);
+        int maxRight = 0;
+        int n = menu.getMenuElementsSize();
+        for (int i : TOP_STATS) {
+            if (i >= n) continue;
+            MenuElement e = menu.getMenuElement(i);
+            if (e == null || !e.getVisible() || e.getWidth() <= 0 || e.getPosY() >= rowH) continue;
+            maxRight = Math.max(maxRight, e.getPosX() + e.getWidth());
+        }
+        return maxRight;
+    }
+
+    public static int trimLegacyTopLeftWidth(SliderMenu menu, int origW) {
+        if (!Clock399s43.hudVisible() || menu == null || origW <= 0) return origW;
+        int maxRight = topStatRight(menu);
+        return Math.min(maxRight > 0 ? maxRight : origW, CFG.GAME_WIDTH);
+    }
+
     public static int trimTopBarWidth(SliderMenu menu, int screenStartX, int origW) {
         if (!Clock399s43.hudVisible() || menu == null || origW <= 0) return origW;
-        int rowH = AdaptiveUi.rowHeight > 0 ? AdaptiveUi.rowHeight : Math.max(40, CFG.TEXT_HEIGHT * 2);
-        int baseX = menu.getPosX();
-        int limitRight = screenStartX + origW + 4;
-        int maxRight = screenStartX;
-        for (int i = 0, n = menu.getMenuElementsSize(); i < n; i++) {
-            MenuElement e = menu.getMenuElement(i);
-            if (e == null || !e.getVisible() || e.getWidth() <= 0 || e.getHeight() <= 0) continue;
-            if (isIgnoredTopBarSlot(i, e) || e.getPosY() >= rowH) continue;
-            int left = baseX + e.getPosX();
-            int right = left + e.getWidth();
-            if (left < screenStartX - 4 || right > limitRight) continue;
-            if (right > maxRight) maxRight = right;
-        }
-        if (maxRight <= screenStartX) return origW;
-        int pad = Math.max(8, CFG.PADDING * 2);
-        return Math.min(origW, Math.max(0, (maxRight - screenStartX) + pad));
+        int maxRight = topStatRight(menu);
+        int width = menu.getPosX() + maxRight - screenStartX;
+        if (maxRight <= 0 || width <= 0) return Math.min(origW, CFG.GAME_WIDTH);
+        return Math.min(origW, width);
     }
 
     public static int trimOverflowBarWidth(SliderMenu menu, int screenStartX, int screenStartY, int origW) {

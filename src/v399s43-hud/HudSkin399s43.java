@@ -9,6 +9,17 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 /** Render thread only. Slot IDs index both positive and negative cache entries. */
 public final class HudSkin399s43 {
     private HudSkin399s43() {}
+
+    public static void rethemeColor(Color c) {
+        if (c == null) return;
+        if (c.b > c.r + 0.02f && c.b >= c.g && c.r < 0.42f && c.b < 0.56f) {
+            float lum = c.r * 0.30f + c.g * 0.50f + c.b * 0.20f;
+            c.r = lum * 0.88f;
+            c.g = lum * 0.94f;
+            c.b = lum * 0.96f;
+        }
+    }
+
     public static final int PANEL_TOP=0, PANEL_FUNCTIONS=1, PANEL_CLOCK=2, PANEL_MODES=3,
         FLAG_FRAME=4, CLOCK_MINUS=5, CLOCK_PAUSE=6, CLOCK_PLAY=7, CLOCK_PLUS=8,
         SPEED_ON=9, SPEED_OFF=10, TENSION_GLOBE=11, ARMY_CARD=12, ALERT_DEFAULT=13,
