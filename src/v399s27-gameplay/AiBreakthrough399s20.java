@@ -169,7 +169,7 @@ public final class AiBreakthrough399s20 {
                 }
             }
             double ratio = own > 0 && enemy > 0 ? own / enemy : 1.0;
-            double result = ratio < 0.85 ? 1.15 : ratio < 1.10 ? 1.00 : ratio < 1.40 ? 0.90 : 0.82;
+            double result = ratio < 0.85 ? 1.15 : ratio < 1.10 ? 1.00 : ratio < 1.40 ? 0.90 : 0.87;
             for (int id : cells) factors.put(id, result);
             return result;
         }
@@ -643,7 +643,7 @@ public final class AiBreakthrough399s20 {
         Boolean cached = fronts.pockets.get(to);
         boolean pocket = defended && (cached != null ? cached : Ai318.pocket(plan, civ, to));
         if (pocket) threshold = Math.max(POCKET_FLOOR, Math.min(threshold, GrowthRules292.aiPocket()));
-        else if (defended && !local) threshold = Math.max(0.85, threshold * fronts.factor(to));
+        else if (defended && !local) threshold = Math.max(0.95, threshold * fronts.factor(to));
         WidthBatch399s24 widths = new WidthBatch399s24(civ, to, origins.size(), budget);
         Wave candidate = null;
         int previous = 0;

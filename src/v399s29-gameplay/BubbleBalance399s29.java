@@ -192,8 +192,8 @@ final class BubbleBalance399s29 {
             double shots = line * (soft * (1.0 - fraction) + hard * fraction);
             double cover = enemy.block * LandExchange399s26.widthFactor(enemy.width, limit, !attack);
             double damage = LandExchange399s26.protection(enemy.armor / enemy.width, piercing / width);
-            double die = LandExchange399s26.orgDie(armor / width, enemy.piercing / enemy.width);
-            double hits = LandExchange399s26.hits(shots, cover) * damage * (die / 2.5);
+            double orgFactor = LandExchange399s26.orgMultiplier(armor / width, enemy.piercing / enemy.width);
+            double hits = LandExchange399s26.hits(shots, cover) * damage * orgFactor;
             return org * Math.sqrt(.1 * line + hits);
         }
     }

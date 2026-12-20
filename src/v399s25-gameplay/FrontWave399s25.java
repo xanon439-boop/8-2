@@ -172,7 +172,7 @@ final class FrontWave399s25 extends LinkedHashSet<Integer> implements Comparator
     }
 
     static double mainOdds(int stance) {
-        return stance == 1 ? 1.35 : stance == 2 ? .85 : 1.10;
+        return stance == 1 ? 1.35 : stance == 2 ? .90 : 1.10;
     }
 
     // Require the stance ratio in both men and effective strength.
@@ -265,7 +265,7 @@ final class FrontWave399s25 extends LinkedHashSet<Integer> implements Comparator
         FrontWave399s25 wave = (FrontWave399s25) line;
         if (!wave.besideAttack(target)) return mainOdds(wave.plan.stance);
         wave.pins.add(target);
-        return wave.plan.stance == 1 ? 1.05 : wave.plan.stance == 2 ? .70 : .82;
+        return wave.plan.stance == 1 ? 1.05 : wave.plan.stance == 2 ? .75 : .82;
     }
 
     static int coordinated(int civ, int to, Set<Integer> line, Set<Long> roster,

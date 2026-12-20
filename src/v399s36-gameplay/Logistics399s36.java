@@ -13,6 +13,12 @@ final class Logistics399s36 {
         return EarthAlignment386.isRefinedEarth() ? (setting==3?10:setting+3) : setting;
     }
 
+    static double orgRecoveryFactor(int distance) {
+        if (distance <= 10) return 1.0;
+        if (distance == 11) return 0.85;
+        return distance == 12 ? 0.75 : 0.60;
+    }
+
     static double replacement(SupplyNetwork net,int hub,int distance) {
         if (distance<0 || distance>=RATE.length || hub<0 || hub>=net.coverage.length) return 0;
         float fraction=net.coverage[hub];

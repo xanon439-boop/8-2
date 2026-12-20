@@ -99,11 +99,15 @@ public final class LandExchange399s26 {
 
     // Incoming damage multiplier, shared with the battle preview.
     static double protection(double armor, double piercing) {
-        return piercing < armor ? 0.5 : 1.0;
+        return piercing < armor ? 0.7 : 1.0;
     }
 
     static double orgDie(double firingArmor, double targetPiercing) {
-        return firingArmor > targetPiercing ? 3.5 : 2.5;
+        return firingArmor > targetPiercing ? 3.0 : 2.5;
+    }
+
+    static double orgMultiplier(double armor, double piercing) {
+        return orgDie(armor, piercing) / 2.5;
     }
 
     static final class UnitState {
@@ -202,8 +206,8 @@ public final class LandExchange399s26 {
 
     private static void reinforce(List<UnitState> front, List<UnitState> reserve,
                                   double space, double command, double supply,
-                                  long seed, int stream, HourResult result) {
-        double p = Math.max(0, Math.min(0.20, 0.02 * (1 + 1.5 * command)
+                                  long seed, int stream, boolean hadFront, HourResult result) {
+        double p = Math.max(0, Math.min(0.20, 0.04 * (1 + 1.5 * command)
                 * (0.25 + 0.75 * supply)));
         for (int i = 0; i < reserve.size(); ) {
             UnitState u = reserve.get(i);
@@ -212,6 +216,17 @@ public final class LandExchange399s26 {
                 front.add(reserve.remove(i));
                 result.reinforced.add(u);
             } else i++;
+        }
+        if (!hadFront || !front.isEmpty()) return;
+        // One independent rescue roll per cleared side, regardless of reserve size.
+        for (int i = 0; i < reserve.size(); i++) {
+            UnitState u = reserve.get(i);
+            if (!u.active() || u.width > space) continue;
+            if (roll(seed, u.id, stream + 2) < 0.30) {
+                front.add(reserve.remove(i));
+                result.reinforced.add(u);
+            }
+            break;
         }
     }
 
@@ -223,13 +238,13 @@ public final class LandExchange399s26 {
         double d = prepare(state.defenseFront, state.width, false);
         fire(state.attackFront, state.defenseFront, d, seed, 0);
         fire(state.defenseFront, state.attackFront, a, seed, 1);
-        a = commit(state.attackFront, result, state.fraction);
-        d = commit(state.defenseFront, result, state.fraction);
+        double attackUsed = commit(state.attackFront, result, state.fraction);
+        double defenseUsed = commit(state.defenseFront, result, state.fraction);
         if (state.fraction < 1) return result;
-        reinforce(state.attackFront, state.attackReserve, state.width - a,
-                attackCommand, attackSupply, seed, 2, result);
-        reinforce(state.defenseFront, state.defenseReserve, state.width - d,
-                defenseCommand, defenseSupply, seed, 3, result);
+        reinforce(state.attackFront, state.attackReserve, state.width - attackUsed,
+                attackCommand, attackSupply, seed, 2, a > 0, result);
+        reinforce(state.defenseFront, state.defenseReserve, state.width - defenseUsed,
+                defenseCommand, defenseSupply, seed, 3, d > 0, result);
         state.settledHours++;
         return result;
     }

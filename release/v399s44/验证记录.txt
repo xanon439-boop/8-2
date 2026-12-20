@@ -2,10 +2,10 @@ v399s44 编译与独立审查验证记录
 ====================================
 构建时间: 2026-12-20
 基座 DEX: release/v399s9/classes.dex (5e3cb43927256433e0586deccf889b3dc397d1b4a8de78044a888e516ab9729d)
-产物 DEX: release/v399s44/classes.dex (13,542,568 bytes)
-  SHA-256: 7c8b7fc2527b5fb48e5a8eac36c059c4c4375d0283d5a673707449731c8ab013
-发布 ZIP: release/v399s44/AoC2_v399s44_DEX.zip (4,928,227 bytes)
-  SHA-256: a00842c28ce7b93b67878f86dd5e99c73b9c31f197f52e0ae2c1445178bf735d
+产物 DEX: release/v399s44/classes.dex (13,543,104 bytes)
+  SHA-256: 50036cc9919031ce24361743b16f21a7f2109b152d41a13ecf6f742542fc2620
+发布 ZIP: release/v399s44/AoC2_v399s44_DEX.zip (4,928,790 bytes)
+  SHA-256: 677da6ff6d9143941849dd753e983f925c2c1a94c83bc555a6149a4f69c0744f
 
 相对 v399s43 新增补齐内容:
 1. HOI4 逐师选敌 + 每师独立防御池 + 后备师每小时增援率 (LandExchange399s26.stepHour 并接入 estimate 重载)

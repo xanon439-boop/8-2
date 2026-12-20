@@ -26,7 +26,7 @@ final class Recovery43 {
         if (busy || !(hours > 0.0 && rate > 0.0 && cap > current)) return 0.0;
         double base = rate * hours / 72.0;
         double gap = Math.max(0.0, cap * 0.25 - current);
-        double m = threatened ? 2.0 : 4.0;
+        double m = threatened ? 1.5 : 3.0;
         return Math.min(cap - current, base + Math.min(base * (m - 1.0), gap * (m - 1.0) / m));
     }
 

@@ -104,7 +104,7 @@ public final class AiGap399s28 {
     }
 
     private static boolean urgent(double source, double target) {
-        return target > source && target * 5.0 >= source * 8.0;
+        return target > source && target * 20.0 >= source * 29.0;
     }
 
     static boolean locked(int civ, int from, int to, List<DivisionModel$Division> units,
@@ -454,7 +454,7 @@ public final class AiGap399s28 {
                 AiLineCoverage290$Sector src = (AiLineCoverage290$Sector) fill.line.get(entry.getKey());
                 boolean urgent = src != null && urgent(src.threat, target.threat);
                 boolean allow = pass == 0 ? src == null && (weak || (target.threat > 0
-                        && target.threat * 5.0 >= 8.0 * AiEmergencyRetreat.threat(
+                        && target.threat * 20.0 >= 29.0 * AiEmergencyRetreat.threat(
                                 fill.country, FrontlineRules.province(entry.getKey()))))
                         : src != null && src.cell != target.cell && (pass == 1 ? urgent : weak);
                 if (!allow) {

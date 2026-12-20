@@ -125,6 +125,7 @@ final class BattleFigures399s29 {
                 + "\n燃油 " + change(own.fuel) + "  " + prep
                 + "\n战场宽度 " + change(space)
                 + (standard ? "\n装甲承伤 " + change(LandExchange399s26.protection(own.armor, enemy.piercing))
+                            + "  组织杀伤 " + change(LandExchange399s26.orgMultiplier(own.armor, enemy.piercing))
                             : "\n按陆战点数估算");
     }
 }

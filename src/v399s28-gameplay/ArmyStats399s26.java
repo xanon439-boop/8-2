@@ -23,7 +23,7 @@ final class ArmyStats399s26 {
         {.2,      0, .1,   13,    1,5.5,    5,   0,   5,   0}, // support artillery
         {2,      20, .3,    0,    0,  0,    5,   0,   0,   0}, // field hospital
         {1,      10, .3,    0,    0,  0,    5,   0,   0,   0}, // logistics
-        {.2,      0, .1,  2.4,   10,2.4,    0,   0,  51,   0}  // anti-tank
+        {.2,      0, .1,  2.4,   10,2.4,    0,   0,  92,   0}  // anti-tank
     };
 
     double soft, hard, defense, breakthrough, armor, piercing, hardness, hp;
