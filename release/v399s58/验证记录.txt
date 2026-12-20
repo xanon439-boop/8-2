@@ -1,0 +1,20 @@
+v399s58 跨日 00:00 零消失（彻底消灭 00:00 vs 03:00 界面差异）+ 顶栏去空条/恢复政治点与指挥点 + 全 APK 正版钢4 UI 材质大换装验证记录
+=================================================================================================================
+构建时间: 2026-12-20
+产物 DEX: release/v399s58/classes.dex (13,574,776 bytes)
+  SHA-256: 834c414271ab5fe58521135d4a80ce963cb93f59bf5810f2d289b9e10cb6ff3c
+发布 ZIP: release/v399s58/AoC2_v399s58_DEX.zip (4,946,183 bytes)
+  SHA-256: 40bc8d6d4b1692ec6f1b1c4e9cade5332da75ff4a4cdcdee5872622325c6366e
+独立代码审查 (gpt-6.3-astra codex_verify): PASS (Blocker 0 / Major 0 / Minor 0)
+
+本版核心根治内容:
+1. 彻底消灭 00:00 跨日与正常时段界面不一致（政治/国策/科研/...、未编师预警栏、第 1 集团军栏全部零闪灭）:
+   - ArmyDesk.dock() 从 DivisionTouch.inputReady() 切至 ClausewitzEngine399s50.isHudDisplayReady()，底部「第 1 集团军 / + 新建集团军」跨日全程常驻
+   - Alert352.orders() 切至 ClausewitzEngine399s50.isHudDisplayReady()，Alert352.update() 与 Alert397x.context() 切至 ClausewitzEngine399s50.hudRosterCountry()，顶部功能栏与预警栏跨日全程常驻
+2. 顶栏恢复「政治点 / 指挥点」并彻底砍掉「燃油」右侧大片深灰空白老底条:
+   - scripts/build_v399s58.py 移除 s51 误伤 Menu_InGame$9（政治点）与 Menu_InGame$10（指挥点）的隐藏补丁，并隐藏旧版 Menu_InGame$7（Player 文本）及 $5/$6 绘制入口
+   - HudRoot399s43.trimTopBarWidth() 过滤和平期空占位槽位（$11/$12/$13 等），顶栏底板紧贴「燃油」右侧收口
+3. 全 APK 非钢4风格 UI 资产正版替换（仅注入本地桌面 APK，不上传 GitHub）:
+   - 保留 39/39 核心 HOI4 单帧 HUD 贴图
+   - 额外替换 104 张全套 H/XXH/XXXXH 面板/左下省份框/弹窗/按钮/复选框/滚动条/v399s9_panel/v399s16_visual/army_slots/command 贴图（全部取自本地 Steam《钢铁雄心4》正版 DDS，严格保留原尺寸与透明遮罩）+ 10 张钢4冷钢黄铜风格分割线
+4. 桌面成品 APK: zipalign 4KB 对齐 + apksigner v2/v3 正式签名验签通过 + 双 DEX 0 重复

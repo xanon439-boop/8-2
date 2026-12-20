@@ -181,6 +181,23 @@ public final class HudRoot399s43 {
         return true;
     }
 
+    private static boolean isIgnoredTopBarSlot(int idx, MenuElement e) {
+        if (idx == 1 || (idx >= 4 && idx <= 6) || (idx >= 8 && idx <= 12)) return true;
+        if (idx < 13 || idx > 15) return false;
+        return isBlankOrZero(e.getText());
+    }
+
+    private static boolean isBlankOrZero(String s) {
+        if (s == null) return true;
+        int i = 0, n = s.length();
+        while (i < n && s.charAt(i) <= ' ') i++;
+        if (i == n) return true;
+        if (s.charAt(i) != '0') return false;
+        i++;
+        while (i < n && s.charAt(i) <= ' ') i++;
+        return i == n;
+    }
+
     public static int trimTopBarWidth(SliderMenu menu, int screenStartX, int origW) {
         if (!Clock399s43.hudVisible() || menu == null || origW <= 0) return origW;
         int rowH = AdaptiveUi.rowHeight > 0 ? AdaptiveUi.rowHeight : Math.max(40, CFG.TEXT_HEIGHT * 2);
@@ -190,14 +207,14 @@ public final class HudRoot399s43 {
         for (int i = 0, n = menu.getMenuElementsSize(); i < n; i++) {
             MenuElement e = menu.getMenuElement(i);
             if (e == null || !e.getVisible() || e.getWidth() <= 0 || e.getHeight() <= 0) continue;
-            if (e.getPosY() >= rowH) continue;
+            if (isIgnoredTopBarSlot(i, e) || e.getPosY() >= rowH) continue;
             int left = baseX + e.getPosX();
             int right = left + e.getWidth();
             if (left < screenStartX - 4 || right > limitRight) continue;
             if (right > maxRight) maxRight = right;
         }
         if (maxRight <= screenStartX) return origW;
-        int pad = Math.max(6, CFG.PADDING * 2);
+        int pad = Math.max(8, CFG.PADDING * 2);
         return Math.min(origW, Math.max(0, (maxRight - screenStartX) + pad));
     }
 
@@ -212,6 +229,7 @@ public final class HudRoot399s43 {
         for (int i = 0, n = menu.getMenuElementsSize(); i < n; i++) {
             MenuElement e = menu.getMenuElement(i);
             if (e == null || !e.getVisible() || e.getWidth() <= 0 || e.getHeight() <= 0) continue;
+            if (isIgnoredTopBarSlot(i, e)) continue;
             int top = baseY + e.getPosY();
             int left = baseX + e.getPosX();
             int right = left + e.getWidth();
@@ -220,7 +238,7 @@ public final class HudRoot399s43 {
             }
         }
         if (maxRight <= screenStartX) return 0;
-        int pad = Math.max(6, CFG.PADDING * 2);
+        int pad = Math.max(8, CFG.PADDING * 2);
         return Math.min(origW, (maxRight - screenStartX) + pad);
     }
 
