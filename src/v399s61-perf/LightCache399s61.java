@@ -8,10 +8,12 @@ public final class LightCache399s61 {
     private LightCache399s61() {}
 
     private static final class Angles {
-        private static final float[] cosVal = new float[LIMIT];
-        private static final float[] sinVal = new float[LIMIT];
-        private static final long[] lastArg = new long[LIMIT];
-        private static final boolean[] argValid = new boolean[LIMIT];
+        private static final double[] cosVal = new double[LIMIT];
+        private static final double[] sinVal = new double[LIMIT];
+        private static final long[] cosBits = new long[LIMIT];
+        private static final long[] sinBits = new long[LIMIT];
+        private static final boolean[] cosValid = new boolean[LIMIT];
+        private static final boolean[] sinValid = new boolean[LIMIT];
     }
 
     private static final class Roots {
@@ -20,32 +22,31 @@ public final class LightCache399s61 {
         private static final boolean[] valid = new boolean[LIMIT];
     }
 
-    private static void update(int id, double rad) {
-        long arg = Double.doubleToLongBits(rad);
-        if (Angles.argValid[id] && Angles.lastArg[id] == arg) {
-            return;
-        }
-        Angles.cosVal[id] = (float) Math.cos(rad);
-        Angles.sinVal[id] = (float) Math.sin(rad);
-        Angles.lastArg[id] = arg;
-        Angles.argValid[id] = true;
-    }
-
     public static double cachedCos(int provId, double rad) {
         if (provId < 0 || provId >= LIMIT) return Math.cos(rad);
-        update(provId, rad);
+        long bits = Double.doubleToRawLongBits(rad);
+        if (!Angles.cosValid[provId] || Angles.cosBits[provId] != bits) {
+            Angles.cosVal[provId] = Math.cos(rad);
+            Angles.cosBits[provId] = bits;
+            Angles.cosValid[provId] = true;
+        }
         return Angles.cosVal[provId];
     }
 
     public static double cachedSin(int provId, double rad) {
         if (provId < 0 || provId >= LIMIT) return Math.sin(rad);
-        update(provId, rad);
+        long bits = Double.doubleToRawLongBits(rad);
+        if (!Angles.sinValid[provId] || Angles.sinBits[provId] != bits) {
+            Angles.sinVal[provId] = Math.sin(rad);
+            Angles.sinBits[provId] = bits;
+            Angles.sinValid[provId] = true;
+        }
         return Angles.sinVal[provId];
     }
 
     public static double cachedSqrt(int key, double val) {
         if (key < 0 || key >= LIMIT) return Math.sqrt(val);
-        long bits = Double.doubleToLongBits(val);
+        long bits = Double.doubleToRawLongBits(val);
         if (!Roots.valid[key] || Roots.bits[key] != bits) {
             Roots.values[key] = Math.sqrt(val);
             Roots.bits[key] = bits;
@@ -55,7 +56,8 @@ public final class LightCache399s61 {
     }
 
     public static void reset() {
-        Arrays.fill(Angles.argValid, false);
+        Arrays.fill(Angles.cosValid, false);
+        Arrays.fill(Angles.sinValid, false);
         Arrays.fill(Roots.valid, false);
     }
 }

@@ -52,9 +52,7 @@ public final class HourlyRecovery399s57 {
                         || Recovery399s25.skipNormal(d, world)) continue;
 
                 // Rally recovery mutates retreat state and belongs to native settlement.
-                double base = CampaignRates.recovery(world, d.template.recovery()) * 0.5;
-                double rate = Logistics399s36.recovery(d, Recovery399s25.normal(base));
-                double gain = RestBridge43.gain(d, world, rate, 1.0);
+                double gain = gain(d, world, 1);
                 if (d.refillTurn < turn && gain > 0.0) d.stability = Math.min(d.cap(), d.stability + gain);
             }
         }
@@ -62,13 +60,25 @@ public final class HourlyRecovery399s57 {
         Clock399s43.markRecoveryHour(turn);
     }
 
+    private static double gain(DivisionModel$Division d, DivisionModel$Resources resources, int hours) {
+        if (d.supplyShortage > 0 || !resources.supplied(d.province)) return 0.0;
+        int country = resources instanceof DivisionRuntime$World ? ((DivisionRuntime$World) resources).c : 0;
+        double supply = country > 0 ? 1.0 - Logistics399s36.gap(d.province, country) / 100.0 : 1.0;
+        double cap = d.cap();
+        double hourly = Hoi4CombatMath400.hourlyOrgRecovery(cap, d.stability, supply,
+                Recovery43.threatened(country, d.province), d.moving, Land397l.pending(d));
+        // Movement costs are settled separately. Only credit available headroom.
+        return Math.max(0.0, Math.min(cap - d.stability, hourly * hours));
+    }
+
+    // Keep the legacy rate argument for the native hook. The core owns the hourly base.
     public static double dailyGain(DivisionModel$Division d, DivisionModel$Resources resources, double rate) {
         if (resources == null) return 0.0;
         if (!RTS.isEnabled() || closingTurn == NONE || CFG.game != sessionGame) {
-            return RestBridge43.gain(d, resources, rate, 24.0);
+            return gain(d, resources, 24);
         }
         int left = closingHoursLeft;
         if (left <= 0) return 0.0;
-        return RestBridge43.gain(d, resources, rate, (double) left);
+        return gain(d, resources, left);
     }
 }

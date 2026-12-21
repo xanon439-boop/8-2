@@ -114,20 +114,26 @@ final class ScenarioFocusAuthority {
     static String read() {
         String warning = FocusSource399s.warning;
         if (warning != null) throw new IllegalArgumentException(warning);
-        return selected.readString("UTF-8");
+        return FocusRecovery400s6i.resolveReadFile(selected).readString("UTF-8");
     }
 
     static boolean load() {
-        FileHandle file = selected;
-        if (file == null) return false;
+        FileHandle file = FocusRecovery400s6i.resolveReadFile(selected);
+        authoritative = false;
+        if (file == null || !file.exists()) return false;
         try {
-            boolean required = requiresFile(declaration);
-            if (!file.exists()) {
-                if (!required) return false;
-                throw fileError(file, "缺少由 " + declaration.path() + " 的 focuses 字段声明的国策文件", null);
-            }
+            requiresFile(declaration);
             try {
-                FocusSource399s.install(file.readString("UTF-8"));
+                String text = file.readString("UTF-8");
+                JsonValue root = new JsonReader().parse(FocusSource399s.parseText(text));
+                JsonValue trees = root == null ? null : root.get("trees");
+                if (trees != null && trees.isObject()) {
+                    JsonValue tree = trees.child;
+                    // Leave malformed entries to the original installer for diagnostics.
+                    while (tree != null && tree.isArray() && tree.size == 0) tree = tree.next;
+                    if (tree == null) return false;
+                }
+                FocusSource399s.install(text);
             } catch (RuntimeException failure) {
                 throw fileError(file, "剧本国策文件读取或格式错误", failure);
             }

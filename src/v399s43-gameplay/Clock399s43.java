@@ -10,7 +10,7 @@ public final class Clock399s43 {
     private static double fraction, carryMs;
     private static long revision;
     private static long lastPumpFrame = -1L;
-    private static final long FRAME_NS = 4000000L;
+    private static final long FRAME_NS = Hoi4Defines400.FRAME_BUDGET_NANOS;
     private static long budgetFrame = -1L, budgetStart, dispatchFrame = -1L;
     private static volatile int sessionGen;
     private static int sessionCountry = -1;
@@ -66,6 +66,7 @@ public final class Clock399s43 {
         dispatchFrame = -1L;
         sessionCountry = -1;
         anchor();
+        Hoi4TickEngine400.resetSession();
         sessionGen++;
         HourlyScheduler399s57.resetSession();
     }
@@ -359,7 +360,7 @@ public final class Clock399s43 {
         try {
             HourlyScheduler399s57.install();
             HourlyScheduler399s57.pump(hours);
-            double remaining = fraction + carryMs / 3600000.0 + Math.min(0.1, deltaSeconds) * (1 << speed());
+            double remaining = fraction + carryMs / 3600000.0 + Math.min(0.1, deltaSeconds) * Hoi4CombatMath400.hoursPerSecond(speed());
             carryMs = 0;
             fraction = 0;
             while (remaining >= 1.0 - 1e-9) {
