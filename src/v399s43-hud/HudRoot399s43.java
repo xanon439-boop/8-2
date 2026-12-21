@@ -10,6 +10,7 @@ public final class HudRoot399s43 {
     private HudRoot399s43() {}
     private static final String[] MODES = {"政治", "外交", "补给", "地形", "铁路"};
     private static final Color hudColor=new Color();
+    private static final int TACTICAL = Integer.MIN_VALUE;
     private static int pressed;
     private static boolean gestureSuppressed, primaryConsumed;
     private static final MenuElement[] hiddenDate = new MenuElement[5];
@@ -45,8 +46,9 @@ public final class HudRoot399s43 {
 
     public static void draw(SpriteBatch oSB) {
         if (Clock399s43.hudVisible()) Clock399s43.pumpBackgroundTurn();
-        if (pressed != 0 || gestureSuppressed) cancelMultiTouch();
+        cancelMultiTouch();
         if (!suppressLegacyTurnButton()) {
+            if (pressed == TACTICAL) Hoi4TacticalHud517.cancelGesture();
             pressed = 0;
             return;
         }
@@ -129,6 +131,7 @@ public final class HudRoot399s43 {
 
     private static void drawHud(SpriteBatch sb) {
         HudClock399s43.draw(sb);
+        if (!CFG.menuManager.getVisible_InGame_MapModes()) Hoi4TacticalHud517.draw(sb);
         updateModeGeometry();
         int w = buttonW, h = buttonH;
         if (w <= 4 || h <= 4) return;
@@ -155,6 +158,7 @@ public final class HudRoot399s43 {
         // Clock availability includes ModalGuard for every HUD target.
         if (!suppressLegacyTurnButton() || CFG.menuManager.getVisible_InGame_MapModes()) return 0;
         update(MODES.length, -1);
+        if (Hoi4TacticalHud517.hit(x, y)) return TACTICAL;
         int w = modeW(), h = modeH();
         if (w > 4 && h > 4) {
             for (int i = 0; i < MODES.length; i++) {
@@ -166,6 +170,8 @@ public final class HudRoot399s43 {
     }
 
     public static void cancelGesture() {
+        Hoi4MobileCmd517.cancelGesture();
+        Hoi4TacticalHud517.cancelGesture();
         pressed = 0;
         gestureSuppressed = true;
     }
@@ -191,6 +197,7 @@ public final class HudRoot399s43 {
     public static boolean touchDown(int x, int y) {
         if (cancelMultiTouch()) return false;
         pressed = target(x, y);
+        if (pressed == TACTICAL && !Hoi4TacticalHud517.touchDown(x, y)) pressed = 0;
         primaryConsumed = pressed != 0;
         return primaryConsumed;
     }
@@ -203,8 +210,14 @@ public final class HudRoot399s43 {
         int id = pressed;
         pressed = 0;
         if (id == 0) return consumed;
-        if (target(x, y) != id) return true;
+        if (target(x, y) != id) {
+            if (id == TACTICAL) Hoi4TacticalHud517.cancelGesture();
+            return true;
+        }
         switch (id) {
+            case TACTICAL:
+                Hoi4TacticalHud517.touchUp(x, y);
+                break;
             case HudClock399s43.GLOBE:
                 if (Clock399s43.available()) WorldTension.open();
                 break;
@@ -345,9 +358,11 @@ public final class HudRoot399s43 {
     }
 
     public static void reset() {
+        Hoi4MobileCmd517.resetAll();
         for (int i = 0; i < hiddenDate.length; i++)
             syncLegacyDate(hiddenDate[i], i == 3 ? 8 : i == 4 ? 0 : i + 10, false);
         pressed = 0;
+        Hoi4TacticalHud517.cancelGesture();
         HudClock399s43.reset();
     }
 }
