@@ -40,7 +40,6 @@ def sources(root):
 
 
 MARKER = "# v500-pruned-legacy-btn"
-PADDING = ("nop", "nop    " + MARKER, MARKER)
 CTOR = re.compile(
     r"invoke-direct(?:/range)?\s+\{[^}]+\},\s+" + re.escape(P)
     + r"Menu_InGame_ProvinceAction\$([67]);-><init>\("
@@ -52,10 +51,11 @@ ADD = re.compile(
 
 
 def prune(text):
+    if MARKER in text:
+        return text
     lines = text.splitlines(keepends=True)
     code = [i for i, line in enumerate(lines)
-            if line.strip() == MARKER or
-            (line.strip() and not line.lstrip().startswith(("#", ".line ")))]
+            if line.strip() and not line.lstrip().startswith(("#", ".line "))]
     targets = []
     for button in (6, 7):
         hits = [j for j, i in enumerate(code)
@@ -65,20 +65,19 @@ def prune(text):
         j = hits[0] + 1
         i = code[j]
         call = lines[i].strip()
-        # Older patched DEX files retain only a nop at the removed add.
-        while call in PADDING and j + 1 < len(code):
-            following = lines[code[j + 1]].strip()
-            if following not in PADDING and not ADD.fullmatch(following):
-                break
-            j += 1
-            i, call = code[j], following
-        if (call not in PADDING and not ADD.fullmatch(call)) or (
+        if not ADD.fullmatch(call) or (
             j + 1 < len(code) and lines[code[j + 1]].lstrip().startswith("move-result")
         ):
             raise ValueError(f"Unexpected province button {button} add")
         targets.append(i)
     for i in targets:
-        lines[i] = lines[i].replace(lines[i].strip(), MARKER)
+        # updateLanguage uses fixed indices. Both paths overwrite v0 before reuse.
+        lines[i] += (
+            f"    {MARKER}\n"
+            "    const/4 v0, 0x0\n"
+            f"    invoke-virtual {{v8, v0}}, {P}MenuElement;->setVisible(Z)V\n"
+            f"    invoke-virtual {{v8, v0}}, {P}MenuElement;->setClickable(Z)V\n"
+        )
     return "".join(lines)
 
 

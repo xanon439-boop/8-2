@@ -27,6 +27,7 @@ final class Dip400 {
     static int cancelled;
     /** 最近一次 doLend 实际转出的件数。 */
     static long lent;
+    static String lendNote;
 
     // ------------------------------------------------------------------ 基础判断
 
@@ -319,10 +320,32 @@ final class Dip400 {
         long total = 0;
         for (int k = 0; k < amounts.length; k++) {
             if (amounts[k] <= 0) continue;
-            total += (long) Equipment.lendLease(me, t, k, (double) amounts[k]);
+            double sent = Equipment.lendLease(me, t, k, (double) amounts[k]);
+            total += (long) sent;
+            amounts[k] = (int) (amounts[k] - sent);
         }
         lent = total;
+        if (total == 0) return "未送达，请核对对方仓容及库存";
+        long remaining = sum - total;
+        lendNote = "已向 " + Dip345.name(t) + " 赠送 " + total + " 件装备";
+        if (remaining > 0) lendNote += "，未送达 " + remaining + " 件";
         return null;
+    }
+
+    static void lendLegacy(int fromCiv, int toCiv, java.util.Map<Integer, Integer> offer,
+                           java.util.Map<Integer, Integer> applied) {
+        int[] arr = new int[6];
+        for (java.util.Map.Entry<Integer, Integer> entry : offer.entrySet()) {
+            arr[entry.getKey()] = entry.getValue();
+        }
+        String err = doLend(fromCiv, toCiv, arr);
+        if (err == null) {
+            applied.clear();
+            for (int k = 0; k < arr.length; k++) {
+                if (arr[k] > 0) applied.put(k, arr[k]);
+            }
+        }
+        FieldTouch.note(err != null ? err : lendNote);
     }
 
     // ------------------------------------------------------------------ 供旧行回调调用（Dip345 匿名回调改调这里）
