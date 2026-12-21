@@ -184,6 +184,7 @@ public final class Hoi4TerrainProps506 {
         }
 
         void instance(float x, float y, byte kind, float scale) {
+            float zScale = (kind == CITY || kind == TOWN) ? 2.6f : (kind == PORT ? 1.8f : 2.2f);
             float[] a = vertices[kind-1];
             char[] ix = indices[kind-1];
             double angle = random.nextDouble() * 2 * Math.PI;
@@ -194,10 +195,10 @@ public final class Hoi4TerrainProps506 {
                 int j = ix[i]*8;
                 nx = c*a[j+3] - s*a[j+4];
                 ny = s*a[j+3] + c*a[j+4];
-                nz = a[j+5];
+                nz = a[j+5] / zScale;
                 u = a[j+6];
                 v = a[j+7];
-                vertex(x + scale*(c*a[j]-s*a[j+1]), y + scale*(s*a[j]+c*a[j+1]), scale*a[j+2]);
+                vertex(x + scale*(c*a[j]-s*a[j+1]), y + scale*(s*a[j]+c*a[j+1]), scale*zScale*a[j+2]);
             }
         }
 
@@ -304,7 +305,7 @@ public final class Hoi4TerrainProps506 {
             boolean city = terrain == CITY, port = terrain == PORT;
             boolean town = terrain == TOWN;
             int dx = p.getMaxX()-p.getMinX(), dy = p.getMaxY()-p.getMinY();
-            if (dx < 7 || dy < 7 || polygonArea(p) < 64f) return;
+            if (dx < 6 || dy < 6 || polygonArea(p) < 28f) return;
             float span = Math.min(dx, dy);
             int groups = city ? 2+random.nextInt(3) : town || port ? 1+random.nextInt(2)
                     : 3+random.nextInt(4);
@@ -313,18 +314,18 @@ public final class Hoi4TerrainProps506 {
             ensureLightCapacity(lamps);
             for (int i = 0; i < groups+lamps; i++) {
                 for (int attempt = 0; attempt < 14; attempt++) {
-                    float x = p.getMinX()+random.nextFloat()*dx;
-                    float y = p.getMinY()+random.nextFloat()*dy;
+                    boolean center = textured && i == 0 && attempt == 0;
+                    float x = center ? p.getCenterX() : p.getMinX()+random.nextFloat()*dx;
+                    float y = center ? p.getCenterY() : p.getMinY()+random.nextFloat()*dy;
                     if (!containsPoint(p,x,y)) continue;
                     if (i < groups) {
                         if (textured) {
+                            if (!center && span > 14f && (!containsPoint(p,x-1.5f,y)
+                                    || !containsPoint(p,x+1.5f,y) || !containsPoint(p,x,y-1.5f)
+                                    || !containsPoint(p,x,y+1.5f))) continue;
                             float t = random.nextFloat();
-                            float size = city ? 15+9*t : town ? 10+5*t : port ? 12+6*t : 11+7*t;
-                            float s = Math.min(size,span*0.55f);
-                            if (!fits(p,x,y,s*0.707107f)) {
-                                s *= 0.75f;
-                                if (!fits(p,x,y,s*0.707107f)) continue;
-                            }
+                            float size = city ? 20+10*t : town ? 14+6*t : port ? 16+8*t : 17+9*t;
+                            float s = Math.min(size, Math.max(12f, span * 0.90f));
                             instance(x,y,terrain,s);
                         } else if (!model(p,x,y,terrain,city && i == 0)) continue;
                     } else {

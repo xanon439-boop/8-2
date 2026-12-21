@@ -94,6 +94,14 @@ public final class Hoi4HourlyMarch506 {
         prune(key);
     }
 
+    private static boolean adjacent(Province p, int to) {
+        for (int k = 0; k < p.getNeighboringProvincesSize(); k++)
+            if (p.getNeighboringProvinces(k) == to) return true;
+        for (int k = 0; k < p.getNeighboringSeaProvincesSize(); k++)
+            if (p.getNeighboringSeaProvinces(k) == to) return true;
+        return false;
+    }
+
     private static void tickCountry(int civId, int provinces, int key) {
         DivisionModel$State st = DivisionRuntime.state(civId);
         if (st == null || st.divisions == null || st.divisions.isEmpty()) return;
@@ -102,9 +110,13 @@ public final class Hoi4HourlyMarch506 {
             DivisionModel$Division d = (DivisionModel$Division) st.divisions.get(j);
             if (d == null || !d.moving) continue;
             int from = d.province;
-            if (from < 0 || from >= provinces || d.marchTarget < 0
+            if (from <= 0 || from >= provinces || d.marchTarget <= 0
                     || d.marchTarget >= provinces || from == d.marchTarget) continue;
             int to = (int) d.marchTarget;
+            if (to <= 0) continue;
+            Province pFrom = CFG.game.getProvince(from);
+            Province pTo = CFG.game.getProvince(to);
+            if (pFrom == null || pTo == null || !adjacent(pFrom, to)) continue;
             if (count >= divIds.length) {
                 int newCap = divIds.length * 2;
                 divIds = Arrays.copyOf(divIds, newCap);
@@ -174,11 +186,13 @@ public final class Hoi4HourlyMarch506 {
         try {
             for (int i = 0; i < count; i++) {
                 if (progress[i] >= 1f || fromProv[i] >= total || toProv[i] >= total) continue;
+                if (fromProv[i] <= 0 || toProv[i] <= 0) continue;
                 Province from = CFG.game.getProvince(fromProv[i]);
                 Province to = CFG.game.getProvince(toProv[i]);
                 if (from == null || to == null) continue;
                 float fx = from.getCenterX(), fy = from.getCenterY();
                 float tx = to.getCenterX(), ty = to.getCenterY();
+                if (Math.hypot(tx - fx, ty - fy) > 220f) continue;
                 float y = -(fy + oy), dy = fy - ty;
                 if (Math.max(y, y + dy) < -bottom - pad || Math.min(y, y + dy) > pad) continue;
                 float dx = (tx - fx) % worldW;
