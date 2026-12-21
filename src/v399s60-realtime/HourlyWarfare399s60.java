@@ -9,6 +9,7 @@ public final class HourlyWarfare399s60 {
     private static final int HOURS = 24;
     private static int lastSessionGen = -1;
     private static int lastTurnId = -1;
+    private static int hourlyMarchTurn = -1;
     private static int lastHour = -1;
     private static int[] combatSettledTurn = new int[0];
     private static int activeCombatShard = -1;
@@ -21,6 +22,7 @@ public final class HourlyWarfare399s60 {
 
     public static void resetSession() {
         Hoi4HourlyMarch506.resetSession();
+        hourlyMarchTurn = -1;
         lastSessionGen = -1;
         beginTurn(-1);
         activeCombatShard = -1;
@@ -57,6 +59,7 @@ public final class HourlyWarfare399s60 {
             lastHour = hour;
             try {
                 Hoi4HourlyMarch506.onHour(turnId, hour);
+                if (CFG.game != null) hourlyMarchTurn = turnId;
             } catch (RuntimeException | LinkageError failure) {
                 // Keep combat independent of march settlement failures.
             }
@@ -113,7 +116,7 @@ public final class HourlyWarfare399s60 {
     }
 
     public static boolean shouldSkipMidnightMarch(int turnId) {
-        return false;
+        return turnId >= 0 && turnId == hourlyMarchTurn;
     }
 
     private static int slot(long id, long[] table) {

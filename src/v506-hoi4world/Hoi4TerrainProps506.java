@@ -21,17 +21,17 @@ public final class Hoi4TerrainProps506 {
     private static final String VERTEX =
             "attribute vec3 a_position, a_normal; attribute vec4 a_color;\n"
             + "uniform mat4 u_projTrans; uniform vec2 u_mapOffset;\n"
-            + "uniform float u_scale; uniform vec3 u_sunDir;\n"
+            + "uniform vec3 u_sunDir;\n"
             + "varying vec4 v_color; varying float v_height;\n"
             + "void main(){\n"
-            + " vec2 screenPos = (a_position.xy + u_mapOffset) * u_scale;\n"
-            + " screenPos.y -= a_position.z * u_scale * 0.85;\n"
-            + " screenPos.x += a_position.z * u_scale * 0.22;\n"
+            + " vec2 pos = a_position.xy + u_mapOffset;\n"
+            + " pos.y -= a_position.z * 0.85;\n"
+            + " pos.x += a_position.z * 0.22;\n"
             // Game_Render draws down from the map origin along negative batch Y.
-            + " screenPos.y = -screenPos.y;\n"
-            + " gl_Position = u_projTrans * vec4(screenPos, 0.0, 1.0);\n"
+            + " pos.y = -pos.y;\n"
+            + " gl_Position = u_projTrans * vec4(pos, 0.0, 1.0);\n"
             + " float ndl = max(dot(normalize(a_normal), normalize(u_sunDir)), 0.0);\n"
-            + " vec3 light = vec3(0.40,0.46,0.55) + ndl * vec3(0.80,0.73,0.61);\n"
+            + " vec3 light = vec3(0.31,0.35,0.42) + ndl * vec3(1.24,1.12,0.90);\n"
             + " v_color = vec4(a_color.rgb * light, a_color.a); v_height = a_position.z;\n"
             + "}";
     private static final String FRAGMENT =
@@ -42,11 +42,12 @@ public final class Hoi4TerrainProps506 {
             + " if(v_color.a > 0.95 && u_night > 0.15){\n"
             + "  float band = abs(fract(v_height / 3.0) - 0.5);\n"
             + "  float glow = (1.0 - smoothstep(0.07,0.24,band)) * smoothstep(0.15,1.0,u_night);\n"
-            + "  c += vec3(0.84,0.54,0.19) * glow;\n"
-            + " } gl_FragColor = vec4(c,1.0);\n"
+            + "  c += vec3(1.0,0.68,0.26) * glow;\n"
+            + " } gl_FragColor = vec4(c,v_color.a < 0.5 ? v_color.a : 1.0);\n"
             + "}";
 
     private static final ArrayList<Mesh> meshes = new ArrayList<Mesh>();
+    private static final com.badlogic.gdx.math.Matrix4 TMP_MAT = new com.badlogic.gdx.math.Matrix4();
     private static ShaderProgram meshShader;
     private static Texture glow;
     private static Object context, game;
@@ -81,12 +82,19 @@ public final class Hoi4TerrainProps506 {
         }
 
         void model(float x, float y, boolean building, boolean capital) {
-            if (cursor + (building ? 30 : 12) * 7 > data.length) flush();
-            float r = building ? 1.1f + random.nextFloat() * 1.3f
-                    : (2.5f + random.nextFloat() * 2f) * 0.70710678f;
-            float h = building ? (capital ? 9f : 5f) + random.nextFloat() * 7f
-                    : 6f + random.nextFloat() * 6f;
+            if (cursor + (building ? 33 : 15) * 7 > data.length) flush();
+            float r = building ? 1.7f + random.nextFloat() * 1.3f
+                    : (3.5f + random.nextFloat() * 2f) * 0.70710678f;
+            float h = building ? (capital ? 14f : 10f) + random.nextFloat() * 8f
+                    : 8f + random.nextFloat() * 8f;
             float inv = 1f / (float) Math.sqrt(h * h + r * r);
+            // Ground shadow extends southeast from the footprint diagonal.
+            nx = ny = 0f;
+            nz = 1f;
+            color = Color.toFloatBits(0.03f, 0.04f, 0.06f, 0.40f);
+            vertex(x-r, y+r, 0);
+            vertex(x+r, y-r, 0);
+            vertex(x+r+h*0.42f, y+r+h*0.29f, 0);
             color = building ? Color.toFloatBits(0.69f, 0.63f, 0.55f, 0.99f)
                     : random.nextBoolean() ? Color.toFloatBits(0.12f, 0.33f, 0.21f, 0.8f)
                     : Color.toFloatBits(0.17f, 0.37f, 0.23f, 0.8f);
@@ -223,9 +231,9 @@ public final class Hoi4TerrainProps506 {
             Gdx.gl.glEnable(GL20.GL_BLEND);
             try {
                 meshShader.bind();
-                meshShader.setUniformMatrix("u_projTrans", batch.getProjectionMatrix());
-                meshShader.setUniformf("u_scale", scale);
-                meshShader.setUniformf("u_sunDir", -0.55f, 0.35f, 0.8f);
+                TMP_MAT.set(batch.getProjectionMatrix()).mul(batch.getTransformMatrix());
+                meshShader.setUniformMatrix("u_projTrans", TMP_MAT);
+                meshShader.setUniformf("u_sunDir", -0.80f, -0.55f, 0.65f);
                 meshShader.setUniformf("u_night", night);
                 float first = ox - (float) Math.ceil((ox + 32f) / width) * width;
                 for (float offset = first; offset <= CFG.GAME_WIDTH / scale + 32f; offset += width) {
@@ -254,14 +262,14 @@ public final class Hoi4TerrainProps506 {
         float hour = (float) Clock399s43.smoothHour();
         float a = Math.min(1f, Math.max(0f, Math.abs(hour - 12f) - 7f));
         float night = a * a * (3f - 2f * a);
-        if (scale < 0.75f && night == 0f) return;
+        if (scale < 0.42f && night == 0f) return;
         float width = CFG.map.getMapBG().getWidth_Real();
         if (width <= 0f) return;
         float ox = CFG.map.getMapCoordinates().getPosX();
         float oy = CFG.map.getMapCoordinates().getPosY();
         int total = CFG.game.getProvincesSize();
         if (game != CFG.game || total != provincesSize) rebuild(total);
-        if (scale >= 0.75f) renderMeshes(batch, ox, oy, width, scale, night);
+        if (scale >= 0.42f) renderMeshes(batch, ox, oy, width, scale, night);
         drawUrbanLights(batch, ox, oy, width, scale, night);
     }
 

@@ -85,35 +85,43 @@ public final class Hoi4HourlyMarch506 {
         int countries = game.getCivsSize();
         int provinces = game.getProvincesSize();
         for (int civId = 1; civId < countries; civId++) {
-            DivisionModel$State st = DivisionRuntime.state(civId);
-            if (st == null || st.divisions == null || st.divisions.isEmpty()) continue;
-            boolean arrived = false;
-            for (int j = 0; j < st.divisions.size(); j++) {
-                DivisionModel$Division d = (DivisionModel$Division) st.divisions.get(j);
-                if (d == null || !d.moving) continue;
-                int from = d.province;
-                if (from < 0 || from >= provinces || d.marchTarget < 0
-                        || d.marchTarget >= provinces || from == d.marchTarget) continue;
-                int to = (int) d.marchTarget;
-                if (count >= divIds.length) {
-                    int newCap = divIds.length * 2;
-                    divIds = Arrays.copyOf(divIds, newCap);
-                    fromProv = Arrays.copyOf(fromProv, newCap);
-                    toProv = Arrays.copyOf(toProv, newCap);
-                    progress = Arrays.copyOf(progress, newCap);
-                    hourDelta = Arrays.copyOf(hourDelta, newCap);
-                    lastHourKey = Arrays.copyOf(lastHourKey, newCap);
-                }
-                float delta = computeHourlyStep((float) d.supplies, d.marchWait);
-                if (advance(d.id, from, to, delta, key)) {
-                    d.marchWait = 0;
-                    arrived = true;
-                }
+            try {
+                tickCountry(civId, provinces, key);
+            } catch (RuntimeException | LinkageError failure) {
+                // A failed country must not interrupt other countries' marches.
             }
-            // The native bridge settles a country and can mutate its list.
-            if (arrived) HourlyWarfare399s60.dispatchMarchNow(civId, turnId);
         }
         prune(key);
+    }
+
+    private static void tickCountry(int civId, int provinces, int key) {
+        DivisionModel$State st = DivisionRuntime.state(civId);
+        if (st == null || st.divisions == null || st.divisions.isEmpty()) return;
+        boolean arrived = false;
+        for (int j = 0; j < st.divisions.size(); j++) {
+            DivisionModel$Division d = (DivisionModel$Division) st.divisions.get(j);
+            if (d == null || !d.moving) continue;
+            int from = d.province;
+            if (from < 0 || from >= provinces || d.marchTarget < 0
+                    || d.marchTarget >= provinces || from == d.marchTarget) continue;
+            int to = (int) d.marchTarget;
+            if (count >= divIds.length) {
+                int newCap = divIds.length * 2;
+                divIds = Arrays.copyOf(divIds, newCap);
+                fromProv = Arrays.copyOf(fromProv, newCap);
+                toProv = Arrays.copyOf(toProv, newCap);
+                progress = Arrays.copyOf(progress, newCap);
+                hourDelta = Arrays.copyOf(hourDelta, newCap);
+                lastHourKey = Arrays.copyOf(lastHourKey, newCap);
+            }
+            float delta = computeHourlyStep((float) d.supplies, d.marchWait);
+            if (advance(d.id, from, to, delta, key)) {
+                d.marchWait = 0;
+                arrived = true;
+            }
+        }
+        // Resume once after scanning, since resume can mutate the division list.
+        if (arrived) LandMarch.resume(civId, st);
     }
 
     private static float computeHourlyStep(float supplies, float marchWait) {
@@ -123,6 +131,7 @@ public final class Hoi4HourlyMarch506 {
 
     private static Object context;
     private static Texture white;
+    private static final Color savedColor = new Color();
 
     private static Texture createWhite() {
         Pixmap pixels = new Pixmap(2, 2, Pixmap$Format.RGBA8888);
@@ -157,10 +166,11 @@ public final class Hoi4HourlyMarch506 {
         float oy = CFG.map.getMapCoordinates().getPosY();
         float sub = MoveInterp399s43.subHourProgress();
         int total = CFG.game.getProvincesSize();
-        // Game_Render applies zoom and uses negative Y below the top edge.
+        // Cull in map units and project visible copies into screen pixels.
         float unit = 1f / scale;
         float right = CFG.GAME_WIDTH * unit, bottom = CFG.GAME_HEIGHT * unit;
         float pad = 10f * unit;
+        savedColor.set(batch.getColor());
         try {
             for (int i = 0; i < count; i++) {
                 if (progress[i] >= 1f || fromProv[i] >= total || toProv[i] >= total) continue;
@@ -179,30 +189,35 @@ public final class Hoi4HourlyMarch506 {
                 float limit = right + pad - Math.min(dx, 0f);
                 if (x > limit || (dx == 0f && dy == 0f)) continue;
                 float p = Math.min(1.0f, progress[i] + hourDelta[i] * sub);
-                float mx = MoveInterp399s43.lerpX(fx, tx, worldW, p) - fx;
-                mx += Math.round((dx * p - mx) / worldW) * worldW;
-                float my = -(MoveInterp399s43.lerpY(fy, ty, p) + oy);
-                float length = (float) Math.sqrt(dx * dx + dy * dy);
+                float sy = -(fy + oy) * scale;
+                float my = -(MoveInterp399s43.lerpY(fy, ty, p) + oy) * scale;
+                float length = (float) Math.sqrt(dx * dx + dy * dy) * scale;
                 float angle = (float) Math.toDegrees(Math.atan2(dy, dx));
                 if (white == null) white = createWhite();
                 for (; x <= limit; x += worldW) {
+                    float sx = x * scale;
+                    float mx = (x + dx * p) * scale;
                     batch.setColor(0.10f, 0.12f, 0.08f, 0.92f);
-                    stroke(batch, x, y, length, 6f * unit, angle);
+                    stroke(batch, sx, sy, length, 6f, angle);
                     batch.setColor(0.79f, 0.61f, 0.30f, 1f);
-                    stroke(batch, x, y, length, 4f * unit, angle);
+                    stroke(batch, sx, sy, length, 4f, angle);
                     batch.setColor(0.32f, 0.76f, 0.35f, 1f);
-                    stroke(batch, x, y, length * p, 3f * unit, angle);
+                    stroke(batch, sx, sy, length * p, 3f, angle);
+                    batch.setColor(0.08f, 0.14f, 0.08f, 1f);
+                    batch.draw(white, mx - 5f, my - 4f, 10f, 8f);
+                    batch.setColor(0.32f, 0.76f, 0.35f, 1f);
+                    batch.draw(white, mx - 4f, my - 3f, 8f, 6f);
                     for (int side = -1; side <= 1; side += 2) {
                         float back = angle + side * 140f;
                         batch.setColor(0.08f, 0.14f, 0.08f, 1f);
-                        stroke(batch, x + mx, my, 9f * unit, 5f * unit, back);
+                        stroke(batch, mx, my, 9f, 5f, back);
                         batch.setColor(1f, 0.86f, 0.49f, 1f);
-                        stroke(batch, x + mx, my, 8f * unit, 3f * unit, back);
+                        stroke(batch, mx, my, 8f, 3f, back);
                     }
                 }
             }
         } finally {
-            batch.setColor(Color.WHITE);
+            batch.setColor(savedColor);
         }
     }
 }
