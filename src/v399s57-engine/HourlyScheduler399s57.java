@@ -76,6 +76,7 @@ public final class HourlyScheduler399s57 {
         try {
             Arrays.fill(constructionDoneTurn, -1);
             reset();
+            HourlyRecovery399s57.resetSession();
             Hoi4Engine500.resetSession();
             sessionGame = CFG.game;
             sessionAction = CFG.gameAction;
@@ -88,6 +89,7 @@ public final class HourlyScheduler399s57 {
     }
 
     public static void freezeClosingTurn(int turn) {
+        HourlyRecovery399s57.freezeClosingTurn(turn);
         closingTurn = turn;
         sealed = true;
     }
@@ -216,7 +218,7 @@ public final class HourlyScheduler399s57 {
                     if (System.nanoTime() - frameStartNs >= BUDGET_NS) return;
                     int id = nextCiv[h];
                     Civilization civ = CFG.game.getCiv(id);
-                    if (!Hoi4Engine500.isCivDueThisHour(id, h) || civ == null
+                    if (id % 24 != h || civ == null
                             || civ.getControlledByPlayer() || alreadyDoneAiForTurn(id, turn)) {
                         nextCiv[h] = id + 24;
                         continue;

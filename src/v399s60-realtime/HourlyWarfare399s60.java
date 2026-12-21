@@ -20,6 +20,7 @@ public final class HourlyWarfare399s60 {
     private static int size;
 
     public static void resetSession() {
+        Hoi4HourlyMarch506.resetSession();
         lastSessionGen = -1;
         beginTurn(-1);
         activeCombatShard = -1;
@@ -43,30 +44,23 @@ public final class HourlyWarfare399s60 {
         }
     }
 
-    /** Clock callbacks are elapsed hours 1 through 24, including the closing tick. */
+    /** Hour keys are zero-based, including midnight. */
     public static void onHourTick(int turnId, int hour) {
-        if (turnId < 0 || hour < 1 || hour > HOURS) return;
+        if (turnId < 0 || hour < 0 || hour >= HOURS) return;
         try {
             ensureSession();
             if (turnId < lastTurnId) return;
             if (turnId != lastTurnId) beginTurn(turnId);
-            int bit = 1 << (hour - 1);
+            int bit = 1 << hour;
             if (hour == lastHour || (hourMask & bit) != 0) return;
             hourMask |= bit;
             lastHour = hour;
-            int shard = ((hour % 24) + 24) % 24;
             try {
-                long start = System.nanoTime();
-                int civsSize = CFG.game.getCivsSize();
-                for (int civId = 1; civId < civsSize; civId++) {
-                    if (civId % HOURS != shard) continue;
-                    if (System.nanoTime() - start >= 1_500_000L) break;
-                    invokeSettleMarch(civId, turnId);
-                }
+                Hoi4HourlyMarch506.onHour(turnId, hour);
             } catch (RuntimeException | LinkageError failure) {
-                // Native midnight settlement covers unfinished marches.
+                // Keep combat independent of march settlement failures.
             }
-            activeCombatShard = shard;
+            activeCombatShard = hour;
             try {
                 invokeDivisionCombatAdvance();
             } finally {
@@ -75,6 +69,10 @@ public final class HourlyWarfare399s60 {
         } catch (RuntimeException | LinkageError failure) {
             // Preserve completed provinces for midnight deduplication.
         }
+    }
+
+    public static void dispatchMarchNow(int civId, int turnId) {
+        invokeSettleMarch(civId, turnId);
     }
 
     // Replaced by build_v399s61.py after Java compilation.

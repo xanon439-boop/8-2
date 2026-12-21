@@ -12,6 +12,10 @@ public final class HourlyRecovery399s57 {
     private static int closingHoursLeft = 24;
 
     public static void reset() {
+        resetSession();
+    }
+
+    public static void resetSession() {
         sessionGame = null;
         sessionTurn = NONE;
         lastProcessedHour = 0;
@@ -20,13 +24,15 @@ public final class HourlyRecovery399s57 {
     }
 
     public static void freezeClosingTurn(int turn) {
+        if (sessionGame == CFG.game && closingTurn == turn) return;
+        sessionGame = CFG.game;
         closingTurn = turn;
         closingHoursLeft = Math.max(0, Math.min(24, Clock399s43.remainingRecoveryHours(turn)));
     }
 
     public static void onHour(int turn, int elapsedHours) {
         if (!RTS.isEnabled() || CFG.game == null || CFG.gameAction == null || !DivisionRuntime.running()) return;
-        if (CFG.gameAction.getActiveTurnState() != Game_Action$TurnStates.INPUT_ORDERS) return;
+        if (CFG.game == sessionGame && turn == closingTurn) return;
         if (CFG.game != sessionGame || turn != sessionTurn) {
             sessionGame = CFG.game;
             sessionTurn = turn;
@@ -36,24 +42,21 @@ public final class HourlyRecovery399s57 {
         }
         if (elapsedHours <= lastProcessedHour || elapsedHours < 1 || elapsedHours > 24) return;
 
-        long previous = (long) turn - 1L;
         for (int civId = 1, n = CFG.game.getCivsSize(); civId < n; civId++) {
-            if (!DivisionRuntime.active(civId)) continue;
             DivisionModel$State st = DivisionRuntime.state(civId);
             if (st == null || st.divisions == null || st.divisions.isEmpty()) continue;
-            DivisionRuntime$World world = null;
             for (int i = 0, count = st.divisions.size(); i < count; i++) {
                 DivisionModel$Division d = (DivisionModel$Division) st.divisions.get(i);
-                if (d == null || d.refillTurn >= turn || d.template == null || d.men <= 0 || d.moving
-                        || d.lastCombat >= previous || d.lastAdvanceTurn >= previous
-                        || !(d.stability < d.cap() - 1e-6)) continue;
-                if (world == null) world = new DivisionRuntime$World(civId);
-                if (!world.safe(d.province) || !world.supplied(d.province)
-                        || Recovery399s25.skipNormal(d, world)) continue;
+                if (d == null || d.men <= 0 || d.moving) continue;
+                double cap = d.cap();
+                if (d.stability >= cap - 1e-4 || Land397l.pending(d)) continue;
 
-                // Rally recovery mutates retreat state and belongs to native settlement.
-                double gain = gain(d, world, 1);
-                if (d.refillTurn < turn && gain > 0.0) d.stability = Math.min(d.cap(), d.stability + gain);
+                double supply = Math.max(0.0, Math.min(1.0,
+                        1.0 - Logistics399s36.gap(d.province, civId) / 100.0));
+                double hourly = Hoi4CombatMath400.hourlyOrgRecovery(cap, d.stability, supply,
+                        Recovery43.threatened(civId, d.province), false, false);
+                double gain = Math.max(supply > 0.0 ? 0.08 : 0.0, hourly);
+                d.stability = Math.min(cap, d.stability + gain);
             }
         }
         lastProcessedHour = elapsedHours;

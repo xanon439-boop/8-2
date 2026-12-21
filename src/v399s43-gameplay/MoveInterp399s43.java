@@ -4,6 +4,12 @@ package age.of.civilizations2.jakowski.lukasz;
 public final class MoveInterp399s43 {
     private MoveInterp399s43() {}
 
+    /** Use only simulation time so pausing holds the current position. */
+    public static float subHourProgress() {
+        float fraction = Clock399s43.hourFraction();
+        return fraction > 0f ? Math.min(fraction, 0.99999994f) : 0f;
+    }
+
     public static float lerpX(float x0, float x1, float width) {
         return lerpX(x0, x1, width, Clock399s43.turnProgress());
     }
