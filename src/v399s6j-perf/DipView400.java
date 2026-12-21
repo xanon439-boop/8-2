@@ -9,8 +9,8 @@ import java.util.List;
  * v400：外交整屏面板的绘制。所有矩形都来自 DipLayout400，与触控命中用的是同一份结果。
  */
 final class DipView400 {
-    private static final Color SHADE = new Color(0.063f, 0.078f, 0.098f, 0.985f);
-    private static final Color HEAD = new Color(41f / 255f, 52f / 255f, 64f / 255f, 1f);
+    private static final Color SHADOW = new Color(0f, 0f, 0f, 0.22f);
+    private static final Color HEAD = Hoi4Theme500.BG_HEADER;
     private static final Color CARD = new Color(0.106f, 0.141f, 0.180f, 0.98f);
     private static final Color TRACK = new Color(17f / 255f, 24f / 255f, 32f / 255f, 1f);
     private static final Color ROW = new Color(0.137f, 0.180f, 0.224f, 0.98f);
@@ -20,7 +20,7 @@ final class DipView400 {
     private static final Color BTN_DOWN = new Color(0.275f, 0.337f, 0.396f, 1.0f);
     private static final Color BTN_OFF = new Color(0.125f, 0.161f, 0.196f, 1.0f);
     private static final Color EDGE = new Color(0.337f, 0.396f, 0.455f, 1.0f);
-    private static final Color BRASS = new Color(184f / 255f, 154f / 255f, 98f / 255f, 1f);
+    private static final Color BRASS = Hoi4Theme500.BORDER_BRASS_HI;
     private static final Color GOLD = new Color(0.902f, 0.773f, 0.471f, 1.0f);
     private static final Color TEXT = new Color(0.945f, 0.933f, 0.902f, 1.0f);
     private static final Color DIM = new Color(0.737f, 0.776f, 0.816f, 1.0f);
@@ -28,7 +28,6 @@ final class DipView400 {
     private static final Color BAD = new Color(0.961f, 0.541f, 0.506f, 1.0f);
     private static final Color CLOSE = new Color(0.510f, 0.176f, 0.231f, 1.0f);
     private static final Color CLOSE_DOWN = new Color(0.380f, 0.125f, 0.173f, 1.0f);
-    private static final Color CLOSE_EDGE = new Color(0.792f, 0.471f, 0.502f, 1.0f);
 
     private DipView400() {}
 
@@ -139,11 +138,20 @@ final class DipView400 {
         float saved = b.getPackedColor();
         try {
             DipLayout400.Layout l = DipDesk400.layout();
-            rect(b, 0, 0, CFG.GAME_WIDTH, CFG.GAME_HEIGHT, SHADE);
+            int w = l.x1 - l.x0, h = l.y1 - l.y0;
+            rect(b, l.x0, l.y0, w, h, Hoi4Theme500.BG_DRAWER);
             drawHeader(b, l);
             drawCountries(b, l);
             drawTable(b, l);
             drawFooter(b, l);
+            rect(b, l.x0, l.y0 + l.headerH - 1, w, 1, BRASS);
+            int shadow = Math.min(w - 2, Math.max(1, (l.dp8 + 1) / 2));
+            rect(b, l.x1 - 1 - shadow, l.y0 + 1, shadow, h - 2, SHADOW);
+            Color edge = Hoi4Theme500.BORDER_BRASS;
+            rect(b, l.x0, l.y0, w, 1, edge);
+            rect(b, l.x0, l.y1 - 1, w, 1, edge);
+            rect(b, l.x0, l.y0, 1, h, edge);
+            rect(b, l.x1 - 1, l.y0, 1, h, edge);
         } finally {
             b.setPackedColor(saved);
         }
@@ -161,10 +169,7 @@ final class DipView400 {
     }
 
     private static void drawHeader(SpriteBatch b, DipLayout400.Layout l) {
-        if (!GameUiPolish399s9.drawDeskHeaderPlate(b, 0, l.y0, CFG.GAME_WIDTH, l.headerH)) {
-            rect(b, 0, l.y0, CFG.GAME_WIDTH, l.headerH, HEAD);
-            rect(b, 0, l.y0 + l.headerH - 1, CFG.GAME_WIDTH, 1, BRASS);
-        }
+        rect(b, l.x0, l.y0, l.x1 - l.x0, l.headerH, HEAD);
         int ty = l.y0 + (l.headerH - CFG.TEXT_HEIGHT) / 2;
         String title = "外交" + (DipDesk400.target > 0 ? " · " + Dip345.name(DipDesk400.target) : "");
         text(b, fit(title, l.titleW), l.titleX, ty, l.titleW, GOLD, false);
@@ -172,10 +177,9 @@ final class DipView400 {
         statTile(b, l, Perf400s6j.stats(), ty);
         DipLayout400.Hot close = find(l, DipLayout400.HOT_CLOSE);
         if (close != null) {
-            if (!GameUiPolish399s9.drawHoi4CloseButton(b, close.x, close.y, close.w, close.h, down(close))) {
-                frame(b, close.x, close.y, close.w, close.h, CLOSE_EDGE, down(close) ? CLOSE_DOWN : CLOSE);
-            }
-            text(b, "关闭", close.x + 2, close.y + (close.h - CFG.TEXT_HEIGHT) / 2, close.w - 4, TEXT, true);
+            frame(b, close.x + 2, close.y + 2, close.w - 4, close.h - 4,
+                    Hoi4Theme500.BORDER_BRASS, down(close) ? BTN_DOWN : HEAD);
+            text(b, "X", close.x + 2, close.y + (close.h - CFG.TEXT_HEIGHT) / 2, close.w - 4, BRASS, true);
         }
         DipLayout400.Hot overview = find(l, DipLayout400.HOT_OVERVIEW);
         if (overview != null) {
@@ -291,11 +295,9 @@ final class DipView400 {
             int index = l.rowFirst + k;
             DipData400.Item it = rows.get(index);
             int y = l.rowY(k);
-            if (!it.head || !GameUiPolish399s9.drawDeskCardHeaderPlate(b, l.rightX, y, l.rightW, l.rowH)) {
-                frame(b, l.rightX, y, l.rightW, l.rowH, it.head ? BRASS : EDGE,
-                        it.head ? HEAD : it.tone == DipData400.TONE_DIM ? ROW_OFF : ROW);
-            }
-            if (it.head) rect(b, l.rightX + 1, y, l.rightW - 2, 2, BRASS);
+            frame(b, l.rightX, y, l.rightW, l.rowH, it.head ? BRASS : EDGE,
+                    it.head ? HEAD : it.tone == DipData400.TONE_DIM ? ROW_OFF : ROW);
+            if (it.head) rect(b, l.rightX + 1, y + l.rowH - 1, l.rightW - 2, 1, BRASS);
             int y1 = y + pad;
             int y2 = y1 + CFG.TEXT_HEIGHT + l.lineGap;
             int y3 = y2 + CFG.TEXT_HEIGHT + l.lineGap;

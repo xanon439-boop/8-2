@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * v400：政治、建设、海军三页“看板”整屏面板的版式。纯计算：只依赖屏幕参数、字高和量字宽的回调，
+ * v400：政治、建设、海军三页“看板”左侧抽屉的版式。纯计算：只依赖屏幕参数、字高和量字宽的回调，
  * 不读游戏状态，绘制和触控命中用同一份结果。
  *
  * 顶栏：左边三页的页签（政治、建设、海军），中间一行概况，右边“关闭”；
@@ -17,11 +17,6 @@ final class BoardLayout400 {
     static final int HOT_TAB = 2;
     static final int HOT_CARD = 3;
     static final int HOT_LINE = 4;
-    static final int HOT_QUICK = 5;
-    static final String[] QUICK_LABELS = {"国策", "科研", "外交", "贸易", "生产", "陆军"};
-    private static final int[] QUICK_ACTIONS = {BoardData400.ACT_FOCUS, BoardData400.ACT_TECH,
-            BoardData400.ACT_DIP, BoardData400.ACT_TRADE, BoardData400.ACT_PRODUCTION, BoardData400.ACT_ARMY};
-
     static final int TONE_TEXT = 0;
     static final int TONE_DIM = 1;
     static final int TONE_GOOD = 2;
@@ -217,7 +212,6 @@ final class BoardLayout400 {
         int bodyH;
         int footY;
         int footH;
-        int quickCount;
         int noticeX;
         int noticeW;
         int columns;
@@ -289,59 +283,34 @@ final class BoardLayout400 {
         l.y0 = DRAWER[1];
         l.x1 = l.x0 + DRAWER[2];
         l.y1 = l.y0 + DRAWER[3];
-        l.headerH = Math.max(l.touch, l.th + l.pad * 2);
+        l.headerH = Math.max(l.touch + 2, l.th + l.pad * 2);
         l.tabH = l.headerH;
         l.tabAccentH = dp(p.density, 2);
-        int closeW = Math.max(l.touch * 3 / 2, l.th * 3);
+        int closeW = l.touch;
         l.tabW = Math.max(l.touch * 3 / 2, l.th * 2 + l.pad * 4);
         int drawerW = l.x1 - l.x0;
         int statsMin = Math.max(dp(p.density, 40), Math.max(dp(p.density, 32), l.th * 2) + l.pad * 2);
-        int buttonsW = Math.max(0, drawerW - statsMin - (TABS.length + 1) * l.gap);
+        int buttonsW = Math.max(0, drawerW - 1 - statsMin - (TABS.length + 1) * l.gap);
         if (l.tabW * TABS.length + closeW > buttonsW) {
-            closeW = Math.min(closeW, buttonsW / (TABS.length + 1));
-            l.tabW = Math.min(l.tabW, (buttonsW - closeW) / TABS.length);
+            l.tabW = Math.max(l.touch, (buttonsW - closeW) / TABS.length);
         }
         l.tabX = l.x0;
         l.statsX = l.tabX + (l.tabW + l.gap) * TABS.length;
-        l.statsW = l.x1 - closeW - l.gap - l.statsX;
-        l.hots.add(new Hot(HOT_CLOSE, 0, 0, l.x1 - closeW, l.y0, closeW, l.headerH));
+        l.statsW = l.x1 - 1 - closeW - l.gap - l.statsX;
+        l.hots.add(new Hot(HOT_CLOSE, 0, 0, l.x1 - 1 - closeW,
+                l.y0 + (l.headerH - closeW) / 2, closeW, closeW));
         for (int i = 0; i < TABS.length; i++) {
             l.hots.add(new Hot(HOT_TAB, i, 0, l.tabX + i * (l.tabW + l.gap), l.y0, l.tabW, l.tabH));
         }
         l.bodyX = l.x0;
         l.bodyY = l.y0 + l.headerH + l.gap;
         l.bodyW = l.x1 - l.x0;
-        sizeFooter(p, l, m);
-        return l;
-    }
-
-    private static void sizeFooter(Params p, Layout l, Measure m) {
-        int footInset = Math.max(2, l.pad);
-        int quickBtnH = Math.max(l.touch, l.th + l.pad * 2);
-        int quickFootH = quickBtnH + footInset * 2;
-        int[] widths = new int[QUICK_LABELS.length];
-        if (l.y1 - quickFootH - l.gap - l.bodyY >= minBodyHeight(l)) {
-            int available = l.bodyW - footInset * 2 - dp(p.density, 160) - l.pad * 4;
-            int used = 0;
-            for (int i = 0; i < widths.length; i++) {
-                widths[i] = Math.max(l.touch, m.width(QUICK_LABELS[i]) + l.pad * 4);
-                used += widths[i] + l.gap;
-                if (used > available) break;
-                if ((i + 1) % 2 == 0) l.quickCount = i + 1;
-            }
-        }
-        l.footH = l.quickCount > 0 ? quickFootH : Math.max(dp(p.density, 28), l.th + l.pad * 2);
+        l.footH = Math.max(dp(p.density, 28), l.th + l.pad * 2);
         l.footY = l.y1 - l.footH;
         l.bodyH = Math.max(0, l.footY - l.gap - l.bodyY);
-        int inset = l.quickCount > 0 ? footInset : 0;
-        int qx = l.x0 + inset;
-        int qy = l.footY + inset;
-        for (int i = 0; i < l.quickCount; i++) {
-            l.hots.add(new Hot(HOT_QUICK, QUICK_ACTIONS[i], i, qx, qy, widths[i], quickBtnH));
-            qx += widths[i] + l.gap;
-        }
-        l.noticeX = qx;
-        l.noticeW = l.x1 - inset - l.noticeX;
+        l.noticeX = l.x0;
+        l.noticeW = l.bodyW;
+        return l;
     }
 
     /** 完整版式：排卡片、折说明、生成命中区；滚动量夹在 [0, maxScroll]。 */

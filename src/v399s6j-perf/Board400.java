@@ -6,12 +6,12 @@ import java.util.BitSet;
 import java.util.List;
 
 /**
- * v400：政治、建设、海军三页的钢4式“看板”整屏面板（状态、触控、绘制）。
+ * v400：政治、建设、海军三页的钢4式“看板”左侧抽屉（状态、触控、绘制）。
  *
- * 部门菜单的“政治”“建设”“海军”页签原来是一列按钮或几行文字，现在打开整屏看板：顶栏三页页签互相切换，
+ * 部门菜单的“政治”“建设”“海军”页签原来是一列按钮或几行文字，现在打开左侧看板：顶栏三页页签互相切换，
  * 正文是卡片（数据、进度条、分段条），卡片标题右侧和可点的行打开原有的详细窗口，复杂操作仍由原窗口按原规则执行。
  * 状态全部是静态变量，换局、换回合、换国或关闭时清空，不新增存档字段，类不可序列化。
- * 与贸易、外交、法律、军队调拨面板互斥：打开一个先关另一个；打开时吞掉全部触控，地图和 HUD 都不响应。
+ * 与贸易、外交、法律、军队调拨面板互斥：打开一个先关另一个；仅捕获抽屉内开始的触控。
  * 屏幕放不下或取数失败时入口回落到旧菜单。
  */
 final class Board400 {
@@ -22,9 +22,14 @@ final class Board400 {
     private static final long REFRESH_MS = 1000L;
     /** 移动超过这个距离（dp）算拖动滚动，不再算点按。 */
 
-    private static final Color SHADE = new Color(0.063f, 0.078f, 0.098f, 0.985f);
+    private static final Color SHADOW = new Color(0f, 0f, 0f, 0.24f);
+    private static final BoardLayout400.Params screen = new BoardLayout400.Params();
+    private static final int[] bounds = new int[4];
+    private static String statsSource, statsLabel;
+    private static int statsWidth;
+    private static Object statsFont;
     private static final Color EDGE = new Color(0.337f, 0.396f, 0.455f, 1.0f);
-    private static final Color HEAD = new Color(41f / 255f, 52f / 255f, 64f / 255f, 1f);
+
     private static final Color CARD = new Color(0.106f, 0.141f, 0.180f, 0.98f);
     private static final Color LINE = new Color(0.137f, 0.180f, 0.224f, 0.98f);
     private static final Color BTN = new Color(0.204f, 0.255f, 0.306f, 1.0f);
@@ -38,9 +43,7 @@ final class Board400 {
     private static final Color RECESS = new Color(14f / 255f, 20f / 255f, 28f / 255f, 1f);
     private static final Color RIM = new Color(52f / 255f, 67f / 255f, 84f / 255f, 1f);
     private static final Color BRASS = new Color(184f / 255f, 154f / 255f, 98f / 255f, 1f);
-    private static final Color CLOSE = new Color(0.510f, 0.176f, 0.231f, 1.0f);
-    private static final Color CLOSE_DOWN = new Color(0.380f, 0.125f, 0.173f, 1.0f);
-    private static final Color CLOSE_EDGE = new Color(0.792f, 0.471f, 0.502f, 1.0f);
+
 
     static boolean open;
     static int page;
@@ -126,7 +129,10 @@ final class Board400 {
     }
 
     static BoardLayout400.Params params() {
-        BoardLayout400.Params p = new BoardLayout400.Params();
+        return readParams(new BoardLayout400.Params());
+    }
+
+    private static BoardLayout400.Params readParams(BoardLayout400.Params p) {
         p.width = CFG.GAME_WIDTH;
         p.height = CFG.GAME_HEIGHT;
         p.left = Math.max(0, AoCGame.LEFT);
@@ -209,7 +215,7 @@ final class Board400 {
     }
 
     static boolean modal() {
-        return open;
+        return false;
     }
 
     private static boolean clearView() {
@@ -325,25 +331,33 @@ final class Board400 {
     }
 
     static BoardLayout400.Layout layout() {
-        BoardLayout400.Params p = params();
-        if (cached != null && key != null && key.sameScreen(p) && key.page == p.page && key.scroll == p.scroll) {
+        BoardLayout400.Params p = readParams(screen);
+        if (sameDrawer(p) && key.page == p.page && key.scroll == p.scroll) {
             return cached;
         }
         List<BoardLayout400.Card> cards = data == null ? new java.util.ArrayList<BoardLayout400.Card>() : data.cards;
         cached = BoardLayout400.compute(p, cards, MEASURE);
         scroll = cached.scroll;
         p.scroll = scroll;
-        key = p;
+        key = p.copy();
         return cached;
+    }
+
+    private static boolean sameDrawer(BoardLayout400.Params p) {
+        if (cached == null || key == null || !key.sameScreen(p)) return false;
+        Hoi4Drawer500.computeFromHud(p.width, p.height, p.left, p.top, p.right, p.bottom, p.density, bounds);
+        return cached.x0 == bounds[0] && cached.y0 == bounds[1]
+                && cached.x1 == bounds[0] + bounds[2] && cached.y1 == bounds[1] + bounds[3];
     }
 
     // ------------------------------------------------------------------ 触控
 
     static boolean down(int x, int y, int pointer, int button) {
+        if (open && (cached == null || x < cached.x0 || x >= cached.x1
+                || y < cached.y0 || y >= cached.y1 || pointer < 0)) return false;
         AssignTools400.touchDown();
-        if (!open && AssignBar400.down(x, y, pointer, button)) return true;
-        if (!open) return false;
-        capturedPointers.set(Math.max(0, pointer));
+        if (!open) return AssignBar400.down(x, y, pointer, button);
+        capturedPointers.set(pointer);
         if (!stillValid()) return true;
         if (pointer > 0 || button != 0) return true;
         BoardLayout400.Layout l = layout();
@@ -366,7 +380,8 @@ final class Board400 {
 
     static boolean move(int x, int y, int pointer) {
         if (!open && AssignBar400.move(x, y, pointer)) return true;
-        if (!open) return capturedPointers.get(Math.max(0, pointer));
+        if (pointer < 0 || !capturedPointers.get(pointer)) return false;
+        if (!open) return true;
         if (!stillValid() || pointer > 0 || !owned) return true;
         BoardLayout400.Layout l = layout();
         boolean moved = !dragged && beyondSlop(x, y);
@@ -397,15 +412,15 @@ final class Board400 {
 
     static boolean up(int x, int y, int pointer, int button) {
         if (!open && AssignBar400.up(x, y, pointer, button)) return true;
-        boolean mine = capturedPointers.get(Math.max(0, pointer));
-        capturedPointers.clear(Math.max(0, pointer));
-        if (!open) return mine;
+        if (pointer < 0 || !capturedPointers.get(pointer)) return false;
+        capturedPointers.clear(pointer);
+        if (!open) return true;
         if (!stillValid() || pointer > 0 || button != 0) return true;
         if (!owned) return true;
         BoardLayout400.Hot was = pressed;
         boolean drag = dragged || beyondSlop(x, y);
         boolean staleChrome = bodyStale && was != null && (was.id == BoardLayout400.HOT_CLOSE
-                || was.id == BoardLayout400.HOT_TAB || was.id == BoardLayout400.HOT_QUICK);
+                || was.id == BoardLayout400.HOT_TAB);
         int currentTurn = Game_Calendar.TURN_ID;
         boolean changedTurn = currentTurn != pressCalendarTurn || (!staleChrome && currentTurn != pressTurn);
         boolean stale = pressData != data || pressPage != page;
@@ -429,10 +444,10 @@ final class Board400 {
 
     static boolean cancel(int pointer) {
         if (!open && AssignBar400.cancel(pointer)) return true;
-        boolean mine = capturedPointers.get(Math.max(0, pointer));
-        capturedPointers.clear(Math.max(0, pointer));
+        if (pointer < 0 || !capturedPointers.get(pointer)) return false;
+        capturedPointers.clear(pointer);
         if (open && owned && pointer == 0) resetTouch();
-        return open || mine;
+        return true;
     }
 
     static boolean scrolled(float amount) {
@@ -485,7 +500,7 @@ final class Board400 {
 
     private static int resolvedAction(BoardLayout400.Hot h) {
         if (h == null) return -1;
-        if (h.id == BoardLayout400.HOT_QUICK) return h.arg;
+
         if (bodyStale || (h.id != BoardLayout400.HOT_CARD && h.id != BoardLayout400.HOT_LINE)) return -1;
         BoardData400.Page p = data;
         if (p == null || h.arg < 0 || h.arg >= p.cards.size()) return -1;
@@ -563,7 +578,8 @@ final class Board400 {
             }
             if (!stillValid()) return;
             ensureFresh();
-            if (!BoardLayout400.usable(params(), MEASURE)) {
+            readParams(screen);
+            if (!sameDrawer(screen) && !BoardLayout400.usable(screen, MEASURE)) {
                 clearView();
                 try {
                     FieldTouch.note("屏幕空间不足，看板已关闭");
@@ -573,10 +589,17 @@ final class Board400 {
                 return;
             }
             BoardLayout400.Layout l = layout();
-            rect(b, 0, 0, CFG.GAME_WIDTH, CFG.GAME_HEIGHT, SHADE);
+            int w = l.x1 - l.x0;
+            int h = l.y1 - l.y0;
+            rect(b, l.x1, l.y0, BoardLayout400.dp(CFG.DENSITY, 4), h, SHADOW);
+            rect(b, l.x0, l.y0, w, h, Hoi4Theme500.BG_DRAWER);
             drawHeader(b, l);
             drawCards(b, l);
             drawFooter(b, l);
+            rect(b, l.x0, l.y0, 1, h, Hoi4Theme500.BORDER_BRASS);
+            rect(b, l.x1 - 1, l.y0, 1, h, Hoi4Theme500.BORDER_BRASS);
+            rect(b, l.x0, l.y0, w, 1, Hoi4Theme500.BORDER_BRASS);
+            rect(b, l.x0, l.y1 - 1, w, 1, Hoi4Theme500.BORDER_BRASS);
         } finally {
             b.setPackedColor(saved);
         }
@@ -620,10 +643,7 @@ final class Board400 {
     }
 
     private static void drawHeader(SpriteBatch b, BoardLayout400.Layout l) {
-        if (!GameUiPolish399s9.drawDeskHeaderPlate(b, 0, l.y0, CFG.GAME_WIDTH, l.headerH)) {
-            rect(b, 0, l.y0, CFG.GAME_WIDTH, l.headerH, HEAD);
-            rect(b, 0, l.y0 + l.headerH - 1, CFG.GAME_WIDTH, 1, BRASS);
-        }
+        rect(b, l.x0, l.y0, l.x1 - l.x0, l.headerH, Hoi4Theme500.BG_HEADER);
         for (int i = 0; i < l.hots.size(); i++) {
             BoardLayout400.Hot h = l.hots.get(i);
             if (h.id == BoardLayout400.HOT_TAB) {
@@ -635,16 +655,20 @@ final class Board400 {
                 text(b, BoardLayout400.TABS[h.arg], h.x + 2, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - 4,
                         on ? GOLD : TEXT, true);
             } else if (h.id == BoardLayout400.HOT_CLOSE) {
-                if (!GameUiPolish399s9.drawHoi4CloseButton(b, h.x, h.y, h.w, h.h, isDown(h))) {
-                    frame(b, h.x, h.y, h.w, h.h, CLOSE_EDGE, isDown(h) ? CLOSE_DOWN : CLOSE);
-                }
-                text(b, "关闭", h.x + 2, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - 4, TEXT, true);
+                frame(b, h.x, h.y, h.w, h.h, Hoi4Theme500.BORDER_BRASS_HI, Hoi4Theme500.BG_HEADER);
+                text(b, "X", h.x, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w, isDown(h) ? GOLD : TEXT, true);
             }
         }
         String stats = data == null ? "" : data.stats;
-        frame(b, l.statsX, l.y0 + 1, l.statsW, l.headerH - 2, EDGE, RECESS);
+        rect(b, l.x0, l.y0 + l.headerH - 1, l.x1 - l.x0, 1, Hoi4Theme500.BORDER_BRASS_HI);
         int statsTextW = l.statsW - l.pad * 2;
-        text(b, BoardLayout400.fit(stats, statsTextW, MEASURE), l.statsX + l.pad,
+        if (statsSource != stats || statsWidth != statsTextW || statsFont != CFG.fontMain) {
+            statsLabel = BoardLayout400.fit(stats, statsTextW, MEASURE);
+            statsSource = stats;
+            statsWidth = statsTextW;
+            statsFont = CFG.fontMain;
+        }
+        text(b, statsLabel, l.statsX + l.pad,
                 l.y0 + (l.headerH - CFG.TEXT_HEIGHT) / 2, statsTextW, TEXT, false);
     }
 
@@ -662,13 +686,8 @@ final class Board400 {
             clipFrame(b, pc.x, cy, pc.w, pc.h, top, bottom, EDGE, CARD);
             clipFrame(b, pc.x + 2, cy + pc.headH + 2, pc.w - 4, pc.h - pc.headH - 4,
                     top, bottom, RIM, RECESS);
-            if (cy < top || cy + pc.headH > bottom
-                    || !GameUiPolish399s9.drawDeskCardHeaderPlate(b, pc.x + 1, cy, pc.w - 2, pc.headH)) {
-                clipRect(b, pc.x + 1, cy + 1, pc.w - 2, pc.headH - 1, top, bottom, HEAD);
-            }
-            clipRect(b, pc.x + 1, cy + pc.headH - 1, pc.w - 2, 1, top, bottom, BRASS);
-            int capRight = pc.buttonW > 0 ? pc.buttonX : pc.x + pc.w - 1;
-            clipRect(b, pc.x + 1, cy, capRight - pc.x - 1, 2, top, bottom, GOLD);
+            clipRect(b, pc.x + 1, cy + 1, pc.w - 2, pc.headH - 2, top, bottom, Hoi4Theme500.BG_CARD);
+            clipRect(b, pc.x + 1, cy + pc.headH - 1, pc.w - 2, 1, top, bottom, Hoi4Theme500.BORDER_BRASS);
             if (inside(cy, CFG.TEXT_HEIGHT, (pc.headH - CFG.TEXT_HEIGHT) / 2, top, bottom)) {
                 int titleW = (pc.buttonW > 0 ? pc.buttonX - l.pad : pc.x + pc.w - l.pad * 2) - (pc.x + l.pad * 2);
                 text(b, pc.title, pc.x + l.pad * 2, cy + (pc.headH - CFG.TEXT_HEIGHT) / 2, titleW, GOLD, false);
@@ -758,13 +777,16 @@ final class Board400 {
     }
 
     private static BoardLayout400.Hot find(BoardLayout400.Layout l, int id, int arg, int arg2) {
-        for (BoardLayout400.Hot h : l.hots) if (h.id == id && h.arg == arg && h.arg2 == arg2) return h;
+        for (int i = 0; i < l.hots.size(); i++) {
+            BoardLayout400.Hot h = l.hots.get(i);
+            if (h.id == id && h.arg == arg && h.arg2 == arg2) return h;
+        }
         return null;
     }
 
     private static void scrollMark(SpriteBatch b, BoardLayout400.Layout l) {
         if (l.maxScroll <= 0 || l.bodyH <= 0) return;
-        int x = l.bodyX + l.bodyW + Math.max(1, l.gap / 2) - 2;
+        int x = l.x1 - 4;
         rect(b, x, l.bodyY, 3, l.bodyH, RECESS);
         int th = (int) Math.max(6L, (long) l.bodyH * l.bodyH / Math.max(1, l.contentH));
         int ty = l.bodyY + (int) ((long) (l.bodyH - th) * l.scroll / Math.max(1, l.maxScroll));
@@ -774,23 +796,7 @@ final class Board400 {
     private static void drawFooter(SpriteBatch b, BoardLayout400.Layout l) {
         frame(b, l.x0, l.footY, l.x1 - l.x0, l.footH, RIM, RECESS);
         rect(b, l.x0, l.footY, l.x1 - l.x0, 1, BRASS);
-        for (int i = 0; i < l.hots.size(); i++) {
-            BoardLayout400.Hot h = l.hots.get(i);
-            if (h.id != BoardLayout400.HOT_QUICK) continue;
-            boolean pressed = isDown(h);
-            if (!GameUiPolish399s9.drawHoi4SteelButton(b, h.x, h.y, h.w, h.h, pressed, false, true)) {
-                frame(b, h.x, h.y, h.w, h.h, EDGE, pressed ? BTN_DOWN : BTN);
-            }
-            Color light = pressed ? RECESS : BRASS;
-            Color shadow = pressed ? BRASS : SHADE;
-            rect(b, h.x, h.y, h.w, 1, light);
-            rect(b, h.x, h.y + 1, 1, h.h - 2, light);
-            rect(b, h.x + 1, h.y + 1, h.w - 2, 1, pressed ? RIM : EDGE);
-            rect(b, h.x + h.w - 1, h.y + 1, 1, h.h - 2, shadow);
-            rect(b, h.x, h.y + h.h - 1, h.w, 1, shadow);
-            text(b, BoardLayout400.QUICK_LABELS[h.arg2], h.x + l.pad * 2,
-                    h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - l.pad * 4, TEXT, true);
-        }
+
         String s = notice;
         if (s != null && System.currentTimeMillis() - noticeAt > NOTICE_MS) {
             notice = null;

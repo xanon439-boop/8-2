@@ -9,6 +9,7 @@ package age.of.civilizations2.jakowski.lukasz;
  * 右栏（概况条、列标题、选项表）／底部提示条（最多两行）。左栏没有排序和筛选。
  */
 final class LawLayout400 {
+    private static final int[] DRAWER = new int[4];
     static final int HOT_CLOSE = DipLayout400.HOT_CLOSE;
     /** 左栏的类别行：arg 为类别序号。 */
     static final int HOT_CATEGORY = DipLayout400.HOT_COUNTRY;
@@ -17,7 +18,7 @@ final class LawLayout400 {
 
     private LawLayout400() {}
 
-    /** 面板在当前尺寸下可用：右栏够宽、三个类别都放得下、选项表至少 3 行，提示条够宽。 */
+    /** 三个类别都要放得下，可滚动的选项表至少显示一行。 */
     static boolean usable(DipLayout400.Params p) {
         DipLayout400.Params probe = p.copy();
         probe.countryCount = Law400.CATEGORIES;
@@ -26,7 +27,7 @@ final class LawLayout400 {
         probe.rowScroll = 0;
         DipLayout400.Layout l = compute(probe);
         int m = DipLayout400.dp(p.density, 8);
-        return l.rightW >= DipLayout400.dp(p.density, DipLayout400.RIGHT_MIN_DP) && l.visibleRows >= 3
+        return l.rightW >= Math.min(DipLayout400.dp(p.density, 220), (l.x1 - l.x0) / 2) && l.visibleRows >= 1
                 && l.visibleCountries >= Law400.CATEGORIES && l.leftW >= DipLayout400.dp(p.density, 96)
                 && l.noticeW >= DipLayout400.dp(p.density, 200)
                 && l.noticeH >= DipLayout400.NOTICE_LINES * (l.th + l.pad) && m > 0;
@@ -129,17 +130,17 @@ final class LawLayout400 {
         DipLayout400.Layout r = new DipLayout400.Layout();
         int m = DipLayout400.dp(p.density, 8);
         int touch = DipLayout400.dp(p.density, 48);
-        int edge = DipLayout400.dp(p.density, 16);
         int th = Math.max(8, p.textHeight);
         int pad = Math.max(2, p.padding);
         r.dp8 = m;
         r.dp48 = touch;
         r.th = th;
         r.pad = pad;
-        r.x0 = Math.max(0, p.left) + edge;
-        r.x1 = p.width - Math.max(0, p.right) - edge;
-        r.y0 = Math.max(0, p.top) + m / 2;
-        r.y1 = p.height - Math.max(0, p.bottom) - m / 2;
+        Hoi4Drawer500.computeFromHud(p.width, p.height, p.left, p.top, p.right, p.bottom, p.density, DRAWER);
+        r.x0 = DRAWER[0];
+        r.y0 = DRAWER[1];
+        r.x1 = r.x0 + DRAWER[2];
+        r.y1 = r.y0 + DRAWER[3];
 
         // 顶栏：标题、政治点、关闭
         r.headerH = Math.max(touch, th + pad * 2);

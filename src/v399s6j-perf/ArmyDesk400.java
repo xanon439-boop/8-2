@@ -13,13 +13,13 @@ import java.util.Timer;
 import java.util.TimerTask;
 
 /**
- * v400：钢4式“军队调拨”整屏面板的状态、触控与写入。注意：ArmyDesk 是原来的命令台，ArmyDesk400 是这个面板，两者不同时打开。
+ * v400：钢4式“军队调拨”左侧抽屉的状态、触控与写入。注意：ArmyDesk 是原来的命令台，ArmyDesk400 是这个面板，两者不同时打开。
  *
  * 左栏是集团军群、集团军和“未编师”“新建集团军”，右栏是所选集团军或未编池的师行（可多选）和底部操作条，一屏看全、点按即操作。
  * 面板状态（选择、目标、勾选、滚动、确认态）全部是静态变量，换局、换回合、换国时清空，不新增任何存档字段，面板类也不可序列化。
  * 写入一律走 Army400（规则）：调入调出复刻 Army378Ops.commit，解散、新建、任命委托旧的 ArmyGroups / Create379a / ArmySlots；
  * 面板不读写 FieldTouch.units、ArmyDesk.picks、Army378Ops.saved、Army379.page，写入不产生地图撤销记录。
- * 与贸易面板、外交面板、法律面板互斥：打开一个先关另一个；打开时吞掉全部触控，地图和 HUD 都不响应。
+ * 与贸易面板、外交面板、法律面板互斥。只捕获在抽屉内按下的指针，抽屉外的触控交给地图和 HUD。
  * 入口（未编师提醒条、编组按钮、命令台菜单、集团军详情）放不下或打开失败时一律回落到旧界面。
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
@@ -208,7 +208,7 @@ final class ArmyDesk400 {
     }
 
     /**
-     * 打开面板：先判断放不放得下，放不下什么都不动（不关别的面板）；放得下再关其他三个整屏面板（Dip、Law、Trade），关完再读一遍状态防重入；
+     * 打开面板：先判断放不放得下，放不下什么都不动（不关别的面板）；放得下再关其他三个左侧抽屉（Dip、Law、Trade），关完再读一遍状态防重入；
      * 成功后清掉地图手势并关闭集团军详情卡。
      */
     static boolean show(long slot, boolean create) {
@@ -373,7 +373,7 @@ final class ArmyDesk400 {
     }
 
     static boolean modal() {
-        return open;
+        return false;
     }
 
     // ------------------------------------------------------------------ 数据
@@ -800,9 +800,11 @@ final class ArmyDesk400 {
     // ------------------------------------------------------------------ 触控
 
     static boolean down(int x, int y, int pointer, int button) {
-        if (pointer == 0 && button > 0) capturedButtons.set(button, open);
-        else capturedPointers.set(pointer, open);
         if (!open) return false;
+        ArmyLayout400.Layout l = layout();
+        if (x < l.x0 || x >= l.x1 || y < l.y0 || y >= l.y1) return false;
+        if (pointer == 0 && button > 0) capturedButtons.set(button);
+        else capturedPointers.set(pointer);
         final int px = x, py = y, pp = pointer, pb = button;
         runInput(new Runnable() {
             public void run() {
@@ -847,7 +849,8 @@ final class ArmyDesk400 {
     }
 
     static boolean move(int x, int y, int pointer) {
-        if (!open) return capturedPointers.get(pointer) || (pointer == 0 && !capturedButtons.isEmpty());
+        boolean captured = capturedPointers.get(pointer) || (pointer == 0 && !capturedButtons.isEmpty());
+        if (!captured || !open) return captured;
         final int px = x, py = y, pp = pointer;
         runInput(new Runnable() {
             public void run() {
@@ -884,7 +887,7 @@ final class ArmyDesk400 {
         int index = captures == capturedButtons ? button : pointer;
         boolean captured = captures.get(index);
         captures.clear(index);
-        if (!open) return captured;
+        if (!captured || !open) return captured;
         final int px = x, py = y, pp = pointer, pb = button;
         runInput(new Runnable() {
             public void run() {

@@ -12,8 +12,8 @@ import java.util.List;
  * 因此窄屏上不会再把原因截成几个字或静默丢掉效果；只有超过选项表高度的极端长文字才会以省略号收尾。
  */
 final class LawView400 {
-    private static final Color SHADE = new Color(0.063f, 0.078f, 0.098f, 0.985f);
-    private static final Color HEAD = new Color(41f / 255f, 52f / 255f, 64f / 255f, 1f);
+    private static final Color SHADOW = new Color(0f, 0f, 0f, 0.22f);
+    private static final Color HEAD = Hoi4Theme500.BG_HEADER;
     private static final Color CARD = new Color(0.106f, 0.141f, 0.180f, 0.98f);
     private static final Color TRACK = new Color(17f / 255f, 24f / 255f, 32f / 255f, 1f);
     private static final Color ROW = new Color(0.137f, 0.180f, 0.224f, 0.98f);
@@ -31,7 +31,6 @@ final class LawView400 {
     private static final Color BAD = new Color(0.961f, 0.541f, 0.506f, 1.0f);
     private static final Color CLOSE = new Color(0.510f, 0.176f, 0.231f, 1.0f);
     private static final Color CLOSE_DOWN = new Color(0.380f, 0.125f, 0.173f, 1.0f);
-    private static final Color CLOSE_EDGE = new Color(0.792f, 0.471f, 0.502f, 1.0f);
 
     private LawView400() {}
 
@@ -62,36 +61,44 @@ final class LawView400 {
         float saved = b.getPackedColor();
         try {
             DipLayout400.Layout l = LawDesk400.layout();
-            rect(b, 0, 0, CFG.GAME_WIDTH, CFG.GAME_HEIGHT, SHADE);
+            int w = l.x1 - l.x0, h = l.y1 - l.y0;
+            rect(b, l.x0, l.y0, w, h, Hoi4Theme500.BG_DRAWER);
             drawHeader(b, l);
             drawCategories(b, l);
             drawTable(b, l);
             drawFooter(b, l);
+            int shadow = Math.min(w - 2, Math.max(1, l.dp8 / 2));
+            rect(b, l.x1 - 1 - shadow, l.y0 + 1, shadow, h - 2, SHADOW);
+            rect(b, l.x0, l.y0, w, 1, Hoi4Theme500.BORDER_BRASS);
+            rect(b, l.x0, l.y1 - 1, w, 1, Hoi4Theme500.BORDER_BRASS);
+            rect(b, l.x0, l.y0 + 1, 1, h - 2, Hoi4Theme500.BORDER_BRASS);
+            rect(b, l.x1 - 1, l.y0 + 1, 1, h - 2, Hoi4Theme500.BORDER_BRASS);
         } finally {
             b.setPackedColor(saved);
         }
     }
 
     private static DipLayout400.Hot find(DipLayout400.Layout l, int id) {
-        for (DipLayout400.Hot h : l.hots) if (h.id == id) return h;
+        for (int i = 0; i < l.hots.size(); i++) {
+            DipLayout400.Hot h = l.hots.get(i);
+            if (h.id == id) return h;
+        }
         return null;
     }
 
     private static void drawHeader(SpriteBatch b, DipLayout400.Layout l) {
-        if (!GameUiPolish399s9.drawDeskHeaderPlate(b, 0, l.y0, CFG.GAME_WIDTH, l.headerH)) {
-            rect(b, 0, l.y0, CFG.GAME_WIDTH, l.headerH, HEAD);
-            rect(b, 0, l.y0 + l.headerH - 1, CFG.GAME_WIDTH, 1, BRASS);
-        }
+        rect(b, l.x0, l.y0, l.x1 - l.x0, l.headerH, HEAD);
+        rect(b, l.x0, l.y0 + l.headerH - 1, l.x1 - l.x0, 1, Hoi4Theme500.BORDER_BRASS_HI);
         int ty = l.y0 + (l.headerH - CFG.TEXT_HEIGHT) / 2;
         String title = "法律与政党 · " + Law400.CATEGORY_NAMES[LawDesk400.category];
-        text(b, DipView400.fit(title, l.titleW), l.titleX, ty, l.titleW, GOLD, false);
+        text(b, DipView400.fit(title, l.titleW - l.pad), l.titleX + l.pad, ty, l.titleW - l.pad, GOLD, false);
         DipView400.statTile(b, l, LawData400.points(LawDesk400.me), ty);
         DipLayout400.Hot close = find(l, LawLayout400.HOT_CLOSE);
         if (close != null) {
-            if (!GameUiPolish399s9.drawHoi4CloseButton(b, close.x, close.y, close.w, close.h, down(close))) {
-                frame(b, close.x, close.y, close.w, close.h, CLOSE_EDGE, down(close) ? CLOSE_DOWN : CLOSE);
-            }
-            text(b, "关闭", close.x + 2, close.y + (close.h - CFG.TEXT_HEIGHT) / 2, close.w - 4, TEXT, true);
+            frame(b, close.x + 1, close.y + 1, close.w - 2, close.h - 2,
+                    Hoi4Theme500.BORDER_BRASS, down(close) ? CLOSE_DOWN : Hoi4Theme500.BG_BUTTON);
+            text(b, "X", close.x + 2, close.y + (close.h - CFG.TEXT_HEIGHT) / 2,
+                    close.w - 4, Hoi4Theme500.TEXT_MAIN, true);
         }
     }
 
@@ -232,10 +239,8 @@ final class LawView400 {
             int y = LawLayout400.rowTop(l, index);
             int h = LawLayout400.rowHeight(l, index);
             if (y < 0) continue;
-            if (!it.head || !GameUiPolish399s9.drawDeskCardHeaderPlate(b, l.rightX, y, l.rightW, h)) {
-                frame(b, l.rightX, y, l.rightW, h, it.head ? BRASS : EDGE,
-                        it.head ? HEAD : it.tone == LawData400.TONE_DIM ? ROW_OFF : ROW);
-            }
+            frame(b, l.rightX, y, l.rightW, h, it.head ? BRASS : EDGE,
+                    it.head ? HEAD : it.tone == LawData400.TONE_DIM ? ROW_OFF : ROW);
             if (it.head) rect(b, l.rightX + 1, y, l.rightW - 2, 2, BRASS);
             int y1 = y + pad;
             int y2 = y + pad * 2 + CFG.TEXT_HEIGHT;

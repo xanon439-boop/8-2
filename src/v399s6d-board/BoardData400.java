@@ -550,6 +550,14 @@ final class BoardData400 {
         }
     }
 
+    static void openConscription(Game g, int me) {
+        DomesticDesk.openChild(g, me, 6, new Runnable() {
+            public void run() {
+                CFG.menuManager.openConscriptionLaw();
+            }
+        });
+    }
+
     /** 执行按钮动作（面板已先关闭）；返回失败原因，null 表示已交给原窗口。 */
     static String run(Page p, int action) {
         Game g = CFG.game;
@@ -596,11 +604,7 @@ final class BoardData400 {
                 });
                 return null;
             case ACT_CONSCRIPTION:
-                DomesticDesk.openChild(g, me, 6, new Runnable() {
-                    public void run() {
-                        CFG.menuManager.openConscriptionLaw();
-                    }
-                });
+                openConscription(g, me);
                 return null;
             case ACT_LAWS:
                 return LawDesk400.openParties() ? null : "法律面板在当前屏幕放不下";

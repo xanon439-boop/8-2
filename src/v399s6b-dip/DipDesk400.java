@@ -257,7 +257,7 @@ final class DipDesk400 {
     }
 
     static boolean modal() {
-        return open;
+        return false;
     }
 
     // ------------------------------------------------------------------ 数据
@@ -487,9 +487,11 @@ final class DipDesk400 {
     // ------------------------------------------------------------------ 触控
 
     static boolean down(int x, int y, int pointer, int button) {
-        if (pointer == 0 && button > 0) capturedButtons.set(button, open);
-        else capturedPointers.set(pointer, open);
         if (!open) return false;
+        DipLayout400.Layout l = layout();
+        if (x < l.x0 || x >= l.x1 || y < l.y0 || y >= l.y1) return false;
+        if (pointer == 0 && button > 0) capturedButtons.set(button);
+        else capturedPointers.set(pointer);
         final int px = x, py = y, pp = pointer, pb = button;
         runInput(new Runnable() {
             public void run() {
@@ -523,7 +525,8 @@ final class DipDesk400 {
     }
 
     static boolean move(int x, int y, int pointer) {
-        if (!open) return capturedPointers.get(pointer) || (pointer == 0 && !capturedButtons.isEmpty());
+        boolean captured = capturedPointers.get(pointer) || (pointer == 0 && !capturedButtons.isEmpty());
+        if (!open || !captured) return captured;
         final int px = x, py = y, pp = pointer;
         runInput(new Runnable() {
             public void run() {
@@ -558,7 +561,7 @@ final class DipDesk400 {
         int index = captures == capturedButtons ? button : pointer;
         boolean captured = captures.get(index);
         captures.clear(index);
-        if (!open) return captured;
+        if (!open || !captured) return captured;
         final int px = x, py = y, pp = pointer, pb = button;
         runInput(new Runnable() {
             public void run() {
