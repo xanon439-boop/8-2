@@ -9,6 +9,23 @@ import java.util.Set;
 public final class Hoi4ArmyQuick517 {
     public static final int ARMY_LIMIT = 24;
     private static long pendingClearSlot, pendingClearNs;
+    private static String feedbackText;
+    private static long feedbackUntilNs;
+
+    public static void setFeedback(String msg) {
+        feedbackText = msg;
+        feedbackUntilNs = msg == null ? 0L : System.nanoTime() + 2400000000L;
+    }
+
+    public static String getFeedbackText() {
+        if (feedbackText != null && System.nanoTime() - feedbackUntilNs >= 0L) clearFeedback();
+        return feedbackText;
+    }
+
+    public static void clearFeedback() {
+        feedbackText = null;
+        feedbackUntilNs = 0L;
+    }
 
     public static boolean isClearArmed(long slot) {
         return slot > 0 && slot == pendingClearSlot
@@ -64,8 +81,7 @@ public final class Hoi4ArmyQuick517 {
         int n = 0;
         if (s != null) for (Object obj : s.divisions) {
             DivisionModel$Division d = (DivisionModel$Division) obj;
-            if (d != null && d.men > 0 && member(s, d.id) == slot
-                    && (slot > 0 || !isLockedLanding(d))) n++;
+            if (d != null && d.men > 0 && member(s, d.id) == slot) n++;
         }
         return n;
     }
@@ -75,7 +91,14 @@ public final class Hoi4ArmyQuick517 {
     }
 
     public static int getUnassignedCount() {
-        return count(currentState(), 0);
+        DivisionModel$State s = currentState();
+        if (s == null) return 0;
+        Set<Long> candidates = availableIds(s);
+        int n = 0;
+        for (Object obj : s.divisions) {
+            if (canJoin(s, (DivisionModel$Division) obj, candidates)) n++;
+        }
+        return n;
     }
 
     public static BattlePlans$Plan findPrimaryPlan(DivisionModel$State s, long slot) {
@@ -84,6 +107,7 @@ public final class Hoi4ArmyQuick517 {
         for (Object obj : s.battlePlans) {
             BattlePlans$Plan p = (BattlePlans$Plan) obj;
             if (!editableFront(p, slot)) continue;
+            if (p == ArmyDesk.line) return p;
             if (best == null || priority(p) > priority(best)
                     || (priority(p) == priority(best) && p.id > best.id)) best = p;
         }
@@ -131,14 +155,28 @@ public final class Hoi4ArmyQuick517 {
         Hoi4Sound515.tryPlay(CFG.soundsManager, SoundsManager.SOUND_CLICK, 1f);
     }
 
-    private static int join(DivisionModel$State s, long slot, boolean selected) {
-        int room = capJoinCount(slot == 0 ? 0 : count(s, slot), s.divisions.size(), ARMY_LIMIT);
-        if (room == 0) return 0;
+    private static Set<Long> availableIds(DivisionModel$State s) {
         Set<Long> candidates = new HashSet<Long>();
         for (Object item : ArmyDesk.available(s)) {
             if (item instanceof DivisionModel$Division) candidates.add(((DivisionModel$Division) item).id);
             else if (item instanceof Long) candidates.add((Long) item);
         }
+        return candidates;
+    }
+
+    private static boolean canJoin(DivisionModel$State s, DivisionModel$Division d, Set<Long> candidates) {
+        return d != null && d.men > 0 && !isLockedLanding(d) && member(s, d.id) == 0
+                && d.province > 0 && d.province < CFG.game.getProvincesSize() && candidates.remove(d.id);
+    }
+
+    private static int join(DivisionModel$State s, long slot, boolean selected) {
+        int existing = slot == 0 ? 0 : count(s, slot);
+        int room = capJoinCount(existing, s.divisions.size(), ARMY_LIMIT);
+        if (room == 0) {
+            setFeedback(existing >= ARMY_LIMIT ? "集团军已满编" : "暂无可编入的空闲师");
+            return 0;
+        }
+        Set<Long> candidates = availableIds(s);
         if (selected) candidates.retainAll(FieldTouch.units);
         double scale = CFG.map.getMapScale().getCurrentScale();
         double x = CFG.GAME_WIDTH / (2d * scale) - CFG.map.getMapCoordinates().getPosX();
@@ -149,8 +187,7 @@ public final class Hoi4ArmyQuick517 {
         // Keep only the nearest candidates, preserving ties in division order.
         for (Object obj : s.divisions) {
             DivisionModel$Division d = (DivisionModel$Division) obj;
-            if (d == null || d.men <= 0 || !candidates.remove(d.id) || isLockedLanding(d)
-                    || member(s, d.id) != 0 || d.province <= 0 || d.province >= CFG.game.getProvincesSize()) continue;
+            if (!canJoin(s, d, candidates)) continue;
             double dist = distance(CFG.game.getProvince(d.province), x, y);
             if (n == room && dist >= distances[n - 1]) continue;
             int i = Math.min(n, room - 1);
@@ -163,10 +200,16 @@ public final class Hoi4ArmyQuick517 {
             ids[i] = d.id;
             if (n < room) n++;
         }
-        if (n == 0) return 0;
+        if (n == 0) {
+            setFeedback("暂无可编入的空闲师");
+            return 0;
+        }
         boolean create = slot == 0;
         if (create) slot = ArmySlots.add(s);
-        if (slot <= 0) return 0;
+        if (slot <= 0) {
+            setFeedback("无法创建集团军");
+            return 0;
+        }
         for (int i = 0; i < n; i++) s.armyMembers.put(ids[i], slot);
         if (create) {
             resetClearArm();
@@ -175,12 +218,16 @@ public final class Hoi4ArmyQuick517 {
         ArmySlots.changed(s);
         Unassigned391.dirty();
         Hoi4Hud.invalidateAlerts();
+        setFeedback("已编入 " + n + " 师");
         return n;
     }
 
     public static boolean quickCreateFromDock() {
         DivisionModel$State s = currentState();
-        if (!bindArmyDesk(s)) return false;
+        if (!bindArmyDesk(s)) {
+            setFeedback("无法创建集团军");
+            return false;
+        }
         boolean selected = FieldTouch.units != null && !FieldTouch.units.isEmpty();
         if (join(s, 0L, selected) == 0) return false;
         click();
@@ -189,17 +236,41 @@ public final class Hoi4ArmyQuick517 {
 
     public static int quickFillArmy(long slot) {
         DivisionModel$State s = currentState();
-        return bindArmyDesk(s) && valid(s, slot) ? join(s, slot, false) : 0;
+        if (!bindArmyDesk(s) || !valid(s, slot)) {
+            setFeedback("请先选择集团军");
+            return 0;
+        }
+        int added = join(s, slot, false);
+        if (added > 0) {
+            BattlePlans$Plan p = findPrimaryPlan(s, slot);
+            if (p != null) {
+                int beforeUnits = p.units == null ? 0 : p.units.size();
+                ArmyDesk.autoAssign(s, p);
+                ArmySlots.followFront(ArmyDesk.c, p, s);
+                int afterUnits = p.units == null ? 0 : p.units.size();
+                ArmySlots.changed(s);
+                if (afterUnits > beforeUnits) setFeedback("已补入 " + added + " 师并派往防线");
+                else setFeedback("已补入 " + added + " 师（已归入该集团军）");
+            }
+        }
+        return added;
     }
 
     public static boolean buildQuickBorderFront(long slot, int tappedProv) {
         DivisionModel$State s = currentState();
-        if (!bindArmyDesk(s) || !valid(s, slot) || tappedProv <= 0 || tappedProv >= CFG.game.getProvincesSize()) return false;
+        if (!bindArmyDesk(s) || !valid(s, slot)) {
+            setFeedback("请先选择集团军");
+            return false;
+        }
+        if (tappedProv <= 0 || tappedProv >= CFG.game.getProvincesSize()) {
+            setFeedback("该国无陆地接壤，无法建陆地前线");
+            return false;
+        }
         int civ = currentCiv(), foe = ArmySlots.owner(tappedProv), start = 0;
         if (foe == civ) {
             for (Object obj : ArmySlots.neighbors(tappedProv)) {
                 foe = ArmySlots.owner((Integer) obj);
-                if (foe > 0 && foe != civ && ArmySlots.border(civ, foe, tappedProv)) {
+                if (foe > 0 && foe != civ && ArmySlots.border(tappedProv, civ, foe)) {
                     start = tappedProv;
                     break;
                 }
@@ -208,14 +279,20 @@ public final class Hoi4ArmyQuick517 {
             Province tap = CFG.game.getProvince(tappedProv);
             double best = Double.MAX_VALUE;
             for (int i = 1, end = CFG.game.getProvincesSize(); i < end; i++) {
-                if (ArmySlots.owner(i) != civ || !ArmySlots.border(civ, foe, i)) continue;
+                if (ArmySlots.owner(i) != civ || !ArmySlots.border(i, civ, foe)) continue;
                 double dist = distance(CFG.game.getProvince(i), tap.getCenterX(), tap.getCenterY());
                 if (dist < best) { start = i; best = dist; }
             }
         }
-        if (start == 0) return false;
+        if (start == 0) {
+            setFeedback("该国无陆地接壤，无法建陆地前线");
+            return false;
+        }
         List front = LandPlanTouch273.borderFrom(s, civ, foe, start);
-        if (front == null || front.isEmpty()) return false;
+        if (front == null || front.isEmpty()) {
+            setFeedback("该段无可用前线，请点其他边境段");
+            return false;
+        }
         Set<BattlePlans$Plan> old = java.util.Collections.newSetFromMap(
                 new java.util.IdentityHashMap<BattlePlans$Plan, Boolean>());
         old.addAll(s.battlePlans);
@@ -238,42 +315,107 @@ public final class Hoi4ArmyQuick517 {
             }
             if (added == null) added = p;
         }
-        if (added == null) return false;
+        if (added == null) {
+            if (ArmyDesk.mode == 1) ArmyDesk.clearMode();
+            setFeedback("该段无可用前线，请点其他边境段");
+            return false;
+        }
         ArmyDesk.autoAssign(s, added);
         ArmySlots.followFront(civ, added, s);
+        if (ArmyDesk.line != added || ArmyDesk.slot != slot) ArmyDesk.select(slot, added);
+        ArmySlots.changed(s);
+        Hoi4Hud.invalidateAlerts();
+        if (count(s, slot) == 0) setFeedback("前线已建立（请点补满编入部队）");
+        else if (added.units != null && !added.units.isEmpty()) setFeedback("已沿边境建线并派兵填线");
+        else setFeedback("前线已建立，暂无可派遣的部队");
         click();
         return true;
     }
 
+    public static boolean canStartQuickAttack(long slot) {
+        DivisionModel$State s = currentState();
+        if (bindArmyDesk(s) && findPrimaryPlan(s, slot) != null) return true;
+        setFeedback("请先点「前线」沿边境布防");
+        return false;
+    }
+
     public static boolean beginQuickAttack(long slot) {
         DivisionModel$State s = currentState();
-        if (!bindArmyDesk(s)) return false;
-        BattlePlans$Plan p = findPrimaryPlan(s, slot);
-        if (p == null) return false;
+        BattlePlans$Plan p = bindArmyDesk(s) ? findPrimaryPlan(s, slot) : null;
+        if (p == null) {
+            setFeedback("请先点「前线」沿边境布防");
+            return false;
+        }
         ArmyDesk.select(slot, p);
         ArmyDesk.start(2);
-        return ArmyDesk.mode == 2 && ArmyDesk.line == p;
+        if (ArmyDesk.mode != 2 || ArmyDesk.line != p) {
+            setFeedback("无法开始绘制进攻线");
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean rejectAttack() {
+        if (ArmyDesk.mode == 2) ArmyDesk.clearMode();
+        setFeedback("请划入目标敌国领土");
+        return false;
     }
 
     public static boolean commitQuickAttack() {
+        return commitQuickAttack(-1);
+    }
+
+    public static boolean commitQuickAttack(int endProv) {
         DivisionModel$State s = currentState();
-        if (!bindArmyDesk(s) || ArmyDesk.mode != 2 || ArmyDesk.line == null
-                || ArmyDesk.draftTurn != Game_Calendar.TURN_ID
-                || ArmyDesk.draft == null || ArmyDesk.draft.isEmpty()) return false;
+        if (!bindArmyDesk(s) || ArmyDesk.mode != 2 || ArmyDesk.line == null) return rejectAttack();
+        if (ArmyDesk.draftTurn != Game_Calendar.TURN_ID) {
+            ArmyDesk.clearMode();
+            setFeedback("时间已推进，请重新划进攻线");
+            return false;
+        }
+        if (ArmyDesk.draft == null || ArmyDesk.draft.isEmpty()) return rejectAttack();
         BattlePlans$Plan p = ArmyDesk.line;
-        if (!editableFront(p, ArmyDesk.slot) || !s.battlePlans.contains(p) || p.goals == null) return false;
+        if (!editableFront(p, ArmyDesk.slot) || s.battlePlans == null
+                || !s.battlePlans.contains(p) || p.goals == null) return rejectAttack();
+        int enemy = ArmyDesk.foe > 0 ? ArmyDesk.foe : p.enemy;
+        if (endProv > 0 && enemy > 0 && ArmySlots.owner(endProv) == enemy && !ArmyDesk.draft.contains(endProv)) {
+            int last = (Integer) ArmyDesk.draft.get(ArmyDesk.draft.size() - 1);
+            if (!BattlePlans.adjacent(last, endProv)) {
+                ArmyDesk.clearMode();
+                setFeedback("划动过快断开，请沿敌境连续划动");
+                return false;
+            }
+            ArmyDesk.draft.add(Integer.valueOf(endProv));
+        }
         ArrayList expected = new ArrayList(ArmyDesk.draft);
         ArmyDesk.commit();
-        if (ArmyDesk.mode != 0 || p.goals == null || !p.goals.containsAll(expected)) return false;
+        if (ArmyDesk.mode != 0 || p.goals == null || !p.goals.containsAll(expected)) {
+            ArmyDesk.clearMode();
+            setFeedback("进攻线保存失败，请沿有效敌境重划");
+            return false;
+        }
+        setFeedback("进攻线已保存，点 ▶执行 发动");
         click();
         return true;
     }
 
     public static void toggleExecute(long slot) {
         DivisionModel$State s = currentState();
-        if (!bindArmyDesk(s)) return;
-        BattlePlans$Plan p = findPrimaryPlan(s, slot);
-        if (p != null) ArmyDesk.execute(!p.enabled, p);
+        BattlePlans$Plan p = bindArmyDesk(s) ? findPrimaryPlan(s, slot) : null;
+        if (p == null) {
+            setFeedback("请先点「前线」沿边境布防");
+            return;
+        }
+        ArmyDesk.select(slot, p);
+        boolean wasEnabled = p.enabled;
+        if (!wasEnabled && (p.goals == null || p.goals.isEmpty())) {
+            setFeedback("请先一划设定进攻目标");
+            return;
+        }
+        ArmyDesk.execute(!wasEnabled, p);
+        if (p.enabled != wasEnabled) setFeedback(p.enabled ? "作战计划已启动" : "作战计划已暂停");
+        else if (!wasEnabled && (p.units == null || p.units.isEmpty())) setFeedback("请先为前线编入部队");
+        else setFeedback(wasEnabled ? "作战计划未能暂停" : "作战计划未能启动");
     }
 
     public static void cycleStance(long slot) {
@@ -374,10 +516,19 @@ public final class Hoi4ArmyQuick517 {
 
     public static void openLegacyArmyDesk(long slot) {
         DivisionModel$State s = currentState();
-        if (!bindArmyDesk(s) || !valid(s, slot)) return;
+        if (!bindArmyDesk(s) || !valid(s, slot)) {
+            setFeedback("请先选择集团军");
+            return;
+        }
         if (ArmyDesk.panel == null) {
             BattlePlans.openFromProvinceAction();
-            if (ArmyDesk.panel != null) FieldTouch.armySlot(slot);
+            s = currentState();
+            if (ArmyDesk.panel == null || !bindArmyDesk(s) || !valid(s, slot)) {
+                setFeedback("无法打开集团军高级面板");
+                return;
+            }
+            FieldTouch.armySlot(slot);
+            if (ArmyDesk.slot != slot) ArmyDesk.pickArmy(slot);
             return;
         }
         ArmyDesk.pickArmy(slot);

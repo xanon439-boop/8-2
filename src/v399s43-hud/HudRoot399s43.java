@@ -48,7 +48,7 @@ public final class HudRoot399s43 {
         if (Clock399s43.hudVisible()) Clock399s43.pumpBackgroundTurn();
         cancelMultiTouch();
         if (!suppressLegacyTurnButton()) {
-            if (pressed == TACTICAL) Hoi4TacticalHud517.cancelGesture();
+            Hoi4TacticalHud517.hide();
             pressed = 0;
             return;
         }
@@ -129,9 +129,26 @@ public final class HudRoot399s43 {
         return HudSkin399s43.draw(sb, slot, iconX[k], iconY[k], iconW[k], iconH[k]);
     }
 
+    // Both callers already checked Clock399s43.hudVisible(), including ModalGuard and dialogs.
+    private static boolean tacticalVisible() {
+        return !CFG.menuManager.getVisible_InGame_MapModes()
+                && (OrderMenu.active == null || !OrderMenu.active.open)
+                && ArmyDesk.panel == null && !Hoi4Hud.sideExpanded
+                && !Board400.open && !ArmyDesk400.open && !TradeDesk400.open
+                && !DipDesk400.open && !LawDesk400.open
+                && !CFG.menuManager.getVisible_InGame_FlagAction()
+                && !CFG.menuManager.getVisible_InGame_FlagAction_Console()
+                && !CommanderLedger399s15.isLedgerOpen() && !Hoi4Hud.panelBlocking()
+                && Hoi4MobileCmd517.canShowTacticalHud();
+    }
+
     private static void drawHud(SpriteBatch sb) {
         HudClock399s43.draw(sb);
-        if (!CFG.menuManager.getVisible_InGame_MapModes()) Hoi4TacticalHud517.draw(sb);
+        if (tacticalVisible()) Hoi4TacticalHud517.draw(sb);
+        else {
+            if (pressed == TACTICAL) pressed = 0;
+            Hoi4TacticalHud517.hide();
+        }
         updateModeGeometry();
         int w = buttonW, h = buttonH;
         if (w <= 4 || h <= 4) return;
@@ -158,7 +175,7 @@ public final class HudRoot399s43 {
         // Clock availability includes ModalGuard for every HUD target.
         if (!suppressLegacyTurnButton() || CFG.menuManager.getVisible_InGame_MapModes()) return 0;
         update(MODES.length, -1);
-        if (Hoi4TacticalHud517.hit(x, y)) return TACTICAL;
+        if (tacticalVisible() && Hoi4TacticalHud517.hit(x, y)) return TACTICAL;
         int w = modeW(), h = modeH();
         if (w > 4 && h > 4) {
             for (int i = 0; i < MODES.length; i++) {
@@ -362,7 +379,8 @@ public final class HudRoot399s43 {
         for (int i = 0; i < hiddenDate.length; i++)
             syncLegacyDate(hiddenDate[i], i == 3 ? 8 : i == 4 ? 0 : i + 10, false);
         pressed = 0;
-        Hoi4TacticalHud517.cancelGesture();
+        Hoi4TacticalHud517.hide();
+        Hoi4ArmyQuick517.clearFeedback();
         HudClock399s43.reset();
     }
 }

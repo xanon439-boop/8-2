@@ -61,11 +61,16 @@ public final class Hoi4MobileCmdTest517 {
         check(clampBarX(60, 40, 10, 110) == 40, "middle");
         check(clampBarX(120, 40, 10, 110) == 70, "right");
         check(clampBarX(80, 120, 10, 110) == 10, "oversize");
-        check(resolveSmartButtonMode(23, 1, true) == FILL, "fill first");
+        check(resolveSmartButtonMode(23, 1, true) == CLEAR, "23/24 plan takes priority over fill");
+        check(resolveSmartButtonMode(23, 1, false) == FILL, "23/24 fill without plan");
         check(resolveSmartButtonMode(24, 1, true) == CLEAR, "full with plan");
         check(resolveSmartButtonMode(23, 0, true) == CLEAR, "no reserves");
         check(resolveSmartButtonMode(24, 1, false) == SELECT, "full without plan");
         check(resolveSmartButtonMode(10, 0, false) == SELECT, "select");
+        check(resolveSmartButtonMode(0, 1, true) == CLEAR, "empty army with visible plan");
+        // Four-key empty armies pass showPlan=false. SELECT renders as disabled 0/24.
+        check(resolveSmartButtonMode(0, 0, false) == SELECT, "0/24 no reserves");
+        check(resolveSmartButtonMode(0, 1, false) == FILL, "0/24 guide to fill");
         System.out.println("Hoi4MobileCmdTest517 PASS " + checks);
     }
 }
