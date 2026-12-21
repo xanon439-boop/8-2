@@ -5,8 +5,8 @@ public final class Hoi4Engine500 {
     private static int lastSessionGen = Hoi4TickEngine400.sessionGeneration();
     private static int lastTurnId = -1;
     private static int lastHour = -1;
-    private static long totalHoursProcessed;
     private static int hourMask;
+    private static long totalHoursProcessed;
     private static boolean processing;
 
     private Hoi4Engine500() {}
@@ -21,14 +21,15 @@ public final class Hoi4Engine500 {
         lastSessionGen = generation;
         lastTurnId = -1;
         lastHour = -1;
-        totalHoursProcessed = 0L;
         hourMask = 0;
+        totalHoursProcessed = 0L;
     }
 
     public static boolean isCivDueThisHour(int civId, int hour) {
         return civId >= 0 && hour >= 0 && hour < 24 && civId % 24 == hour;
     }
 
+    /** frameBudgetNanos is reserved for callers. Each hour runs to completion. */
     public static void onHour(int turnId, int hour, int frameBudgetNanos) {
         if (processing || hour < 0 || hour >= 24) return;
         int generation = Hoi4TickEngine400.sessionGeneration();
@@ -40,15 +41,14 @@ public final class Hoi4Engine500 {
 
         processing = true;
         try {
-            // The s57 scheduler exposes no recovery onHourTick hook.
             HourlyWarfare399s60.onHourTick(turnId, hour);
             if (generation != Hoi4TickEngine400.sessionGeneration()) return;
             Hoi4CombatTick500.onHour(turnId, hour);
 
             lastTurnId = turnId;
             lastHour = hour;
-            totalHoursProcessed++;
             hourMask = mask | bit;
+            totalHoursProcessed++;
         } finally {
             processing = false;
         }
