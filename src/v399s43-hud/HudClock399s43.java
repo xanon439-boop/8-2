@@ -169,5 +169,7 @@ public final class HudClock399s43 {
         else if (id == 2) Clock399s43.togglePause();
         else if (id == 3) Clock399s43.speedUp();
         else if (id >= 4 && id <= 8) Clock399s43.setSpeed(id - 3);
+        else return;
+        Hoi4Sound515.playClock(id == 2);
     }
 }

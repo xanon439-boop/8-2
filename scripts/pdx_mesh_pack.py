@@ -1,4 +1,4 @@
-"""Pack five binary PdxMesh files and four DDS textures. Requires Pillow."""
+"""Pack five PdxMesh models and four textures, optionally adding a bunker pair. Requires Pillow."""
 
 import argparse
 import math
@@ -71,11 +71,15 @@ def cross(a, b, c):
     return y*k - z*j, z*i - x*k, x*j - y*i
 
 
-def origin(tile):
-    return 2 + 256 * (tile % 2), 2 + 256 * (tile // 2)
+def tile_box(tile, columns):
+    row, col = divmod(tile, columns)
+    left = col * 512 // columns
+    right = (col + 1) * 512 // columns
+    return (left + 2, row * 256 + 2), (right - left - 4, 252)
 
 
-def model(data, tile):
+def model(data, tile, columns=2):
+    origin, extent = tile_box(tile, columns)
     points, normals, uv, faces = [], [], [], []
     for part in meshes(data):
         p, n, t, indices = (part.get(key, ()) for key in ("p", "n", "u0", "tri"))
@@ -134,7 +138,7 @@ def model(data, tile):
         if normal is None or not any(normal):
             length = math.hypot(*sums[i])
             normal = [v/length for v in sums[i]] if length else (0, 0, 1)
-        mapped = [(o + (v % 1.0)*252)/512 for v, o in zip(uv[i], origin(tile))]
+        mapped = [(o + (v % 1.0)*span)/512 for v, o, span in zip(uv[i], origin, extent)]
         vertices.append((*position, *normal, *mapped))
 
     visible = []
@@ -160,24 +164,31 @@ def main():
     for prefix, count in (("mesh", 5), ("tex", 4)):
         for i in range(count):
             parser.add_argument(f"--{prefix}{i}", required=True, type=Path)
+    parser.add_argument("--mesh5", type=Path)
+    parser.add_argument("--tex4", type=Path)
     parser.add_argument("--out-dir", required=True, type=Path)
     args = parser.parse_args()
-    packed = bytearray(struct.pack(">ii", 0x48334431, 5))
+    if (args.mesh5 is None) != (args.tex4 is None):
+        parser.error("--mesh5 and --tex4 must be supplied together")
+    columns = 3 if args.mesh5 else 2
+    tiles = (0, 0, 1, 2, 3, 4) if args.mesh5 else (0, 0, 1, 2, 3)
+    packed = bytearray(struct.pack(">ii", 0x48334431, len(tiles)))
     atlas = Image.new("RGBA", (512, 512))
     try:
-        for i, tile in enumerate((0, 0, 1, 2, 3)):
+        for i, tile in enumerate(tiles):
             path = getattr(args, f"mesh{i}")
-            packed.extend(model(path.read_bytes(), tile))
-        for i in range(4):
+            packed.extend(model(path.read_bytes(), tile, columns))
+        for i in range(len(tiles) - 1):
             path = getattr(args, f"tex{i}")
             with Image.open(path) as image:
-                tile = image.convert("RGBA").resize((252, 252), Image.LANCZOS)
+                origin, extent = tile_box(i, columns)
+                tile = image.convert("RGBA").resize(extent, Image.LANCZOS)
                 rgb = ImageEnhance.Color(tile.convert("RGB")).enhance(0.85)
                 rgb = ImageEnhance.Contrast(rgb).enhance(0.92)
                 if i in (2, 3):
                     rgb = ImageEnhance.Brightness(rgb).enhance(1.10)
                 rgb.putalpha(tile.getchannel("A"))
-                atlas.paste(rgb, origin(i))
+                atlas.paste(rgb, origin)
         path = args.out_dir
         path.mkdir(parents=True, exist_ok=True)
         atlas.save(path / "atlas.png")

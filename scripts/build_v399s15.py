@@ -10,6 +10,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zipfile
 import zlib
 
 import v399s10_startup
@@ -284,9 +285,13 @@ def build(args, work, source, *, version="v399s18", extra_sources=(), post_overl
         restore_api()
     run(jdk / "bin/javac", "--release", "8", "-encoding", "UTF-8", "-cp", api,
         "-d", classes, *sources)
+    classes_jar = work / "classes.jar"
+    with zipfile.ZipFile(classes_jar, "w", zipfile.ZIP_STORED) as jar:
+        for p in sorted(classes.rglob("*.class")):
+            jar.writestr(zipfile.ZipInfo(p.relative_to(classes).as_posix()), p.read_bytes())
     run(java, "-cp", args.tools / "jars/r8-8.5.35.jar", "com.android.tools.r8.D8",
         "--release", "--min-api", "19", "--lib", jdk, "--classpath", api,
-        "--output", dex, *sorted(classes.rglob("*.class")))
+        "--output", dex, classes_jar)
     disassemble(dex / "classes.dex", overlay)
     for path in sorted(overlay.rglob("*.smali")):
         target = smali / path.relative_to(overlay)

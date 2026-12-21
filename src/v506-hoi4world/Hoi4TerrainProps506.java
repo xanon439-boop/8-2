@@ -29,13 +29,13 @@ public final class Hoi4TerrainProps506 {
             + "attribute vec4 a_color;\n"
             + "uniform mat4 u_projTrans;\n"
             + "uniform vec2 u_mapOffset;\n"
-            + "uniform vec3 u_sunDir;\nuniform vec4 u_sunGeo;\nuniform float u_mapHeight;\n"
+            + "uniform vec3 u_sunDir;\nuniform vec4 u_sunGeo;\nuniform float u_mapHeight;\nuniform float u_winter;\n"
             + "varying mediump vec4 v_color;\n"
-            + "varying mediump float v_relZ;\nvarying mediump float v_height;\nvarying mediump vec2 v_uv;\nvarying mediump float v_night;\n"
+            + "varying mediump float v_snow;\nvarying mediump float v_relZ;\nvarying mediump float v_height;\nvarying mediump vec2 v_uv;\nvarying mediump float v_night;\n"
             + "void main(){\n"
             + " vec2 pos = a_position.xy + u_mapOffset;\n"
             + " float lat = clamp((0.5 - a_position.y / max(u_mapHeight, 1.0)) * 2.4, -1.35, 1.35);\n"
-            + " float sunDot = sin(lat) * u_sunGeo.x + cos(lat) * u_sunGeo.y * cos(a_position.x * 6.2831853 / max(u_sunGeo.w, 1.0) + u_sunGeo.z);\n"
+            + " v_snow = u_winter * smoothstep(0.62, 1.12, lat);\nfloat sunDot = sin(lat) * u_sunGeo.x + cos(lat) * u_sunGeo.y * cos(a_position.x * 6.2831853 / max(u_sunGeo.w, 1.0) + u_sunGeo.z);\n"
             + " v_night = 1.0 - smoothstep(-0.090, 0.025, sunDot);\n"
             + " v_uv = a_texCoord0;\n"
             + " pos.y -= a_position.z * 0.88;\n"
@@ -50,7 +50,7 @@ public final class Hoi4TerrainProps506 {
     private static final String FRAGMENT =
             "#ifdef GL_ES\nprecision mediump float;\n#endif\n"
             + "varying mediump vec4 v_color;\n"
-            + "varying mediump float v_relZ;\nvarying mediump float v_height;\nvarying mediump vec2 v_uv;\nvarying mediump float v_night;\n"
+            + "varying mediump float v_snow;\nvarying mediump float v_relZ;\nvarying mediump float v_height;\nvarying mediump vec2 v_uv;\nvarying mediump float v_night;\n"
             + "uniform sampler2D u_texture;\n"
             + "void main(){\n"
             + " vec4 tex = texture2D(u_texture, v_uv);\n"
@@ -59,7 +59,10 @@ public final class Hoi4TerrainProps506 {
             + " float luma = dot(base, vec3(0.299, 0.587, 0.114)); base = mix(vec3(luma), base, 0.78);\n"
             + " base *= v_color.a < 0.90 ? vec3(0.84, 0.90, 0.80) : vec3(0.90, 0.87, 0.82);\n"
             + " float ao = mix(0.60, 1.0, smoothstep(0.0, 0.45, v_relZ));\n"
-            + " vec3 c = base * ao * mix(vec3(1.0), vec3(0.28, 0.35, 0.50), v_night);\n"
+            + " base *= ao;\n"
+            + " float frost = v_snow * smoothstep(0.15, 0.65, v_relZ) * 0.62;\n"
+            + " base = mix(base, vec3(0.86, 0.90, 0.95), frost);\n"
+            + " vec3 c = base * mix(vec3(1.0), vec3(0.28, 0.35, 0.50), v_night);\n"
             + " if(v_color.a >= 0.90 && v_night > 0.10){\n"
             + "  float band = abs(fract(v_height / 3.0) - 0.5);\n"
             + "  float glow = (1.0 - smoothstep(0.07,0.24,band)) * smoothstep(0.10,1.0,v_night);\n"
@@ -120,6 +123,12 @@ public final class Hoi4TerrainProps506 {
     private static Object context, game;
     private static Object glContext;
     private static final byte NONE = 0, CITY = 1, PORT = 3, TOWN = 2, FOREST = 4, JUNGLE = 5;
+    // Model indices are zero-based, instance kinds are one-based.
+    private static final byte BUNKER = 5;
+    private static final byte BUNKER_KIND = BUNKER + 1;
+    private static boolean hasBunker;
+    private static int fortFrames;
+    private static long fortHash;
     private static int provincesSize, used;
     private static float[] lights;
 
@@ -139,11 +148,11 @@ public final class Hoi4TerrainProps506 {
         final Random random = new Random(506);
         int cursor;
         float nx, ny, nz, color, u, v;
-        final float[][] vertices = new float[5][];
-        final float[] footprint = new float[5];
+        final float[][] vertices = new float[6][];
+        final float[] footprint = new float[6];
         int[] triOrder = new int[0];
         float[] triDepth = new float[0];
-        final char[][] indices = new char[5][];
+        final char[][] indices = new char[6][];
         boolean textured;
 
         final float[] placedX = new float[16], placedY = new float[16], placedR = new float[16];
@@ -194,9 +203,10 @@ public final class Hoi4TerrainProps506 {
                 if (bin.exists() && png.exists()) {
                     try (java.io.DataInputStream in = new java.io.DataInputStream(
                             new java.io.BufferedInputStream(bin.read()))) {
-                        if (in.readInt() != 0x48334431 || in.readInt() != 5)
+                        int magic = in.readInt(), models = in.readInt();
+                        if (magic != 0x48334431 || (models != 5 && models != 6))
                             throw new java.io.IOException("Invalid model header");
-                        for (int i = 0; i < 5; i++) {
+                        for (int i = 0; i < models; i++) {
                             int n = in.readInt(), count = in.readInt();
                             if (n < 3 || n > 65536 || count <= 0 || count % 3 != 0
                                     || count > 3000000) throw new java.io.IOException("Invalid model size");
@@ -240,7 +250,7 @@ public final class Hoi4TerrainProps506 {
             char[] ix = indices[kind-1];
             double angle = random.nextDouble() * 2 * Math.PI;
             float c = (float)Math.cos(angle), s = (float)Math.sin(angle);
-            color = Color.toFloatBits(1f, 1f, 1f, kind < FOREST ? 0.99f : 0.80f);
+            color = Color.toFloatBits(1f, 1f, 1f, (kind < FOREST || kind == BUNKER_KIND) ? 0.99f : 0.80f);
             int count = ix.length / 3;
             if (triOrder.length < count) {
                 triOrder = new int[count];
@@ -372,25 +382,27 @@ public final class Hoi4TerrainProps506 {
             vertex(x-rx, y+r, h);
         }
 
-        void cluster(Province p, byte terrain) {
+        void cluster(Province p, byte terrain, int bunkers) {
             boolean city = terrain == CITY, port = terrain == PORT;
             boolean town = terrain == TOWN;
             int dx = p.getMaxX()-p.getMinX(), dy = p.getMaxY()-p.getMinY();
             if (dx < 6 || dy < 6 || polygonArea(p) < 28f) return;
-            int placed = 0;
-            int groups = city ? 7+random.nextInt(6) : port ? 4+random.nextInt(4)
+            int placed = 0, fortsPlaced = 0;
+            int groups = terrain == NONE ? 0 : city ? 7+random.nextInt(6) : port ? 4+random.nextInt(4)
                     : town ? 3+random.nextInt(3) : 5+random.nextInt(5);
-            ensureInstanceCapacity(count + groups);
+            ensureInstanceCapacity(count + groups + bunkers);
             float spacing = city || port || town ? 0.62f : 0.68f;
             int lamps = city ? 32+random.nextInt(17) : port ? 22+random.nextInt(13)
                     : town ? 10+random.nextInt(9) : 0;
             ensureLightCapacity(lamps);
-            for (int i = 0; i < groups+lamps; i++) {
-                boolean cityCore = city && i < 2;
+            for (int i = -bunkers; i < groups+lamps; i++) {
+                boolean bunker = i < 0;
+                byte kind = bunker ? BUNKER_KIND : terrain;
+                boolean cityCore = city && !bunker && i < 2;
                 boolean core = i >= groups && i-groups < Math.round(lamps*0.35f);
                 candidates:
-                for (int attempt = 0; attempt < (i < groups ? 24 : 14); attempt++) {
-                    boolean center = i == 0 && attempt == 0;
+                for (int attempt = 0; attempt < (bunker ? 96 : i < groups ? 24 : 14); attempt++) {
+                    boolean center = i == -bunkers && attempt == 0;
                     boolean nearCenter = cityCore && attempt < 12;
                     float x = center ? p.getCenterX() : nearCenter
                             ? p.getCenterX() + (random.nextFloat()-0.5f)*0.5f*dx
@@ -407,23 +419,24 @@ public final class Hoi4TerrainProps506 {
                     if (i < groups) {
                         if (clear < 2.2f) continue;
                         float t = random.nextFloat();
-                        float size = cityCore ? 16+8*t : city ? 10+7*t
+                        float size = bunker ? 9f+5f*t : cityCore ? 16+8*t : city ? 10+7*t
                                 : town ? 9+6*t : port ? 11+7*t : 17+9*t;
-                        float radius = textured ? Math.max(footprint[terrain-1], 0.5f) : 0.5f;
+                        float radius = textured ? Math.max(footprint[kind-1], 0.5f) : 0.5f;
                         float maxFit = clear / radius;
                         float s = Math.min(size, maxFit);
-                        if (s < 4.5f) continue;
+                        if (s < (bunker ? 9f : 4.5f)) continue;
                         float rNew = Math.min(clear, s * radius);
                         for (int k = 0; k < placed; k++) {
                             float a = x-placedX[k], b = y-placedY[k];
-                            float gap = (rNew + placedR[k]) * spacing;
+                            float gap = (rNew + placedR[k]) * (bunker || k < fortsPlaced ? 1f : spacing);
                             if (a*a+b*b < gap*gap) continue candidates;
                         }
                         placedX[placed] = instX[count] = x;
                         placedY[placed] = instY[count] = y;
                         placedR[placed++] = rNew;
                         instScale[count] = s;
-                        instType[count] = terrain;
+                        instType[count] = kind;
+                        if (bunker) fortsPlaced++;
                         towers[count++] = cityCore;
                     } else {
                         if (clear < 1.6f) continue;
@@ -450,6 +463,18 @@ public final class Hoi4TerrainProps506 {
         return NONE;
     }
 
+    private static long computeFortHash(int total) {
+        long hash = 17;
+        for (int i = 0; i < total; i++) {
+            Province p = CFG.game.getProvince(i);
+            if (p != null && !p.getSeaProvince()) {
+                int level = p.getLevelOfFort();
+                if (level > 0) hash = (hash * 31 + i) * 31 + level;
+            }
+        }
+        return hash;
+    }
+
     private static void rebuild(int total) {
         clearMeshes(true);
         lights = new float[144];
@@ -460,12 +485,18 @@ public final class Hoi4TerrainProps506 {
             kinds[id] = classify(CFG.terrainTypesManager.getTag(id));
         }
         Builder b = new Builder(total);
+        hasBunker = b.textured && b.vertices[BUNKER] != null;
+        fortFrames = 0;
+        fortHash = hasBunker ? computeFortHash(total) : 0;
         for (int i = 0; i < total; i++) {
             Province p = CFG.game.getProvince(i);
             if (p == null || p.getSeaProvince() || p.getPointsSize() < 3) continue;
             int id = p.getTerrainTypeID();
-            if (id >= 0 && id < kinds.length && kinds[id] != NONE) {
-                b.cluster(p, kinds[id]);
+            byte kind = id >= 0 && id < kinds.length ? kinds[id] : NONE;
+            int level = hasBunker ? p.getLevelOfFort() : 0;
+            int bunkers = level > 0 ? Math.min(3, 1 + level / 2) : 0;
+            if (kind != NONE || bunkers > 0) {
+                b.cluster(p, kind, bunkers);
             }
         }
         b.expand();
@@ -537,7 +568,7 @@ public final class Hoi4TerrainProps506 {
     }
 
     private static void renderMeshes(SpriteBatch batch, float ox, float oy,
-                                     float width, float scale, float sunPhi) {
+                                     float width, float scale, float sunPhi, float winter) {
 
         if (meshShader == null) {
             meshShader = new ShaderProgram(VERTEX, FRAGMENT);
@@ -563,6 +594,10 @@ public final class Hoi4TerrainProps506 {
         try {
             int total = CFG.game.getProvincesSize();
             if (game != CFG.game || total != provincesSize) rebuild(total);
+            else if (hasBunker && ++fortFrames >= 30) {
+                fortFrames = 0;
+                if (computeFortHash(total) != fortHash) rebuild(total);
+            }
             if (scale >= 0.18f && !meshes.isEmpty() && meshShader.isCompiled()) {
                 batch.end();
                 try {
@@ -577,6 +612,7 @@ public final class Hoi4TerrainProps506 {
                     atlas.bind(0);
                     meshShader.setUniformi("u_texture", 0);
                     meshShader.setUniformf("u_sunGeo", sinDec, cosDec, sunPhi, width);
+                    meshShader.setUniformf("u_winter", winter);
                     meshShader.setUniformf("u_mapHeight", mapHeight);
                     double w = width;
                     double normOx = ox - Math.floor((double) ox / w) * w;
@@ -630,7 +666,10 @@ public final class Hoi4TerrainProps506 {
         float sunPhi = (float) Math.atan2(-c90, c0);
         float ox = CFG.map.getMapCoordinates().getPosX();
         float oy = CFG.map.getMapCoordinates().getPosY();
-        renderMeshes(batch, ox, oy, width, scale, sunPhi);
+        int m = Game_Calendar.currentMonth;
+        float winter = m == 1 ? 1.0f : m == 2 ? 0.90f : m == 12 ? 0.72f
+                : m == 3 ? 0.38f : m == 11 ? 0.28f : 0.0f;
+        renderMeshes(batch, ox, oy, width, scale, sunPhi, winter);
     }
 
     private static void clearMeshes(boolean release) {

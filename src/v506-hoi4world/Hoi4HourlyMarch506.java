@@ -10,15 +10,19 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import java.util.Arrays;
 
 public final class Hoi4HourlyMarch506 {
-    private static boolean isFinite(double v) {
+    private static boolean validNumber(double v) {
         return !Double.isNaN(v) && !Double.isInfinite(v);
     }
 
-    private static boolean isFinite(float v) {
+    private static boolean validNumber(float v) {
         return !Float.isNaN(v) && !Float.isInfinite(v);
     }
 
     private Hoi4HourlyMarch506() {}
+
+    public static void invalidateGl() {
+        white = null;
+    }
 
     private static final int INITIAL_CAPACITY = 2048;
     private static long[] divIds = new long[INITIAL_CAPACITY];
@@ -32,6 +36,7 @@ public final class Hoi4HourlyMarch506 {
     private static int count;
 
     public static void resetSession() {
+        lastGlideProv = null;
         count = 0;
     }
 
@@ -54,7 +59,7 @@ public final class Hoi4HourlyMarch506 {
             i = count++;
             divIds[i] = id;
         }
-        boolean repair = !isFinite(progress[i]);
+        boolean repair = !validNumber(progress[i]);
         boolean sameRoute = !added && fromProv[i] == from && toProv[i] == to;
         if (!sameRoute || repair) {
             fromProv[i] = from;
@@ -93,6 +98,7 @@ public final class Hoi4HourlyMarch506 {
 
     public static boolean onHourChecked(int turnId, int hour) {
         if (turnId < 0 || hour < 0 || hour >= 24) return false;
+        lastGlideProv = null;
         boolean complete = true;
         int key = turnId * 24 + hour;
         Game game = CFG.game;
@@ -159,14 +165,14 @@ public final class Hoi4HourlyMarch506 {
     }
 
     private static double computeHourlyStep(float supplies, float marchWait) {
-        if (!isFinite(supplies)) supplies = 1.0f;
-        if (!isFinite(marchWait)) marchWait = 1.0f;
+        if (!validNumber(supplies)) supplies = 1.0f;
+        if (!validNumber(marchWait)) marchWait = 1.0f;
         double hours = marchWait > 1f ? marchWait * 24.0 : 24.0;
         if (supplies <= 0.01f) return 0.20 / hours;
         return Math.max(1.0 / 168, Math.min(1.0 / 6, Math.min(1.0, supplies) / hours));
     }
 
-    private static Object context;
+    private static Object context, glContext;
     private static Texture white;
     private static final Color savedColor = new Color();
 
@@ -189,30 +195,90 @@ public final class Hoi4HourlyMarch506 {
                 1f, 1f, angle, 0, 0, 2, 2, false, false);
     }
 
+    private static Province lastGlideProv;
+    private static double lastGlideFraction;
+    private static float lastGlideDx, lastGlideDy;
+
+    private static double interpolatedProgress(int i, double frac) {
+        double value = progress[i] + hourDelta[i] * frac;
+        return validNumber(value) ? Math.max(0.0, Math.min(1.0, value)) : -1.0;
+    }
+
+    public static float counterGlideDx(Province p) {
+        if (p == null || count == 0 || CFG.game == null || CFG.map == null) return 0f;
+        updateGlide(p);
+        return lastGlideDx;
+    }
+
+    public static float counterGlideDy(Province p) {
+        if (p == null || count == 0 || CFG.game == null || CFG.map == null) return 0f;
+        updateGlide(p);
+        return lastGlideDy;
+    }
+
+    private static void updateGlide(Province p) {
+        double frac = Clock399s43.hourFraction();
+        if (p == lastGlideProv && frac == lastGlideFraction) return;
+        lastGlideProv = p;
+        lastGlideFraction = frac;
+        lastGlideDx = lastGlideDy = 0f;
+        if (!validNumber(frac)) return;
+        int id = p.getProvinceID();
+        int total = CFG.game.getProvincesSize();
+        if (id <= 0 || id >= total) return;
+        int best = -1;
+        double t = -1.0;
+        for (int i = 0; i < count; i++) {
+            if (fromProv[i] != id || settled[i] || toProv[i] <= 0 || toProv[i] >= total) continue;
+            double candidate = interpolatedProgress(i, frac);
+            if (candidate > t) {
+                best = i;
+                t = candidate;
+            }
+        }
+        if (best < 0) return;
+        Province to = CFG.game.getProvince(toProv[best]);
+        double width = CFG.map.getMapBG().getWidth();
+        if (to == null || !validNumber(width) || width <= 0.0) return;
+        double dx = ((double) to.getCenterX() - p.getCenterX()) % width;
+        if (dx > width * 0.5) dx -= width;
+        else if (dx < -width * 0.5) dx += width;
+        // Match the inverted screen Y axis used by the march overlay.
+        double dy = (double) p.getCenterY() - to.getCenterY();
+        if (!validNumber(dx) || !validNumber(dy) || Math.hypot(dx, dy) > 220.0) return;
+        lastGlideDx = (float) (dx * t * 0.76);
+        lastGlideDy = (float) (dy * t * 0.76);
+    }
+
     public static void drawLinearMarchOverlay(SpriteBatch batch) {
         if (batch == null || count == 0 || CFG.game == null || CFG.map == null) return;
-        if (context != Gdx.app) {
+        if (context != Gdx.app || glContext != Gdx.gl) {
             context = Gdx.app;
+            glContext = Gdx.gl;
             white = null;
         }
-        if (context == null) return;
+        if (context == null || glContext == null) return;
+        if (white != null && !Gdx.gl.glIsTexture(white.getTextureObjectHandle())) white = null;
         float scale = CFG.map.getMapScale().getCurrentScale();
         float worldW = CFG.map.getMapBG().getWidth();
-        if (!(scale > 0f && worldW > 0f)) return;
+        if (!validNumber(scale) || !validNumber(worldW) || scale <= 0f || worldW <= 0f) return;
         double rawOx = CFG.map.getMapCoordinates().getPosX();
         double w = worldW;
         float ox = (float) (rawOx - Math.floor(rawOx / w) * w);
         float oy = CFG.map.getMapCoordinates().getPosY();
-        float sub = MoveInterp399s43.subHourProgress();
+        double sub = Clock399s43.hourFraction();
+        if (!validNumber(sub) || !validNumber(ox) || !validNumber(oy)) return;
+        final float thickness = 4f;
         int total = CFG.game.getProvincesSize();
         // Cull in map units and project visible copies into screen pixels.
         float unit = 1f / scale;
         float right = CFG.GAME_WIDTH * unit, bottom = CFG.GAME_HEIGHT * unit;
-        float pad = 10f * unit;
+        float pad = 14f * unit;
+        if (!validNumber(right) || !validNumber(bottom) || !validNumber(pad)) return;
         savedColor.set(batch.getColor());
         try {
             for (int i = 0; i < count; i++) {
-                if (progress[i] >= 1f || fromProv[i] >= total || toProv[i] >= total) continue;
+                if (settled[i] || progress[i] >= 1f || fromProv[i] >= total || toProv[i] >= total) continue;
                 if (fromProv[i] <= 0 || toProv[i] <= 0) continue;
                 Province from = CFG.game.getProvince(fromProv[i]);
                 Province to = CFG.game.getProvince(toProv[i]);
@@ -224,37 +290,38 @@ public final class Hoi4HourlyMarch506 {
                 float dx = (tx - fx) % worldW;
                 if (dx > worldW * 0.5f) dx -= worldW;
                 else if (dx < -worldW * 0.5f) dx += worldW;
-                if (Math.hypot(dx, dy) > 220f) continue;
+                if (!validNumber(dx) || !validNumber(dy) || Math.hypot(dx, dy) > 220f) continue;
                 float x = fx + ox;
                 x -= (float) Math.floor((x + Math.max(dx, 0f) + pad) / worldW) * worldW;
                 float limit = right + pad - Math.min(dx, 0f);
                 if (x > limit || (dx == 0f && dy == 0f)) continue;
-                float p = (float) Math.min(1.0, progress[i] + hourDelta[i] * sub);
-                float sy = -(fy + oy) * scale;
-                float my = -(MoveInterp399s43.lerpY(fy, ty, p) + oy) * scale;
+                float p = (float) interpolatedProgress(i, sub);
+                if (p < 0f) continue;
+                float sy = y * scale;
+                float my = (y + dy * p) * scale;
+                float ey = (y + dy) * scale;
                 float length = (float) Math.sqrt(dx * dx + dy * dy) * scale;
+                if (!validNumber(length) || !validNumber(sy) || !validNumber(my) || !validNumber(ey)) continue;
+                float wing = Math.min(11f, length * 0.5f);
                 float angle = (float) Math.toDegrees(Math.atan2(dy, dx));
                 if (white == null) white = createWhite();
                 for (; x <= limit; x += worldW) {
                     float sx = x * scale;
                     float mx = (x + dx * p) * scale;
-                    batch.setColor(0.10f, 0.12f, 0.08f, 0.92f);
-                    stroke(batch, sx, sy, length, 6f, angle);
-                    batch.setColor(0.79f, 0.61f, 0.30f, 1f);
-                    stroke(batch, sx, sy, length, 4f, angle);
-                    batch.setColor(0.32f, 0.76f, 0.35f, 1f);
-                    stroke(batch, sx, sy, length * p, 3f, angle);
-                    batch.setColor(0.08f, 0.14f, 0.08f, 1f);
-                    batch.draw(white, mx - 5f, my - 4f, 10f, 8f);
-                    batch.setColor(0.32f, 0.76f, 0.35f, 1f);
-                    batch.draw(white, mx - 4f, my - 3f, 8f, 6f);
-                    for (int side = -1; side <= 1; side += 2) {
-                        float back = angle + side * 140f;
-                        batch.setColor(0.08f, 0.14f, 0.08f, 1f);
-                        stroke(batch, mx, my, 9f, 5f, back);
-                        batch.setColor(1f, 0.86f, 0.49f, 1f);
-                        stroke(batch, mx, my, 8f, 3f, back);
+                    float ex = (x + dx) * scale;
+                    if (!validNumber(sx) || !validNumber(mx) || !validNumber(ex)) continue;
+                    batch.setColor(0.08f, 0.10f, 0.12f, 0.72f);
+                    stroke(batch, sx, sy, length, thickness + 1.8f, angle);
+                    stroke(batch, ex, ey, wing + 0.9f, thickness + 1.8f, angle - 140f);
+                    stroke(batch, ex, ey, wing + 0.9f, thickness + 1.8f, angle + 140f);
+                    if (p < 1f) {
+                        batch.setColor(0.32f, 0.38f, 0.44f, 0.78f);
+                        stroke(batch, mx, my, length * (1f - p), thickness, angle);
                     }
+                    batch.setColor(0.36f, 0.84f, 0.42f, 0.94f);
+                    if (p > 0f) stroke(batch, sx, sy, length * p, thickness, angle);
+                    stroke(batch, ex, ey, wing, thickness, angle - 140f);
+                    stroke(batch, ex, ey, wing, thickness, angle + 140f);
                 }
             }
         } finally {
