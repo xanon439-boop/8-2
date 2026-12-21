@@ -126,9 +126,10 @@ public final class Hoi4TerrainProps506 {
     // Model indices are zero-based, instance kinds are one-based.
     private static final byte BUNKER = 5;
     private static final byte BUNKER_KIND = BUNKER + 1;
-    private static boolean hasBunker;
-    private static int fortFrames;
-    private static long fortHash;
+    private static final byte FACTORY = 6;
+    private static final byte FACTORY_KIND = FACTORY + 1;
+    private static int buildingFrames;
+    private static long buildingHash;
     private static int provincesSize, used;
     private static float[] lights;
 
@@ -148,14 +149,14 @@ public final class Hoi4TerrainProps506 {
         final Random random = new Random(506);
         int cursor;
         float nx, ny, nz, color, u, v;
-        final float[][] vertices = new float[6][];
-        final float[] footprint = new float[6];
+        final float[][] vertices = new float[7][];
+        final float[] footprint = new float[7];
         int[] triOrder = new int[0];
         float[] triDepth = new float[0];
-        final char[][] indices = new char[6][];
+        final char[][] indices = new char[7][];
         boolean textured;
 
-        final float[] placedX = new float[16], placedY = new float[16], placedR = new float[16];
+        final float[] placedX = new float[18], placedY = new float[18], placedR = new float[18];
         float[] instX, instY, instScale;
         byte[] instType;
         boolean[] towers;
@@ -182,6 +183,9 @@ public final class Hoi4TerrainProps506 {
             Arrays.sort(order, 0, count);
             for (int j = 0; j < count; j++) {
                 int i = (int)order[j];
+                // Sorting interleaves provinces. Keep rotations stable across insertions.
+                random.setSeed(((long)Float.floatToIntBits(instX[i]) << 32)
+                        ^ Float.floatToIntBits(instY[i]) ^ instType[i]);
                 if (textured) instance(instX[i], instY[i], instType[i], instScale[i]);
                 else model(instX[i], instY[i], instType[i], towers[i], instScale[i]);
             }
@@ -204,7 +208,7 @@ public final class Hoi4TerrainProps506 {
                     try (java.io.DataInputStream in = new java.io.DataInputStream(
                             new java.io.BufferedInputStream(bin.read()))) {
                         int magic = in.readInt(), models = in.readInt();
-                        if (magic != 0x48334431 || (models != 5 && models != 6))
+                        if (magic != 0x48334431 || (models != 5 && models != 6 && models != 7))
                             throw new java.io.IOException("Invalid model header");
                         for (int i = 0; i < models; i++) {
                             int n = in.readInt(), count = in.readInt();
@@ -250,7 +254,7 @@ public final class Hoi4TerrainProps506 {
             char[] ix = indices[kind-1];
             double angle = random.nextDouble() * 2 * Math.PI;
             float c = (float)Math.cos(angle), s = (float)Math.sin(angle);
-            color = Color.toFloatBits(1f, 1f, 1f, (kind < FOREST || kind == BUNKER_KIND) ? 0.99f : 0.80f);
+            color = Color.toFloatBits(1f, 1f, 1f, (kind < FOREST || kind >= BUNKER_KIND) ? 0.99f : 0.80f);
             int count = ix.length / 3;
             if (triOrder.length < count) {
                 triOrder = new int[count];
@@ -382,27 +386,54 @@ public final class Hoi4TerrainProps506 {
             vertex(x-rx, y+r, h);
         }
 
-        void cluster(Province p, byte terrain, int bunkers) {
+        // A scanline just above the lowest vertex intersects any nondegenerate
+        // integer polygon. Pick the midpoint of its first interior interval.
+        float interiorX(Province p, float y) {
+            double left = Double.MAX_VALUE, right = Double.MAX_VALUE;
+            int n = p.getPointsSize();
+            for (int k = 0, j = n - 1; k < n; j = k++) {
+                double ay = p.getPointsY(j), by = p.getPointsY(k);
+                if ((ay > y) == (by > y)) continue;
+                double x = p.getPointsX(j) + (y - ay) * (p.getPointsX(k) - p.getPointsX(j)) / (by - ay);
+                if (x < left) {
+                    right = left;
+                    left = x;
+                } else if (x < right) right = x;
+            }
+            return right == Double.MAX_VALUE ? p.getCenterX() : (float)((left + right) * 0.5);
+        }
+
+        void cluster(Province p, byte terrain, int bunkers, int factories, int docks) {
+            int buildings = bunkers + factories + docks;
             boolean city = terrain == CITY, port = terrain == PORT;
             boolean town = terrain == TOWN;
             int dx = p.getMaxX()-p.getMinX(), dy = p.getMaxY()-p.getMinY();
-            if (dx < 6 || dy < 6 || polygonArea(p) < 28f) return;
-            int placed = 0, fortsPlaced = 0;
+            if (dx <= 0 || dy <= 0) return;
+            if (dx < 6 || dy < 6 || polygonArea(p) < 28f) {
+                if (buildings == 0) return;
+                city = port = town = false;
+                terrain = NONE;
+            }
+            int placed = 0, buildingsPlaced = 0;
             int groups = terrain == NONE ? 0 : city ? 7+random.nextInt(6) : port ? 4+random.nextInt(4)
                     : town ? 3+random.nextInt(3) : 5+random.nextInt(5);
-            ensureInstanceCapacity(count + groups + bunkers);
+            ensureInstanceCapacity(count + groups + buildings);
             float spacing = city || port || town ? 0.62f : 0.68f;
             int lamps = city ? 32+random.nextInt(17) : port ? 22+random.nextInt(13)
                     : town ? 10+random.nextInt(9) : 0;
             ensureLightCapacity(lamps);
-            for (int i = -bunkers; i < groups+lamps; i++) {
-                boolean bunker = i < 0;
-                byte kind = bunker ? BUNKER_KIND : terrain;
-                boolean cityCore = city && !bunker && i < 2;
+            for (int i = -buildings; i < groups+lamps; i++) {
+                boolean building = i < 0;
+                boolean bunker = building && i + buildings < bunkers;
+                boolean firstBunker = bunker && buildingsPlaced == 0;
+                boolean factory = building && !bunker && i < -docks;
+                byte kind = bunker ? BUNKER_KIND : factory ? FACTORY_KIND : building ? PORT : terrain;
+                boolean cityCore = city && !building && i < 2;
                 boolean core = i >= groups && i-groups < Math.round(lamps*0.35f);
+                float bestX = 0f, bestY = 0f, bestClear = -1f;
                 candidates:
-                for (int attempt = 0; attempt < (bunker ? 96 : i < groups ? 24 : 14); attempt++) {
-                    boolean center = i == -bunkers && attempt == 0;
+                for (int attempt = 0; attempt < (firstBunker ? 97 : building ? 96 : i < groups ? 24 : 14); attempt++) {
+                    boolean center = i == -buildings && attempt == 0;
                     boolean nearCenter = cityCore && attempt < 12;
                     float x = center ? p.getCenterX() : nearCenter
                             ? p.getCenterX() + (random.nextFloat()-0.5f)*0.5f*dx
@@ -414,21 +445,32 @@ public final class Hoi4TerrainProps506 {
                         x = p.getCenterX() + (x-p.getCenterX())*0.38f;
                         y = p.getCenterY() + (y-p.getCenterY())*0.38f;
                     }
+                    boolean fallback = firstBunker && attempt == 96;
+                    if (fallback) {
+                        y = bestClear >= 0f ? bestY : p.getMinY() + 0.5f;
+                        x = bestClear >= 0f ? bestX : interiorX(p, y);
+                    }
                     if (!containsPoint(p,x,y)) continue;
                     float clear = edgeClearance(p,x,y);
                     if (i < groups) {
-                        if (clear < 2.2f) continue;
+                        if (firstBunker && clear > bestClear) {
+                            bestX = x;
+                            bestY = y;
+                            bestClear = clear;
+                        }
+                        if (!firstBunker && clear < 2.2f) continue;
                         float t = random.nextFloat();
-                        float size = bunker ? 9f+5f*t : cityCore ? 16+8*t : city ? 10+7*t
+                        float size = bunker ? 9f+5f*t : factory ? 10f+5f*t
+                                : building ? 10f+4f*t : cityCore ? 16+8*t : city ? 10+7*t
                                 : town ? 9+6*t : port ? 11+7*t : 17+9*t;
                         float radius = textured ? Math.max(footprint[kind-1], 0.5f) : 0.5f;
                         float maxFit = clear / radius;
-                        float s = Math.min(size, maxFit);
-                        if (s < (bunker ? 9f : 4.5f)) continue;
+                        float s = fallback ? 3f : Math.min(size, maxFit);
+                        if (s < (firstBunker ? 3f : bunker ? 9f : building ? 10f : 4.5f)) continue;
                         float rNew = Math.min(clear, s * radius);
                         for (int k = 0; k < placed; k++) {
                             float a = x-placedX[k], b = y-placedY[k];
-                            float gap = (rNew + placedR[k]) * (bunker || k < fortsPlaced ? 1f : spacing);
+                            float gap = (rNew + placedR[k]) * (building || k < buildingsPlaced ? 1f : spacing);
                             if (a*a+b*b < gap*gap) continue candidates;
                         }
                         placedX[placed] = instX[count] = x;
@@ -436,7 +478,7 @@ public final class Hoi4TerrainProps506 {
                         placedR[placed++] = rNew;
                         instScale[count] = s;
                         instType[count] = kind;
-                        if (bunker) fortsPlaced++;
+                        if (building) buildingsPlaced++;
                         towers[count++] = cityCore;
                     } else {
                         if (clear < 1.6f) continue;
@@ -463,13 +505,17 @@ public final class Hoi4TerrainProps506 {
         return NONE;
     }
 
-    private static long computeFortHash(int total) {
+    private static long computeBuildingHash(int total) {
         long hash = 17;
         for (int i = 0; i < total; i++) {
             Province p = CFG.game.getProvince(i);
             if (p != null && !p.getSeaProvince()) {
-                int level = p.getLevelOfFort();
-                if (level > 0) hash = (hash * 31 + i) * 31 + level;
+                hash = hash * 31 + i;
+                hash = hash * 31 + p.getLevelOfBunker();
+                hash = hash * 31 + p.getLevelOfFort();
+                hash = hash * 31 + p.getLevelOfWorkshop();
+                hash = hash * 31 + p.getLevelOfSupply();
+                hash = hash * 31 + p.getLevelOfPort();
             }
         }
         return hash;
@@ -485,18 +531,23 @@ public final class Hoi4TerrainProps506 {
             kinds[id] = classify(CFG.terrainTypesManager.getTag(id));
         }
         Builder b = new Builder(total);
-        hasBunker = b.textured && b.vertices[BUNKER] != null;
-        fortFrames = 0;
-        fortHash = hasBunker ? computeFortHash(total) : 0;
+        boolean hasFactory = b.textured && b.vertices[FACTORY] != null;
+        boolean hasBunker = b.textured && b.vertices[BUNKER] != null;
+        buildingFrames = 0;
+        buildingHash = computeBuildingHash(total);
         for (int i = 0; i < total; i++) {
             Province p = CFG.game.getProvince(i);
             if (p == null || p.getSeaProvince() || p.getPointsSize() < 3) continue;
             int id = p.getTerrainTypeID();
             byte kind = id >= 0 && id < kinds.length ? kinds[id] : NONE;
-            int level = hasBunker ? p.getLevelOfFort() : 0;
-            int bunkers = level > 0 ? Math.min(3, 1 + level / 2) : 0;
-            if (kind != NONE || bunkers > 0) {
-                b.cluster(p, kind, bunkers);
+            int bunkerLvl = Math.max(0, p.getLevelOfBunker()) + Math.max(0, p.getLevelOfFort());
+            int indLvl = Math.max(0, p.getLevelOfWorkshop()) + Math.max(0, p.getLevelOfSupply());
+            int bunkers = hasBunker && bunkerLvl > 0 ? Math.min(3, 1 + bunkerLvl / 2) : 0;
+            int factories = hasFactory ? Math.min(2, indLvl) : 0;
+            int docks = kind != PORT && p.getLevelOfPort() > 0 ? 1 : 0;
+            if (kind != NONE || bunkers + factories + docks > 0) {
+                b.random.setSeed(506L ^ (i * 0x9e3779b9L));
+                b.cluster(p, kind, bunkers, factories, docks);
             }
         }
         b.expand();
@@ -594,9 +645,9 @@ public final class Hoi4TerrainProps506 {
         try {
             int total = CFG.game.getProvincesSize();
             if (game != CFG.game || total != provincesSize) rebuild(total);
-            else if (hasBunker && ++fortFrames >= 30) {
-                fortFrames = 0;
-                if (computeFortHash(total) != fortHash) rebuild(total);
+            else if (++buildingFrames >= 30) {
+                buildingFrames = 0;
+                if (computeBuildingHash(total) != buildingHash) rebuild(total);
             }
             if (scale >= 0.18f && !meshes.isEmpty() && meshShader.isCompiled()) {
                 batch.end();

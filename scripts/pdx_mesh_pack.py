@@ -1,4 +1,4 @@
-"""Pack five PdxMesh models and four textures, optionally adding a bunker pair. Requires Pillow."""
+"""Pack five PdxMesh models and four textures, optionally adding bunker and factory pairs. Requires Pillow."""
 
 import argparse
 import math
@@ -166,12 +166,22 @@ def main():
             parser.add_argument(f"--{prefix}{i}", required=True, type=Path)
     parser.add_argument("--mesh5", type=Path)
     parser.add_argument("--tex4", type=Path)
+    parser.add_argument("--mesh6", type=Path)
+    parser.add_argument("--tex5", type=Path)
     parser.add_argument("--out-dir", required=True, type=Path)
     args = parser.parse_args()
     if (args.mesh5 is None) != (args.tex4 is None):
         parser.error("--mesh5 and --tex4 must be supplied together")
+    if (args.mesh6 is None) != (args.tex5 is None):
+        parser.error("--mesh6 and --tex5 must be supplied together")
+    if args.mesh6 and not args.mesh5:
+        parser.error("--mesh6 requires --mesh5 and --tex4")
     columns = 3 if args.mesh5 else 2
-    tiles = (0, 0, 1, 2, 3, 4) if args.mesh5 else (0, 0, 1, 2, 3)
+    tiles = (0, 0, 1, 2, 3)
+    if args.mesh5:
+        tiles += (4,)
+    if args.mesh6:
+        tiles += (5,)
     packed = bytearray(struct.pack(">ii", 0x48334431, len(tiles)))
     atlas = Image.new("RGBA", (512, 512))
     try:
