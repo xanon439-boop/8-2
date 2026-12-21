@@ -2,6 +2,10 @@ package age.of.civilizations2.jakowski.lukasz;
 
 /** Split ordinary organization recovery between live hours and native settlement. */
 public final class HourlyRecovery399s57 {
+    private static boolean isFinite(double v) {
+        return !Double.isNaN(v) && !Double.isInfinite(v);
+    }
+
     private HourlyRecovery399s57() {}
 
     private static final int NONE = Integer.MIN_VALUE;
@@ -52,41 +56,50 @@ public final class HourlyRecovery399s57 {
             if (st == null || st.divisions == null || st.divisions.isEmpty()) continue;
             for (int i = 0, count = st.divisions.size(); i < count; i++) {
                 DivisionModel$Division d = (DivisionModel$Division) st.divisions.get(i);
-                if (d == null || d.men <= 0 || d.moving) continue;
-                double cap = d.cap();
-                if (d.stability >= cap || Land397l.pending(d)) continue;
-
-                double supply = Math.max(0.0, Math.min(1.0,
-                        1.0 - Logistics399s36.gap(d.province, civId) / 100.0));
-                double hourly = Hoi4CombatMath400.hourlyOrgRecovery(cap, d.stability, supply,
-                        Recovery43.threatened(civId, d.province), false, false);
-                double gain = Math.max(supply > 0.0 ? 0.10 : 0.0, hourly);
-                d.stability = Math.min(cap, d.stability + gain);
+                double gain = hourlyGainFor(d, null, 1.0, civId);
+                if (gain > 0.0) d.stability = Math.min(d.cap(), d.stability + gain);
             }
         }
         lastProcessedHour = elapsedHours;
         Clock399s43.markRecoveryHour(turn);
     }
 
-    private static double gain(DivisionModel$Division d, DivisionModel$Resources resources, int hours) {
-        if (d.supplyShortage > 0 || !resources.supplied(d.province)) return 0.0;
+    private static double hourlyGainFor(DivisionModel$Division d, DivisionModel$Resources resources, double rate) {
         int country = resources instanceof DivisionRuntime$World ? ((DivisionRuntime$World) resources).c : 0;
-        double supply = country > 0 ? 1.0 - Logistics399s36.gap(d.province, country) / 100.0 : 1.0;
+        return hourlyGainFor(d, resources, rate, country);
+    }
+
+    // Live ticks already know the country, so no World allocation is needed.
+    private static double hourlyGainFor(DivisionModel$Division d, DivisionModel$Resources resources,
+                                        double rate, int country) {
+        if (d == null || d.men <= 0 || d.moving || d.supplyShortage > 0 || !isFinite(rate)) return 0.0;
         double cap = d.cap();
+        if (!isFinite(cap) || cap <= 0.0 || !isFinite(d.stability)
+                || d.stability >= cap || Land397l.pending(d)) return 0.0;
+        if (country <= 0 && (resources == null || !resources.supplied(d.province))) return 0.0;
+        double supply = country > 0 ? 1.0 - Logistics399s36.gap(d.province, country) / 100.0 : 1.0;
+        if (!isFinite(supply)) return 0.0;
+        supply = Math.max(0.0, Math.min(1.0, supply));
+        if (supply == 0.0) return 0.0;
         double hourly = Hoi4CombatMath400.hourlyOrgRecovery(cap, d.stability, supply,
-                Recovery43.threatened(country, d.province), d.moving, Land397l.pending(d));
-        // Movement costs are settled separately. Only credit available headroom.
-        return Math.max(0.0, Math.min(cap - d.stability, hourly * hours));
+                Recovery43.threatened(country, d.province), false, false);
+        if (!isFinite(hourly)) return 0.0;
+        return Math.min(cap - d.stability, Math.max(0.10, hourly));
     }
 
     // Keep the legacy rate argument for the native hook. The core owns the hourly base.
     public static double dailyGain(DivisionModel$Division d, DivisionModel$Resources resources, double rate) {
-        if (resources == null) return 0.0;
-        if (closingTurn == NONE || CFG.game != sessionGame) {
-            return gain(d, resources, 24);
+        if (resources == null || d == null) return 0.0;
+        int hoursLeft = closingTurn == NONE || CFG.game != sessionGame ? 24 : closingHoursLeft;
+        if (hoursLeft <= 0) return 0.0;
+        double hourly = hourlyGainFor(d, resources, rate);
+        if (hourly <= 0.0) return 0.0;
+        // Only the headroom changes during catch-up. Apply the cap after each addition.
+        double cap = d.cap();
+        double cur = d.stability;
+        for (int i = 0; i < hoursLeft && cur < cap; i++) {
+            cur = Math.min(cap, cur + hourly);
         }
-        int left = closingHoursLeft;
-        if (left <= 0) return 0.0;
-        return gain(d, resources, left);
+        return cur - d.stability;
     }
 }

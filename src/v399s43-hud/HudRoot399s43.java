@@ -51,7 +51,7 @@ public final class HudRoot399s43 {
             return;
         }
         if (oSB == null) return;
-        update(MODES.length, 0);
+        update(MODES.length, -1);
         hudColor.set(oSB.getColor());
         try {
             oSB.setColor(Color.WHITE);
@@ -124,8 +124,7 @@ public final class HudRoot399s43 {
             iconX[k] = x + (buttonW - iconW[k]) / 2;
             iconY[k] = buttonY + iconPad + (iconRoom - iconH[k]) / 2;
         }
-        HudSkin399s43.draw(sb, slot, iconX[k], iconY[k], iconW[k], iconH[k]);
-        return true;
+        return HudSkin399s43.draw(sb, slot, iconX[k], iconY[k], iconW[k], iconH[k]);
     }
 
     private static void drawHud(SpriteBatch sb) {
@@ -155,7 +154,7 @@ public final class HudRoot399s43 {
     private static int target(int x, int y) {
         // Clock availability includes ModalGuard for every HUD target.
         if (!suppressLegacyTurnButton() || CFG.menuManager.getVisible_InGame_MapModes()) return 0;
-        update(MODES.length, 0);
+        update(MODES.length, -1);
         int w = modeW(), h = modeH();
         if (w > 4 && h > 4) {
             for (int i = 0; i < MODES.length; i++) {
@@ -190,7 +189,6 @@ public final class HudRoot399s43 {
     }
 
     public static boolean touchDown(int x, int y) {
-        primaryConsumed = false;
         if (cancelMultiTouch()) return false;
         pressed = target(x, y);
         primaryConsumed = pressed != 0;

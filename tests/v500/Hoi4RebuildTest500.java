@@ -21,6 +21,36 @@ public final class Hoi4RebuildTest500 {
                 100, 0, 100, .5f, 20, 30, 1, 1, result);
     }
 
+    private static void hourlyLosses() {
+        resetSession();
+        int slot = registerOrFindBattle(1);
+        for (double bad : new double[]{Double.NaN, Double.POSITIVE_INFINITY,
+                Double.NEGATIVE_INFINITY, -24.0}) {
+            check(stepHourlyStrengthLoss(slot, true, 12.0) == 0, "seed strength carry");
+            check(stepHourlyOrgLoss(slot, true, 12.0) == 0, "seed org carry");
+            check(stepHourlyStrengthLoss(slot, true, bad) == 0, "invalid strength " + bad);
+            check(stepHourlyOrgLoss(slot, true, bad) == 0, "invalid org " + bad);
+            int strength = 0;
+            int org = 0;
+            for (int h = 0; h < 24; h++) {
+                strength += stepHourlyStrengthLoss(slot, true, 24.0);
+                org += stepHourlyOrgLoss(slot, true, 24.0);
+            }
+            check(strength == 24, "daily strength after " + bad);
+            check(org == 24, "daily org after " + bad);
+            check(stepHourlyStrengthLoss(slot, true, 12.0) == 1, "strength carry after " + bad);
+            check(stepHourlyOrgLoss(slot, true, 12.0) == 1, "org carry after " + bad);
+        }
+        int directStrength = 0;
+        int directOrg = 0;
+        for (int h = 0; h < 24; h++) {
+            directStrength += stepHourlyDirectStrengthLoss(slot, false, 1.0);
+            directOrg += stepHourlyDirectOrgLoss(slot, false, 1.0);
+        }
+        check(directStrength == 24, "direct hourly strength");
+        check(directOrg == 24, "direct hourly org");
+    }
+
     private static void combat() throws ReflectiveOperationException {
         resetSession();
         for (float daily : new float[]{100f, 37.5f}) {
@@ -51,6 +81,8 @@ public final class Hoi4RebuildTest500 {
         double counter = effectiveHits(75, 100);
         double[] expected = {hourlyStrDamage(forward, false), hourlyOrgDamage(forward, true, false),
                 hourlyStrDamage(counter, true), hourlyOrgDamage(counter, false, true)};
+        exchange(first, 7, 2, null);
+        exchange(first, 7, 2, new float[2]);
         exchange(first, 7, 2, result);
         for (int i = 0; i < 4; i++) {
             check(result[i] > 0 && result[i] == (float) expected[i], "damage channel " + i);
@@ -148,6 +180,7 @@ public final class Hoi4RebuildTest500 {
     }
 
     public static void main(String[] args) throws ReflectiveOperationException {
+        hourlyLosses();
         combat();
         System.out.println("PASS Hoi4CombatTick500");
         engine();

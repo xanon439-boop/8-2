@@ -46,7 +46,8 @@ public final class Hoi4TickEngine400 {
         if (hour < 0 || hour >= 24) {
             return false;
         }
-        if (turnId != lastTurnId) {
+        if (turnId < lastTurnId) return false;
+        if (turnId > lastTurnId) {
             lastTurnId = turnId;
             hourMask = 0;
         }

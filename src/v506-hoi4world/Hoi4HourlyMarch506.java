@@ -10,15 +10,25 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import java.util.Arrays;
 
 public final class Hoi4HourlyMarch506 {
+    private static boolean isFinite(double v) {
+        return !Double.isNaN(v) && !Double.isInfinite(v);
+    }
+
+    private static boolean isFinite(float v) {
+        return !Float.isNaN(v) && !Float.isInfinite(v);
+    }
+
     private Hoi4HourlyMarch506() {}
 
     private static final int INITIAL_CAPACITY = 2048;
     private static long[] divIds = new long[INITIAL_CAPACITY];
     private static int[] fromProv = new int[INITIAL_CAPACITY];
     private static int[] toProv = new int[INITIAL_CAPACITY];
-    private static float[] progress = new float[INITIAL_CAPACITY];
-    private static float[] hourDelta = new float[INITIAL_CAPACITY];
+    private static double[] progress = new double[INITIAL_CAPACITY];
+    private static double[] hourDelta = new double[INITIAL_CAPACITY];
     private static int[] lastHourKey = new int[INITIAL_CAPACITY];
+    private static boolean[] settled = new boolean[INITIAL_CAPACITY];
+    private static int[] arrivals = new int[INITIAL_CAPACITY];
     private static int count;
 
     public static void resetSession() {
@@ -34,34 +44,33 @@ public final class Hoi4HourlyMarch506 {
 
     public static float getDivisionProgress(long divId) {
         int i = find(divId);
-        return i < 0 ? 0f : progress[i];
+        return i < 0 ? 0f : (float) progress[i];
     }
 
-    private static boolean advance(long id, int from, int to, float delta, int key) {
+    private static int advance(long id, int from, int to, double delta, int key) {
         int i = find(id);
-        if (i < 0) {
+        boolean added = i < 0;
+        if (added) {
             i = count++;
             divIds[i] = id;
-            fromProv[i] = -1;
-        } else if (lastHourKey[i] == key) {
-            return false;
         }
-        if (progress[i] >= 1f || fromProv[i] != from || toProv[i] != to) {
+        boolean repair = !isFinite(progress[i]);
+        boolean sameRoute = !added && fromProv[i] == from && toProv[i] == to;
+        if (!sameRoute || repair) {
             fromProv[i] = from;
             toProv[i] = to;
-            progress[i] = 0f;
+            progress[i] = hourDelta[i] = 0.0;
+            settled[i] = false;
+        }
+        if (!added && lastHourKey[i] == key) {
+            return progress[i] >= 1.0 - 1e-9 && !settled[i] ? i : -1;
         }
         lastHourKey[i] = key;
-        hourDelta[i] = delta;
-        float next = progress[i] + delta;
-        // Allow for float accumulation over up to 72 hourly additions.
-        if (next >= 1f - 0.000001f) {
-            progress[i] = 1f;
-            hourDelta[i] = 0f;
-            return true;
-        }
-        progress[i] = next;
-        return false;
+        double next = progress[i] + delta;
+        boolean arrived = next >= 1.0 - 1e-9;
+        progress[i] = arrived ? 1.0 : next;
+        hourDelta[i] = arrived ? 0.0 : delta;
+        return arrived && !settled[i] ? i : -1;
     }
 
     private static void prune(int key) {
@@ -73,25 +82,33 @@ public final class Hoi4HourlyMarch506 {
             toProv[i] = toProv[tail];
             progress[i] = progress[tail];
             hourDelta[i] = hourDelta[tail];
+            settled[i] = settled[tail];
             lastHourKey[i] = lastHourKey[tail];
         }
     }
 
     public static void onHour(int turnId, int hour) {
-        if (turnId < 0 || hour < 0 || hour >= 24) return;
+        onHourChecked(turnId, hour);
+    }
+
+    public static boolean onHourChecked(int turnId, int hour) {
+        if (turnId < 0 || hour < 0 || hour >= 24) return false;
+        boolean complete = true;
         int key = turnId * 24 + hour;
         Game game = CFG.game;
-        if (game == null) return;
+        if (game == null) return false;
         int countries = game.getCivsSize();
         int provinces = game.getProvincesSize();
         for (int civId = 1; civId < countries; civId++) {
             try {
                 tickCountry(civId, provinces, key);
             } catch (RuntimeException | LinkageError failure) {
+                complete = false;
                 // A failed country must not interrupt other countries' marches.
             }
         }
         prune(key);
+        return complete;
     }
 
     private static boolean adjacent(Province p, int to) {
@@ -105,7 +122,7 @@ public final class Hoi4HourlyMarch506 {
     private static void tickCountry(int civId, int provinces, int key) {
         DivisionModel$State st = DivisionRuntime.state(civId);
         if (st == null || st.divisions == null || st.divisions.isEmpty()) return;
-        boolean arrived = false;
+        int arrivalCount = 0;
         for (int j = 0; j < st.divisions.size(); j++) {
             DivisionModel$Division d = (DivisionModel$Division) st.divisions.get(j);
             if (d == null || !d.moving) continue;
@@ -124,21 +141,29 @@ public final class Hoi4HourlyMarch506 {
                 toProv = Arrays.copyOf(toProv, newCap);
                 progress = Arrays.copyOf(progress, newCap);
                 hourDelta = Arrays.copyOf(hourDelta, newCap);
+                settled = Arrays.copyOf(settled, newCap);
+                arrivals = Arrays.copyOf(arrivals, newCap);
                 lastHourKey = Arrays.copyOf(lastHourKey, newCap);
             }
-            float delta = computeHourlyStep((float) d.supplies, d.marchWait);
-            if (advance(d.id, from, to, delta, key)) {
+            double delta = computeHourlyStep((float) d.supplies, d.marchWait);
+            int index = advance(d.id, from, to, delta, key);
+            if (index >= 0) {
                 d.marchWait = 0;
-                arrived = true;
+                arrivals[arrivalCount++] = index;
             }
         }
         // Resume once after scanning, since resume can mutate the division list.
-        if (arrived) LandMarch.resume(civId, st);
+        if (arrivalCount == 0) return;
+        LandMarch.resume(civId, st);
+        for (int j = 0; j < arrivalCount; j++) settled[arrivals[j]] = true;
     }
 
-    private static float computeHourlyStep(float supplies, float marchWait) {
-        float hours = marchWait > 1f ? marchWait * 24f : 24f;
-        return Math.max(1f / 72f, Math.min(1f / 6f, Math.min(1f, supplies) / hours));
+    private static double computeHourlyStep(float supplies, float marchWait) {
+        if (!isFinite(supplies)) supplies = 1.0f;
+        if (!isFinite(marchWait)) marchWait = 1.0f;
+        double hours = marchWait > 1f ? marchWait * 24.0 : 24.0;
+        if (supplies <= 0.01f) return 0.20 / hours;
+        return Math.max(1.0 / 168, Math.min(1.0 / 6, Math.min(1.0, supplies) / hours));
     }
 
     private static Object context;
@@ -192,17 +217,17 @@ public final class Hoi4HourlyMarch506 {
                 if (from == null || to == null) continue;
                 float fx = from.getCenterX(), fy = from.getCenterY();
                 float tx = to.getCenterX(), ty = to.getCenterY();
-                if (Math.hypot(tx - fx, ty - fy) > 220f) continue;
                 float y = -(fy + oy), dy = fy - ty;
                 if (Math.max(y, y + dy) < -bottom - pad || Math.min(y, y + dy) > pad) continue;
                 float dx = (tx - fx) % worldW;
                 if (dx > worldW * 0.5f) dx -= worldW;
                 else if (dx < -worldW * 0.5f) dx += worldW;
+                if (Math.hypot(dx, dy) > 220f) continue;
                 float x = fx + ox;
                 x -= (float) Math.floor((x + Math.max(dx, 0f) + pad) / worldW) * worldW;
                 float limit = right + pad - Math.min(dx, 0f);
                 if (x > limit || (dx == 0f && dy == 0f)) continue;
-                float p = Math.min(1.0f, progress[i] + hourDelta[i] * sub);
+                float p = (float) Math.min(1.0, progress[i] + hourDelta[i] * sub);
                 float sy = -(fy + oy) * scale;
                 float my = -(MoveInterp399s43.lerpY(fy, ty, p) + oy) * scale;
                 float length = (float) Math.sqrt(dx * dx + dy * dy) * scale;

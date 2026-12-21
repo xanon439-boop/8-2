@@ -65,7 +65,7 @@ final class RailTouch399s39 {
 
     // Draw in the same pass and coordinate system as the preview line.
     static void choices(SpriteBatch sb,int[] line,float zoom){
-        if(!editing || line!=draft || line.length<=FIRST)return;
+        if(!editing || line==null || line!=draft || line.length<=FIRST)return;
         int end=line[line.length-1];
         Province p=province(end);
         if(p==null)return;

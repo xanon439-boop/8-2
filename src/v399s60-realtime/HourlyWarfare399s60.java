@@ -10,6 +10,7 @@ public final class HourlyWarfare399s60 {
     private static int lastSessionGen = -1;
     private static int lastTurnId = -1;
     private static int hourlyMarchTurn = -1;
+    private static int hourlyMarchMask;
     private static int lastHour = -1;
     private static int[] combatSettledTurn = new int[0];
     private static int activeCombatShard = -1;
@@ -22,7 +23,6 @@ public final class HourlyWarfare399s60 {
 
     public static void resetSession() {
         Hoi4HourlyMarch506.resetSession();
-        hourlyMarchTurn = -1;
         lastSessionGen = -1;
         beginTurn(-1);
         activeCombatShard = -1;
@@ -34,6 +34,8 @@ public final class HourlyWarfare399s60 {
 
     private static void beginTurn(int turnId) {
         lastTurnId = turnId;
+        hourlyMarchTurn = -1;
+        hourlyMarchMask = 0;
         lastHour = -1;
         hourMask = 0;
     }
@@ -58,8 +60,10 @@ public final class HourlyWarfare399s60 {
             hourMask |= bit;
             lastHour = hour;
             try {
-                Hoi4HourlyMarch506.onHour(turnId, hour);
-                if (CFG.game != null) hourlyMarchTurn = turnId;
+                if (Hoi4HourlyMarch506.onHourChecked(turnId, hour)) {
+                    hourlyMarchTurn = turnId;
+                    hourlyMarchMask |= (1 << hour);
+                }
             } catch (RuntimeException | LinkageError failure) {
                 // Keep combat independent of march settlement failures.
             }
@@ -83,10 +87,12 @@ public final class HourlyWarfare399s60 {
     private static void invokeDivisionCombatAdvance() {}
 
     public static int activeCombatShard() {
+        ensureSession();
         return activeCombatShard;
     }
 
     public static boolean shouldResolveCombatProvince(int turnId, int provId) {
+        ensureSession();
         if (provId < 0) return true;
         if (provId < combatSettledTurn.length && combatSettledTurn[provId] == turnId) return false;
         if (activeCombatShard >= 0 && (provId & 0x7fffffff) % 24 != activeCombatShard) return false;
@@ -108,7 +114,8 @@ public final class HourlyWarfare399s60 {
 
     /** Each eligible province receives the full native settlement. */
     public static int remainingCombatDays(int turnId) {
-        return 3;
+        ensureSession();
+        return 1;
     }
 
     public static double scaleCombatHit(double dailyScale) {
@@ -116,7 +123,9 @@ public final class HourlyWarfare399s60 {
     }
 
     public static boolean shouldSkipMidnightMarch(int turnId) {
-        return turnId >= 0 && turnId == hourlyMarchTurn;
+        ensureSession();
+        return turnId >= 0 && turnId == hourlyMarchTurn
+                && (hourlyMarchMask & 0xFFFFFF) == 0xFFFFFF;
     }
 
     private static int slot(long id, long[] table) {

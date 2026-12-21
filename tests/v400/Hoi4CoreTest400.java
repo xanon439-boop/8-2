@@ -58,6 +58,37 @@ public final class Hoi4CoreTest400 {
         near("full", 0, hourlyOrgRecovery(50, 50, 1, false, false, false));
     }
 
+    private static void finite(String label, double value) {
+        check(Double.isFinite(value) && value >= 0, label + " returned " + value);
+    }
+
+    private static void invalidCombatInputs() {
+        for (double x : new double[]{Double.NaN, Double.POSITIVE_INFINITY,
+                Double.NEGATIVE_INFINITY, -1.0}) {
+            finite("attack " + x, effectiveHits(x, 100));
+            finite("defense " + x, effectiveHits(100, x));
+            finite("org damage " + x, hourlyOrgDamage(x, false, false));
+            finite("strength damage " + x, hourlyStrDamage(x, false));
+            finite("entrenchment " + x, combatModifier(x, 0, false, false, false, 0, 1));
+            finite("planning " + x, combatModifier(0, x, false, false, false, 0, 1));
+            finite("width " + x, combatModifier(0, 0, false, false, false, x, 1));
+            finite("supply " + x, combatModifier(0, 0, false, false, false, 0, x));
+            finite("max org " + x, hourlyOrgRecovery(x, 10, 1, false, false, false));
+            finite("current org " + x, hourlyOrgRecovery(50, x, 1, false, false, false));
+            finite("recovery supply " + x, hourlyOrgRecovery(50, 10, x, false, false, false));
+        }
+    }
+
+    private static void staleClaims() {
+        resetSession();
+        check(claimHour(10, 1), "first claim");
+        check(!claimHour(9, 1), "stale turn");
+        check(!claimHour(10, 1), "stale turn must preserve current claims");
+        check(claimHour(11, 0), "next turn");
+        resetSession();
+        check(claimHour(1, 0), "restart claims");
+    }
+
     private static void speeds() {
         int[] rates = {1, 2, 4, 8, 20};
         for (int speed = 1; speed <= 5; speed++) {
@@ -112,6 +143,11 @@ public final class Hoi4CoreTest400 {
 
     private static void cache() throws ReflectiveOperationException {
         reset();
+        for (String name : new String[]{"trigInit", "sqrtInit"}) {
+            Field initialized = LightCache399s61.class.getDeclaredField(name);
+            initialized.setAccessible(true);
+            check(!initialized.getBoolean(null), "cold reset initialized " + name);
+        }
         for (int key : new int[]{0, 65535, -1, 65536}) {
             for (double x : new double[]{.25, 2.5, 0.0, -0.0}) {
                 for (int pass = 0; pass < 2; pass++) {
@@ -131,13 +167,15 @@ public final class Hoi4CoreTest400 {
     }
 
     public static void main(String[] args) throws ReflectiveOperationException {
+        cache();
+        invalidCombatInputs();
+        staleClaims();
         hits();
         armor();
         modifiers();
         recovery();
         speeds();
         ticks();
-        cache();
         System.out.println("V400_CORE_TESTS_PASS");
     }
 }

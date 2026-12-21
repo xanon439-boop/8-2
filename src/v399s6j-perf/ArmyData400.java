@@ -65,6 +65,7 @@ final class ArmyData400 {
         /** 计划状态摘要：每个计划的启用、已发动、师数，以及被计划锁定的师数；锁定显示因此随计划状态及时刷新。 */
         int planState;
         int locks;
+        long readiness;
 
         @Override
         public boolean equals(Object o) {
@@ -72,7 +73,7 @@ final class ArmyData400 {
             Key k = (Key) o;
             return game == k.game && turn == k.turn && civ == k.civ && st == k.st && revision == k.revision
                     && divisions == k.divisions && slots == k.slots && plans == k.plans && planState == k.planState
-                    && locks == k.locks;
+                    && locks == k.locks && readiness == k.readiness;
         }
 
         @Override
@@ -192,6 +193,7 @@ final class ArmyData400 {
         k.st = st;
         k.revision = Army400.revision(st);
         k.divisions = st.divisions.size();
+        k.readiness = readiness(st, k.divisions);
         k.slots = st.armySlots.hashCode();
         k.plans = st.battlePlans == null ? 0 : st.battlePlans.size();
         int summary = 0;
@@ -207,16 +209,44 @@ final class ArmyData400 {
         return k;
     }
 
-    /**
-     * v399s6j：节流窗口内的廉价比对：只看 key 里不需要遍历的字段（存档对象、回合、国家、部队数据对象、成员表版本、师数）。
-     * 全部相同才允许绘制路径跳过完整比对（完整比对要对计划和师团表做哈希与遍历）；
-     * 成员表版本或师数一变（ArmySlots.changed 等写入都会改）立刻走完整比对，不等节流窗口结束。
-     */
+    // 按师混合各项，避免两个师之间的等量调拨抵消。装备种类数固定。
+    private static long readiness(DivisionModel$State st, int count) {
+        long hash = 1;
+        for (int i = 0; i < count; i++) {
+            Object o;
+            try {
+                o = st.divisions.get(i);
+            } catch (IndexOutOfBoundsException ex) {
+                throw new ConcurrentModificationException(ex);
+            }
+            if (!(o instanceof DivisionModel$Division)) continue;
+            DivisionModel$Division d = (DivisionModel$Division) o;
+            if (d.id <= 0) continue;
+            hash = hash * 1000003 + d.id;
+            hash = hash * 1000003 + d.men;
+            hash = hash * 1000003 + (int) d.stability;
+            hash = hash * 1000003 + Double.doubleToLongBits(d.stability);
+            hash = hash * 1000003 + (d.moving ? 1 : 0);
+            double[] equipment = d.equipment;
+            if (equipment != null) {
+                for (int j = 0; j < equipment.length; j++)
+                    hash = hash * 1000003 + Double.doubleToLongBits(equipment[j]);
+            }
+        }
+        return hash;
+    }
+
+    // 节流期间仍检查师状态，跳过计划和成员表的完整比对。
     static boolean quickSame(Key k, int civ) {
         if (k == null) return false;
         DivisionModel$State st = Army400.state(civ);
-        return st != null && k.game == CFG.game && k.turn == Game_Calendar.TURN_ID && k.civ == civ && k.st == st
-                && k.revision == Army400.revision(st) && k.divisions == st.divisions.size();
+        try {
+            return st != null && k.game == CFG.game && k.turn == Game_Calendar.TURN_ID && k.civ == civ && k.st == st
+                    && k.revision == Army400.revision(st) && k.divisions == st.divisions.size()
+                    && k.readiness == readiness(st, k.divisions);
+        } catch (ConcurrentModificationException ex) {
+            return false;
+        }
     }
 
     // ------------------------------------------------------------------ 快照

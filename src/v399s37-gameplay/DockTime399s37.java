@@ -2,6 +2,10 @@ package age.of.civilizations2.jakowski.lukasz;
 
 /** Forecast only on hover and when opening a project, never per frame. */
 final class DockTime399s37 {
+    private static boolean isFinite(double v) {
+        return !Double.isNaN(v) && !Double.isInfinite(v);
+    }
+
     static String preview(ConstructionRows$Site site){
         int c=site.civ,port=site.provinceId;
         NavalRules$SavedState s=NavalDockWorks.saved(c);
@@ -15,7 +19,7 @@ final class DockTime399s37 {
         return ConstructionCalendar.industrialOutput(c,ConstructionCalendar.strength(c),1);
     }
     static String time(double left,double workers,double rate){
-        if(!(rate>0))return "施工暂停";
+        if(!(rate>0) || !isFinite(rate) || !isFinite(workers))return "施工暂停";
         if(!(workers>0))return "等待民厂";
         return IndustryRules.fmt(workers)+" 民厂 · "+Construction399s37.eta(left,workers*rate);
     }
@@ -43,7 +47,7 @@ final class DockTime399s37 {
                 if(free>=1)free--;
                 continue;
             }
-            double workers=rate<=0?0:Math.min(free,Math.min(NavalDockWorks.crewLimit(s,id),work/rate));
+            double workers=!(rate>0) || !isFinite(rate) || !isFinite(work)?0:Math.min(free,Math.min(NavalDockWorks.crewLimit(s,id),work/rate));
             if(id==port)return time(work,workers,rate);
             free-=workers;
         }

@@ -14,13 +14,15 @@ final class Logistics399s36 {
     }
 
     static double orgRecoveryFactor(int distance) {
+        if (distance < 0) return 0.60;
         if (distance <= 10) return 1.0;
         if (distance == 11) return 0.85;
         return distance == 12 ? 0.75 : 0.60;
     }
 
     static double replacement(SupplyNetwork net,int hub,int distance) {
-        if (distance<0 || distance>=RATE.length || hub<0 || hub>=net.coverage.length) return 0;
+        if (net==null || net.coverage==null || distance<0 || distance>=RATE.length ||
+                hub<0 || hub>=net.coverage.length) return 0;
         float fraction=net.coverage[hub];
         return fraction>0 ? RATE[distance]*Math.min(1f,fraction) : 0;
     }
@@ -28,7 +30,8 @@ final class Logistics399s36 {
     static double partial(int country,int id) {
         SupplyNetwork net=SupplyNetwork.published;
         if(net==null || SupplyNetwork.publishedGame!=CFG.game ||
-                id<0 || id>=net.nodes.length || net.replacementDistances==null)return 0;
+                id<0 || net.nodes==null || id>=net.nodes.length || net.coverage==null ||
+                net.replacementDistances==null || id>=net.replacementDistances.length)return 0;
         int hub=net.stationFor(country,id);
         if(hub<0)return 0;
         int distance=net.replacementDistances[id];
@@ -44,9 +47,9 @@ final class Logistics399s36 {
 
     static int gap(int id,int country) {
         SupplyNetwork net=SupplyNetwork.published;
-        if (net==null || SupplyNetwork.publishedGame!=CFG.game || id<0 || id>=net.nodes.length) return 0;
+        if (net==null || SupplyNetwork.publishedGame!=CFG.game || id<0 || net.nodes==null || id>=net.nodes.length) return 0;
         int hub=country>0?net.stationFor(country,id):net.nodes[id];
-        if (hub<0 || hub>=net.coverage.length) {
+        if (hub<0 || net.coverage==null || hub>=net.coverage.length) {
             return SupplyRules.supplied!=null && id<SupplyRules.supplied.length && SupplyRules.supplied[id]?0:100;
         }
         return Math.max(0,Math.min(100,100-Math.round(100f*net.coverage[hub])));
@@ -83,7 +86,7 @@ final class Logistics399s36 {
     }
 
     static double factor(DivisionModel$Division d,int civ,boolean attack) {
-        int days=d.logDays36, missing=d.logLoss36;
+        int days=Math.max(0,Math.min(5,d.logDays36)), missing=d.logLoss36;
         if(days==0 || d.logRelief36){
             int now=gap(d.province,civ);
             if(now>0 && (days==0 || now>missing)){days=1;missing=now;}
@@ -92,7 +95,8 @@ final class Logistics399s36 {
     }
 
     static double recovery(DivisionModel$Division d,double base) {
-        return base*(1.0-RECOVERY[d.logDays36]*d.logLoss36/100.0);
+        int days=Math.max(0,Math.min(5,d.logDays36));
+        return base*(1.0-RECOVERY[days]*d.logLoss36/100.0);
     }
 
     static float estimate(int id) {

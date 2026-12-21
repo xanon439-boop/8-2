@@ -16,6 +16,7 @@ public final class HourlyScheduler399s57 {
     private static boolean resettingSession;
     private static int sessionTurn = NONE, closingTurn = NONE;
     private static int[] aiDoneTurn = new int[0];
+    private static int[] aiRetryTurn = new int[0];
     private static int[] constructionDoneTurn = new int[0];
     private static final int[] nextCiv = new int[24];
     private static int releasedMask, finishedMask, aiDataTurn = NONE;
@@ -51,6 +52,7 @@ public final class HourlyScheduler399s57 {
         lastFrame = -1L;
         frameStartNs = 0L;
         Arrays.fill(aiDoneTurn, NONE);
+        Arrays.fill(aiRetryTurn, NONE);
         Arrays.fill(nextCiv, NONE);
         Arrays.fill(settledTurn, NONE);
     }
@@ -205,6 +207,8 @@ public final class HourlyScheduler399s57 {
                 int oldSize = aiDoneTurn.length;
                 aiDoneTurn = Arrays.copyOf(aiDoneTurn, civsSize);
                 Arrays.fill(aiDoneTurn, oldSize, civsSize, NONE);
+                aiRetryTurn = Arrays.copyOf(aiRetryTurn, civsSize);
+                Arrays.fill(aiRetryTurn, oldSize, civsSize, NONE);
             }
             if (aiDataTurn != turn) {
                 if (System.nanoTime() - frameStartNs >= BUDGET_NS) return;
@@ -225,7 +229,10 @@ public final class HourlyScheduler399s57 {
                     }
                     if (System.nanoTime() - frameStartNs >= BUDGET_NS) return;
                     nextCiv[h] = id + 24;
-                    if (!ClausewitzEngine399s50.shouldRunAiCountryTurn(id) || invokeNativeAiCountry(id)) {
+                    if (ClausewitzEngine399s50.shouldRunAiCountryTurn(id)) {
+                        aiRetryTurn[id] = turn;
+                        tryAiCountry(id, turn);
+                    } else {
                         aiDoneTurn[id] = turn;
                     }
                 }
@@ -234,6 +241,16 @@ public final class HourlyScheduler399s57 {
         } finally {
             running = false;
         }
+    }
+
+    private static void tryAiCountry(int id, int turn) {
+        try {
+            if (!invokeNativeAiCountry(id)) return;
+        } catch (RuntimeException | LinkageError failure) {
+            return;
+        }
+        aiDoneTurn[id] = turn;
+        aiRetryTurn[id] = NONE;
     }
 
     // Replaced by the v399s57 smali bridge.
@@ -254,7 +271,15 @@ public final class HourlyScheduler399s57 {
 
     public static boolean shouldRunMidnightAi(int civId) {
         if (closingTurn != NONE && alreadyDoneAiForTurn(civId, closingTurn)) return false;
-        return ClausewitzEngine399s50.shouldRunAiCountryTurn(civId);
+        boolean retry = closingTurn != NONE && closingTurn == sessionTurn
+                && sessionGame == CFG.game && sessionAction == CFG.gameAction
+                && lastSessionGen == Clock399s43.sessionGeneration()
+                && civId > 0 && civId < aiRetryTurn.length && aiRetryTurn[civId] == closingTurn;
+        if (!ClausewitzEngine399s50.shouldRunAiCountryTurn(civId, retry)) return false;
+        if (!retry) return true;
+        // The native guard has no success callback. Run the retry once via the same bridge.
+        tryAiCountry(civId, closingTurn);
+        return false;
     }
 
     public static boolean shouldRunMidnight(int slot) { return !alreadySettled(slot, closingTurn); }

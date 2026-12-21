@@ -4,6 +4,7 @@ import java.util.Arrays;
 
 public final class LightCache399s61 {
     private static final int LIMIT = 65536;
+    private static boolean trigInit, sqrtInit;
 
     private LightCache399s61() {}
 
@@ -14,12 +15,14 @@ public final class LightCache399s61 {
         private static final long[] sinBits = new long[LIMIT];
         private static final boolean[] cosValid = new boolean[LIMIT];
         private static final boolean[] sinValid = new boolean[LIMIT];
+        static { trigInit = true; }
     }
 
     private static final class Roots {
         private static final long[] bits = new long[LIMIT];
         private static final double[] values = new double[LIMIT];
         private static final boolean[] valid = new boolean[LIMIT];
+        static { sqrtInit = true; }
     }
 
     public static double cachedCos(int provId, double rad) {
@@ -56,8 +59,10 @@ public final class LightCache399s61 {
     }
 
     public static void reset() {
-        Arrays.fill(Angles.cosValid, false);
-        Arrays.fill(Angles.sinValid, false);
-        Arrays.fill(Roots.valid, false);
+        if (trigInit) {
+            Arrays.fill(Angles.cosValid, false);
+            Arrays.fill(Angles.sinValid, false);
+        }
+        if (sqrtInit) Arrays.fill(Roots.valid, false);
     }
 }

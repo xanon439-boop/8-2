@@ -44,13 +44,27 @@ public final class HudSkin399s43 {
     private static final boolean[] checked=new boolean[NAMES.length];
     private static final boolean[] deferred=new boolean[NAMES.length];
     private static final Color saved=new Color();
+    private static Object ownerApp, ownerGl;
+
+    private static void checkContext() {
+        if(ownerApp==Gdx.app && ownerGl==Gdx.gl) return;
+        clear(false);
+        ownerApp=Gdx.app;
+        ownerGl=Gdx.gl;
+    }
 
     /** Render-time lookup. Only explicit texture requests or a rebuild retry failed loads. */
     public static Texture tex(int slot) {
-        return slot>=0 && slot<deferred.length && !deferred[slot] ? texture(slot) : null;
+        checkContext();
+        return slot>=0 && slot<deferred.length && !deferred[slot] ? lookup(slot) : null;
     }
 
     public static Texture texture(int slot) {
+        checkContext();
+        return lookup(slot);
+    }
+
+    private static Texture lookup(int slot) {
         if(slot<0 || slot>=NAMES.length) return null;
         if(!checked[slot] && Gdx.files!=null && Gdx.gl!=null) {
             try {
@@ -74,12 +88,17 @@ public final class HudSkin399s43 {
 
     /** Call between batches to invalidate missing slots as well as loaded textures. */
     public static void dispose() {
+        clear(ownerApp==Gdx.app && ownerGl==Gdx.gl && ownerGl!=null);
+        ownerApp=ownerGl=null;
+    }
+
+    private static void clear(boolean release) {
         for(int i=0;i<cache.length;i++) {
             Texture t=cache[i];
             cache[i]=null;
             checked[i]=false;
             deferred[i]=false;
-            if(t!=null) try { t.dispose(); } catch(RuntimeException ignored) {}
+            if(release && t!=null) try { t.dispose(); } catch(RuntimeException ignored) {}
         }
     }
 

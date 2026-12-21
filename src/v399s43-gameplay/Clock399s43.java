@@ -341,6 +341,13 @@ public final class Clock399s43 {
         }
     }
 
+    private static void saveRemaining(double remaining) {
+        remaining = Math.max(0.0, remaining);
+        double whole = Math.floor(remaining);
+        carryMs = whole * 3600000.0;
+        fraction = remaining - whole;
+    }
+
     public static boolean update(float deltaSeconds) {
         if (updating || pumping) return false;
         if (!RTS.isEnabled() || CFG.game == null || CFG.gameAction == null) return false;
@@ -364,7 +371,7 @@ public final class Clock399s43 {
             fraction = 0;
             while (remaining >= 1.0 - 1e-9) {
                 if (System.nanoTime() - start >= FRAME_NS) {
-                    carryMs = remaining * 3600000.0;
+                    saveRemaining(remaining);
                     return false;
                 }
                 remaining -= 1;
@@ -375,6 +382,9 @@ public final class Clock399s43 {
                 if (pending) carryMs = Math.max(0.0, remaining) * 3600000.0;
                 if (step != null) step.onHour(hours);
                 if (hours == 0 || RTS.PAUSE || !available()) {
+                    if (hours > 0 && !pending && game == CFG.game && action == CFG.gameAction) {
+                        saveRemaining(remaining);
+                    }
                     // Keep hour 24 for dispatch after the blocker clears.
                     return false;
                 }

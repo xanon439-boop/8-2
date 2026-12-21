@@ -3,7 +3,7 @@ package age.of.civilizations2.jakowski.lukasz;
 /** Top-left origin. Call update before drawing or hit testing. Indices start at zero. */
 public final class HudLayout399s43 {
     private HudLayout399s43() {}
-    private static int width=-1,height=-1,text=-1,modes=-1,cards=-1,railLeft=-1;
+    private static int width=-1,height=-1,text=-1,modes=-1,cards=-1,railLeft=-1,railTop=-1,railHeight=-1;
     public static int clockX,clockY,clockW,clockH,minusX,toggleX,dateX,dateW,plusX,buttonSize;
     public static int speedX,speedY,speedW,speedH,globeX,globeY,globeSize;
     public static int modesX,modesY,modesW,modesH,modeSize,modeHeight;
@@ -27,26 +27,26 @@ public final class HudLayout399s43 {
         int w=Math.max(0,CFG.GAME_WIDTH),h=Math.max(0,CFG.GAME_HEIGHT);
         int t=Math.max(1,CFG.TEXT_HEIGHT);
         modeCount=Math.max(0,modeCount);
-        cardCount=Math.max(0,cardCount);
-        int railX=SupplyMap399s36.x();
-        if(width==w && height==h && text==t && modes==modeCount && cards==cardCount && railLeft==railX) return;
-        railLeft=railX;
+        if (cardCount < 0) cardCount=Math.max(0,cards);
+        int railX=SupplyMap399s36.x(),railY=SupplyMap399s36.y(),railH=SupplyMap399s36.h();
+        if(width==w && height==h && text==t && modes==modeCount && cards==cardCount
+                && railLeft==railX && railTop==railY && railHeight==railH) return;
+        railLeft=railX; railTop=railY; railHeight=railH;
         width=w; height=h; text=t; modes=modeCount; cards=cardCount;
         float density=t/16f;
         int pad=Math.max(4,Math.round(6f * density));
         int gap=pad;
         int minBtn=Math.max(24,Math.round(34f * density));
-        int railY=SupplyMap399s36.y();
-        int room=Math.max(0,h-railY-SupplyMap399s36.h()-2*gap);
+        int room=Math.max(0,h-railY-railH-2*gap);
         clockY=globeY=gap;
         clockH=globeSize=Math.min(Math.min(w/14,h/8),Math.max(54,Math.min(76,Math.max(h/9,3*t+t/2))));
         globeX=w-gap-globeSize;
         int budget=Math.max(0,globeX-2*gap-w/2);
         int rightEdge=globeX-gap;
         int clockRight=rightEdge;
-        if (railX>=0 && railX<w && clockY+clockH>railY && clockY<railY+SupplyMap399s36.h()) {
+        if (railX>=0 && railX<w && clockY+clockH>railY && clockY<railY+railH) {
             if (railX-gap>=3) clockRight=Math.min(rightEdge,railX-gap);
-            else clockY=railY+SupplyMap399s36.h()+gap;
+            else clockY=railY+railH+gap;
         }
         int capacity=Math.max(0,clockRight-2*pad);
         budget=Math.min(capacity,Math.max(budget,3*minBtn+40));
@@ -55,6 +55,7 @@ public final class HudLayout399s43 {
         speedH=clockH/4;
         int preferredBtn=clockH*3/4;
         buttonSize=Math.max(0,Math.min(maxBtn,Math.max(minBtn,preferredBtn)));
+        buttonSize=Math.min(buttonSize,Math.max(1,clockH-speedH));
         dateW=Math.min(Math.max(minDateW,Math.max(10*t,4*buttonSize)),Math.max(0,budget-3*buttonSize));
         clockW=3*buttonSize+dateW;
         clockX=minusX=Math.max(0,clockRight-clockW);
@@ -80,7 +81,7 @@ public final class HudLayout399s43 {
         alertsW=flagW+actionsW;
 
         int inset=pad;
-        int modeRoom=Math.max(0,h-inset-Math.max(clockY+clockH,railY+SupplyMap399s36.h())-gap);
+        int modeRoom=Math.max(0,h-inset-Math.max(clockY+clockH,railY+railH)-gap);
         // The army span below reserves the full dock width on both sides.
         int limit=Math.max(0,w*34/100-inset-gap-2*MODE_PAD);
         int preferred=Math.max(54,Math.min(76,Math.min(w/15,h/8)));

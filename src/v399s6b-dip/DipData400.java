@@ -132,7 +132,7 @@ final class DipData400 {
         try {
             return CFG.FOG_OF_WAR < 2 || g.getPlayer(CFG.PLAYER_TURNID).getMetCivilization(id);
         } catch (RuntimeException ex) {
-            return true;
+            return false;
         }
     }
 
@@ -210,7 +210,7 @@ final class DipData400 {
     }
 
     static String tenths(int v) {
-        return (v / 10) + "." + Math.abs(v % 10);
+        return (v < 0 ? "-" : "") + Math.abs(v / 10) + "." + Math.abs(v % 10);
     }
 
     static String points(int me) {
@@ -220,13 +220,13 @@ final class DipData400 {
         } catch (RuntimeException ex) {
             pp = "?";
         }
-        int dip = 0;
+        String dip;
         try {
-            dip = CFG.game.getCiv(me).getDiplomacyPoints();
+            dip = tenths(CFG.game.getCiv(me).getDiplomacyPoints());
         } catch (RuntimeException ex) {
-            dip = 0;
+            dip = "—";
         }
-        StringBuilder sb = new StringBuilder("政治点 ").append(pp).append(" · 外交点 ").append(tenths(dip));
+        StringBuilder sb = new StringBuilder("政治点 ").append(pp).append(" · 外交点 ").append(dip);
         // 世界紧张度与志愿军名额是外交部门原菜单里的信息；优先级低，放在最后（头部放不下时 fit 先截掉它们）。
         try {
             sb.append(" · 世界紧张度 ").append(Math.round(WorldTension.get())).append('%');
@@ -451,11 +451,12 @@ final class DipData400 {
     private static void party(List<Item> out, int me, int t, boolean open) {
         String why = Dip400.blockParty(me, t);
         int wait = Dip400.partyWait(me, t);
+        if (wait < 0 && why == null) why = "冷却状态读取失败，请稍后重试";
         Item a = new Item("party");
         a.name = "支持政党";
         a.cost = Dip345.PARTY_PP + " PP";
         a.effect = "支持率 +3% · 非执政党关系 −5";
-        a.cool = wait > 0 ? "冷却 " + wait + " 回合" : "每 " + Dip345.PARTY_COOLDOWN + " 回合 1 次";
+        a.cool = wait < 0 ? "—" : wait > 0 ? "冷却 " + wait + " 回合" : "每 " + Dip345.PARTY_COOLDOWN + " 回合 1 次";
         a.status = why == null ? "可支持" : shortWhy(why);
         a.tone = why == null ? TONE_GOOD : TONE_BAD;
         a.btn(new Btn(ACT_PARTY_TOGGLE, 0, open ? "收起" : "选政党", why == null, why, null, STYLE_TEXT));
@@ -507,44 +508,31 @@ final class DipData400 {
     }
 
     static int gap(double[] d, int k) {
-        return d != null && k < d.length ? (int) Math.max(0, Math.floor(d[k])) : 0;
-    }
-
-    static int total(int[] qty) {
-        int n = 0;
-        for (int v : qty) n += Math.max(0, v);
-        return n;
+        return d != null && k >= 0 && k < d.length ? (int) Math.max(0, Math.floor(d[k])) : 0;
     }
 
     private static void lend(List<Item> out, int me, int t, int[] qty) {
         String why = Dip400.blockLend(me, t);
         double[] def = deficit(t);
-        int picked = total(qty);
+        long picked = 0;
+        boolean anyGap = false;
+        int kinds = Equipment.NAMES == null ? 0 : Math.min(EQUIPMENT, Equipment.NAMES.length);
         Item h = new Item("lend");
         h.head = true;
         h.name = "租借法案";
         h.cost = "转出库存";
         h.effect = "逐类选数量，再点本行“赠送”";
         h.cool = "不可退回";
-        h.status = why == null ? "已选 " + picked + " 件" : shortWhy(why);
-        h.tone = why == null ? TONE_GOOD : TONE_BAD;
-        boolean anyGap = false;
-        for (int k = 0; k < EQUIPMENT && k < Equipment.NAMES.length; k++) {
-            if (Dip400.stock(me, k) >= 1 && gap(def, k) > 0) anyGap = true;
-        }
-        h.btn(new Btn(ACT_EQ_GAP, -1, "按缺口", anyGap, "对方没有缺口，或本国没有对应库存", null, STYLE_QUICK));
-        h.btn(new Btn(ACT_LEND_CLEAR, 0, "清零", picked > 0, "还没有选数量", null, STYLE_QUICK));
-        String reason = why != null ? why : picked <= 0 ? "先用 + 或 按缺口 选数量" : null;
-        h.btn(new Btn(ACT_LEND_SEND, 0, "赠送", reason == null, reason,
-                "赠送 " + picked + " 件装备，库存转出不可退回", STYLE_TEXT).ask(null, "赠送 " + picked + " 件"));
         out.add(h);
         int shown = 0;
-        for (int k = 0; k < EQUIPMENT && k < Equipment.NAMES.length; k++) {
+        for (int k = 0; k < kinds; k++) {
             int stock = Dip400.stock(me, k);
             if (stock < 1) continue;
             shown++;
-            int q = Math.max(0, Math.min(qty[k], stock));
+            int q = qty == null || k >= qty.length ? 0 : Math.max(0, Math.min(qty[k], stock));
+            picked += q;
             int gap = gap(def, k);
+            if (gap > 0) anyGap = true;
             Item e = new Item("eq" + k);
             e.name = Equipment.NAMES[k];
             e.status = "库存 " + stock;
@@ -557,6 +545,13 @@ final class DipData400 {
             e.btn(new Btn(ACT_EQ_ALL, k, "全部", true, null, null, STYLE_QUICK));
             out.add(e);
         }
+        h.status = why == null ? "已选 " + picked + " 件" : shortWhy(why);
+        h.tone = why == null ? TONE_GOOD : TONE_BAD;
+        h.btn(new Btn(ACT_EQ_GAP, -1, "按缺口", anyGap, "对方没有缺口，或本国没有对应库存", null, STYLE_QUICK));
+        h.btn(new Btn(ACT_LEND_CLEAR, 0, "清零", picked > 0, "还没有选数量", null, STYLE_QUICK));
+        String reason = why != null ? why : picked <= 0 ? "先用 + 或 按缺口 选数量" : null;
+        h.btn(new Btn(ACT_LEND_SEND, 0, "赠送", reason == null, reason,
+                "赠送 " + picked + " 件装备，库存转出不可退回", STYLE_TEXT).ask(null, "赠送 " + picked + " 件"));
         if (shown == 0) {
             Item none = new Item("eqNone");
             none.name = "没有可赠送的装备";

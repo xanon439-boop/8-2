@@ -149,20 +149,19 @@ public final class HudClock399s43 {
     static int hit(int x, int y) {
         if (clockW > 0 && x >= globeX && x < globeX + globeSize
                 && y >= globeY && y < globeY + globeSize) return GLOBE;
-        if (x < clockX || x >= clockX + clockW || y < clockY || y >= clockY + clockH)
-            return 0;
+        int top = buttonTop();
+        if (y >= top && y < top + buttonSize) {
+            if (x >= minusX && x < minusX + buttonSize) return 1;
+            if (x >= toggleX && x < toggleX + buttonSize) return 2;
+            if (x >= plusX && x < plusX + buttonSize) return 3;
+        }
         if (y >= speedY && y < speedY + speedH) {
             for (int i = 0; i < SPEED_CELLS; i++) {
                 int left = speedCellX(i);
                 if (x >= left && x < left + speedCellW(i)) return 4 + i;
             }
-            return 0;
         }
-        int top = buttonTop();
-        if (y < top || y >= top + buttonSize) return 0;
-        if (x < toggleX) return 1;
-        if (x < dateX) return 2;
-        return x >= plusX ? 3 : 0;
+        return 0;
     }
 
     static void activate(int id) {

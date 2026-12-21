@@ -202,7 +202,7 @@ final class Dip400 {
         try {
             return Dip345.partyReady(me, t);
         } catch (RuntimeException ex) {
-            return 0;
+            return -1;
         }
     }
 
@@ -214,6 +214,7 @@ final class Dip400 {
         if (war(me, t)) return "两国正在交战";
         if (!Dip345.hasPartyChoice(st)) return "没有可提高支持率的政党";
         int wait = partyWait(me, t);
+        if (wait < 0) return "冷却状态读取失败，请稍后重试";
         if (wait > 0) return wait + " 回合后才能再支持";
         if (!PoliticalPower.canAfford(me, PARTY_COST)) return "政治点数不足（需要 " + Dip345.PARTY_PP + "）";
         return null;
@@ -308,11 +309,15 @@ final class Dip400 {
     /** 逐类先核对库存再转出，任何一类库存不足整笔拒绝，与 DiplomaticActions 的赠送一致。 */
     static String doLend(int me, int t, int[] amounts) {
         lent = 0;
+        lendNote = "";
+        if (amounts == null || amounts.length != DipData400.EQUIPMENT || Equipment.NAMES == null
+                || amounts.length > Equipment.NAMES.length) return "装备选择无效，请重新选择";
         String block = blockLend(me, t);
         if (block != null) return block;
         long sum = 0;
         for (int k = 0; k < amounts.length; k++) {
-            if (amounts[k] <= 0) continue;
+            if (amounts[k] < 0) return "装备数量无效，请重新选择";
+            if (amounts[k] == 0) continue;
             sum += amounts[k];
             if (stock(me, k) < amounts[k]) return "库存或外交条件已变化，请重新核对";
         }
@@ -334,9 +339,17 @@ final class Dip400 {
 
     static void lendLegacy(int fromCiv, int toCiv, java.util.Map<Integer, Integer> offer,
                            java.util.Map<Integer, Integer> applied) {
-        int[] arr = new int[6];
+        lent = 0;
+        lendNote = "";
+        if (offer == null || applied == null) return;
+        int[] arr = new int[DipData400.EQUIPMENT];
         for (java.util.Map.Entry<Integer, Integer> entry : offer.entrySet()) {
-            arr[entry.getKey()] = entry.getValue();
+            Integer k = entry.getKey();
+            if (k == null || k < 0 || k >= arr.length || entry.getValue() == null) {
+                arr = null;
+                break;
+            }
+            arr[k] = entry.getValue();
         }
         String err = doLend(fromCiv, toCiv, arr);
         if (err == null) {

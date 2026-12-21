@@ -94,9 +94,17 @@ final class RailWorks399s36 {
         pending.remove();
         IndustryRules$Country country=IndustryRules.country(c);
         int[] j=country.railJob36;
-        if(j==null)return free;
+        if(!valid(c,j))return free;
         int turn=IndustrySettlement.workTurn();
-        if(turn<j[CREATED] || j[BOOKED]>=turn+1 || !valid(c,j))return free;
+        if(turn<j[CREATED] || j[BOOKED]>=turn+1)return free;
+        int start=j[STEP];
+        while(j[STEP]<j.length-1 && cost(j,j[STEP])==0)j[STEP]++;
+        if(j[STEP]==j.length-1){
+            country.railJob36=null;
+            stateRev++;
+            return free;
+        }
+        if(j[STEP]!=start)stateRev++;
         int use=crew(free,j);
         if(use==0)return free;
         pending.set(new Booking(country,c,j,turn,use));

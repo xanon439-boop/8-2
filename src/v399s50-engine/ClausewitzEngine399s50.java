@@ -175,6 +175,11 @@ public final class ClausewitzEngine399s50 {
     }
 
     public static boolean shouldRunAiCountryTurn(int civId) {
+        return shouldRunAiCountryTurn(civId, false);
+    }
+
+    static boolean shouldRunAiCountryTurn(int civId, boolean retry) {
+        if (retry) return true;
         Game game = CFG.game;
         int turn = Game_Calendar.TURN_ID;
         if (!RTS.isEnabled() || game == null || civId <= 0) return true;
