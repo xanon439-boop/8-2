@@ -31,7 +31,7 @@ public final class Hoi4TerrainProps506 {
             + "uniform vec2 u_mapOffset;\n"
             + "uniform vec3 u_sunDir;\nuniform vec4 u_sunGeo;\nuniform float u_mapHeight;\n"
             + "varying mediump vec4 v_color;\n"
-            + "varying mediump float v_height;\nvarying mediump vec2 v_uv;\nvarying mediump float v_night;\n"
+            + "varying mediump float v_relZ;\nvarying mediump float v_height;\nvarying mediump vec2 v_uv;\nvarying mediump float v_night;\n"
             + "void main(){\n"
             + " vec2 pos = a_position.xy + u_mapOffset;\n"
             + " float lat = clamp((0.5 - a_position.y / max(u_mapHeight, 1.0)) * 2.4, -1.35, 1.35);\n"
@@ -44,22 +44,26 @@ public final class Hoi4TerrainProps506 {
             + " pos.y = -pos.y;\n"
             + " gl_Position = u_projTrans * vec4(pos, 0.0, 1.0);\n"
             + " float ndl = max(dot(normalize(a_normal), normalize(u_sunDir)), 0.0);\n"
-            + " vec3 light = vec3(0.44,0.48,0.54) + ndl * vec3(1.24,1.12,0.90);\n"
-            + " v_color = vec4(a_color.rgb * light, a_color.a); v_height = a_position.z;\n"
+            + " vec3 light = vec3(0.46, 0.49, 0.52) + ndl * vec3(0.74, 0.70, 0.62);\n"
+            + " v_color = vec4(a_color.rgb * light, a_color.a); v_height = a_position.z; v_relZ = clamp(a_position.z / 8.0, 0.0, 1.0);\n"
             + "}";
     private static final String FRAGMENT =
             "#ifdef GL_ES\nprecision mediump float;\n#endif\n"
             + "varying mediump vec4 v_color;\n"
-            + "varying mediump float v_height;\nvarying mediump vec2 v_uv;\nvarying mediump float v_night;\n"
+            + "varying mediump float v_relZ;\nvarying mediump float v_height;\nvarying mediump vec2 v_uv;\nvarying mediump float v_night;\n"
             + "uniform sampler2D u_texture;\n"
             + "void main(){\n"
             + " vec4 tex = texture2D(u_texture, v_uv);\n"
             + " if (tex.a < 0.35) discard;\n"
-            + " vec3 c = tex.rgb * v_color.rgb * mix(vec3(1.0),vec3(0.22,0.30,0.48),v_night);\n"
-            + " if(v_color.a > 0.92 && v_night > 0.10){\n"
+            + " vec3 base = tex.rgb * v_color.rgb;\n"
+            + " float luma = dot(base, vec3(0.299, 0.587, 0.114)); base = mix(vec3(luma), base, 0.78);\n"
+            + " base *= v_color.a < 0.90 ? vec3(0.84, 0.90, 0.80) : vec3(0.90, 0.87, 0.82);\n"
+            + " float ao = mix(0.60, 1.0, smoothstep(0.0, 0.45, v_relZ));\n"
+            + " vec3 c = base * ao * mix(vec3(1.0), vec3(0.28, 0.35, 0.50), v_night);\n"
+            + " if(v_color.a >= 0.90 && v_night > 0.10){\n"
             + "  float band = abs(fract(v_height / 3.0) - 0.5);\n"
             + "  float glow = (1.0 - smoothstep(0.07,0.24,band)) * smoothstep(0.10,1.0,v_night);\n"
-            + "  c += vec3(1.0,0.68,0.26) * glow;\n"
+            + "  c += vec3(1.0,0.68,0.26) * glow * 0.42 * smoothstep(0.12,0.32,v_relZ) * (1.0-smoothstep(0.72,1.0,v_relZ));\n"
             + " } gl_FragColor = vec4(c,v_color.a < 0.5 ? v_color.a : 1.0);\n"
             + "}";
 
@@ -81,22 +85,22 @@ public final class Hoi4TerrainProps506 {
         return Math.abs(sum)*0.5;
     }
 
-    // The caller already tested the center. Reject concave coastlines cutting the box too.
-    private static boolean fits(Province p, float x, float y, float r) {
-        if (!containsPoint(p,x-r,y-r) || !containsPoint(p,x+r,y-r)
-                || !containsPoint(p,x-r,y+r) || !containsPoint(p,x+r,y+r)) return false;
+    private static float edgeClearance(Province p, float px, float py) {
         int n = p.getPointsSize();
-        double a = p.getPointsX(n-1), b = p.getPointsY(n-1);
+        if (n < 3) return 0f;
+        double ax = p.getPointsX(n-1), ay = p.getPointsY(n-1), best = Double.MAX_VALUE;
         for (int i = 0; i < n; i++) {
-            double u = p.getPointsX(i), v = p.getPointsY(i);
-            double dx = u-a, dy = v-b;
-            if (Math.max(a,u) >= x-r && Math.min(a,u) <= x+r
-                    && Math.max(b,v) >= y-r && Math.min(b,v) <= y+r
-                    && Math.abs(dx*(y-b)-dy*(x-a)) <= r*(Math.abs(dx)+Math.abs(dy))) return false;
-            a = u;
-            b = v;
+            double bx = p.getPointsX(i), by = p.getPointsY(i);
+            double dx = bx-ax, dy = by-ay, len2 = dx*dx + dy*dy;
+            double x = px-ax, y = py-ay;
+            double t = len2 == 0 ? 0 : Math.max(0, Math.min(1, (x*dx+y*dy)/len2));
+            x -= t*dx;
+            y -= t*dy;
+            best = Math.min(best, x*x+y*y);
+            ax = bx;
+            ay = by;
         }
-        return true;
+        return (float)Math.sqrt(best);
     }
 
     private static boolean containsPoint(Province p, float px, float py) {
@@ -123,7 +127,7 @@ public final class Hoi4TerrainProps506 {
             ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).asIntBuffer();
 
     private static void ensureLightCapacity(int extra) {
-        int required = used + extra * 3;
+        int required = used + extra * 4;
         if (required > lights.length) {
             lights = Arrays.copyOf(lights, Math.max(required, lights.length * 2));
         }
@@ -136,10 +140,41 @@ public final class Hoi4TerrainProps506 {
         int cursor;
         float nx, ny, nz, color, u, v;
         final float[][] vertices = new float[5][];
+        final float[] footprint = new float[5];
+        int[] triOrder = new int[0];
+        float[] triDepth = new float[0];
         final char[][] indices = new char[5][];
         boolean textured;
 
-        Builder() {
+        final float[] placedX = new float[8], placedY = new float[8], placedR = new float[8];
+        final float[] instX, instY, instScale;
+        final byte[] instType;
+        final boolean[] towers;
+        final long[] order;
+        int count;
+
+        void expand() {
+            // Signed sortable float key, then insertion index for equal latitudes.
+            for (int i = 0; i < count; i++) {
+                int bits = Float.floatToIntBits(instY[i]);
+                order[i] = ((long)(bits ^ ((bits >> 31) & 0x7fffffff)) << 32) | i;
+            }
+            Arrays.sort(order, 0, count);
+            for (int j = 0; j < count; j++) {
+                int i = (int)order[j];
+                if (textured) instance(instX[i], instY[i], instType[i], instScale[i]);
+                else model(instX[i], instY[i], instType[i], towers[i], instScale[i]);
+            }
+        }
+
+        Builder(int total) {
+            int capacity = total * placedX.length;
+            instX = new float[capacity];
+            instY = new float[capacity];
+            instScale = new float[capacity];
+            instType = new byte[capacity];
+            towers = new boolean[capacity];
+            order = new long[capacity];
             if (atlas != null) atlas.dispose();
             atlas = null;
             try {
@@ -159,6 +194,11 @@ public final class Hoi4TerrainProps506 {
                                 a[j] = in.readFloat();
                                 if (Float.isInfinite(a[j]) || Float.isNaN(a[j]))
                                     throw new java.io.IOException("Invalid vertex");
+                            }
+                            // Packed models normalize the longest side, not the diagonal.
+                            for (int j = 0; j < a.length; j += 8) {
+                                float radius = (float)Math.hypot(a[j], a[j+1]);
+                                footprint[i] = Math.max(footprint[i], radius);
                             }
                             char[] ix = indices[i] = new char[count];
                             for (int j = 0; j < count; j++) {
@@ -190,9 +230,30 @@ public final class Hoi4TerrainProps506 {
             double angle = random.nextDouble() * 2 * Math.PI;
             float c = (float)Math.cos(angle), s = (float)Math.sin(angle);
             color = Color.toFloatBits(1f, 1f, 1f, kind < FOREST ? 0.99f : 0.80f);
+            int count = ix.length / 3;
+            if (triOrder.length < count) {
+                triOrder = new int[count];
+                triDepth = new float[count];
+            }
+            // Translation and uniform positive scale preserve the depth order.
+            for (int i = 0; i < count; i++) {
+                int base = i * 3;
+                int p = ix[base]*8, q = ix[base+1]*8, r = ix[base+2]*8;
+                float cy = (s*(a[p]+a[q]+a[r]) + c*(a[p+1]+a[q+1]+a[r+1])) / 3f;
+                float cz = zScale*(a[p+2]+a[q+2]+a[r+2]) / 3f;
+                float depth = cy + cz * 0.35f;
+                int k = i;
+                while (k > 0 && triDepth[k-1] > depth) {
+                    triDepth[k] = triDepth[k-1];
+                    triOrder[k] = triOrder[k-1];
+                    k--;
+                }
+                triDepth[k] = depth;
+                triOrder[k] = base;
+            }
             for (int i = 0; i < ix.length; i++) {
                 if (cursor == data.length) flush();
-                int j = ix[i]*8;
+                int j = ix[triOrder[i/3] + i%3]*8;
                 nx = c*a[j+3] - s*a[j+4];
                 ny = s*a[j+3] + c*a[j+4];
                 nz = a[j+5] / zScale;
@@ -224,7 +285,7 @@ public final class Hoi4TerrainProps506 {
             cursor = 0;
         }
 
-        boolean model(Province p, float x, float y, byte terrain, boolean tower) {
+        void model(float x, float y, byte terrain, boolean tower, float scale) {
             boolean city = terrain == CITY, port = terrain == PORT;
             boolean building = city || port || terrain == TOWN;
             boolean jungle = terrain == JUNGLE;
@@ -245,12 +306,10 @@ public final class Hoi4TerrainProps506 {
                 h = 12f + height * 10f;
             }
             float rx = port ? 4f + size * 0.6f : r;
-            if (!fits(p,x,y,Math.max(rx,r))) {
-                rx *= 0.75f;
-                r *= 0.75f;
-                h *= 0.75f;
-                if (!fits(p,x,y,Math.max(rx,r))) return false;
-            }
+            float fit = Math.min(1f, scale * 0.5f / (float)Math.sqrt(rx*rx + r*r));
+            rx *= fit;
+            r *= fit;
+            h *= fit;
             float inv = 1f / (float) Math.sqrt(h * h + r * r);
             // Ground shadow extends southeast from the footprint diagonal.
             nx = ny = 0f;
@@ -258,7 +317,9 @@ public final class Hoi4TerrainProps506 {
             color = Color.toFloatBits(0.03f, 0.04f, 0.06f, 0.40f);
             vertex(x-rx, y+r, 0);
             vertex(x+rx, y-r, 0);
-            vertex(x+rx+h*0.42f, y+r+h*0.29f, 0);
+            float sx = rx+h*0.42f, sy = r+h*0.29f;
+            float shadow = Math.min(1f, scale * 0.5f / (float)Math.sqrt(sx*sx+sy*sy));
+            vertex(x+sx*shadow, y+sy*shadow, 0);
             float tone = random.nextFloat() * 0.08f;
             if (building) {
                 color = port ? Color.toFloatBits(0.52f, 0.56f, 0.60f + tone, 0.99f)
@@ -287,18 +348,17 @@ public final class Hoi4TerrainProps506 {
                     vertex(x, y, h);
                 }
             }
-            if (!building) return true;
+            if (!building) return;
             nx = ny = 0;
             nz = 1;
-            color = random.nextBoolean() ? Color.toFloatBits(0.59f, 0.31f, 0.21f, 0.8f)
-                    : Color.toFloatBits(0.34f, 0.39f, 0.45f, 0.8f);
+            color = random.nextBoolean() ? Color.toFloatBits(0.59f, 0.31f, 0.21f, 0.99f)
+                    : Color.toFloatBits(0.34f, 0.39f, 0.45f, 0.99f);
             vertex(x-rx, y-r, h);
             vertex(x+rx, y-r, h);
             vertex(x+rx, y+r, h);
             vertex(x-rx, y-r, h);
             vertex(x+rx, y+r, h);
             vertex(x-rx, y+r, h);
-            return true;
         }
 
         void cluster(Province p, byte terrain) {
@@ -306,33 +366,54 @@ public final class Hoi4TerrainProps506 {
             boolean town = terrain == TOWN;
             int dx = p.getMaxX()-p.getMinX(), dy = p.getMaxY()-p.getMinY();
             if (dx < 6 || dy < 6 || polygonArea(p) < 28f) return;
-            float span = Math.min(dx, dy);
+            int placed = 0;
             int groups = city ? 2+random.nextInt(3) : town || port ? 1+random.nextInt(2)
                     : 3+random.nextInt(4);
             int lamps = city ? 32+random.nextInt(17) : port ? 22+random.nextInt(13)
                     : town ? 10+random.nextInt(9) : 0;
             ensureLightCapacity(lamps);
             for (int i = 0; i < groups+lamps; i++) {
+                boolean core = i >= groups && i-groups < Math.round(lamps*0.35f);
+                candidates:
                 for (int attempt = 0; attempt < 14; attempt++) {
-                    boolean center = textured && i == 0 && attempt == 0;
+                    boolean center = i == 0 && attempt == 0;
                     float x = center ? p.getCenterX() : p.getMinX()+random.nextFloat()*dx;
                     float y = center ? p.getCenterY() : p.getMinY()+random.nextFloat()*dy;
+                    if (core && attempt < 10) {
+                        x = p.getCenterX() + (x-p.getCenterX())*0.38f;
+                        y = p.getCenterY() + (y-p.getCenterY())*0.38f;
+                    }
                     if (!containsPoint(p,x,y)) continue;
+                    float clear = edgeClearance(p,x,y);
                     if (i < groups) {
-                        if (textured) {
-                            if (!center && span > 14f && (!containsPoint(p,x-1.5f,y)
-                                    || !containsPoint(p,x+1.5f,y) || !containsPoint(p,x,y-1.5f)
-                                    || !containsPoint(p,x,y+1.5f))) continue;
-                            float t = random.nextFloat();
-                            float size = city ? 20+10*t : town ? 14+6*t : port ? 16+8*t : 17+9*t;
-                            float s = Math.min(size, Math.max(12f, span * 0.90f));
-                            instance(x,y,terrain,s);
-                        } else if (!model(p,x,y,terrain,city && i == 0)) continue;
+                        if (clear < 2.2f) continue;
+                        float t = random.nextFloat();
+                        float size = city ? 20+6*t : town ? 16+4*t : port ? 16+8*t : 17+9*t;
+                        float radius = textured ? Math.max(footprint[terrain-1], 0.5f) : 0.5f;
+                        float maxFit = clear / radius;
+                        float s = Math.min(size, maxFit);
+                        if (s < 4.5f) continue;
+                        float rNew = Math.min(clear, s * radius);
+                        for (int k = 0; k < placed; k++) {
+                            float a = x-placedX[k], b = y-placedY[k];
+                            float gap = (rNew + placedR[k]) * 0.85f;
+                            if (a*a+b*b < gap*gap) continue candidates;
+                        }
+                        placedX[placed] = instX[count] = x;
+                        placedY[placed] = instY[count] = y;
+                        placedR[placed++] = rNew;
+                        instScale[count] = s;
+                        instType[count] = terrain;
+                        towers[count++] = city && i == 0;
                     } else {
+                        if (clear < 1.6f) continue;
+                        float r = city ? 3.5f+random.nextFloat()*4f
+                                : port ? 3f+random.nextFloat()*3.4f : 2.4f+random.nextFloat()*2.4f;
+                        r *= core ? 1.12f : 0.65f;
                         lights[used++] = x;
                         lights[used++] = y;
-                        lights[used++] = city ? 3.5f+random.nextFloat()*4f
-                                : port ? 3f+random.nextFloat()*3.4f : 2.4f+random.nextFloat()*2.4f;
+                        lights[used++] = Math.min(r, clear * 0.90f);
+                        lights[used++] = core ? 1.15f : 0.72f;
                     }
                     break;
                 }
@@ -358,7 +439,7 @@ public final class Hoi4TerrainProps506 {
         for (int id = 0; id < kinds.length; id++) {
             kinds[id] = classify(CFG.terrainTypesManager.getTag(id));
         }
-        Builder b = new Builder();
+        Builder b = new Builder(total);
         for (int i = 0; i < total; i++) {
             Province p = CFG.game.getProvince(i);
             if (p == null || p.getSeaProvince() || p.getPointsSize() < 3) continue;
@@ -367,6 +448,7 @@ public final class Hoi4TerrainProps506 {
                 b.cluster(p, kinds[id]);
             }
         }
+        b.expand();
         b.flush();
         provincesSize = total;
         game = CFG.game;
@@ -401,7 +483,7 @@ public final class Hoi4TerrainProps506 {
         try {
             float opacity = scale >= 0.35f ? 0.78f : 0.55f + 0.23f * (scale - 0.16f) / 0.19f;
 
-            for (int i = 0; i < used; i += 3) {
+            for (int i = 0; i < used; i += 4) {
                 float y = lights[i+1] + oy, r = lights[i+2];
                 if (y < -r || y > bottom + r) continue;
                 float x = lights[i] + ox;
@@ -413,7 +495,7 @@ public final class Hoi4TerrainProps506 {
                 float t = (float)Math.max(0, Math.min(1, (dot+0.090)/0.115));
                 float localNight = 1f-t*t*(3f-2f*t);
                 if (localNight <= 0.01f) continue;
-                batch.setColor(1f, 1f, 1f, opacity * localNight);
+                batch.setColor(1f, 1f, 1f, opacity * localNight * lights[i+3]);
                 for (; x <= right + r; x += width) {
                     batch.draw(glow, x-r, -y-r, r*2, r*2);
                 }

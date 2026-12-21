@@ -6,7 +6,7 @@ import struct
 from io import BytesIO
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageEnhance
 
 
 def meshes(data):
@@ -127,7 +127,7 @@ def model(data, tile):
     if not scale:
         raise ValueError("zero horizontal span")
     offset = ((min(xs)+max(xs))/2, (min(ys)+max(ys))/2, min(zs))
-    out = bytearray(struct.pack(">ii", len(remap), len(indices)))
+    vertices = []
     for i in remap:
         position = [(v-o)/scale for v, o in zip(points[i], offset)]
         normal = normals[i]
@@ -135,7 +135,22 @@ def model(data, tile):
             length = math.hypot(*sums[i])
             normal = [v/length for v in sums[i]] if length else (0, 0, 1)
         mapped = [(o + (v % 1.0)*252)/512 for v, o in zip(uv[i], origin(tile))]
-        out.extend(struct.pack(">8f", *position, *normal, *mapped))
+        vertices.append((*position, *normal, *mapped))
+
+    visible = []
+    for face in zip(*[iter(indices)] * 3):
+        triangle = [vertices[i] for i in face]
+        if sum(v[5] for v in triangle) / 3 < -0.75 and max(v[2] for v in triangle) < 0.02:
+            continue
+        cy = sum(v[1] for v in triangle) / 3
+        cz = sum(v[2] for v in triangle) / 3
+        visible.append((cy + cz * 0.35, face))
+    if visible:
+        visible.sort(key=lambda item: item[0])
+        indices = [i for _, face in visible for i in face]
+    out = bytearray(struct.pack(">ii", len(vertices), len(indices)))
+    for vertex in vertices:
+        out.extend(struct.pack(">8f", *vertex))
     out.extend(struct.pack(f">{len(indices)}H", *indices))
     return out
 
@@ -156,7 +171,13 @@ def main():
         for i in range(4):
             path = getattr(args, f"tex{i}")
             with Image.open(path) as image:
-                atlas.paste(image.convert("RGBA").resize((252, 252), Image.LANCZOS), origin(i))
+                tile = image.convert("RGBA").resize((252, 252), Image.LANCZOS)
+                rgb = ImageEnhance.Color(tile.convert("RGB")).enhance(0.85)
+                rgb = ImageEnhance.Contrast(rgb).enhance(0.92)
+                if i in (2, 3):
+                    rgb = ImageEnhance.Brightness(rgb).enhance(1.10)
+                rgb.putalpha(tile.getchannel("A"))
+                atlas.paste(rgb, origin(i))
         path = args.out_dir
         path.mkdir(parents=True, exist_ok=True)
         atlas.save(path / "atlas.png")
