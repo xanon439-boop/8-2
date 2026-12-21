@@ -146,12 +146,23 @@ public final class Hoi4TerrainProps506 {
         final char[][] indices = new char[5][];
         boolean textured;
 
-        final float[] placedX = new float[8], placedY = new float[8], placedR = new float[8];
-        final float[] instX, instY, instScale;
-        final byte[] instType;
-        final boolean[] towers;
-        final long[] order;
+        final float[] placedX = new float[16], placedY = new float[16], placedR = new float[16];
+        float[] instX, instY, instScale;
+        byte[] instType;
+        boolean[] towers;
+        long[] order;
         int count;
+
+        void ensureInstanceCapacity(int required) {
+            if (required <= instX.length) return;
+            int capacity = Math.max(required, instX.length * 2);
+            instX = Arrays.copyOf(instX, capacity);
+            instY = Arrays.copyOf(instY, capacity);
+            instScale = Arrays.copyOf(instScale, capacity);
+            instType = Arrays.copyOf(instType, capacity);
+            towers = Arrays.copyOf(towers, capacity);
+            order = Arrays.copyOf(order, capacity);
+        }
 
         void expand() {
             // Signed sortable float key, then insertion index for equal latitudes.
@@ -168,7 +179,7 @@ public final class Hoi4TerrainProps506 {
         }
 
         Builder(int total) {
-            int capacity = total * placedX.length;
+            int capacity = total * 4;
             instX = new float[capacity];
             instY = new float[capacity];
             instScale = new float[capacity];
@@ -367,18 +378,26 @@ public final class Hoi4TerrainProps506 {
             int dx = p.getMaxX()-p.getMinX(), dy = p.getMaxY()-p.getMinY();
             if (dx < 6 || dy < 6 || polygonArea(p) < 28f) return;
             int placed = 0;
-            int groups = city ? 2+random.nextInt(3) : town || port ? 1+random.nextInt(2)
-                    : 3+random.nextInt(4);
+            int groups = city ? 7+random.nextInt(6) : port ? 4+random.nextInt(4)
+                    : town ? 3+random.nextInt(3) : 5+random.nextInt(5);
+            ensureInstanceCapacity(count + groups);
+            float spacing = city || port || town ? 0.62f : 0.68f;
             int lamps = city ? 32+random.nextInt(17) : port ? 22+random.nextInt(13)
                     : town ? 10+random.nextInt(9) : 0;
             ensureLightCapacity(lamps);
             for (int i = 0; i < groups+lamps; i++) {
+                boolean cityCore = city && i < 2;
                 boolean core = i >= groups && i-groups < Math.round(lamps*0.35f);
                 candidates:
-                for (int attempt = 0; attempt < 14; attempt++) {
+                for (int attempt = 0; attempt < (i < groups ? 24 : 14); attempt++) {
                     boolean center = i == 0 && attempt == 0;
-                    float x = center ? p.getCenterX() : p.getMinX()+random.nextFloat()*dx;
-                    float y = center ? p.getCenterY() : p.getMinY()+random.nextFloat()*dy;
+                    boolean nearCenter = cityCore && attempt < 12;
+                    float x = center ? p.getCenterX() : nearCenter
+                            ? p.getCenterX() + (random.nextFloat()-0.5f)*0.5f*dx
+                            : p.getMinX()+random.nextFloat()*dx;
+                    float y = center ? p.getCenterY() : nearCenter
+                            ? p.getCenterY() + (random.nextFloat()-0.5f)*0.5f*dy
+                            : p.getMinY()+random.nextFloat()*dy;
                     if (core && attempt < 10) {
                         x = p.getCenterX() + (x-p.getCenterX())*0.38f;
                         y = p.getCenterY() + (y-p.getCenterY())*0.38f;
@@ -388,7 +407,8 @@ public final class Hoi4TerrainProps506 {
                     if (i < groups) {
                         if (clear < 2.2f) continue;
                         float t = random.nextFloat();
-                        float size = city ? 20+6*t : town ? 16+4*t : port ? 16+8*t : 17+9*t;
+                        float size = cityCore ? 16+8*t : city ? 10+7*t
+                                : town ? 9+6*t : port ? 11+7*t : 17+9*t;
                         float radius = textured ? Math.max(footprint[terrain-1], 0.5f) : 0.5f;
                         float maxFit = clear / radius;
                         float s = Math.min(size, maxFit);
@@ -396,7 +416,7 @@ public final class Hoi4TerrainProps506 {
                         float rNew = Math.min(clear, s * radius);
                         for (int k = 0; k < placed; k++) {
                             float a = x-placedX[k], b = y-placedY[k];
-                            float gap = (rNew + placedR[k]) * 0.85f;
+                            float gap = (rNew + placedR[k]) * spacing;
                             if (a*a+b*b < gap*gap) continue candidates;
                         }
                         placedX[placed] = instX[count] = x;
@@ -404,7 +424,7 @@ public final class Hoi4TerrainProps506 {
                         placedR[placed++] = rNew;
                         instScale[count] = s;
                         instType[count] = terrain;
-                        towers[count++] = city && i == 0;
+                        towers[count++] = cityCore;
                     } else {
                         if (clear < 1.6f) continue;
                         float r = city ? 3.5f+random.nextFloat()*4f
