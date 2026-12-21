@@ -25,17 +25,21 @@ public final class Hoi4TerrainProps506 {
     private static final String VERTEX =
             "#ifdef GL_ES\nprecision highp float;\n#endif\n"
             + "attribute vec3 a_position;\n"
-            + "attribute vec3 a_normal;\n"
+            + "attribute vec3 a_normal;\nattribute vec2 a_texCoord0;\n"
             + "attribute vec4 a_color;\n"
             + "uniform mat4 u_projTrans;\n"
             + "uniform vec2 u_mapOffset;\n"
-            + "uniform vec3 u_sunDir;\n"
+            + "uniform vec3 u_sunDir;\nuniform vec4 u_sunGeo;\nuniform float u_mapHeight;\n"
             + "varying mediump vec4 v_color;\n"
-            + "varying mediump float v_height;\n"
+            + "varying mediump float v_height;\nvarying mediump vec2 v_uv;\nvarying mediump float v_night;\n"
             + "void main(){\n"
             + " vec2 pos = a_position.xy + u_mapOffset;\n"
-            + " pos.y -= a_position.z * 0.85;\n"
-            + " pos.x += a_position.z * 0.22;\n"
+            + " float lat = clamp((0.5 - a_position.y / max(u_mapHeight, 1.0)) * 2.4, -1.35, 1.35);\n"
+            + " float sunDot = sin(lat) * u_sunGeo.x + cos(lat) * u_sunGeo.y * cos(a_position.x * 6.2831853 / max(u_sunGeo.w, 1.0) + u_sunGeo.z);\n"
+            + " v_night = 1.0 - smoothstep(-0.090, 0.025, sunDot);\n"
+            + " v_uv = a_texCoord0;\n"
+            + " pos.y -= a_position.z * 0.88;\n"
+            + " pos.x += a_position.z * 0.28;\n"
             // Game_Render draws down from the map origin along negative batch Y.
             + " pos.y = -pos.y;\n"
             + " gl_Position = u_projTrans * vec4(pos, 0.0, 1.0);\n"
@@ -46,13 +50,15 @@ public final class Hoi4TerrainProps506 {
     private static final String FRAGMENT =
             "#ifdef GL_ES\nprecision mediump float;\n#endif\n"
             + "varying mediump vec4 v_color;\n"
-            + "varying mediump float v_height;\n"
-            + "uniform float u_night;\n"
+            + "varying mediump float v_height;\nvarying mediump vec2 v_uv;\nvarying mediump float v_night;\n"
+            + "uniform sampler2D u_texture;\n"
             + "void main(){\n"
-            + " vec3 c = v_color.rgb * mix(vec3(1.0),vec3(0.22,0.30,0.48),u_night);\n"
-            + " if(v_color.a > 0.95 && u_night > 0.15){\n"
+            + " vec4 tex = texture2D(u_texture, v_uv);\n"
+            + " if (tex.a < 0.35) discard;\n"
+            + " vec3 c = tex.rgb * v_color.rgb * mix(vec3(1.0),vec3(0.22,0.30,0.48),v_night);\n"
+            + " if(v_color.a > 0.92 && v_night > 0.10){\n"
             + "  float band = abs(fract(v_height / 3.0) - 0.5);\n"
-            + "  float glow = (1.0 - smoothstep(0.07,0.24,band)) * smoothstep(0.15,1.0,u_night);\n"
+            + "  float glow = (1.0 - smoothstep(0.07,0.24,band)) * smoothstep(0.10,1.0,v_night);\n"
             + "  c += vec3(1.0,0.68,0.26) * glow;\n"
             + " } gl_FragColor = vec4(c,v_color.a < 0.5 ? v_color.a : 1.0);\n"
             + "}";
@@ -60,14 +66,60 @@ public final class Hoi4TerrainProps506 {
     private static final ArrayList<Mesh> meshes = new ArrayList<Mesh>();
     private static final com.badlogic.gdx.math.Matrix4 TMP_MAT = new com.badlogic.gdx.math.Matrix4();
     private static ShaderProgram meshShader;
-    private static Texture glow;
+    private static Texture glow, atlas;
+    private static float sinDec, cosDec, mapHeight;
+
+    private static double polygonArea(Province p) {
+        int n = p.getPointsSize();
+        double x = p.getPointsX(n-1), y = p.getPointsY(n-1), sum = 0;
+        for (int i = 0; i < n; i++) {
+            double u = p.getPointsX(i), v = p.getPointsY(i);
+            sum += x*v - u*y;
+            x = u;
+            y = v;
+        }
+        return Math.abs(sum)*0.5;
+    }
+
+    // The caller already tested the center. Reject concave coastlines cutting the box too.
+    private static boolean fits(Province p, float x, float y, float r) {
+        if (!containsPoint(p,x-r,y-r) || !containsPoint(p,x+r,y-r)
+                || !containsPoint(p,x-r,y+r) || !containsPoint(p,x+r,y+r)) return false;
+        int n = p.getPointsSize();
+        double a = p.getPointsX(n-1), b = p.getPointsY(n-1);
+        for (int i = 0; i < n; i++) {
+            double u = p.getPointsX(i), v = p.getPointsY(i);
+            double dx = u-a, dy = v-b;
+            if (Math.max(a,u) >= x-r && Math.min(a,u) <= x+r
+                    && Math.max(b,v) >= y-r && Math.min(b,v) <= y+r
+                    && Math.abs(dx*(y-b)-dy*(x-a)) <= r*(Math.abs(dx)+Math.abs(dy))) return false;
+            a = u;
+            b = v;
+        }
+        return true;
+    }
+
+    private static boolean containsPoint(Province p, float px, float py) {
+        boolean inside = false;
+        int n = p.getPointsSize();
+        double x = p.getPointsX(n-1), y = p.getPointsY(n-1);
+        for (int k = 0; k < n; k++) {
+            double u = p.getPointsX(k), v = p.getPointsY(k);
+            double cross = (px-x)*(v-y) - (py-y)*(u-x);
+            if (cross == 0 && (px-x)*(px-u) <= 0 && (py-y)*(py-v) <= 0) return false;
+            if ((y > py) != (v > py) && (cross < 0) == (v > y)) inside = !inside;
+            x = u;
+            y = v;
+        }
+        return inside;
+    }
     private static Object context, game;
     private static Object glContext;
-    private static final byte NONE = 0, CITY = 1, PORT = 2, TOWN = 3, FOREST = 4, JUNGLE = 5;
+    private static final byte NONE = 0, CITY = 1, PORT = 3, TOWN = 2, FOREST = 4, JUNGLE = 5;
     private static int provincesSize, used;
     private static float[] lights;
 
-    private static final IntBuffer GL_VALUE =
+    private static final IntBuffer GL_INT =
             ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).asIntBuffer();
 
     private static void ensureLightCapacity(int extra) {
@@ -79,10 +131,75 @@ public final class Hoi4TerrainProps506 {
 
     // Only constructed when the map changes. Each triangle owns its flat normal.
     private static final class Builder {
-        final float[] data = new float[30000 * 7];
+        final float[] data = new float[24000 * 9];
         final Random random = new Random(506);
         int cursor;
-        float nx, ny, nz, color;
+        float nx, ny, nz, color, u, v;
+        final float[][] vertices = new float[5][];
+        final char[][] indices = new char[5][];
+        boolean textured;
+
+        Builder() {
+            if (atlas != null) atlas.dispose();
+            atlas = null;
+            try {
+                com.badlogic.gdx.files.FileHandle bin = Gdx.files.internal("hoi4_props/models.bin");
+                com.badlogic.gdx.files.FileHandle png = Gdx.files.internal("hoi4_props/atlas.png");
+                if (bin.exists() && png.exists()) {
+                    try (java.io.DataInputStream in = new java.io.DataInputStream(
+                            new java.io.BufferedInputStream(bin.read()))) {
+                        if (in.readInt() != 0x48334431 || in.readInt() != 5)
+                            throw new java.io.IOException("Invalid model header");
+                        for (int i = 0; i < 5; i++) {
+                            int n = in.readInt(), count = in.readInt();
+                            if (n < 3 || n > 65536 || count <= 0 || count % 3 != 0
+                                    || count > 3000000) throw new java.io.IOException("Invalid model size");
+                            float[] a = vertices[i] = new float[n*8];
+                            for (int j = 0; j < a.length; j++) {
+                                a[j] = in.readFloat();
+                                if (Float.isInfinite(a[j]) || Float.isNaN(a[j]))
+                                    throw new java.io.IOException("Invalid vertex");
+                            }
+                            char[] ix = indices[i] = new char[count];
+                            for (int j = 0; j < count; j++) {
+                                ix[j] = in.readChar();
+                                if (ix[j] >= n) throw new java.io.IOException("Invalid index");
+                            }
+                        }
+                    }
+                    atlas = new Texture(png);
+                    textured = true;
+                    return;
+                }
+            } catch (Exception e) {
+                if (Gdx.app != null) Gdx.app.error("Hoi4TerrainProps506", e.toString());
+            }
+            Pixmap white = new Pixmap(1, 1, Pixmap$Format.RGBA8888);
+            try {
+                white.drawPixel(0, 0, -1);
+                atlas = new Texture(white);
+            } finally {
+                white.dispose();
+            }
+        }
+
+        void instance(float x, float y, byte kind, float scale) {
+            float[] a = vertices[kind-1];
+            char[] ix = indices[kind-1];
+            double angle = random.nextDouble() * 2 * Math.PI;
+            float c = (float)Math.cos(angle), s = (float)Math.sin(angle);
+            color = Color.toFloatBits(1f, 1f, 1f, kind < FOREST ? 0.99f : 0.80f);
+            for (int i = 0; i < ix.length; i++) {
+                if (cursor == data.length) flush();
+                int j = ix[i]*8;
+                nx = c*a[j+3] - s*a[j+4];
+                ny = s*a[j+3] + c*a[j+4];
+                nz = a[j+5];
+                u = a[j+6];
+                v = a[j+7];
+                vertex(x + scale*(c*a[j]-s*a[j+1]), y + scale*(s*a[j]+c*a[j+1]), scale*a[j+2]);
+            }
+        }
 
         void vertex(float x, float y, float z) {
             data[cursor++] = x;
@@ -91,24 +208,26 @@ public final class Hoi4TerrainProps506 {
             data[cursor++] = nx;
             data[cursor++] = ny;
             data[cursor++] = nz;
+            data[cursor++] = u;
+            data[cursor++] = v;
             data[cursor++] = color;
         }
 
         void flush() {
             if (cursor == 0) return;
             VertexAttributes layout = new VertexAttributes(new VertexAttribute[] {
-                    VertexAttribute.Position(), VertexAttribute.Normal(), VertexAttribute.ColorPacked()});
-            Mesh mesh = new Mesh(true, cursor / 7, 0, layout);
+                    VertexAttribute.Position(), VertexAttribute.Normal(), VertexAttribute.TexCoords(0), VertexAttribute.ColorPacked()});
+            Mesh mesh = new Mesh(true, cursor / 9, 0, layout);
             meshes.add(mesh);
             mesh.setVertices(data, 0, cursor);
             cursor = 0;
         }
 
-        void model(float x, float y, byte terrain, boolean tower) {
+        boolean model(Province p, float x, float y, byte terrain, boolean tower) {
             boolean city = terrain == CITY, port = terrain == PORT;
             boolean building = city || port || terrain == TOWN;
             boolean jungle = terrain == JUNGLE;
-            if (cursor + (building ? 33 : 15) * 7 > data.length) flush();
+            if (cursor + (building ? 33 : 15) * 9 > data.length) flush();
             float size = random.nextFloat(), height = random.nextFloat();
             float r, h;
             if (city) {
@@ -125,6 +244,12 @@ public final class Hoi4TerrainProps506 {
                 h = 12f + height * 10f;
             }
             float rx = port ? 4f + size * 0.6f : r;
+            if (!fits(p,x,y,Math.max(rx,r))) {
+                rx *= 0.75f;
+                r *= 0.75f;
+                h *= 0.75f;
+                if (!fits(p,x,y,Math.max(rx,r))) return false;
+            }
             float inv = 1f / (float) Math.sqrt(h * h + r * r);
             // Ground shadow extends southeast from the footprint diagonal.
             nx = ny = 0f;
@@ -161,7 +286,7 @@ public final class Hoi4TerrainProps506 {
                     vertex(x, y, h);
                 }
             }
-            if (!building) return;
+            if (!building) return true;
             nx = ny = 0;
             nz = 1;
             color = random.nextBoolean() ? Color.toFloatBits(0.59f, 0.31f, 0.21f, 0.8f)
@@ -172,36 +297,44 @@ public final class Hoi4TerrainProps506 {
             vertex(x-rx, y-r, h);
             vertex(x+rx, y+r, h);
             vertex(x-rx, y+r, h);
+            return true;
         }
 
         void cluster(Province p, byte terrain) {
             boolean city = terrain == CITY, port = terrain == PORT;
             boolean town = terrain == TOWN;
-            float x = p.getCenterX(), y = p.getCenterY();
-            float coverage = city ? 0.82f : port ? 0.78f : town ? 0.72f : 0.8f;
-            float w = Math.min(city ? 42f : port ? 34f : town ? 24f : 56f,
-                    (p.getMaxX() - p.getMinX()) * coverage);
-            float h = Math.min(city ? 36f : port ? 30f : town ? 20f : 48f,
-                    (p.getMaxY() - p.getMinY()) * coverage);
-            int n = city ? 12 + random.nextInt(9) : port ? 8 + random.nextInt(7)
-                    : town ? 5 + random.nextInt(5) : 10 + random.nextInt(9);
-            int cols = town ? 3 : port ? 4 : 5;
-            int rows = (n + cols - 1) / cols;
-            int center = ((rows - 1) / 2) * cols + cols / 2;
-            for (int i = 0; i < n; i++) {
-                float u = (i % cols + 0.25f + random.nextFloat() * 0.5f) / cols;
-                float v = (i / cols + 0.25f + random.nextFloat() * 0.5f) / rows;
-                model(x + (u - 0.5f) * w, y + (v - 0.5f) * h, terrain, city && i == center);
-            }
-            if (!city && !port && !town) return;
-            n = city ? 32 + random.nextInt(17) : port ? 22 + random.nextInt(13)
-                    : 10 + random.nextInt(9);
-            ensureLightCapacity(n);
-            for (int i = 0; i < n; i++) {
-                lights[used++] = x + (random.nextFloat() - 0.5f) * w;
-                lights[used++] = y + (random.nextFloat() - 0.5f) * h;
-                lights[used++] = city ? 3.5f + random.nextFloat() * 4f
-                        : port ? 3f + random.nextFloat() * 3.4f : 2.4f + random.nextFloat() * 2.4f;
+            int dx = p.getMaxX()-p.getMinX(), dy = p.getMaxY()-p.getMinY();
+            if (dx < 7 || dy < 7 || polygonArea(p) < 64f) return;
+            float span = Math.min(dx, dy);
+            int groups = city ? 2+random.nextInt(3) : town || port ? 1+random.nextInt(2)
+                    : 3+random.nextInt(4);
+            int lamps = city ? 32+random.nextInt(17) : port ? 22+random.nextInt(13)
+                    : town ? 10+random.nextInt(9) : 0;
+            ensureLightCapacity(lamps);
+            for (int i = 0; i < groups+lamps; i++) {
+                for (int attempt = 0; attempt < 14; attempt++) {
+                    float x = p.getMinX()+random.nextFloat()*dx;
+                    float y = p.getMinY()+random.nextFloat()*dy;
+                    if (!containsPoint(p,x,y)) continue;
+                    if (i < groups) {
+                        if (textured) {
+                            float t = random.nextFloat();
+                            float size = city ? 15+9*t : town ? 10+5*t : port ? 12+6*t : 11+7*t;
+                            float s = Math.min(size,span*0.55f);
+                            if (!fits(p,x,y,s*0.707107f)) {
+                                s *= 0.75f;
+                                if (!fits(p,x,y,s*0.707107f)) continue;
+                            }
+                            instance(x,y,terrain,s);
+                        } else if (!model(p,x,y,terrain,city && i == 0)) continue;
+                    } else {
+                        lights[used++] = x;
+                        lights[used++] = y;
+                        lights[used++] = city ? 3.5f+random.nextFloat()*4f
+                                : port ? 3f+random.nextFloat()*3.4f : 2.4f+random.nextFloat()*2.4f;
+                    }
+                    break;
+                }
             }
         }
     }
@@ -227,7 +360,7 @@ public final class Hoi4TerrainProps506 {
         Builder b = new Builder();
         for (int i = 0; i < total; i++) {
             Province p = CFG.game.getProvince(i);
-            if (p == null || p.getSeaProvince()) continue;
+            if (p == null || p.getSeaProvince() || p.getPointsSize() < 3) continue;
             int id = p.getTerrainTypeID();
             if (id >= 0 && id < kinds.length && kinds[id] != NONE) {
                 b.cluster(p, kinds[id]);
@@ -259,19 +392,27 @@ public final class Hoi4TerrainProps506 {
     }
 
     private static void drawUrbanLights(SpriteBatch batch, float ox, float oy,
-                                        float width, float scale, float night) {
-        if (used == 0 || night <= 0f) return;
+                                        float width, float scale, float sunPhi) {
+        if (used == 0) return;
         if (glow == null) glow = createGlow();
         float right = CFG.GAME_WIDTH / scale, bottom = CFG.GAME_HEIGHT / scale;
         SAVED_COLOR.set(batch.getColor());
         try {
             float opacity = scale >= 0.35f ? 0.78f : 0.55f + 0.23f * (scale - 0.16f) / 0.19f;
-            batch.setColor(1f, 1f, 1f, opacity * night);
+
             for (int i = 0; i < used; i += 3) {
                 float y = lights[i+1] + oy, r = lights[i+2];
                 if (y < -r || y > bottom + r) continue;
                 float x = lights[i] + ox;
                 x -= (float) Math.floor((x + r) / width) * width;
+                if (x > right + r) continue;
+                double lat = Math.max(-1.35, Math.min(1.35, (0.5-lights[i+1]/(double)mapHeight)*2.4));
+                double dot = Math.sin(lat)*sinDec + Math.cos(lat)*cosDec
+                        * Math.cos(lights[i]*6.2831853/width + sunPhi);
+                float t = (float)Math.max(0, Math.min(1, (dot+0.090)/0.115));
+                float localNight = 1f-t*t*(3f-2f*t);
+                if (localNight <= 0.01f) continue;
+                batch.setColor(1f, 1f, 1f, opacity * localNight);
                 for (; x <= right + r; x += width) {
                     batch.draw(glow, x-r, -y-r, r*2, r*2);
                 }
@@ -282,9 +423,9 @@ public final class Hoi4TerrainProps506 {
     }
 
     private static int glValue(GL20 gl, int name) {
-        GL_VALUE.clear();
-        gl.glGetIntegerv(name, GL_VALUE);
-        return GL_VALUE.get(0);
+        GL_INT.clear();
+        gl.glGetIntegerv(name, GL_INT);
+        return GL_INT.get(0);
     }
 
     private static void restoreFlag(GL20 gl, int flag, boolean enabled) {
@@ -293,15 +434,15 @@ public final class Hoi4TerrainProps506 {
     }
 
     private static void renderMeshes(SpriteBatch batch, float ox, float oy,
-                                     float width, float scale, float night) {
-        if (meshes.isEmpty()) return;
+                                     float width, float scale, float sunPhi) {
+
         if (meshShader == null) {
             meshShader = new ShaderProgram(VERTEX, FRAGMENT);
             if (!meshShader.isCompiled() && Gdx.app != null) {
                 Gdx.app.error("Hoi4TerrainProps506", meshShader.getLog());
             }
         }
-        if (!meshShader.isCompiled()) return;
+
         // SpriteBatch.end itself changes blending.
         GL20 gl = Gdx.gl;
         boolean blend = gl.glIsEnabled(GL20.GL_BLEND);
@@ -311,29 +452,49 @@ public final class Hoi4TerrainProps506 {
         int dstRGB = glValue(gl, GL20.GL_BLEND_DST_RGB);
         int srcAlpha = glValue(gl, GL20.GL_BLEND_SRC_ALPHA);
         int dstAlpha = glValue(gl, GL20.GL_BLEND_DST_ALPHA);
+        int savedActiveTex = glValue(gl, GL20.GL_ACTIVE_TEXTURE);
+        int savedTex2d = glValue(gl, GL20.GL_TEXTURE_BINDING_2D);
+        gl.glActiveTexture(GL20.GL_TEXTURE0);
+        int unitZero = savedActiveTex == GL20.GL_TEXTURE0 ? savedTex2d
+                : glValue(gl, GL20.GL_TEXTURE_BINDING_2D);
         try {
-            batch.end();
-            try {
-                gl.glDisable(GL20.GL_DEPTH_TEST);
-                gl.glDisable(GL20.GL_CULL_FACE);
-                gl.glEnable(GL20.GL_BLEND);
-                gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
-                meshShader.bind();
-                TMP_MAT.set(batch.getProjectionMatrix()).mul(batch.getTransformMatrix());
-                meshShader.setUniformMatrix("u_projTrans", TMP_MAT);
-                meshShader.setUniformf("u_sunDir", -0.80f, -0.55f, 0.65f);
-                meshShader.setUniformf("u_night", night);
-                float first = ox - (float) Math.ceil((ox + 32f) / width) * width;
-                for (float offset = first; offset <= CFG.GAME_WIDTH / scale + 32f; offset += width) {
-                    meshShader.setUniformf("u_mapOffset", offset, oy);
-                    for (int i = 0; i < meshes.size(); i++) {
-                        meshes.get(i).render(meshShader, GL20.GL_TRIANGLES);
+            int total = CFG.game.getProvincesSize();
+            if (game != CFG.game || total != provincesSize) rebuild(total);
+            if (scale >= 0.18f && !meshes.isEmpty() && meshShader.isCompiled()) {
+                batch.end();
+                try {
+                    gl.glDisable(GL20.GL_DEPTH_TEST);
+                    gl.glDisable(GL20.GL_CULL_FACE);
+                    gl.glEnable(GL20.GL_BLEND);
+                    gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+                    meshShader.bind();
+                    TMP_MAT.set(batch.getProjectionMatrix()).mul(batch.getTransformMatrix());
+                    meshShader.setUniformMatrix("u_projTrans", TMP_MAT);
+                    meshShader.setUniformf("u_sunDir", -0.80f, -0.55f, 0.65f);
+                    atlas.bind(0);
+                    meshShader.setUniformi("u_texture", 0);
+                    meshShader.setUniformf("u_sunGeo", sinDec, cosDec, sunPhi, width);
+                    meshShader.setUniformf("u_mapHeight", mapHeight);
+                    float first = ox - (float) Math.ceil((ox + 32f) / width) * width;
+                    for (float offset = first; offset <= CFG.GAME_WIDTH / scale + 32f; offset += width) {
+                        meshShader.setUniformf("u_mapOffset", offset, oy);
+                        for (int i = 0; i < meshes.size(); i++) {
+                            meshes.get(i).render(meshShader, GL20.GL_TRIANGLES);
+                        }
                     }
+                } finally {
+                    batch.begin();
                 }
-            } finally {
-                batch.begin();
             }
+            drawUrbanLights(batch, ox, oy, width, scale, sunPhi);
+            batch.flush();
         } finally {
+            if (savedActiveTex != GL20.GL_TEXTURE0) {
+                gl.glActiveTexture(GL20.GL_TEXTURE0);
+                gl.glBindTexture(GL20.GL_TEXTURE_2D, unitZero);
+            }
+            gl.glActiveTexture(savedActiveTex);
+            gl.glBindTexture(GL20.GL_TEXTURE_2D, savedTex2d);
             gl.glBlendFuncSeparate(srcRGB, dstRGB, srcAlpha, dstAlpha);
             restoreFlag(gl, GL20.GL_BLEND, blend);
             restoreFlag(gl, GL20.GL_DEPTH_TEST, depth);
@@ -351,18 +512,17 @@ public final class Hoi4TerrainProps506 {
                 || CFG.terrainTypesManager == null || batch == null) return;
         float scale = CFG.map.getMapScale().getCurrentScale();
         if (scale < 0.16f) return;
-        float hour = (float) Clock399s43.smoothHour();
-        float a = Math.min(1f, Math.max(0f, Math.abs(hour - 12f) - 7f));
-        float night = a * a * (3f - 2f * a);
-        if (scale < 0.18f && night == 0f) return;
         float width = CFG.map.getMapBG().getWidth_Real();
         if (width <= 0f) return;
+        mapHeight = Math.max(1, CFG.map.getMapBG().getHeight_Real());
+        sinDec = Light397.sunSinDec();
+        cosDec = Light397.sunCosDec();
+        double c0 = Light397.hourCos(0.0);
+        double c90 = Light397.hourCos(width * 0.25);
+        float sunPhi = (float) Math.atan2(-c90, c0);
         float ox = CFG.map.getMapCoordinates().getPosX();
         float oy = CFG.map.getMapCoordinates().getPosY();
-        int total = CFG.game.getProvincesSize();
-        if (game != CFG.game || total != provincesSize) rebuild(total);
-        if (scale >= 0.18f) renderMeshes(batch, ox, oy, width, scale, night);
-        drawUrbanLights(batch, ox, oy, width, scale, night);
+        renderMeshes(batch, ox, oy, width, scale, sunPhi);
     }
 
     private static void clearMeshes(boolean release) {
@@ -380,6 +540,8 @@ public final class Hoi4TerrainProps506 {
         clearMeshes(release);
         if (release && meshShader != null) meshShader.dispose();
         if (release && glow != null) glow.dispose();
+        if (release && atlas != null) atlas.dispose();
+        atlas = null;
         meshShader = null;
         glow = null;
         lights = null;
