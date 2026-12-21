@@ -11,6 +11,7 @@ import java.util.List;
  * 右栏所选国家（概况条、列标题、行动表）／底部提示条（最多两行）。
  */
 final class DipLayout400 {
+    private static final int[] DRAWER = new int[4];
     static final int HOT_CLOSE = 1;
     static final int HOT_COUNTRY = 2;
     static final int HOT_SORT = 3;
@@ -197,13 +198,21 @@ final class DipLayout400 {
             int y = rowY(view);
             int right = rightX + rightW;
             int left = right;
+            int room = Math.max(0, rightW - dp8 * widths.length);
+            int minimum = Math.min(room, dp48 * widths.length);
+            int budget = Math.max(minimum, room - Math.max(dp48, th * 3));
+            int base = minimum / Math.max(1, widths.length);
+            int requested = 0;
+            for (int width : widths) requested += Math.max(0, width - base);
+            int extra = budget - base * widths.length;
             for (int i = widths.length - 1; i >= 0; i--) {
-                int w = widths[i];
+                int need = Math.max(0, widths[i] - base);
+                int w = base + (requested <= extra ? need : (int) ((long) need * extra / requested));
                 left = right - w;
                 hots.add(new Hot(HOT_BUTTON, index, i, left, y, w, rowH));
                 right = left - dp8;
             }
-            return widths.length == 0 ? rightX + rightW : left - dp8;
+            return widths.length == 0 ? rightX + rightW : Math.max(rightX, left - dp8);
         }
     }
 
@@ -220,8 +229,8 @@ final class DipLayout400 {
         probe.rowScroll = 0;
         Layout l = compute(probe);
         int m = dp(p.density, 8);
-        return l.rightW >= dp(p.density, RIGHT_MIN_DP) && l.visibleRows >= 3 && l.visibleCountries >= 3
-                && l.leftW >= dp(p.density, 96) && l.noticeW >= dp(p.density, 200)
+        return l.rightW >= Math.min(dp(p.density, 220), (l.x1 - l.x0) / 2) && l.visibleRows >= 1 && l.visibleCountries >= 1
+                && l.leftW >= Math.min(dp(p.density, 110), (l.x1 - l.x0) / 4) && l.noticeW >= dp(p.density, 200)
                 && l.noticeH >= NOTICE_LINES * (l.th + l.pad) && m > 0;
     }
 
@@ -229,17 +238,17 @@ final class DipLayout400 {
         Layout r = new Layout();
         int m = dp(p.density, 8);
         int touch = dp(p.density, 48);
-        int edge = dp(p.density, 16);
         int th = Math.max(8, p.textHeight);
         int pad = Math.max(2, p.padding);
         r.dp8 = m;
         r.dp48 = touch;
         r.th = th;
         r.pad = pad;
-        r.x0 = Math.max(0, p.left) + edge;
-        r.x1 = p.width - Math.max(0, p.right) - edge;
-        r.y0 = Math.max(0, p.top) + m / 2;
-        r.y1 = p.height - Math.max(0, p.bottom) - m / 2;
+        Hoi4Drawer500.computeFromHud(p.width, p.height, p.left, p.top, p.right, p.bottom, p.density, DRAWER);
+        r.x0 = DRAWER[0];
+        r.y0 = DRAWER[1];
+        r.x1 = r.x0 + DRAWER[2];
+        r.y1 = r.y0 + DRAWER[3];
 
         // 顶栏：标题、点数、总览、关闭
         r.headerH = Math.max(touch, th + pad * 2);
@@ -267,7 +276,8 @@ final class DipLayout400 {
         // 左栏
         int total = r.x1 - r.x0;
         r.leftX = r.x0;
-        r.leftW = Math.max(touch * 2, Math.min(total * 28 / 100, dp(p.density, 220)));
+        int preferred = Math.max(Math.min(dp(p.density, 140), total / 3), Math.round(total * 0.28f));
+        r.leftW = Math.min(preferred, Math.max(0, total * 35 / 100 - m));
         r.rightX = r.leftX + r.leftW + m;
         r.rightW = Math.max(0, r.x1 - r.rightX);
         r.chipY = r.bodyY;

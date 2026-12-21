@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * v400：军队调拨面板（ArmyDesk400，不是命令台 ArmyDesk）的布局。只做整数运算，不碰游戏对象，绘制和命中用同一份结果。
- * Params / Hot 沿用 DipLayout400 的数据类；全部可点区域不小于 48 dp，相邻目标净距不小于 8 dp，并避开左右系统手势边缘和安全区。
+ * Params / Hot 沿用 DipLayout400 的数据类；紧凑按钮条缩小间距，为师列表保留两行。
  *
  * 结构：顶栏（标题、统计、行动按钮、关闭）／左栏（集团军群与集团军条目，可滚动；底部固定“未编师”“新建集团军”两行）／
  * 右栏（师行表、底部操作条）／底部提示条（最多两行，空闲时显示所选集团军的概况）。
@@ -14,6 +14,7 @@ import java.util.List;
  * 操作条的按钮自左向右排，放不下就折行；师行高度不一：放不进列里的文字移到该行下方的详情区。
  */
 final class ArmyLayout400 {
+    private static final int[] DRAWER = new int[4];
     static final int HOT_CLOSE = DipLayout400.HOT_CLOSE;
     /** 左栏条目：arg 为 snap.entries 序号；ARG_POOL / ARG_NEW 是固定行。 */
     static final int HOT_ENTRY = DipLayout400.HOT_COUNTRY;
@@ -126,7 +127,10 @@ final class ArmyLayout400 {
         for (int i = first; i < count; i++) {
             int[] r = entry(l, i);
             int h = l.rowH + (r == null ? 0 : r[R_EXTRA]);
-            if (shown > 0 && y + h > bottom) break;
+            if (y + h > bottom) {
+                if (shown > 0 || l.rowsH < l.rowH) break;
+                h = l.rowsH;
+            }
             if (r != null) {
                 r[R_Y] = y;
                 r[R_H] = h;
@@ -228,8 +232,17 @@ final class ArmyLayout400 {
         return rows;
     }
 
+    private static void compactBar(Layout l, int id, int count, int cols, int x, int y,
+                                   int width, int height, int gap) {
+        int w = (width - gap * (cols - 1)) / cols;
+        for (int i = 0; i < count; i++) {
+            l.hots.add(new DipLayout400.Hot(id, i, 0, x + i % cols * (w + gap),
+                    y + i / cols * (height + gap), w, height));
+        }
+    }
+
     /**
-     * 面板在当前尺寸下可用：右栏够宽、左栏至少 2 个集团军条目（外加固定的“未编师”“新建”两行，共 4 行）、师行表至少 3 行、顶栏放得下行动按钮与最短的统计、提示条够宽。
+     * 左栏至少一个可滚动条目和两个固定条目，右栏至少一行师。
      * actW / opW 是要核对的那个视图里行动条与操作条的按钮宽度（调用方对池、集团军、将领三个视图的最坏按钮组合各查一次）；
      * headMin 是顶栏左侧必须放得下的宽度（标题与“政治点 X”两者中较宽的那个）；按钮排不进一行时折行，师行表随之变矮。
      */
@@ -241,8 +254,8 @@ final class ArmyLayout400 {
         probe.rowScroll = 0;
         Layout l = compute(probe, actW, opW, 1, headMin);
         int m = DipLayout400.dp(p.density, 8);
-        return l.rightW >= DipLayout400.dp(p.density, DipLayout400.RIGHT_MIN_DP) && l.visibleRows >= 3 && l.headFits
-                && l.visibleEntries >= 2 && l.leftW >= DipLayout400.dp(p.density, 96)
+        return l.rightW >= Math.min(DipLayout400.dp(p.density, 220), (l.x1 - l.x0) / 2) && l.visibleRows >= 1 && l.headFits
+                && l.visibleEntries >= 1 && l.leftW >= Math.min(DipLayout400.dp(p.density, 110), (l.x1 - l.x0) / 4)
                 && l.noticeW >= DipLayout400.dp(p.density, 200)
                 && l.noticeH >= DipLayout400.NOTICE_LINES * (l.th + l.pad) && m > 0;
     }
@@ -260,17 +273,17 @@ final class ArmyLayout400 {
         Layout r = new Layout();
         int m = DipLayout400.dp(p.density, 8);
         int touch = DipLayout400.dp(p.density, 48);
-        int edge = DipLayout400.dp(p.density, 16);
         int th = Math.max(8, p.textHeight);
         int pad = Math.max(2, p.padding);
         r.dp8 = m;
         r.dp48 = touch;
         r.th = th;
         r.pad = pad;
-        r.x0 = Math.max(0, p.left) + edge;
-        r.x1 = p.width - Math.max(0, p.right) - edge;
-        r.y0 = Math.max(0, p.top) + m / 2;
-        r.y1 = p.height - Math.max(0, p.bottom) - m / 2;
+        Hoi4Drawer500.computeFromHud(p.width, p.height, p.left, p.top, p.right, p.bottom, p.density, DRAWER);
+        r.x0 = DRAWER[0];
+        r.y0 = DRAWER[1];
+        r.x1 = r.x0 + DRAWER[2];
+        r.y1 = r.y0 + DRAWER[3];
 
         // 顶栏：左侧标题与统计（两行）、行动按钮（目标、全选、任命、解散，右对齐）、关闭；按钮放顶栏是为了把整个右栏的高度留给师行
         r.headerH = Math.max(touch, th * 2 + pad * 3);
@@ -288,31 +301,63 @@ final class ArmyLayout400 {
         r.titleW = Math.max(0, headRight - r.titleX);
         r.statsW = r.titleW;
         r.headFits = r.titleW >= r.headMin && actX >= r.statsX && actX + actTotal <= limitX && actX >= r.x0;
-        if (r.headFits) flow(r, HOT_ACT, actW, actX, r.y0, actTotal + 1, r.headerH);
+        int actionHeight = 0;
+        int compactGap = Math.max(1, m / 2);
+        int minW = DipLayout400.dp(p.density, 56);
+        int compactH = Math.max(DipLayout400.dp(p.density, 36),
+                Math.min(DipLayout400.dp(p.density, 44), (r.y1 - r.y0) / 8));
+        int gridH = Math.min(compactH, (DipLayout400.dp(p.density, 84) - compactGap) / 2);
+        int footH = th * 2 + pad * 3;
+        int minListH = 3 * (th * 2 + pad) + 2 * m;
+        int gridBodyH = r.y1 - r.y0 - Math.max(r.headerH, gridH * 2 + compactGap) - footH - 2 * m;
+        if (gridBodyH < minListH) gridH = Math.min(gridH, DipLayout400.dp(p.density, 34));
+        int actionRoom = limitX - r.x0 - r.headMin - compactGap;
+        if (r.headFits) {
+            flow(r, HOT_ACT, actW, actX, r.y0, actTotal, r.headerH);
+        } else if (actW.length > 0 && actionRoom >= minW * actW.length + compactGap * (actW.length - 1)) {
+            r.titleW = r.statsW = r.headMin;
+            compactBar(r, HOT_ACT, actW.length, actW.length, limitX - actionRoom, r.y0,
+                    actionRoom, r.headerH, compactGap);
+            r.headFits = true;
+        } else if (actW.length == 4 && actionRoom >= minW * 2 + compactGap) {
+            r.titleW = r.statsW = r.headMin;
+            compactBar(r, HOT_ACT, 4, 2, limitX - actionRoom, r.y0, actionRoom, gridH, compactGap);
+            actionHeight = Math.max(0, gridH * 2 + compactGap - r.headerH);
+            r.headFits = true;
+        } else if (actW.length > 0 && limitX - r.x0 >= r.headMin) {
+            r.titleW = r.statsW = limitX - r.x0;
+            compactBar(r, HOT_ACT, actW.length, actW.length, r.x0, r.y0 + r.headerH + compactGap,
+                    r.x1 - r.x0, compactH, compactGap);
+            actionHeight = compactH + compactGap;
+            r.headFits = true;
+        }
 
         // 底部提示条：最多两行
-        int footH = th * 2 + pad * 3;
         r.noticeX = r.x0;
         r.noticeW = Math.max(0, r.x1 - r.x0);
         r.noticeH = footH;
         r.noticeY = r.y1 - footH;
 
-        r.bodyY = r.y0 + r.headerH + m;
+        r.bodyY = r.y0 + r.headerH + m + actionHeight;
         r.bodyH = Math.max(0, r.noticeY - m - r.bodyY);
 
         // 左栏：可滚动的条目 + 底部两个固定行
         int total = r.x1 - r.x0;
         r.leftX = r.x0;
-        r.leftW = Math.max(touch * 2, Math.min(total * 28 / 100, DipLayout400.dp(p.density, 220)));
+        int preferred = Math.max(Math.min(DipLayout400.dp(p.density, 140), total / 3), Math.round(total * 0.28f));
+        r.leftW = Math.min(preferred, Math.max(0, total * 35 / 100 - m));
         r.rightX = r.leftX + r.leftW + m;
         r.rightW = Math.max(0, r.x1 - r.rightX);
-        r.listRowH = Math.max(touch, th * 2 + pad * 3);
-        r.listStep = r.listRowH + m;
-        int fixedH = r.listRowH * 2 + m;
+        boolean tightList = r.bodyH >= DipLayout400.dp(p.density, 96) && r.bodyH < minListH;
+        int listGap = tightList ? compactGap : m;
+        r.listRowH = Math.min(Math.max(touch, th * 2 + pad * 3), (r.bodyH - 2 * listGap) / 3);
+        if (!tightList) r.listRowH = Math.max(th * 2 + pad, r.listRowH);
+        r.listStep = r.listRowH + listGap;
+        int fixedH = r.listRowH * 2 + listGap;
         r.fixedY = r.bodyY + r.bodyH - fixedH;
         r.listY = r.bodyY;
-        r.listH = Math.max(0, r.fixedY - m - r.bodyY);
-        r.visibleEntries = r.listH <= 0 ? 0 : Math.max(0, (r.listH + m) / r.listStep);
+        r.listH = Math.max(0, r.fixedY - listGap - r.bodyY);
+        r.visibleEntries = r.listH <= 0 ? 0 : Math.max(0, (r.listH + listGap) / r.listStep);
         int first = Math.max(0, Math.min(p.countryScroll, Math.max(0, p.countryCount - r.visibleEntries)));
         r.entryFirst = first;
         for (int k = 0; k < r.visibleEntries && first + k < p.countryCount; k++) {
@@ -329,13 +374,22 @@ final class ArmyLayout400 {
         r.headH = 0;
         r.rowsY = r.bodyY;
         int opRows = rowsFor(opW, r.rightW, m);
-        int maxOpRows = (r.bodyH + m) / (r.btnH + m);
-        r.opRows = Math.min(Math.max(minOp, opRows), maxOpRows);
-        r.opsH = r.opRows == 0 ? 0 : r.opRows * r.btnH + (r.opRows - 1) * m;
+        int cols = opW.length;
+        if (cols > 1 && r.rightW < cols * minW + (cols - 1) * compactGap) cols = (cols + 1) / 2;
+        boolean compact = opW.length > 0 && (opRows > 1 || r.bodyH < 3 * r.btnH + 2 * m);
+        if (compact) {
+            opRows = cols < opW.length ? 2 : 1;
+            r.btnH = opRows == 2 ? gridH : compactH;
+        }
+        r.opRows = Math.max(minOp, opRows);
+        r.opsH = r.opRows == 0 ? 0 : r.opRows * r.btnH + (r.opRows - 1) * (compact ? compactGap : m);
         r.opsY = r.bodyY + r.bodyH - r.opsH;
-        flow(r, HOT_OP, opW, r.rightX, r.opsY, r.rightW, r.btnH, r.opRows);
-        r.rowsH = Math.max(0, r.opsY - (r.opRows > 0 ? m : 0) - r.rowsY);
+        if (compact) compactBar(r, HOT_OP, opW.length, cols, r.rightX, r.opsY, r.rightW, r.btnH, compactGap);
+        else flow(r, HOT_OP, opW, r.rightX, r.opsY, r.rightW, r.btnH, r.opRows);
+        int rowGap = compact && r.opsY - r.rowsY < th * 2 + pad + m ? compactGap : m;
+        r.rowsH = Math.max(0, r.opsY - (r.opRows > 0 ? rowGap : 0) - r.rowsY);
         r.rowH = Math.max(touch, th * 2 + pad * 3);
+        r.rowH = Math.max(th * 2 + pad, Math.min(r.rowH, (r.rowsH - m) / 2));
         r.visibleRows = r.rowsH <= 0 ? 0 : Math.max(0, (r.rowsH + m) / (r.rowH + m));
         r.boxW = Math.max(th, DipLayout400.dp(p.density, 20));
         r.rowFirst = Math.max(0, Math.min(p.rowScroll, Math.max(0, p.rowCount - r.visibleRows)));

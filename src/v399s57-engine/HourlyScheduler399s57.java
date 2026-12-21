@@ -13,6 +13,7 @@ public final class HourlyScheduler399s57 {
     private static Object sessionGame, sessionAction;
     private static int lastSessionGen = -1;
     private static int warfareHourMask;
+    private static boolean resettingSession;
     private static int sessionTurn = NONE, closingTurn = NONE;
     private static int[] aiDoneTurn = new int[0];
     private static int[] constructionDoneTurn = new int[0];
@@ -70,13 +71,20 @@ public final class HourlyScheduler399s57 {
     }
 
     public static void resetSession() {
-        Arrays.fill(constructionDoneTurn, -1);
-        reset();
-        sessionGame = CFG.game;
-        sessionAction = CFG.gameAction;
-        lastSessionGen = Clock399s43.sessionGeneration();
-        HourlyWarfare399s60.resetSession();
-        LightCache399s61.reset();
+        if (resettingSession) return;
+        resettingSession = true;
+        try {
+            Arrays.fill(constructionDoneTurn, -1);
+            reset();
+            Hoi4Engine500.resetSession();
+            sessionGame = CFG.game;
+            sessionAction = CFG.gameAction;
+            lastSessionGen = Clock399s43.sessionGeneration();
+            HourlyWarfare399s60.resetSession();
+            LightCache399s61.reset();
+        } finally {
+            resettingSession = false;
+        }
     }
 
     public static void freezeClosingTurn(int turn) {
@@ -117,10 +125,11 @@ public final class HourlyScheduler399s57 {
         beginFrameBudget();
         HourlyRecovery399s57.onHour(turn, elapsedHours);
         if (elapsedHours >= 1 && elapsedHours <= 24) {
-            int bit = 1 << (elapsedHours - 1);
+            int hour = elapsedHours % 24; // Closing midnight belongs to this turn.
+            int bit = 1 << hour;
             if ((warfareHourMask & bit) == 0) {
                 warfareHourMask |= bit;
-                HourlyWarfare399s60.onHourTick(turn, elapsedHours);
+                Hoi4Engine500.onHour(turn, hour, (int) BUDGET_NS);
             }
         }
         if (elapsedHours >= 24) {
@@ -207,7 +216,8 @@ public final class HourlyScheduler399s57 {
                     if (System.nanoTime() - frameStartNs >= BUDGET_NS) return;
                     int id = nextCiv[h];
                     Civilization civ = CFG.game.getCiv(id);
-                    if (civ == null || civ.getControlledByPlayer() || alreadyDoneAiForTurn(id, turn)) {
+                    if (!Hoi4Engine500.isCivDueThisHour(id, h) || civ == null
+                            || civ.getControlledByPlayer() || alreadyDoneAiForTurn(id, turn)) {
                         nextCiv[h] = id + 24;
                         continue;
                     }

@@ -66,7 +66,6 @@ public final class Clock399s43 {
         dispatchFrame = -1L;
         sessionCountry = -1;
         anchor();
-        Hoi4TickEngine400.resetSession();
         sessionGen++;
         HourlyScheduler399s57.resetSession();
     }

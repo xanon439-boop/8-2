@@ -12,6 +12,7 @@ import java.util.List;
  * 底栏：提示或操作结果。可点的东西（页签、关闭、卡片标题右侧按钮、可点的行）都至少 48 dp 见方，间距 8 dp，全部留在安全区内。
  */
 final class BoardLayout400 {
+    private static final int[] DRAWER = new int[4];
     static final int HOT_CLOSE = 1;
     static final int HOT_TAB = 2;
     static final int HOT_CARD = 3;
@@ -283,18 +284,26 @@ final class BoardLayout400 {
         l.gap = dp(p.density, GAP_DP);
         l.touch = dp(p.density, TOUCH_DP);
         l.th = Math.max(1, p.textHeight);
-        l.x0 = Math.max(0, p.left) + l.gap;
-        l.y0 = Math.max(0, p.top) + l.gap;
-        l.x1 = p.width - Math.max(0, p.right) - l.gap;
-        l.y1 = p.height - Math.max(0, p.bottom) - l.gap;
+        Hoi4Drawer500.computeFromHud(p.width, p.height, p.left, p.top, p.right, p.bottom, p.density, DRAWER);
+        l.x0 = DRAWER[0];
+        l.y0 = DRAWER[1];
+        l.x1 = l.x0 + DRAWER[2];
+        l.y1 = l.y0 + DRAWER[3];
         l.headerH = Math.max(l.touch, l.th + l.pad * 2);
         l.tabH = l.headerH;
         l.tabAccentH = dp(p.density, 2);
         int closeW = Math.max(l.touch * 3 / 2, l.th * 3);
         l.tabW = Math.max(l.touch * 3 / 2, l.th * 2 + l.pad * 4);
+        int drawerW = l.x1 - l.x0;
+        int statsMin = Math.max(dp(p.density, 40), Math.max(dp(p.density, 32), l.th * 2) + l.pad * 2);
+        int buttonsW = Math.max(0, drawerW - statsMin - (TABS.length + 1) * l.gap);
+        if (l.tabW * TABS.length + closeW > buttonsW) {
+            closeW = Math.min(closeW, buttonsW / (TABS.length + 1));
+            l.tabW = Math.min(l.tabW, (buttonsW - closeW) / TABS.length);
+        }
         l.tabX = l.x0;
         l.statsX = l.tabX + (l.tabW + l.gap) * TABS.length;
-        l.statsW = l.x1 - closeW - l.gap - l.statsX - l.gap;
+        l.statsW = l.x1 - closeW - l.gap - l.statsX;
         l.hots.add(new Hot(HOT_CLOSE, 0, 0, l.x1 - closeW, l.y0, closeW, l.headerH));
         for (int i = 0; i < TABS.length; i++) {
             l.hots.add(new Hot(HOT_TAB, i, 0, l.tabX + i * (l.tabW + l.gap), l.y0, l.tabW, l.tabH));
