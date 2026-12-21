@@ -197,9 +197,11 @@ public final class Hoi4HourlyMarch506 {
         }
         if (context == null) return;
         float scale = CFG.map.getMapScale().getCurrentScale();
-        float worldW = CFG.map.getMapBG().getWidth_Real();
+        float worldW = CFG.map.getMapBG().getWidth();
         if (!(scale > 0f && worldW > 0f)) return;
-        float ox = CFG.map.getMapCoordinates().getPosX();
+        double rawOx = CFG.map.getMapCoordinates().getPosX();
+        double w = worldW;
+        float ox = (float) (rawOx - Math.floor(rawOx / w) * w);
         float oy = CFG.map.getMapCoordinates().getPosY();
         float sub = MoveInterp399s43.subHourProgress();
         int total = CFG.game.getProvincesSize();

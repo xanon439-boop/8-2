@@ -476,8 +476,12 @@ public final class Hoi4TerrainProps506 {
                     meshShader.setUniformi("u_texture", 0);
                     meshShader.setUniformf("u_sunGeo", sinDec, cosDec, sunPhi, width);
                     meshShader.setUniformf("u_mapHeight", mapHeight);
-                    float first = ox - (float) Math.ceil((ox + 32f) / width) * width;
-                    for (float offset = first; offset <= CFG.GAME_WIDTH / scale + 32f; offset += width) {
+                    double w = width;
+                    double normOx = ox - Math.floor((double) ox / w) * w;
+                    float baseOffset = (float) (normOx - 2.0 * w);
+                    float maxOffset = CFG.GAME_WIDTH / scale + 64f;
+                    for (float offset = baseOffset; offset <= maxOffset; offset += width) {
+                        if (offset + width < -64f) continue;
                         meshShader.setUniformf("u_mapOffset", offset, oy);
                         for (int i = 0; i < meshes.size(); i++) {
                             meshes.get(i).render(meshShader, GL20.GL_TRIANGLES);
@@ -513,13 +517,14 @@ public final class Hoi4TerrainProps506 {
                 || CFG.terrainTypesManager == null || batch == null) return;
         float scale = CFG.map.getMapScale().getCurrentScale();
         if (scale < 0.16f) return;
-        float width = CFG.map.getMapBG().getWidth_Real();
-        if (width <= 0f) return;
-        mapHeight = Math.max(1, CFG.map.getMapBG().getHeight_Real());
+        float width = CFG.map.getMapBG().getWidth();
+        float realWidth = CFG.map.getMapBG().getWidth_Real();
+        if (width <= 0f || realWidth <= 0f) return;
+        mapHeight = Math.max(1, CFG.map.getMapBG().getHeight());
         sinDec = Light397.sunSinDec();
         cosDec = Light397.sunCosDec();
         double c0 = Light397.hourCos(0.0);
-        double c90 = Light397.hourCos(width * 0.25);
+        double c90 = Light397.hourCos(realWidth * 0.25);
         float sunPhi = (float) Math.atan2(-c90, c0);
         float ox = CFG.map.getMapCoordinates().getPosX();
         float oy = CFG.map.getMapCoordinates().getPosY();
