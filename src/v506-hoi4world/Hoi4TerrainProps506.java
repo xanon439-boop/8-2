@@ -2,111 +2,181 @@ package age.of.civilizations2.jakowski.lukasz;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Mesh;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Pixmap$Format;
-import java.util.Arrays;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.VertexAttribute;
+import com.badlogic.gdx.graphics.VertexAttributes;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShaderProgram;
+import java.util.ArrayList;
+import java.util.Random;
 
 public final class Hoi4TerrainProps506 {
-    private static final int INITIAL_CAPACITY = 16384;
-    private static float[] px = new float[INITIAL_CAPACITY], py = new float[INITIAL_CAPACITY],
-            psize = new float[INITIAL_CAPACITY];
-    private static byte[] ptype = new byte[INITIAL_CAPACITY];
-    private static int count, provincesSize;
-    private static Object game, context;
-    private static Texture atlas;
-
     private Hoi4TerrainProps506() {}
+    private static final Color SAVED_COLOR = new Color();
 
-    private static void rect(Pixmap p, int color, int x, int y, int w, int h) {
-        p.setColor(color);
-        p.fillRectangle(x, y, w, h);
-    }
+    private static final String VERTEX =
+            "attribute vec3 a_position, a_normal; attribute vec4 a_color;\n"
+            + "uniform mat4 u_projTrans; uniform vec2 u_mapOffset;\n"
+            + "uniform float u_scale; uniform vec3 u_sunDir;\n"
+            + "varying vec4 v_color; varying float v_height;\n"
+            + "void main(){\n"
+            + " vec2 screenPos = (a_position.xy + u_mapOffset) * u_scale;\n"
+            + " screenPos.y -= a_position.z * u_scale * 0.85;\n"
+            + " screenPos.x += a_position.z * u_scale * 0.22;\n"
+            // Game_Render draws down from the map origin along negative batch Y.
+            + " screenPos.y = -screenPos.y;\n"
+            + " gl_Position = u_projTrans * vec4(screenPos, 0.0, 1.0);\n"
+            + " float ndl = max(dot(normalize(a_normal), normalize(u_sunDir)), 0.0);\n"
+            + " vec3 light = vec3(0.40,0.46,0.55) + ndl * vec3(0.80,0.73,0.61);\n"
+            + " v_color = vec4(a_color.rgb * light, a_color.a); v_height = a_position.z;\n"
+            + "}";
+    private static final String FRAGMENT =
+            "#ifdef GL_ES\nprecision mediump float;\n#endif\n"
+            + "varying vec4 v_color; varying float v_height; uniform float u_night;\n"
+            + "void main(){\n"
+            + " vec3 c = v_color.rgb * mix(vec3(1.0),vec3(0.22,0.30,0.48),u_night);\n"
+            + " if(v_color.a > 0.95 && u_night > 0.15){\n"
+            + "  float band = abs(fract(v_height / 3.0) - 0.5);\n"
+            + "  float glow = (1.0 - smoothstep(0.07,0.24,band)) * smoothstep(0.15,1.0,u_night);\n"
+            + "  c += vec3(0.84,0.54,0.19) * glow;\n"
+            + " } gl_FragColor = vec4(c,1.0);\n"
+            + "}";
 
-    private static void tree(Pixmap p, int tile, int x, int y) {
-        x += tile * 64;
-        rect(p, 0x463628ff, x - 2, y - 12, 4, 13);
-        if (tile == 2) {
-            p.setColor(0x204534ff);
-            p.fillCircle(x, y - 16, 14);
-            p.setColor(0x517341ff);
-            p.fillCircle(x - 3, y - 20, 11);
-            p.setColor(0x87964aff);
-            p.fillCircle(x - 7, y - 24, 6);
-            return;
+    private static final ArrayList<Mesh> meshes = new ArrayList<Mesh>();
+    private static ShaderProgram meshShader;
+    private static Texture glow;
+    private static Object context, game;
+    private static int provincesSize, used;
+    private static float[] lights;
+
+    // Only constructed when the map changes. Each triangle owns its flat normal.
+    private static final class Builder {
+        final float[] data = new float[30000 * 7];
+        final Random random = new Random(506);
+        int cursor;
+        float nx, ny, nz, color;
+
+        void vertex(float x, float y, float z) {
+            data[cursor++] = x;
+            data[cursor++] = y;
+            data[cursor++] = z;
+            data[cursor++] = nx;
+            data[cursor++] = ny;
+            data[cursor++] = nz;
+            data[cursor++] = color;
         }
-        for (int i = 0; i < 3; i++) {
-            int b = y - 5 - i * (8 + tile * 3);
-            int r = 14 - i * 3 - tile * 2;
-            int top = b - 19 - tile * 3;
-            p.setColor(tile == 0 ? 0x1c3822ff : 0x1a3b32ff);
-            p.fillTriangle(x, top, x - r, b, x + r, b);
-            p.setColor(tile == 0 ? 0x4e7f48ff : 0x578b74ff);
-            p.fillTriangle(x, top, x - r, b, x - 2, b - 5);
-        }
-    }
 
-    private static void block(Pixmap p, int x, int y, int r, int h, boolean factory) {
-        for (int i = -r; i < r; i++) {
-            int d = (r - Math.abs(i)) / 2;
-            int wall = i < 0 ? (factory ? 0x946e60ff : 0xaca59aff) : 0x333a42ff;
-            rect(p, wall, x + i, y + d, 1, h);
-            int roof = factory ? 0x778591ff : 0x6d5447ff;
-            rect(p, roof, x + i, y - d, 1, d * 2 + 1);
-            if (factory) {
-                int tooth = (i + r) % 9;
-                rect(p, tooth < 2 ? 0x38434eff : 0xabb8bfff, x + i, y - d - tooth, 1, tooth + 1);
-            } else {
-                p.drawPixel(x + i, y - d, 0xc5936aff);
-            }
+        void flush() {
+            if (cursor == 0) return;
+            VertexAttributes layout = new VertexAttributes(new VertexAttribute[] {
+                    VertexAttribute.Position(), VertexAttribute.Normal(), VertexAttribute.ColorPacked()});
+            Mesh mesh = new Mesh(true, cursor / 7, 0, layout);
+            meshes.add(mesh);
+            mesh.setVertices(data, 0, cursor);
+            cursor = 0;
         }
-    }
 
-    private static Texture createAtlas() {
-        Pixmap p = new Pixmap(512, 64, Pixmap$Format.RGBA8888);
-        try {
-            for (int t = 0; t < 6; t++) {
-                int x = t * 64;
-                for (int i = -7; i <= 7; i++) {
-                    int r = 25 - i * i / 3;
-                    rect(p, 0x10181cc0, x + 36 + i / 3 - r, 51 + i, 2 * r, 1);
-                }
-                if (t < 3) {
-                    tree(p, t, 19, 49);
-                    tree(p, t, 43, 50);
-                    tree(p, t, 31, 56);
-                    continue;
-                }
-                if (t == 4) {
-                    rect(p, 0x593d36ff, x + 42, 5, 7, 30);
-                    rect(p, 0xb17d62ff, x + 42, 6, 3, 28);
-                    rect(p, 0x35373aff, x + 41, 4, 9, 3);
+        void model(float x, float y, boolean building, boolean capital) {
+            if (cursor + (building ? 30 : 12) * 7 > data.length) flush();
+            float r = building ? 1.1f + random.nextFloat() * 1.3f
+                    : (2.5f + random.nextFloat() * 2f) * 0.70710678f;
+            float h = building ? (capital ? 9f : 5f) + random.nextFloat() * 7f
+                    : 6f + random.nextFloat() * 6f;
+            float inv = 1f / (float) Math.sqrt(h * h + r * r);
+            color = building ? Color.toFloatBits(0.69f, 0.63f, 0.55f, 0.99f)
+                    : random.nextBoolean() ? Color.toFloatBits(0.12f, 0.33f, 0.21f, 0.8f)
+                    : Color.toFloatBits(0.17f, 0.37f, 0.23f, 0.8f);
+            // Back faces first, then the two faces toward the oblique camera.
+            for (int side = 0; side < 4; side++) {
+                int dx = side == 1 ? 1 : side == 3 ? -1 : 0;
+                int dy = side == 0 ? -1 : side == 2 ? 1 : 0;
+                float ax = x + (dx + dy) * r, ay = y + (dy - dx) * r;
+                float bx = x + (dx - dy) * r, by = y + (dy + dx) * r;
+                nx = building ? dx : dx * h * inv;
+                ny = building ? dy : dy * h * inv;
+                nz = building ? 0f : r * inv;
+                vertex(ax, ay, 0);
+                vertex(bx, by, 0);
+                if (building) {
+                    vertex(bx, by, h);
+                    vertex(ax, ay, 0);
+                    vertex(bx, by, h);
+                    vertex(ax, ay, h);
                 } else {
-                    block(p, x + 16, 27, 12, 16, false);
-                    block(p, x + 47, 24, 12, 18, false);
-                }
-                block(p, x + 32, 30, 21, 17, t == 4);
-                if (t == 5) {
-                    block(p, x + 32, 18, 10, 13, false);
-                    block(p, x + 32, 12, 6, 8, false);
-                    p.setColor(0xd4ac56ff);
-                    p.fillTriangle(x + 32, 1, x + 27, 12, x + 37, 12);
-                }
-                for (int i = -16; i <= 16; i += 5) {
-                    for (int j = 0; j < 2; j++) {
-                        int y = 34 + (21 - Math.abs(i)) / 2 + j * 6;
-                        rect(p, 0x242931ff, x + 32 + i, y, 2, 3);
-                        if (t == 3) rect(p, j == 0 ? 0xffd278ff : 0xffae42ff,
-                                384 + 32 + i, y, 2, 3);
-                    }
+                    vertex(x, y, h);
                 }
             }
-            for (int y = 0; y < 64; y++) {
-                for (int x = 0; x < 64; x++) {
-                    float dx = x - 31.5f, dy = y - 31.5f;
-                    float a = Math.max(0f, 1f - (dx * dx + dy * dy) / 1024f);
-                    p.drawPixel(448 + x, y, 0xffc85c00 | (int) (255 * a * a * a));
+            if (!building) return;
+            nx = ny = 0;
+            nz = 1;
+            color = random.nextBoolean() ? Color.toFloatBits(0.59f, 0.31f, 0.21f, 0.8f)
+                    : Color.toFloatBits(0.34f, 0.39f, 0.45f, 0.8f);
+            vertex(x-r, y-r, h);
+            vertex(x+r, y-r, h);
+            vertex(x+r, y+r, h);
+            vertex(x-r, y-r, h);
+            vertex(x+r, y+r, h);
+            vertex(x-r, y+r, h);
+        }
+
+        void cluster(Province p, boolean urban, boolean capital) {
+            float x = p.getCenterX(), y = p.getCenterY();
+            float w = Math.min(urban ? 24f : 56f, (p.getMaxX() - p.getMinX()) * 0.8f);
+            float h = Math.min(urban ? 20f : 48f, (p.getMaxY() - p.getMinY()) * 0.8f);
+            int n = urban ? 6 + random.nextInt(9) : 5 + random.nextInt(4);
+            int cols = urban ? 4 : 3;
+            int rows = (n + cols - 1) / cols;
+            for (int i = 0; i < n; i++) {
+                float u = (i % cols + 0.25f + random.nextFloat() * 0.5f) / cols;
+                float v = (i / cols + 0.25f + random.nextFloat() * 0.5f) / rows;
+                model(x + (u - 0.5f) * w, y + (v - 0.5f) * h, urban, capital);
+            }
+            if (!urban) return;
+            n = 12 + random.nextInt(13);
+            for (int i = 0; i < n; i++) {
+                lights[used++] = x + (random.nextFloat() - 0.5f) * w;
+                lights[used++] = y + (random.nextFloat() - 0.5f) * h;
+                lights[used++] = 2.2f + random.nextFloat() * 3.3f;
+            }
+        }
+    }
+
+    private static void rebuild(int total) {
+        clearMeshes(true);
+        lights = new float[total * 24 * 3];
+        used = 0;
+        Builder b = new Builder();
+        for (int i = 0; i < total; i++) {
+            Province p = CFG.game.getProvince(i);
+            if (p == null || p.getSeaProvince()) continue;
+            String tname = CFG.terrainTypesManager.getName(p.getTerrainTypeID());
+            if (tname == null) tname = "";
+            if (tname.contains("森林") || tname.contains("丛林") || tname.contains("Forest")
+                    || tname.contains("Jungle")) b.cluster(p, false, false);
+            boolean capital = p.getIsCapital();
+            if (capital || tname.contains("citi") || tname.contains("城市")
+                    || tname.contains("都市") || tname.contains("Urban")) {
+                b.cluster(p, true, capital);
+            }
+        }
+        b.flush();
+        provincesSize = total;
+        game = CFG.game;
+    }
+
+    private static Texture createGlow() {
+        Pixmap p = new Pixmap(32, 32, Pixmap$Format.RGBA8888);
+        try {
+            for (int y = 0; y < 32; y++) {
+                for (int x = 0; x < 32; x++) {
+                    float dx = x - 15.5f, dy = y - 15.5f;
+                    float d = (dx * dx + dy * dy) / 256f;
+                    int alpha = (int) (255f * Math.max(0f, 1f - d) / (1f + 32f * d));
+                    p.drawPixel(x, y, 0xffbc4900 | alpha);
                 }
             }
             return new Texture(p);
@@ -115,125 +185,102 @@ public final class Hoi4TerrainProps506 {
         }
     }
 
-    private static void scatter(Province p, int seed, int n, int kind) {
-        float left = p.getMinX(), top = p.getMinY();
-        float w = Math.max(0f, p.getMaxX() - left), h = Math.max(0f, p.getMaxY() - top);
-        float cx = p.getCenterX(), cy = p.getCenterY();
-        float size = Math.max(8f, Math.min(36f, (w + h) * 0.16f));
-        boolean capital = kind == 3 && p.getIsCapital();
-        for (int i = 0; i < n; i++) {
-            seed = seed * 1664525 + 1013904223;
-            float u = (seed >>> 8) / 16777216f;
-            seed = seed * 1664525 + 1013904223;
-            float v = (seed >>> 8) / 16777216f;
-            int tile = kind;
-            float x, y;
-            if (kind == 7) {
-                x = left + w * ((i % 5 + u) / 5f);
-                y = top + h * ((i / 5 + v) / ((n + 4) / 5));
-            } else {
-                x = cx + (u - 0.5f) * w * 0.9f;
-                y = cy + (v - 0.5f) * h * 0.9f;
-                tile = kind == 0 ? (seed >>> 1) % 3 : 3 + (i % 6 == 5 ? 1 : 0);
-                if (capital && i == n - 1) {
-                    tile = 5;
-                    x = cx;
-                    y = cy;
+    private static void drawUrbanLights(SpriteBatch batch, float ox, float oy,
+                                        float width, float scale, float night) {
+        if (used == 0 || night <= 0f) return;
+        if (glow == null) glow = createGlow();
+        float right = CFG.GAME_WIDTH / scale, bottom = CFG.GAME_HEIGHT / scale;
+        SAVED_COLOR.set(batch.getColor());
+        try {
+            batch.setColor(1f, 1f, 1f, 0.42f * night);
+            for (int i = 0; i < used; i += 3) {
+                float y = lights[i+1] + oy, r = lights[i+2];
+                if (y < -r || y > bottom + r) continue;
+                float x = lights[i] + ox;
+                x -= (float) Math.floor((x + r) / width) * width;
+                for (; x <= right + r; x += width) {
+                    batch.draw(glow, x-r, -y-r, r*2, r*2);
                 }
             }
-            ensureCapacity(count + 1);
-            px[count] = Math.max(left, Math.min(left + w, x));
-            py[count] = Math.max(top, Math.min(top + h, y));
-            psize[count] = kind == 7 ? Math.max(18f, Math.max(w, h) * 0.55f)
-                    : size * (tile == 5 ? 1.45f : 0.8f + u * 0.4f);
-            ptype[count++] = (byte) tile;
+        } finally {
+            batch.setColor(SAVED_COLOR);
         }
     }
 
-    private static void ensureCapacity(int required) {
-        if (required <= px.length) return;
-        int capacity = Math.max(required, px.length * 2);
-        px = Arrays.copyOf(px, capacity);
-        py = Arrays.copyOf(py, capacity);
-        psize = Arrays.copyOf(psize, capacity);
-        ptype = Arrays.copyOf(ptype, capacity);
-    }
-
-    private static void rebuild(int total) {
-        count = 0;
-        for (int i = 0; i < total; i++) {
-            Province p = CFG.game.getProvince(i);
-            if (p == null || p.getSeaProvince()) continue;
-            String tname = CFG.terrainTypesManager.getName(p.getTerrainTypeID());
-            if (tname == null) tname = "";
-            int seed = (i * 1103515245 + 12345) & 0x7fffffff;
-            if (tname.contains("森林") || tname.contains("丛林") || tname.contains("Forest")
-                    || tname.contains("Jungle")) scatter(p, seed, 6, 0);
-            if (p.getIsCapital() || p.getCitiesSize() > 0 || tname.contains("citi")
-                    || tname.contains("城市") || tname.contains("都市") || tname.contains("小镇")
-                    || tname.contains("Urban")) {
-                scatter(p, ~seed, 8 + seed % 7, 3);
-                scatter(p, seed, 14 + seed % 11, 7);
+    private static void renderMeshes(SpriteBatch batch, float ox, float oy,
+                                     float width, float scale, float night) {
+        if (meshes.isEmpty()) return;
+        if (meshShader == null) {
+            meshShader = new ShaderProgram(VERTEX, FRAGMENT);
+            if (!meshShader.isCompiled() && Gdx.app != null) {
+                Gdx.app.error("Hoi4TerrainProps506", meshShader.getLog());
             }
         }
-        game = CFG.game;
-        provincesSize = total;
-    }
-
-    private static void sprite(SpriteBatch batch, int tile, float x, float y, float size) {
-        batch.draw(atlas, x - size * 0.5f, -y - size * 0.5f, size, size,
-                tile * 0.125f, 1f, (tile + 1) * 0.125f, 0f);
+        if (!meshShader.isCompiled()) return;
+        batch.end();
+        try {
+            boolean blend = Gdx.gl.glIsEnabled(GL20.GL_BLEND);
+            Gdx.gl.glEnable(GL20.GL_BLEND);
+            try {
+                meshShader.bind();
+                meshShader.setUniformMatrix("u_projTrans", batch.getProjectionMatrix());
+                meshShader.setUniformf("u_scale", scale);
+                meshShader.setUniformf("u_sunDir", -0.55f, 0.35f, 0.8f);
+                meshShader.setUniformf("u_night", night);
+                float first = ox - (float) Math.ceil((ox + 32f) / width) * width;
+                for (float offset = first; offset <= CFG.GAME_WIDTH / scale + 32f; offset += width) {
+                    meshShader.setUniformf("u_mapOffset", offset, oy);
+                    for (int i = 0; i < meshes.size(); i++) {
+                        meshes.get(i).render(meshShader, GL20.GL_TRIANGLES);
+                    }
+                }
+            } finally {
+                if (!blend) Gdx.gl.glDisable(GL20.GL_BLEND);
+            }
+        } finally {
+            batch.begin();
+        }
     }
 
     public static void draw(SpriteBatch batch) {
         if (context != Gdx.app) {
-            atlas = null;
+            dispose();
             context = Gdx.app;
         }
-        if (context == null || CFG.game == null || CFG.map == null || batch == null) return;
+        if (context == null || Gdx.gl == null || CFG.game == null || CFG.map == null
+                || CFG.terrainTypesManager == null || batch == null) return;
         float scale = CFG.map.getMapScale().getCurrentScale();
         if (scale < 0.40f) return;
         float hour = (float) Clock399s43.smoothHour();
         float a = Math.min(1f, Math.max(0f, Math.abs(hour - 12f) - 7f));
         float night = a * a * (3f - 2f * a);
-        if (scale < 0.65f && night == 0f) return;
-        float worldW = CFG.map.getMapBG().getWidth_Real();
-        if (worldW <= 0f) return;
+        if (scale < 0.75f && night == 0f) return;
+        float width = CFG.map.getMapBG().getWidth_Real();
+        if (width <= 0f) return;
         float ox = CFG.map.getMapCoordinates().getPosX();
         float oy = CFG.map.getMapCoordinates().getPosY();
         int total = CFG.game.getProvincesSize();
         if (game != CFG.game || total != provincesSize) rebuild(total);
-        if (atlas == null) atlas = createAtlas();
-        // The map batch already applies zoom and uses negative Y below the top edge.
-        float pad = 64f / scale, right = CFG.GAME_WIDTH / scale + pad;
-        float bottom = CFG.GAME_HEIGHT / scale + pad;
-        try {
-            for (int i = 0; i < count; i++) {
-                int tile = ptype[i];
-                if (tile == 7 ? night == 0f : scale < 0.65f) continue;
-                float size = psize[i], halfSize = size * 0.5f;
-                float y = py[i] + oy;
-                if (y < -pad - halfSize || y > bottom + halfSize) continue;
-                float x = px[i] + ox;
-                x -= (float) Math.floor((x + pad + halfSize) / worldW) * worldW;
-                for (; x <= right + halfSize; x += worldW) {
-                    batch.setColor(1f, 1f, 1f, tile == 7 ? night * 0.52f : 1f);
-                    sprite(batch, tile, x, y, size);
-                    if (tile >= 3 && tile <= 5 && night > 0f) {
-                        batch.setColor(1f, 1f, 1f, night);
-                        sprite(batch, 6, x, y, size);
-                    }
-                }
-            }
-        } finally {
-            batch.setColor(Color.WHITE);
+        if (scale >= 0.75f) renderMeshes(batch, ox, oy, width, scale, night);
+        drawUrbanLights(batch, ox, oy, width, scale, night);
+    }
+
+    private static void clearMeshes(boolean release) {
+        if (release) {
+            for (int i = 0; i < meshes.size(); i++) meshes.get(i).dispose();
         }
+        meshes.clear();
     }
 
     public static void dispose() {
-        if (atlas != null && context == Gdx.app) atlas.dispose();
-        atlas = null;
+        boolean release = context != null && context == Gdx.app && Gdx.gl != null;
+        clearMeshes(release);
+        if (release && meshShader != null) meshShader.dispose();
+        if (release && glow != null) glow.dispose();
+        meshShader = null;
+        glow = null;
+        lights = null;
+        used = provincesSize = 0;
         context = game = null;
-        count = 0;
     }
 }

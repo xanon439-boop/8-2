@@ -45,6 +45,31 @@ def insert_hooks(path, signature, anchor, hooks):
         path.write_bytes("".join(lines).encode("utf-8"))
 
 
+def patch_roster_country(path, signatures):
+    lines = path.read_bytes().decode("utf-8").splitlines(keepends=True)
+    prefix = "invoke-static {}, " + base.P
+    old = prefix + "FrontRoster;->country()I"
+    new = prefix + "ClausewitzEngine399s50;->hudRosterCountry()I"
+    changed = False
+    for signature in signatures:
+        starts = [i for i, line in enumerate(lines)
+                  if line.startswith(".method ") and line.rstrip().endswith(" " + signature)]
+        if len(starts) != 1:
+            raise ValueError(f"{path}: expected one {signature}")
+        start = starts[0]
+        end = next(i for i in range(start + 1, len(lines)) if lines[i].strip() == ".end method")
+        body = [line.strip() for line in lines[start:end]]
+        if new in body:
+            continue
+        if body.count(old) != 1:
+            raise ValueError(f"{path}: expected one roster country call in {signature}")
+        pos = start + body.index(old)
+        lines[pos] = lines[pos].replace(old, new)
+        changed = True
+    if changed:
+        path.write_bytes("".join(lines).encode("utf-8"))
+
+
 def overlay(work_dir):
     build_v503.overlay(work_dir)
     folder = Path(work_dir) / base.PKG
@@ -59,6 +84,10 @@ def overlay(work_dir):
     insert_hooks(folder / "AoCGame.smali", "dispose()V",
                  dispose + "Relief394;->dispose()V",
                  [dispose + "Hoi4TerrainProps506;->dispose()V"])
+    patch_roster_country(folder / "ArmyDesk.smali", ["active()Z"])
+    patch_roster_country(folder / "Army379.smali", [
+        "showing()Z", "layout()Z", "strip" + batch, "state()" + base.P + "DivisionModel$State;",
+    ])
     build_v502.verify_smali_integrity(work_dir)
 
 
