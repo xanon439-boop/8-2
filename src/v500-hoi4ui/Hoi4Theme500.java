@@ -95,11 +95,11 @@ public final class Hoi4Theme500 {
             ACCENT_RED_R, ACCENT_RED_G, ACCENT_RED_B, ACCENT_RED_A);
 
     public static int compactHeaderHeight(float density) {
-        return Math.max(32, Math.round(36.0f * density));
+        return minTouchSize(density);
     }
 
     public static int minTouchSize(float density) {
-        return Math.max(44, Math.round(48.0f * density));
+        return Math.max(44, (int) Math.ceil(48.0 * density));
     }
 
     /** Remap a caller-owned fill in place, leaving its alpha untouched. */

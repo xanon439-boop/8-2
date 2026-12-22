@@ -188,6 +188,21 @@ public final class Hoi4TacticalHud517 {
         return units>0 && (id!=EXECUTE || plan);
     }
 
+    private static int commandIcon(int id) {
+        switch (id) {
+            case FRONT: return mode==MODE_QUICK_FRONT ? HudSkin399s43.CMD_FRONT_ON : HudSkin399s43.CMD_FRONT_OFF;
+            case ATTACK: return mode==MODE_QUICK_ATTACK ? HudSkin399s43.CMD_ATTACK_ON : HudSkin399s43.CMD_ATTACK_OFF;
+            case EXECUTE: return running ? HudSkin399s43.CMD_STOP_ON
+                    : plan ? HudSkin399s43.CMD_PLAY_ON : HudSkin399s43.CMD_PLAY_OFF;
+            case STANCE: return stance==1 ? HudSkin399s43.CMD_STANCE_CAUTIOUS
+                    : stance==2 ? HudSkin399s43.CMD_STANCE_AGGRESSIVE : HudSkin399s43.CMD_STANCE_BALANCED;
+            case SMART: return smart==FILL ? HudSkin399s43.CMD_FILL
+                    : smart==CLEAR ? HudSkin399s43.CMD_CLEAR : HudSkin399s43.CMD_SELECT;
+            case DESK: return HudSkin399s43.CMD_MORE;
+            default: return -1;
+        }
+    }
+
     private static void button(SpriteBatch batch,int id,int x,int y,int w,int h,
                                String label,Color accent) {
         boolean live=enabled(id);
@@ -198,24 +213,43 @@ public final class Hoi4TacticalHud517 {
                 : HudSkin399s43.ACTION_NORMAL,x,y,w,h);
         Image pixel=ImageManager.getImage(Images.pix255_255_255);
         if (pixel!=null && w>4) {
-            if (!live) batch.setColor(.13f,.14f,.15f,.97f);
-            else if (accent==red) batch.setColor(.46f,.09f,.08f,.96f);
-            else if (accent==green) batch.setColor(.04f,.29f,.18f,.94f);
-            else if (accent!=null) batch.setColor(.36f,.23f,.07f,.94f);
-            else batch.setColor(steel.r,steel.g,steel.b,.92f);
+            if (id==CANCEL) batch.setColor(.46f,.09f,.08f,.96f);
+            else if (!live) batch.setColor(.13f,.14f,.15f,.34f);
+            else if (accent==red) batch.setColor(.46f,.09f,.08f,.34f);
+            else if (accent==green) batch.setColor(.04f,.57f,.33f,.29f);
+            else if (accent!=null) batch.setColor(.93f,.59f,.12f,.26f);
+            else batch.setColor(steel.r,steel.g,steel.b,.10f);
             pixel.draw(batch,x,y,w,h);
             if (held) {
                 batch.setColor(1f,.92f,.74f,.18f);
                 pixel.draw(batch,x+2,y+2,w-4,h-4);
             }
-            int border=live && (held || accent!=null) ? 2 : 1;
+        }
+        int iconId=commandIcon(id);
+        final int padV=2, gap=2;
+        int innerH=h-2*padV;
+        int iconH=(innerH-gap)*58/100;
+        if (innerH>=38 && iconId>=0 && HudSkin399s43.drawIconFit(batch,iconId,x+4,y+padV,w-8,iconH,live ? 1f : .42f)) {
+            int textY=y+padV+iconH+gap;
+            int textH=Math.max(12,innerH-iconH-gap);
+            String shortLabel=id==EXECUTE ? (running ? "停止" : "执行")
+                    : id==DESK ? "更多" : id==SMART && smart==FILL ? "补满" : label;
+            HudClock399s43.label(batch,shortLabel,x+2,textY,w-4,textH,ink,1f);
+        } else {
+            HudClock399s43.label(batch,label,x+2,y+padV,w-4,innerH,ink,1f);
+        }
+        if (pixel!=null && w>4) {
+            int border=id==CANCEL ? 2 : 1;
             batch.setColor(edge);
             pixel.draw(batch,x,y,w,border);
             pixel.draw(batch,x,y,border,h);
             pixel.draw(batch,x+w-border,y,border,h);
             pixel.draw(batch,x,y+h-border,w,border);
+            if (id!=CANCEL && live && (held || accent!=null)) {
+                if (held) batch.setColor(gold);
+                pixel.draw(batch,x+3,y+h-2,w-6,1);
+            }
         }
-        HudClock399s43.label(batch,label,x+2,y+2,w-4,h-4,ink,1f);
     }
 
     static void hide() {
@@ -253,6 +287,13 @@ public final class Hoi4TacticalHud517 {
                 if (cancelW>0) button(batch,CANCEL,topX+info,topY,cancelW,topH,"取消",red);
             }
             if (barW==0) return;
+            if (!HudSkin399s43.draw(batch,HudSkin399s43.CMD_BAR_BG,barX-3,barY-2,barW+6,barH+4)) {
+                Image pixel=ImageManager.getImage(Images.pix255_255_255);
+                if (pixel!=null) {
+                    batch.setColor(steel);
+                    pixel.draw(batch,barX-3,barY-2,barW+6,barH+4);
+                }
+            }
             button(batch,FRONT,barX,barY,cell,barH,"前线",mode==MODE_QUICK_FRONT ? amber : null);
             button(batch,ATTACK,barX+cell,barY,cell,barH,"进攻",mode==MODE_QUICK_ATTACK ? amber : null);
             int smartCell=smartIndex();

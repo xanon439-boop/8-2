@@ -39,4 +39,62 @@ public final class Hoi4Defines400 {
 
     public static final double[] SPEED_HOURS_PER_SEC = { 1.0, 2.0, 4.0, 8.0, 20.0 };
     public static final long FRAME_BUDGET_NANOS = 4_000_000L;
+
+    public static final double ARMOR_ORG_PRESSURE_HOI4 = 1.40;
+    public static final double FLANK_WIDTH_STEP = 0.50;
+    public static final double MAX_OVERWIDTH_PENALTY = 0.33;
+    public static final double FORT_PENALTY_PER_LEVEL = 0.15;
+    public static final double MAX_FORT_PENALTY = 0.75;
+    public static final double RIVER_MINOR_PENALTY = 0.30;
+    public static final double RIVER_MAJOR_PENALTY = 0.60;
+    public static final double NIGHT_ATTACK_MULT = 0.50;
+    public static final double ENCIRCLEMENT_MULT = 0.70;
+    public static final double MIN_SUPPLY_MULT = 0.25;
+    public static final double MIN_TOTAL_MOD = 0.10;
+    public static final double MAX_TOTAL_MOD = 3.00;
+    public static final double MAX_PLANNING_BONUS = 0.30;
+    public static final double ENTRENCH_PER_POINT = 0.02;
+    public static final double MAX_ENTRENCH_POINTS = 20.0;
+    public static final double BASE_REINFORCE_RATE_HOURLY = 0.02;
+    public static final double MAX_REINFORCE_RATE_HOURLY = 0.25;
+    public static final double MAX_HOURLY_STR_LOSS_RATIO = 0.05;
+    public static final double MAX_HOURLY_ORG_LOSS_RATIO = 0.15;
+
+    // Attack uses 1 + frontlineAttack from scripts/v399s34/terrain.py.
+    // That table has no separate defense modifier.
+    public static final double WIDTH_PLAINS = 80.0;
+    public static final double WIDTH_FOREST = 84.0;
+    public static final double WIDTH_JUNGLE = 84.0;
+    public static final double WIDTH_HILLS = 80.0;
+    public static final double WIDTH_MOUNTAIN = 75.0;
+    public static final double WIDTH_URBAN = 96.0;
+    public static final double WIDTH_DESERT = 90.0;
+    public static final double WIDTH_MARSH = 78.0;
+    public static final double WIDTH_PORT = 80.0;
+    public static final double WIDTH_RIVER = 80.0;
+    public static final double WIDTH_WASTELAND = 75.0;
+
+    public static final double ATTACK_PLAINS = 1.00;
+    public static final double ATTACK_FOREST = 0.85;
+    public static final double ATTACK_JUNGLE = 0.70;
+    public static final double ATTACK_HILLS = 0.75;
+    public static final double ATTACK_MOUNTAIN = 0.50;
+    public static final double ATTACK_URBAN = 0.70;
+    public static final double ATTACK_DESERT = 1.00;
+    public static final double ATTACK_MARSH = 0.60;
+    public static final double ATTACK_PORT = 0.70;
+    public static final double ATTACK_RIVER = 0.70;
+    public static final double ATTACK_WASTELAND = 0.50;
+
+    public static final double DEFENSE_PLAINS = 1.00;
+    public static final double DEFENSE_FOREST = 1.00;
+    public static final double DEFENSE_JUNGLE = 1.00;
+    public static final double DEFENSE_HILLS = 1.00;
+    public static final double DEFENSE_MOUNTAIN = 1.00;
+    public static final double DEFENSE_URBAN = 1.00;
+    public static final double DEFENSE_DESERT = 1.00;
+    public static final double DEFENSE_MARSH = 1.00;
+    public static final double DEFENSE_PORT = 1.00;
+    public static final double DEFENSE_RIVER = 1.00;
+    public static final double DEFENSE_WASTELAND = 1.00;
 }

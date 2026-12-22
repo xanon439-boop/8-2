@@ -15,6 +15,8 @@ public final class HudClock399s43 {
     private static final GlyphLayout glyphs = new GlyphLayout();
     private static final StringBuilder digits = new StringBuilder("0000.00.00 00:00");
     private static int lastYear, lastMonth, lastDay, lastHour;
+    private static boolean framePaused;
+    private static int frameSpeed;
     private static boolean valid;
     static final int GLOBE = 9;
     private static final StringBuilder percent = new StringBuilder(4);
@@ -29,9 +31,24 @@ public final class HudClock399s43 {
         }
     }
 
-    private static CharSequence timestamp() {
-        int year = Clock399s43.year(), month = Clock399s43.month();
-        int day = Clock399s43.day(), hour = Clock399s43.hour();
+    // Clock399s43 exposes date parts only. Commit them together before any drawing.
+    private static CharSequence dateText() {
+        int year, month, day, hour, speed;
+        boolean paused;
+        for (int retry = 0; ; retry++) {
+            long revision = Clock399s43.revision();
+            year = Clock399s43.year();
+            month = Clock399s43.month();
+            day = Clock399s43.day();
+            hour = Clock399s43.hour();
+            paused = Clock399s43.paused();
+            speed = Clock399s43.speed();
+            if (revision == Clock399s43.revision()) break;
+            if (valid) return digits;
+            if (retry == 3) break;
+        }
+        framePaused = paused;
+        frameSpeed = speed;
         if (!valid || year != lastYear || month != lastMonth || day != lastDay || hour != lastHour) {
             put(3, 4, year);
             put(6, 2, month);
@@ -82,9 +99,12 @@ public final class HudClock399s43 {
     }
 
     private static void button(SpriteBatch sb, int slot, int x, String fallback) {
-        int top = buttonTop();
-        if (!HudSkin399s43.draw(sb, slot, x, top, buttonSize, buttonSize))
-            label(sb, fallback, x, top, buttonSize, buttonSize);
+        int inset = Math.min(3, buttonSize / 12);
+        int top = buttonTop() + inset;
+        int size = buttonSize - 2 * inset;
+        if (size <= 0) return;
+        if (!HudSkin399s43.draw(sb, slot, x + inset, top, size, size))
+            label(sb, fallback, x + inset, top, size, size);
     }
 
     static void draw(SpriteBatch sb) {
@@ -101,10 +121,9 @@ public final class HudClock399s43 {
     private static void pauseFrame(SpriteBatch sb, int h, int edge) {
         Image pixel = ImageManager.getImage(Images.pix255_255_255);
         if (pixel == null) return;
-        float phase = (System.nanoTime() & 0x3fffffffL) / 536870912f;
         saved.set(sb.getColor());
         try {
-            sb.setColor(1f, .11f, .07f, 1f - .44f * Math.abs(phase - 1f));
+            sb.setColor(.85f, .36f, .15f, .94f);
             pixel.draw(sb, dateX, clockY, dateW, edge);
             pixel.draw(sb, dateX, clockY + h - edge, dateW, edge);
             pixel.draw(sb, dateX, clockY + edge, edge, h - 2 * edge);
@@ -115,35 +134,56 @@ public final class HudClock399s43 {
     }
 
     private static void drawClock(SpriteBatch sb) {
+        final CharSequence date = dateText();
+        final boolean paused = framePaused;
+        final int speed = frameSpeed;
         HudSkin399s43.draw(sb, PANEL_CLOCK, clockX, clockY, clockW, clockH);
         button(sb, CLOCK_MINUS, minusX, "-");
-        boolean paused = Clock399s43.paused();
         button(sb, paused ? CLOCK_PLAY : CLOCK_PAUSE, toggleX, paused ? "\u25b6" : "||");
         int dateH = speedY - clockY;
         int edge = Math.min(4, Math.max(2, dateH / 16));
         if (dateH <= 2 * edge + 4 || dateW <= 2 * edge + 4) edge = 0;
-        if (paused && RTS.PAUSE && edge > 0) pauseFrame(sb, dateH, edge);
+        if (paused && edge > 0) pauseFrame(sb, dateH, edge);
         int datePad = edge + Math.min(3, Math.min(dateW, dateH) / 16);
         float dateScale = Math.max(1f, Math.min(1.8f, clockH / 68f));
-        label(sb, timestamp(), dateX + datePad, clockY + datePad,
+        label(sb, date, dateX + datePad, clockY + datePad,
               dateW - 2 * datePad, dateH - 2 * datePad,
               Color.WHITE, dateScale);
         button(sb, CLOCK_PLUS, plusX, "+");
-        int speed = Clock399s43.speed();
+        int inset = Math.min(3, speedH / 5);
         for (int i = 0; i < SPEED_CELLS; i++)
             HudSkin399s43.draw(sb, i < speed ? SPEED_ON : SPEED_OFF,
-                               speedCellX(i), speedY, speedCellW(i), speedH);
-        HudSkin399s43.draw(sb, TENSION_GLOBE, globeX, globeY, globeSize, globeSize);
+                               speedCellX(i), speedY + inset, speedCellW(i), speedH - 2 * inset);
+        drawGlobe(sb, globeX, globeY, globeSize, globeSize);
+    }
+
+    private static void drawGlobe(SpriteBatch sb, int x, int y, int w, int h) {
+        int side = Math.min(w, h);
+        if (side <= 0) return;
+        x += (w - side) / 2;
+        y += (h - side) / 2;
+        HudSkin399s43.draw(sb, TENSION_GLOBE, x, y, side, side);
         int value = Math.round(WorldTension.get());
         if (value != lastPercent) {
             percent.setLength(0);
             percent.append(value).append('%');
             lastPercent = value;
         }
-        int globePad = globeSize / 10;
-        label(sb, percent, globeX + globePad, globeY + globePad,
-              globeSize - 2 * globePad, globeSize - 2 * globePad,
-              Color.WHITE, Math.max(1f, Math.min(1.6f, globeSize / 80f)));
+        int pad = side / 10;
+        int bandW = side - 2 * pad, bandH = side * 2 / 5;
+        int left = x + pad, top = y + (side - bandH) / 2;
+        Image pixel = ImageManager.getImage(Images.pix255_255_255);
+        if (pixel != null && bandH > 0) {
+            saved.set(sb.getColor());
+            try {
+                sb.setColor(.05f, .06f, .07f, .66f);
+                pixel.draw(sb, left, top, bandW, bandH);
+            } finally {
+                sb.setColor(saved);
+            }
+        }
+        label(sb, percent, left, top, bandW, bandH,
+              Color.WHITE, Math.max(1f, Math.min(1.6f, side / 80f)));
     }
 
     static int hit(int x, int y) {

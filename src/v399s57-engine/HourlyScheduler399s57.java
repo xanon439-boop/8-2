@@ -6,7 +6,7 @@ import java.util.Arrays;
 public final class HourlyScheduler399s57 {
     private HourlyScheduler399s57() {}
 
-    private static final long BUDGET_NS = 2500000L;
+    private static final long BUDGET_NS = 2_500_000L;
     private static final int NONE = Integer.MIN_VALUE;
     private static final int RANK = 0, CITIES = 1, SUPPLY = 2, STABILITY = 3, GAME_DATA = 4;
     public static final int SLOT_CONSTRUCTION = 5;
@@ -16,6 +16,7 @@ public final class HourlyScheduler399s57 {
     private static boolean resettingSession;
     private static int sessionTurn = NONE, closingTurn = NONE;
     private static int[] aiDoneTurn = new int[0];
+    private static int[] aiThrottledTurn = new int[0];
     private static int[] aiRetryTurn = new int[0];
     private static int[] constructionDoneTurn = new int[0];
     private static final int[] nextCiv = new int[24];
@@ -23,7 +24,7 @@ public final class HourlyScheduler399s57 {
     private static int pendingRetryStabilityTurn = NONE;
     private static int pendingRetryGameDataTurn = NONE;
     private static int pendingSlotMask;
-    private static long lastFrame = -1L, frameStartNs;
+    private static long frameStartNs, lastSlotFrameStart = Long.MIN_VALUE;
     private static boolean sealed, running, installed;
     private static final int[] settledTurn = new int[6];
     static { Arrays.fill(settledTurn, NONE); }
@@ -49,9 +50,9 @@ public final class HourlyScheduler399s57 {
         pendingRetryGameDataTurn = NONE;
         releasedMask = finishedMask = pendingSlotMask = 0;
         sealed = running = false;
-        lastFrame = -1L;
-        frameStartNs = 0L;
+        lastSlotFrameStart = Long.MIN_VALUE;
         Arrays.fill(aiDoneTurn, NONE);
+        Arrays.fill(aiThrottledTurn, NONE);
         Arrays.fill(aiRetryTurn, NONE);
         Arrays.fill(nextCiv, NONE);
         Arrays.fill(settledTurn, NONE);
@@ -113,27 +114,26 @@ public final class HourlyScheduler399s57 {
         Arrays.fill(settledTurn, NONE);
     }
 
-    private static void beginFrameBudget() {
-        if (Gdx.graphics == null) return;
-        long frame = Gdx.graphics.getFrameId();
-        if (frame != lastFrame || frameStartNs == 0L) {
-            lastFrame = frame;
-            frameStartNs = System.nanoTime();
-        }
+    private static int remainingNanos() {
+        return (int) Clock399s43.remainingBudgetNs(frameStartNs, System.nanoTime(), BUDGET_NS);
+    }
+
+    static boolean hasDaytimeBacklog() {
+        return !sealed && (pendingSlotMask != 0 || (releasedMask & ~finishedMask) != 0);
     }
 
     public static void onHour(int elapsedHours) {
         if (!RTS.isEnabled() || CFG.game == null || CFG.gameAction == null || !Clock399s43.available()) return;
         int turn = Clock399s43.dayIndex();
         ensureSession(turn);
-        beginFrameBudget();
+        frameStartNs = Clock399s43.frameStartNanos();
         HourlyRecovery399s57.onHour(turn, elapsedHours);
         if (elapsedHours >= 1 && elapsedHours <= 24) {
             int hour = elapsedHours % 24; // Closing midnight belongs to this turn.
             int bit = 1 << hour;
             if ((warfareHourMask & bit) == 0) {
                 warfareHourMask |= bit;
-                Hoi4Engine500.onHour(turn, hour, (int) BUDGET_NS);
+                Hoi4Engine500.onHour(turn, hour, remainingNanos());
             }
         }
         if (elapsedHours >= 24) {
@@ -142,11 +142,17 @@ public final class HourlyScheduler399s57 {
             releasedMask |= 1 << elapsedHours;
             if (elapsedHours == 2 || elapsedHours % 4 == 0) {
                 int slot = elapsedHours == 2 ? SLOT_CONSTRUCTION : elapsedHours / 4 - 1;
-                if (System.nanoTime() - frameStartNs >= BUDGET_NS) pendingSlotMask |= 1 << slot;
-                else settle(slot, turn);
+                if (remainingNanos() == 0) pendingSlotMask |= 1 << slot;
+                else startSlot(slot, turn);
             }
-            pumpShards(turn);
+            if (elapsedHours == 23) drainReleased(turn, true);
+            else pumpShards(turn);
         }
+    }
+
+    private static void startSlot(int slot, int turn) {
+        lastSlotFrameStart = frameStartNs;
+        settle(slot, turn);
     }
 
     private static void settle(int slot, int turn) {
@@ -186,20 +192,30 @@ public final class HourlyScheduler399s57 {
         if (Clock399s43.paused() || !Clock399s43.available()) return;
         int turn = Clock399s43.dayIndex();
         ensureSession(turn);
-        beginFrameBudget();
+        frameStartNs = Clock399s43.frameStartNanos();
         if (sealed) return;
         if (currentHour == 0) releasedMask |= 1;
+        drainReleased(turn, currentHour == 23);
+    }
+
+    private static void drainReleased(int turn, boolean beforeMidnight) {
         while (pendingSlotMask != 0) {
-            int slot = Integer.numberOfTrailingZeros(pendingSlotMask);
-            if (System.nanoTime() - frameStartNs >= BUDGET_NS) return;
+            if (remainingNanos() == 0) return;
+            if (beforeMidnight && lastSlotFrameStart == frameStartNs) break;
+            // Construction is released at 02:00, before rank and the other slots.
+            int slot = beforeMidnight && (pendingSlotMask & (1 << SLOT_CONSTRUCTION)) != 0
+                    ? SLOT_CONSTRUCTION : Integer.numberOfTrailingZeros(pendingSlotMask);
+            // Dequeue the attempt only. Failed work remains eligible at midnight.
             pendingSlotMask &= ~(1 << slot);
-            settle(slot, turn);
+            startSlot(slot, turn);
+            if (beforeMidnight) break;
         }
         pumpShards(turn);
     }
 
     private static void pumpShards(int turn) {
         if (running || sealed || releasedMask == finishedMask || Gdx.graphics == null || CFG.oAI == null) return;
+        if (remainingNanos() == 0) return;
         running = true;
         try {
             int civsSize = CFG.game.getCivsSize();
@@ -207,11 +223,13 @@ public final class HourlyScheduler399s57 {
                 int oldSize = aiDoneTurn.length;
                 aiDoneTurn = Arrays.copyOf(aiDoneTurn, civsSize);
                 Arrays.fill(aiDoneTurn, oldSize, civsSize, NONE);
+                aiThrottledTurn = Arrays.copyOf(aiThrottledTurn, civsSize);
+                Arrays.fill(aiThrottledTurn, oldSize, civsSize, NONE);
                 aiRetryTurn = Arrays.copyOf(aiRetryTurn, civsSize);
                 Arrays.fill(aiRetryTurn, oldSize, civsSize, NONE);
             }
             if (aiDataTurn != turn) {
-                if (System.nanoTime() - frameStartNs >= BUDGET_NS) return;
+                if (remainingNanos() == 0) return;
                 CFG.oAI.buildAIData();
                 aiDataTurn = turn;
             }
@@ -219,21 +237,22 @@ public final class HourlyScheduler399s57 {
                 int bit = 1 << h;
                 if ((releasedMask & ~finishedMask & bit) == 0) continue;
                 while (nextCiv[h] < civsSize) {
-                    if (System.nanoTime() - frameStartNs >= BUDGET_NS) return;
+                    if (remainingNanos() == 0) return;
                     int id = nextCiv[h];
                     Civilization civ = CFG.game.getCiv(id);
                     if (id % 24 != h || civ == null
-                            || civ.getControlledByPlayer() || alreadyDoneAiForTurn(id, turn)) {
+                            || civ.getControlledByPlayer() || alreadyDoneAiForTurn(id, turn)
+                            || aiThrottledTurn[id] == turn) {
                         nextCiv[h] = id + 24;
                         continue;
                     }
-                    if (System.nanoTime() - frameStartNs >= BUDGET_NS) return;
+                    if (remainingNanos() == 0) return;
                     nextCiv[h] = id + 24;
                     if (ClausewitzEngine399s50.shouldRunAiCountryTurn(id)) {
                         aiRetryTurn[id] = turn;
                         tryAiCountry(id, turn);
                     } else {
-                        aiDoneTurn[id] = turn;
+                        aiThrottledTurn[id] = turn;
                     }
                 }
                 finishedMask |= bit;

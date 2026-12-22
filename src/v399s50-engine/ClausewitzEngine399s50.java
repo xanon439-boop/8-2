@@ -188,12 +188,16 @@ public final class ClausewitzEngine399s50 {
         Civilization civ = game.getCiv(civId);
         if (civ == null || civ.getControlledByPlayer()) return true;
 
-        // Record every eligible observation, including the last day of a war.
         boolean atWar = civ.isAtWar();
-        int count = civ.getNumOfProvinces();
-        long hash = splitMix64(~(long) count);
-        for (int i = 0; i < count; i++) hash += splitMix64(civ.getProvinceID(i));
-        boolean changed;
+        boolean scheduled = !atWar && (turn <= 3 || (civId + turn) % 7 == 0);
+        long hash = 0L;
+        if (!atWar) {
+            // Even scheduled peace turns need a baseline for same-count swaps next turn.
+            int count = civ.getNumOfProvinces();
+            hash = splitMix64(~(long) count);
+            for (int i = 0; i < count; i++) hash += splitMix64(civ.getProvinceID(i));
+        }
+        boolean run;
         synchronized (AI_LOCK) {
             if (game != aiLastGame) resetAiCache(game);
             if (aiSeen == null) {
@@ -205,12 +209,16 @@ public final class ClausewitzEngine399s50 {
                 aiLastTerrHash = java.util.Arrays.copyOf(aiLastTerrHash, size);
                 aiSeen = java.util.Arrays.copyOf(aiSeen, size);
             }
-            changed = !aiSeen[civId] || aiWasAtWar[civId] != atWar || aiLastTerrHash[civId] != hash;
-            aiWasAtWar[civId] = atWar;
+            if (atWar) {
+                aiWasAtWar[civId] = true;
+                return true;
+            }
+            run = scheduled || !aiSeen[civId] || aiWasAtWar[civId] || aiLastTerrHash[civId] != hash;
+            aiWasAtWar[civId] = false;
             aiLastTerrHash[civId] = hash;
             aiSeen[civId] = true;
         }
-        if (turn <= 3 || atWar || changed) return true;
+        if (run) return true;
         if (civ.civGameData != null) {
             if (civ.civGameData.civPlans != null
                     && civ.civGameData.civPlans.iWarPreparationsSize > 0) return true;
@@ -218,7 +226,7 @@ public final class ClausewitzEngine399s50 {
                     && civ.civGameData.civilization_Diplomacy_GameData.messageBox != null
                     && civ.civGameData.civilization_Diplomacy_GameData.messageBox.getMessagesSize() > 0) return true;
         }
-        return (civId + turn) % 7 == 0;
+        return false;
     }
 
     public static boolean beginDrainMoves() {

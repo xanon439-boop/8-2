@@ -25,6 +25,13 @@ public final class Hoi4CombatTick500 {
     private static final int[] battleHours = new int[MAX_BATTLES];
     private static final int[] lastTickKey = new int[MAX_BATTLES];
     private static final int[] tickMask = new int[MAX_BATTLES];
+    private static final int[] lastLegacyHour = new int[MAX_BATTLES];
+    private static final long[] lastAbsHour = new long[MAX_BATTLES];
+    // Three native day records per province, separate from exchange slots and damage.
+    private static long[] nativeDays = new long[0];
+    static {
+        java.util.Arrays.fill(lastAbsHour, -1L);
+    }
     private static int activeCount;
 
     private static int find(int provinceId) {
@@ -44,6 +51,9 @@ public final class Hoi4CombatTick500 {
 
     // A removal invalidates the old index of the last battle.
     public static void clearBattle(int provinceId) {
+        if (provinceId >= 0 && provinceId < nativeDays.length / 3) {
+            java.util.Arrays.fill(nativeDays, provinceId * 3, provinceId * 3 + 3, 0L);
+        }
         int i = find(provinceId);
         if (i < 0) return;
         int end = --activeCount;
@@ -60,18 +70,23 @@ public final class Hoi4CombatTick500 {
             battleHours[i] = battleHours[end];
             lastTickKey[i] = lastTickKey[end];
             tickMask[i] = tickMask[end];
+            lastLegacyHour[i] = lastLegacyHour[end];
+            lastAbsHour[i] = lastAbsHour[end];
         }
         clearSlot(end);
     }
 
     private static void clearSlot(int i) {
         provIds[i] = battleHours[i] = lastTickKey[i] = tickMask[i] = 0;
+        lastLegacyHour[i] = 0;
+        lastAbsHour[i] = -1L;
         atkHpRem[i] = defHpRem[i] = atkOrgRem[i] = defOrgRem[i] = 0.0f;
         atkOrgCorrection[i] = defOrgCorrection[i] = 0.0;
         atkCorrection[i] = defCorrection[i] = 0.0;
     }
 
     public static void resetSession() {
+        java.util.Arrays.fill(nativeDays, 0L);
         while (activeCount > 0) clearSlot(--activeCount);
     }
 
@@ -115,25 +130,32 @@ public final class Hoi4CombatTick500 {
         return whole;
     }
 
-    private static double hits(float soft, float hard, float hardness, float mult, float defense) {
-        double h = Math.max(0.0, Math.min(1.0, hardness));
-        return Hoi4CombatMath400.effectiveHits((soft * (1.0 - h) + hard * h) * mult, defense);
-    }
-
     public static void computeHourlyExchange(int slot, int turnId, int hour,
             float atkSoft, float atkHard, float atkBreakthrough, float atkHardness,
             float atkArmor, float atkPiercing, float defSoft, float defHard,
             float defDefense, float defHardness, float defArmor, float defPiercing,
             float atkMult, float defMult, float[] outResult) {
-        if (outResult == null || outResult.length < 4) return;
+        stepHourlyCombatExchange(slot, turnId, hour, atkSoft, atkHard, atkBreakthrough, atkHardness,
+                atkArmor, atkPiercing, defSoft, defHard, defDefense, defHardness, defArmor,
+                defPiercing, atkMult, defMult, outResult);
+    }
+
+    public static boolean stepHourlyCombatExchange(int slot, int turnId, int hour,
+            float atkSoft, float atkHard, float atkBreakthrough, float atkHardness,
+            float atkArmor, float atkPiercing, float defSoft, float defHard,
+            float defDefense, float defHardness, float defArmor, float defPiercing,
+            float atkMult, float defMult, float[] outResult) {
+        if (outResult == null || outResult.length < 4) return false;
         outResult[0] = outResult[1] = outResult[2] = outResult[3] = 0.0f;
-        if (slot < 0 || slot >= activeCount || hour < 0 || hour >= 24) return;
+        if (slot < 0 || slot >= activeCount || hour < 0 || hour >= 24) return false;
         int bit = 1 << hour;
         int mask = lastTickKey[slot] == turnId ? tickMask[slot] : 0;
-        if ((mask & bit) != 0 || (tickMask[slot] != 0 && turnId < lastTickKey[slot])) return;
+        // Legacy callers have no date. Only consecutive midnight ticks signal a new day.
+        if (lastLegacyHour[slot] == 23 && hour == 0) mask = 0;
+        if ((mask & bit) != 0 || (tickMask[slot] != 0 && turnId < lastTickKey[slot])) return false;
 
-        double forward = hits(atkSoft, atkHard, defHardness, atkMult, defDefense);
-        double counter = hits(defSoft, defHard, atkHardness, defMult, atkBreakthrough);
+        double forward = modifiedHits(atkSoft, atkHard, defHardness, atkMult, defDefense, defMult);
+        double counter = modifiedHits(defSoft, defHard, atkHardness, defMult, atkBreakthrough, atkMult);
         boolean a = atkArmor > defPiercing;
         boolean d = defArmor > atkPiercing;
         // v400 damage is already hourly. Keep fractional damage for the caller.
@@ -143,10 +165,88 @@ public final class Hoi4CombatTick500 {
         outResult[3] = clampDamage(Hoi4CombatMath400.hourlyOrgDamage(counter, d, a));
         lastTickKey[slot] = turnId;
         tickMask[slot] = mask | bit;
+        lastLegacyHour[slot] = hour;
+        return true;
+    }
+
+    private static double positive(double value) {
+        return isFinite(value) && value > 0.0 ? value : 0.0;
+    }
+
+    private static double satMul(double a, double b) {
+        if (positive(a) == 0.0 || positive(b) == 0.0) return 0.0;
+        return Math.min(1e150, a * b);
+    }
+
+    private static double modifiedHits(double soft, double hard, double targetHardness,
+            double modifier, double protection, double targetModifier) {
+        double h = Math.min(1.0, positive(targetHardness));
+        double attack = satMul(satMul(soft, 1.0 - h) + satMul(hard, h), modifier);
+        return Hoi4CombatMath400.effectiveHits(attack, satMul(protection, targetModifier));
+    }
+
+    private static void writeLosses(double hits, double armor, double piercing,
+            double targetArmor, double targetPiercing, double str, double maxStr,
+            double org, double cap, double[] out, int offset) {
+        double strLoss = Hoi4CombatMath400.hourlyStrDamage(hits, false)
+                * Hoi4CombatMath400.hourlyArmorStrMultiplier(targetArmor, piercing);
+        double orgLoss = Hoi4CombatMath400.hourlyOrgDamage(hits, false, false)
+                * Hoi4CombatMath400.hourlyArmorOrgMultiplier(armor, targetPiercing, targetArmor, piercing);
+        out[offset] = Hoi4CombatMath400.clampHourlyStrLoss(strLoss, str, maxStr);
+        out[offset + 1] = Hoi4CombatMath400.clampHourlyOrgLoss(orgLoss, org, cap);
+    }
+
+    /** battleId is the stable key passed to clearBattle, not the movable slot index. */
+    public static boolean stepFullHourlyCombatExchange(int battleId, long absoluteHour,
+            double atkSoft, double atkHard, double atkBreakthrough, double atkArmor,
+            double atkPiercing, double atkHardness, double atkMod, double atkStr,
+            double atkMaxStr, double atkOrg, double atkOrgCap,
+            double defSoft, double defHard, double defDefense, double defArmor,
+            double defPiercing, double defHardness, double defMod, double defStr,
+            double defMaxStr, double defOrg, double defOrgCap, double[] out4) {
+        if (out4 == null || out4.length < 4) return false;
+        out4[0] = out4[1] = out4[2] = out4[3] = 0.0;
+        if (battleId < 0 || absoluteHour < 0L) return false;
+        int slot = registerOrFindBattle(battleId);
+        if (slot < 0 || absoluteHour <= lastAbsHour[slot]) return false;
+        double forward = modifiedHits(atkSoft, atkHard, defHardness, atkMod, defDefense, defMod);
+        double counter = modifiedHits(defSoft, defHard, atkHardness, defMod, atkBreakthrough, atkMod);
+        writeLosses(forward, atkArmor, atkPiercing, defArmor, defPiercing,
+                defStr, defMaxStr, defOrg, defOrgCap, out4, 0);
+        writeLosses(counter, defArmor, defPiercing, atkArmor, atkPiercing,
+                atkStr, atkMaxStr, atkOrg, atkOrgCap, out4, 2);
+        lastAbsHour[slot] = absoluteHour;
+        return true;
+    }
+
+    public static boolean rollHourlyReinforce(long seed, double chance) {
+        if (!isFinite(chance) || chance <= 0.0) return false;
+        if (chance >= 1.0) return true;
+        long z = seed + 0x9E3779B97F4A7C15L;
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        z ^= z >>> 31;
+        return (z >>> 11) * 0x1.0p-53 < chance;
     }
 
     private static float clampDamage(double v) {
         return isFinite(v) ? (float) Math.min(v, 1e9) : 0f;
+    }
+
+    // Each day packs a one-based turn and a 24-bit hour mask. Repeated hits only set the same bit.
+    public static void onHour(int provinceId, long absoluteHour) {
+        if (provinceId < 0 || provinceId >= Integer.MAX_VALUE / 3 || absoluteHour < 0L) return;
+        long turn = absoluteHour / 72L + 1L;
+        if (turn > (long) Integer.MAX_VALUE + 1L) return;
+        int index = provinceId * 3 + (int) (absoluteHour / 24L % 3L);
+        if (index >= nativeDays.length) {
+            int capacity = Math.max(provinceId * 3 + 3, Math.max(192, nativeDays.length * 2));
+            nativeDays = java.util.Arrays.copyOf(nativeDays, capacity);
+        }
+        long prior = nativeDays[index];
+        if ((prior >>> 24) > turn) return;
+        if ((prior >>> 24) != turn) prior = turn << 24;
+        nativeDays[index] = prior | (1L << (int) (absoluteHour % 24L));
     }
 
     public static void onHour(int turnId, int hour) {

@@ -31,20 +31,141 @@ public final class Hoi4HourlyMarch506 {
     private static double[] progress = new double[INITIAL_CAPACITY];
     private static double[] hourDelta = new double[INITIAL_CAPACITY];
     private static int[] lastHourKey = new int[INITIAL_CAPACITY];
+    private static int[] recCiv = new int[INITIAL_CAPACITY];
+    private static int[] countryScannedKey;
     private static boolean[] settled = new boolean[INITIAL_CAPACITY];
     private static int[] arrivals = new int[INITIAL_CAPACITY];
+    private static long[] hashKeys = new long[hashCapacity(INITIAL_CAPACITY)];
+    private static int[] hashSlots = new int[hashKeys.length];
+    private static int[] occupied = new int[INITIAL_CAPACITY];
+    // Links encode index + 1 so freshly allocated heads are already empty.
+    private static int[] provHead;
+    private static int[] provNext = new int[INITIAL_CAPACITY];
+    private static int[] dirtyProvs = new int[INITIAL_CAPACITY];
+    private static int dirtyCount;
+    private static float[] segDx = new float[INITIAL_CAPACITY];
+    private static float[] segDy = new float[INITIAL_CAPACITY];
+    private static float[] segLen = new float[INITIAL_CAPACITY];
+    private static float[] segAngleDeg = new float[INITIAL_CAPACITY];
+    private static float[] segWidth = new float[INITIAL_CAPACITY];
     private static int count;
 
-    public static void resetSession() {
+    private static void clearHeads() {
+        while (dirtyCount > 0) provHead[dirtyProvs[--dirtyCount]] = 0;
+    }
+
+    private static void indexRoutes(int provinces) {
+        clearHeads();
         lastGlideProv = null;
+        if (count == 0 || provinces <= 1) return;
+        if (provHead == null || provHead.length != provinces) provHead = new int[provinces];
+        // Reverse insertion preserves the old first-wins tie break.
+        for (int i = count - 1; i >= 0; --i) {
+            int id = fromProv[i];
+            if (id <= 0 || id >= provinces) continue;
+            if (provHead[id] == 0) dirtyProvs[dirtyCount++] = id;
+            provNext[i] = provHead[id];
+            provHead[id] = i + 1;
+        }
+        // Map resources can be unavailable during headless ticks or loading.
+        try {
+            if (CFG.map == null || CFG.map.getMapBG() == null) return;
+            float width = CFG.map.getMapBG().getWidth();
+            if (!validNumber(width) || width <= 0f) return;
+            for (int i = 0; i < count; ++i) {
+                if (!settled[i] && segWidth[i] != width && fromProv[i] > 0
+                        && fromProv[i] < provinces && toProv[i] > 0 && toProv[i] < provinces)
+                    cacheSegment(i, CFG.game.getProvince(fromProv[i]), width);
+            }
+        } catch (RuntimeException | LinkageError unavailable) {
+            // Leave uncached routes for the first draw with a ready map.
+        }
+    }
+
+    private static boolean cacheSegment(int i, Province from, float width) {
+        if (segWidth[i] != width) {
+            Province to = CFG.game.getProvince(toProv[i]);
+            if (from == null || to == null) return false;
+            float dx = ((float) to.getCenterX() - from.getCenterX()) % width;
+            if (dx > width * 0.5f) dx -= width;
+            else if (dx < -width * 0.5f) dx += width;
+            float dy = (float) from.getCenterY() - to.getCenterY();
+            double length = Math.hypot(dx, dy);
+            segDx[i] = dx;
+            segDy[i] = dy;
+            segLen[i] = length <= 220.0 ? (float) length : -1f;
+            if (segLen[i] > 0f) segAngleDeg[i] = (float) Math.toDegrees(Math.atan2(dy, dx));
+            segWidth[i] = width;
+        }
+        return segLen[i] > 0f;
+    }
+
+    public static void resetSession() {
+        clearHeads();
+        lastGlideProv = null;
+        clearHash(count);
+        countryScannedKey = null;
         count = 0;
     }
 
+    static int hashCapacity(int capacity) {
+        return Integer.highestOneBit(Math.max(32, capacity * 2 - 1)) << 1;
+    }
+
+    // Positive IDs only. At most half the buckets are occupied.
+    static int hashBucket(long[] keys, long id) {
+        long mixed = (id ^ (id >>> 33)) * 0xff51afd7ed558ccdL;
+        int mask = keys.length - 1;
+        int b = (int) (mixed ^ (mixed >>> 33)) & mask;
+        while (keys[b] != 0L && keys[b] != id) b = (b + 1) & mask;
+        return b;
+    }
+
+    static int hashLookup(long[] keys, int[] slots, long id) {
+        if (id <= 0L) return -1;
+        int b = hashBucket(keys, id);
+        return keys[b] == id ? slots[b] : -1;
+    }
+
     private static int find(long id) {
-        for (int i = 0; i < count; i++) {
-            if (divIds[i] == id) return i;
-        }
-        return -1;
+        return hashLookup(hashKeys, hashSlots, id);
+    }
+
+    private static void indexDivision(int i) {
+        long id = divIds[i];
+        int b = hashBucket(hashKeys, id);
+        hashKeys[b] = id;
+        hashSlots[b] = i;
+        occupied[i] = b;
+    }
+
+    private static void clearHash(int size) {
+        // Bound clearing by the active set even after a large army disbands.
+        for (int i = 0; i < size; i++) hashKeys[occupied[i]] = 0L;
+    }
+
+    private static void grow() {
+        int newCap = divIds.length * 2;
+        divIds = Arrays.copyOf(divIds, newCap);
+        fromProv = Arrays.copyOf(fromProv, newCap);
+        toProv = Arrays.copyOf(toProv, newCap);
+        progress = Arrays.copyOf(progress, newCap);
+        hourDelta = Arrays.copyOf(hourDelta, newCap);
+        settled = Arrays.copyOf(settled, newCap);
+        arrivals = Arrays.copyOf(arrivals, newCap);
+        lastHourKey = Arrays.copyOf(lastHourKey, newCap);
+        recCiv = Arrays.copyOf(recCiv, newCap);
+        hashKeys = new long[hashCapacity(newCap)];
+        hashSlots = new int[hashKeys.length];
+        occupied = new int[newCap];
+        provNext = Arrays.copyOf(provNext, newCap);
+        dirtyProvs = Arrays.copyOf(dirtyProvs, newCap);
+        segDx = Arrays.copyOf(segDx, newCap);
+        segDy = Arrays.copyOf(segDy, newCap);
+        segLen = Arrays.copyOf(segLen, newCap);
+        segAngleDeg = Arrays.copyOf(segAngleDeg, newCap);
+        segWidth = Arrays.copyOf(segWidth, newCap);
+        for (int i = 0; i < count; i++) indexDivision(i);
     }
 
     public static float getDivisionProgress(long divId) {
@@ -52,16 +173,21 @@ public final class Hoi4HourlyMarch506 {
         return i < 0 ? 0f : (float) progress[i];
     }
 
-    private static int advance(long id, int from, int to, double delta, int key) {
+    private static int advance(long id, int from, int to, double delta, int key, int civId) {
+        if (id <= 0L) return -1;
         int i = find(id);
         boolean added = i < 0;
         if (added) {
+            if (count == divIds.length) grow();
             i = count++;
             divIds[i] = id;
+            indexDivision(i);
         }
+        recCiv[i] = civId;
         boolean repair = !validNumber(progress[i]);
         boolean sameRoute = !added && fromProv[i] == from && toProv[i] == to;
         if (!sameRoute || repair) {
+            if (!sameRoute) segWidth[i] = 0f;
             fromProv[i] = from;
             toProv[i] = to;
             progress[i] = hourDelta[i] = 0.0;
@@ -79,16 +205,30 @@ public final class Hoi4HourlyMarch506 {
     }
 
     private static void prune(int key) {
+        final int[] scanned = countryScannedKey;
+        int oldCount = count;
         for (int i = count - 1; i >= 0; i--) {
             if (lastHourKey[i] == key) continue;
+            int civ = recCiv[i];
+            if (scanned != null && (civ <= 0 || civ >= scanned.length || scanned[civ] != key)) continue;
             int tail = --count;
             divIds[i] = divIds[tail];
+            recCiv[i] = recCiv[tail];
             fromProv[i] = fromProv[tail];
+            segDx[i] = segDx[tail];
+            segDy[i] = segDy[tail];
+            segLen[i] = segLen[tail];
+            segAngleDeg[i] = segAngleDeg[tail];
+            segWidth[i] = segWidth[tail];
             toProv[i] = toProv[tail];
             progress[i] = progress[tail];
             hourDelta[i] = hourDelta[tail];
             settled[i] = settled[tail];
             lastHourKey[i] = lastHourKey[tail];
+        }
+        if (oldCount != count) {
+            clearHash(oldCount);
+            for (int i = 0; i < count; i++) indexDivision(i);
         }
     }
 
@@ -105,15 +245,24 @@ public final class Hoi4HourlyMarch506 {
         if (game == null) return false;
         int countries = game.getCivsSize();
         int provinces = game.getProvincesSize();
-        for (int civId = 1; civId < countries; civId++) {
+        int[] scanned = countryScannedKey;
+        if (scanned == null || scanned.length != countries) {
+            scanned = new int[countries];
+            countryScannedKey = scanned;
+        }
+        // Invalidate previous successes even on a same-hour retry or at hour zero.
+        Arrays.fill(scanned, ~key);
+        for (int civId = 1; civId < scanned.length; civId++) {
             try {
                 tickCountry(civId, provinces, key);
+                scanned[civId] = key;
             } catch (RuntimeException | LinkageError failure) {
                 complete = false;
                 // A failed country must not interrupt other countries' marches.
             }
         }
         prune(key);
+        indexRoutes(provinces);
         return complete;
     }
 
@@ -140,19 +289,8 @@ public final class Hoi4HourlyMarch506 {
             Province pFrom = CFG.game.getProvince(from);
             Province pTo = CFG.game.getProvince(to);
             if (pFrom == null || pTo == null || !adjacent(pFrom, to)) continue;
-            if (count >= divIds.length) {
-                int newCap = divIds.length * 2;
-                divIds = Arrays.copyOf(divIds, newCap);
-                fromProv = Arrays.copyOf(fromProv, newCap);
-                toProv = Arrays.copyOf(toProv, newCap);
-                progress = Arrays.copyOf(progress, newCap);
-                hourDelta = Arrays.copyOf(hourDelta, newCap);
-                settled = Arrays.copyOf(settled, newCap);
-                arrivals = Arrays.copyOf(arrivals, newCap);
-                lastHourKey = Arrays.copyOf(lastHourKey, newCap);
-            }
             double delta = computeHourlyStep((float) d.supplies, d.marchWait);
-            int index = advance(d.id, from, to, delta, key);
+            int index = advance(d.id, from, to, delta, key, civId);
             if (index >= 0) {
                 d.marchWait = 0;
                 arrivals[arrivalCount++] = index;
@@ -198,6 +336,12 @@ public final class Hoi4HourlyMarch506 {
     private static Province lastGlideProv;
     private static double lastGlideFraction;
     private static float lastGlideDx, lastGlideDy;
+    private static float cachedWorldW;
+
+    private static boolean mapReady() {
+        return CFG.game != null && CFG.map != null && CFG.map.getMapBG() != null
+                && CFG.map.getMapCoordinates() != null;
+    }
 
     private static double interpolatedProgress(int i, double frac) {
         double value = progress[i] + hourDelta[i] * frac;
@@ -205,31 +349,38 @@ public final class Hoi4HourlyMarch506 {
     }
 
     public static float counterGlideDx(Province p) {
-        if (p == null || count == 0 || CFG.game == null || CFG.map == null) return 0f;
-        updateGlide(p);
+        if (p == null || count == 0 || !mapReady()) return 0f;
+        lookupGlide(p);
         return lastGlideDx;
     }
 
     public static float counterGlideDy(Province p) {
-        if (p == null || count == 0 || CFG.game == null || CFG.map == null) return 0f;
-        updateGlide(p);
+        if (p == null || count == 0 || !mapReady()) return 0f;
+        lookupGlide(p);
         return lastGlideDy;
     }
 
-    private static void updateGlide(Province p) {
+    private static void lookupGlide(Province p) {
+        if (!mapReady()) {
+            lastGlideProv = null;
+            lastGlideDx = lastGlideDy = 0f;
+            return;
+        }
+        float worldW = CFG.map.getMapBG().getWidth();
         double frac = Clock399s43.hourFraction();
-        if (p == lastGlideProv && frac == lastGlideFraction) return;
+        if (p == lastGlideProv && frac == lastGlideFraction && worldW == cachedWorldW) return;
+        cachedWorldW = worldW;
         lastGlideProv = p;
         lastGlideFraction = frac;
         lastGlideDx = lastGlideDy = 0f;
-        if (!validNumber(frac)) return;
+        if (!validNumber(frac) || !validNumber(worldW) || worldW <= 0f) return;
         int id = p.getProvinceID();
         int total = CFG.game.getProvincesSize();
-        if (id <= 0 || id >= total) return;
+        if (id <= 0 || id >= total || provHead == null || id >= provHead.length) return;
         int best = -1;
         double t = -1.0;
-        for (int i = 0; i < count; i++) {
-            if (fromProv[i] != id || settled[i] || toProv[i] <= 0 || toProv[i] >= total) continue;
+        for (int i = provHead[id] - 1; i >= 0; i = provNext[i] - 1) {
+            if (settled[i] || toProv[i] <= 0 || toProv[i] >= total) continue;
             double candidate = interpolatedProgress(i, frac);
             if (candidate > t) {
                 best = i;
@@ -237,21 +388,13 @@ public final class Hoi4HourlyMarch506 {
             }
         }
         if (best < 0) return;
-        Province to = CFG.game.getProvince(toProv[best]);
-        double width = CFG.map.getMapBG().getWidth();
-        if (to == null || !validNumber(width) || width <= 0.0) return;
-        double dx = ((double) to.getCenterX() - p.getCenterX()) % width;
-        if (dx > width * 0.5) dx -= width;
-        else if (dx < -width * 0.5) dx += width;
-        // Match the inverted screen Y axis used by the march overlay.
-        double dy = (double) p.getCenterY() - to.getCenterY();
-        if (!validNumber(dx) || !validNumber(dy) || Math.hypot(dx, dy) > 220.0) return;
-        lastGlideDx = (float) (dx * t * 0.76);
-        lastGlideDy = (float) (dy * t * 0.76);
+        if (!cacheSegment(best, p, worldW)) return;
+        lastGlideDx = (float) (segDx[best] * t * 0.76);
+        lastGlideDy = (float) (segDy[best] * t * 0.76);
     }
 
     public static void drawLinearMarchOverlay(SpriteBatch batch) {
-        if (batch == null || count == 0 || CFG.game == null || CFG.map == null) return;
+        if (batch == null || count == 0 || !mapReady() || CFG.map.getMapScale() == null) return;
         if (context != Gdx.app || glContext != Gdx.gl) {
             context = Gdx.app;
             glContext = Gdx.gl;
@@ -281,29 +424,23 @@ public final class Hoi4HourlyMarch506 {
                 if (settled[i] || progress[i] >= 1f || fromProv[i] >= total || toProv[i] >= total) continue;
                 if (fromProv[i] <= 0 || toProv[i] <= 0) continue;
                 Province from = CFG.game.getProvince(fromProv[i]);
-                Province to = CFG.game.getProvince(toProv[i]);
-                if (from == null || to == null) continue;
+                if (from == null || !cacheSegment(i, from, worldW)) continue;
                 float fx = from.getCenterX(), fy = from.getCenterY();
-                float tx = to.getCenterX(), ty = to.getCenterY();
-                float y = -(fy + oy), dy = fy - ty;
+                float y = -(fy + oy), dy = segDy[i], dx = segDx[i];
                 if (Math.max(y, y + dy) < -bottom - pad || Math.min(y, y + dy) > pad) continue;
-                float dx = (tx - fx) % worldW;
-                if (dx > worldW * 0.5f) dx -= worldW;
-                else if (dx < -worldW * 0.5f) dx += worldW;
-                if (!validNumber(dx) || !validNumber(dy) || Math.hypot(dx, dy) > 220f) continue;
                 float x = fx + ox;
                 x -= (float) Math.floor((x + Math.max(dx, 0f) + pad) / worldW) * worldW;
                 float limit = right + pad - Math.min(dx, 0f);
-                if (x > limit || (dx == 0f && dy == 0f)) continue;
+                if (x > limit) continue;
                 float p = (float) interpolatedProgress(i, sub);
                 if (p < 0f) continue;
                 float sy = y * scale;
                 float my = (y + dy * p) * scale;
                 float ey = (y + dy) * scale;
-                float length = (float) Math.sqrt(dx * dx + dy * dy) * scale;
+                float length = segLen[i] * scale;
                 if (!validNumber(length) || !validNumber(sy) || !validNumber(my) || !validNumber(ey)) continue;
                 float wing = Math.min(11f, length * 0.5f);
-                float angle = (float) Math.toDegrees(Math.atan2(dy, dx));
+                float angle = segAngleDeg[i];
                 if (white == null) white = createWhite();
                 for (; x <= limit; x += worldW) {
                     float sx = x * scale;

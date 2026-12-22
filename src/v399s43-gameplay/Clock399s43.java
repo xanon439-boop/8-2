@@ -6,12 +6,16 @@ public final class Clock399s43 {
 
     private static Object game, action;
     private static int turn, baseYear, baseMonth, baseDay, hours;
+    private static int cachedTurnId, cachedYear, cachedMonth, cachedDay;
+    private static boolean dateCached;
     private static int combatHours, recoveryHours;
     private static double fraction, carryMs;
     private static long revision;
     private static long lastPumpFrame = -1L;
     private static final long FRAME_NS = Hoi4Defines400.FRAME_BUDGET_NANOS;
-    private static long budgetFrame = -1L, budgetStart, dispatchFrame = -1L;
+    private static long budgetFrame = -1L, dispatchFrame = -1L;
+    private static long frameStartNs;
+    private static int hoursStartedThisFrame;
     private static volatile int sessionGen;
     private static int sessionCountry = -1;
 
@@ -23,12 +27,28 @@ public final class Clock399s43 {
 
     static long frameStartNanos() {
         long frame = frameId();
-        if (frame < 0L || frame != budgetFrame) {
+        if (frame != budgetFrame || (frame < 0L && !updating && !pumping)) {
             budgetFrame = frame;
-            budgetStart = System.nanoTime();
+            frameStartNs = System.nanoTime();
+            hoursStartedThisFrame = 0;
         }
-        return budgetStart;
+        return frameStartNs;
     }
+
+    static long remainingBudgetNs(long startNs, long nowNs, long budgetNs) {
+        long elapsed = nowNs - startNs;
+        if (budgetNs <= 0L || elapsed >= budgetNs) return 0L;
+        return elapsed <= 0L ? budgetNs : budgetNs - elapsed;
+    }
+
+    static long remainingFrameBudgetNanos(long budgetNs) {
+        return remainingBudgetNs(frameStartNanos(), System.nanoTime(), budgetNs);
+    }
+
+    static int clampHoursPerFrame(int requested, int speed) {
+        return Math.max(0, speed >= 4 ? Math.min(requested, 2) : requested);
+    }
+
     private static boolean pending, updating, nativeTurn, pumping;
     private static HourStep step;
 
@@ -43,6 +63,7 @@ public final class Clock399s43 {
         baseYear = Game_Calendar.currentYear;
         baseMonth = Game_Calendar.currentMonth;
         baseDay = Game_Calendar.currentDay;
+        dateCached = false;
         hours = 0;
         combatHours = recoveryHours = 0;
         fraction = 0;
@@ -122,9 +143,9 @@ public final class Clock399s43 {
         if (!inGameSession()) return 12.0;
         int h = hour();
         if (h < 0 || h >= 24) h = ((h % 24) + 24) % 24;
-        double frac = fraction;
+        double frac = displayFraction();
         if (Double.isNaN(frac) || Double.isInfinite(frac)) frac = 0.0;
-        return h + Math.max(0.0, Math.min(frac, 0.9999));
+        return h + frac;
     }
 
     public static int solarTick1800() {
@@ -152,8 +173,16 @@ public final class Clock399s43 {
         return 3 | (isMacroTick() ? 4 : 0) | (isWeeklyTick() ? 8 : 0);
     }
 
-    public static float hourFraction() { return (float) fraction; }
-    public static float turnProgress() { return (float) ((hours + fraction) / 24.0f); }
+    private static double displayFraction() {
+        if (hours >= 24) return 0.0;
+        if (carryMs >= 3600000.0) return 0.999;
+        return Math.max(0.0, Math.min(fraction, 0.999));
+    }
+
+    public static float hourFraction() { return (float) displayFraction(); }
+    public static float turnProgress() {
+        return (float) ((hours + displayFraction()) / 24.0f);
+    }
 
     // The native turn may advance TURN_ID before the clock reanchors.
     // Mark each successful hourly pass once, never once per division.
@@ -174,15 +203,25 @@ public final class Clock399s43 {
     }
 
     private static int date(int part) {
-        int y = game == null ? Game_Calendar.currentYear : baseYear;
-        int m = game == null ? Game_Calendar.currentMonth : baseMonth;
-        int d = (game == null ? Game_Calendar.currentDay : baseDay) + hours / 24;
-        int length = Game_Calendar.getNumOfDaysInMonth(m);
-        if (d > length) {
-            d -= length;
-            if (++m > 12) { m = 1; y++; }
+        // The native turn ID can advance before the anchored date changes.
+        int offset = hours / 24;
+        int displayTurn = turn + offset;
+        if (!dateCached || cachedTurnId != displayTurn) {
+            int y = game == null ? Game_Calendar.currentYear : baseYear;
+            int m = game == null ? Game_Calendar.currentMonth : baseMonth;
+            int d = (game == null ? Game_Calendar.currentDay : baseDay) + offset;
+            int length = Game_Calendar.getNumOfDaysInMonth(m);
+            if (d > length) {
+                d -= length;
+                if (++m > 12) { m = 1; y++; }
+            }
+            cachedTurnId = displayTurn;
+            cachedYear = y;
+            cachedMonth = m;
+            cachedDay = d;
+            dateCached = game != null;
         }
-        return part == 0 ? y : part == 1 ? m : d;
+        return part == 0 ? cachedYear : part == 1 ? cachedMonth : cachedDay;
     }
 
     public static int year() { return date(0); }
@@ -281,10 +320,10 @@ public final class Clock399s43 {
         if (pumping || updating) return;
         long frameId = frameId();
         if (frameId >= 0L && frameId == lastPumpFrame) return;
+        long start = frameStartNanos();
         pumping = true;
         try {
             lastPumpFrame = frameId;
-            long start = frameStartNanos();
             for (int stage = 0; stage < 48 && System.nanoTime() - start < FRAME_NS; stage++) {
                 if (game != CFG.game || action != CFG.gameAction || !hudVisible()) return;
                 Game_Action$TurnStates state = CFG.gameAction.getActiveTurnState();
@@ -366,15 +405,18 @@ public final class Clock399s43 {
         try {
             HourlyScheduler399s57.install();
             HourlyScheduler399s57.pump(hours);
-            double remaining = fraction + carryMs / 3600000.0 + Math.min(0.1, deltaSeconds) * Hoi4CombatMath400.hoursPerSecond(speed());
+            int currentSpeed = speed();
+            int frameLimit = clampHoursPerFrame(24, currentSpeed);
+            double remaining = fraction + carryMs / 3600000.0 + Math.min(0.1, deltaSeconds) * Hoi4CombatMath400.hoursPerSecond(currentSpeed);
             carryMs = 0;
             fraction = 0;
             while (remaining >= 1.0 - 1e-9) {
-                if (System.nanoTime() - start >= FRAME_NS) {
+                if (hoursStartedThisFrame >= frameLimit || System.nanoTime() - start >= FRAME_NS) {
                     saveRemaining(remaining);
                     return false;
                 }
                 remaining -= 1;
+                hoursStartedThisFrame++;
                 hours++;
                 revision++;
                 pending = hours == 24;
@@ -389,6 +431,12 @@ public final class Clock399s43 {
                     return false;
                 }
                 if (pending) return reserveDispatch();
+                // Give pump(23) one more frame before closing, even at high speed.
+                if (hours == 23 && remaining >= 1.0 - 1e-9
+                        && HourlyScheduler399s57.hasDaytimeBacklog()) {
+                    saveRemaining(remaining);
+                    return false;
+                }
             }
             fraction = Math.max(0, remaining);
             return false;

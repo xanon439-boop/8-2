@@ -28,21 +28,50 @@ public final class HudSkin399s43 {
         MM_POL_OFF=20, MM_POL_ON=21, MM_DIP_OFF=22, MM_DIP_ON=23,
         MM_SUP_OFF=24, MM_SUP_ON=25, MM_TER_OFF=26, MM_TER_ON=27,
         MM_RAIL_OFF=28, MM_RAIL_ON=29, PANEL_MAPMODE_BG=30, PANEL_DATE_OVERLAY=31,
-        BTN_HUD_NORMAL=32, BTN_HUD_WIDE=33, ARMY_BADGE_BG=34;
+        BTN_HUD_NORMAL=32, BTN_HUD_WIDE=33, ARMY_BADGE_BG=34,
+        CMD_BAR_BG=35, CMD_FRONT_OFF=36, CMD_FRONT_ON=37, CMD_ATTACK_OFF=38,
+        CMD_ATTACK_ON=39, CMD_PLAY_OFF=40, CMD_PLAY_ON=41, CMD_STOP_OFF=42,
+        CMD_STOP_ON=43, CMD_STANCE_CAUTIOUS=44, CMD_STANCE_BALANCED=45, CMD_STANCE_AGGRESSIVE=46,
+        CMD_FILL=47, CMD_CLEAR=48, CMD_SELECT=49, CMD_MORE=50,
+        TOP_POLITICS=51, TOP_FOCUS=52, TOP_RESEARCH=53, TOP_DIPLOMACY=54,
+        TOP_TRADE=55, TOP_CONSTRUCTION=56, TOP_PRODUCTION=57, TOP_ARMY=58,
+        TOP_NAVY=59, DRAWER_HEADER=60, DRAWER_CARD=61, DRAWER_CLOSE=62,
+        PANEL_METAL=63;
     private static final String[] NAMES={
-        "panel_top.png","panel_functions.png","panel_clock.png","panel_modes.png",
-        "flag_frame.png","clock_minus.png","clock_pause.png","clock_play.png","clock_plus.png",
-        "speed_on.png","speed_off.png","tension_globe.png","army_card.png","alert_default.png",
-        "panel_stats.png","action_normal.png","action_selected.png","alert_frame.png",
-        "army_selected.png","army_add.png",
-        "mm_pol_off.png","mm_pol_on.png","mm_dip_off.png","mm_dip_on.png",
-        "mm_sup_off.png","mm_sup_on.png","mm_ter_off.png","mm_ter_on.png",
-        "mm_rail_off.png","mm_rail_on.png","panel_mapmode_bg.png","panel_date_overlay.png",
-        "btn_hud_normal.png","btn_hud_wide.png","army_badge_bg.png"
+        "hoi4_ui/panel_top.png", "hoi4_ui/panel_functions.png", "hoi4_ui/panel_clock.png",
+        "hoi4_ui/panel_modes.png", "hoi4_ui/flag_frame.png", "hoi4_ui/clock_minus.png",
+        "hoi4_ui/clock_pause.png", "hoi4_ui/clock_play.png", "hoi4_ui/clock_plus.png",
+        "hoi4_ui/speed_on.png", "hoi4_ui/speed_off.png", "hoi4_ui/tension_globe.png",
+        "hoi4_ui/army_card.png", "hoi4_ui/alert_default.png", "hoi4_ui/panel_stats.png",
+        "hoi4_ui/action_normal.png", "hoi4_ui/action_selected.png", "hoi4_ui/alert_frame.png",
+        "hoi4_ui/army_selected.png", "hoi4_ui/army_add.png", "hoi4_ui/mm_pol_off.png",
+        "hoi4_ui/mm_pol_on.png", "hoi4_ui/mm_dip_off.png", "hoi4_ui/mm_dip_on.png",
+        "hoi4_ui/mm_sup_off.png", "hoi4_ui/mm_sup_on.png", "hoi4_ui/mm_ter_off.png",
+        "hoi4_ui/mm_ter_on.png", "hoi4_ui/mm_rail_off.png", "hoi4_ui/mm_rail_on.png",
+        "hoi4_ui/panel_mapmode_bg.png", "hoi4_ui/panel_date_overlay.png", "hoi4_ui/btn_hud_normal.png",
+        "hoi4_ui/btn_hud_wide.png", "hoi4_ui/army_badge_bg.png", "hoi4_ui/cmd/bar_bg.png",
+        "hoi4_ui/cmd/front_off.png", "hoi4_ui/cmd/front_on.png", "hoi4_ui/cmd/attack_off.png",
+        "hoi4_ui/cmd/attack_on.png", "hoi4_ui/cmd/play_off.png", "hoi4_ui/cmd/play_on.png",
+        "hoi4_ui/cmd/stop_off.png", "hoi4_ui/cmd/stop_on.png", "hoi4_ui/cmd/stance_cautious.png",
+        "hoi4_ui/cmd/stance_balanced.png", "hoi4_ui/cmd/stance_aggressive.png", "hoi4_ui/cmd/fill.png",
+        "hoi4_ui/cmd/clear.png", "hoi4_ui/cmd/select_all.png", "hoi4_ui/cmd/more.png",
+        "hoi4_ui/top/politics.png", "hoi4_ui/top/focus.png", "hoi4_ui/top/research.png",
+        "hoi4_ui/top/diplomacy.png", "hoi4_ui/top/trade.png", "hoi4_ui/top/construction.png",
+        "hoi4_ui/top/production.png", "hoi4_ui/top/army.png", "hoi4_ui/top/navy.png",
+        "hoi4_ui/drawer/panel_header.png", "hoi4_ui/drawer/panel_card.png", "hoi4_ui/drawer/close.png",
+        "hoi4_ui/panel_metal.png"
     };
+    private static final String[] LEGACY=new String[NAMES.length];
+    static {
+        for(int i=0;i<NAMES.length;i++) {
+            LEGACY[i]="UI/hoi4_hud/"+NAMES[i].substring(NAMES[i].lastIndexOf('/')+1);
+        }
+    }
     private static final Texture[] cache=new Texture[NAMES.length];
     private static final boolean[] checked=new boolean[NAMES.length];
-    private static final boolean[] deferred=new boolean[NAMES.length];
+    private static final int[] retryCount=new int[NAMES.length];
+    private static final long[] nextRetryNs=new long[NAMES.length];
+    private static long contextGeneration;
     private static final Color saved=new Color();
     private static Object ownerApp, ownerGl;
 
@@ -53,10 +82,9 @@ public final class HudSkin399s43 {
         ownerGl=Gdx.gl;
     }
 
-    /** Render-time lookup. Only explicit texture requests or a rebuild retry failed loads. */
+    /** Both entry points share the same per-slot retry budget. */
     public static Texture tex(int slot) {
-        checkContext();
-        return slot>=0 && slot<deferred.length && !deferred[slot] ? lookup(slot) : null;
+        return texture(slot);
     }
 
     public static Texture texture(int slot) {
@@ -67,44 +95,102 @@ public final class HudSkin399s43 {
     private static Texture lookup(int slot) {
         if(slot<0 || slot>=NAMES.length) return null;
         if(!checked[slot] && Gdx.files!=null && Gdx.gl!=null) {
+            if(retryCount[slot]>0 && System.nanoTime()-nextRetryNs[slot]<0L) return null;
+            boolean failed=false;
+            Texture t=null;
             try {
-                String name=NAMES[slot];
-                FileHandle file=Gdx.files.internal("UI/hoi4_hud/" + name);
-                deferred[slot]=false;
-                if(!file.exists()) {
-                    checked[slot]=true;
-                    return null;
-                }
-                cache[slot]=new Texture(file);
+                t=load(NAMES[slot]);
+            } catch(RuntimeException unavailable) {
+                failed=true;
+            }
+            if(t==null) try {
+                t=load(LEGACY[slot]);
+            } catch(RuntimeException unavailable) {
+                failed=true;
+            }
+            cache[slot]=t;
+            if(t==null && failed && retryCount[slot]<4) {
+                retryCount[slot]++;
+                nextRetryNs[slot]=System.nanoTime()+1_500_000_000L;
+            } else {
                 checked[slot]=true;
-            } catch(RuntimeException invalidAsset) {
-                cache[slot]=null;
-                checked[slot]=false;
-                deferred[slot]=true;
             }
         }
         return cache[slot];
     }
 
-    /** Call between batches to invalidate missing slots as well as loaded textures. */
-    public static void dispose() {
-        clear(ownerApp==Gdx.app && ownerGl==Gdx.gl && ownerGl!=null);
-        ownerApp=ownerGl=null;
+    private static Texture load(String path) {
+        FileHandle file=Gdx.files.internal(path);
+        return file.exists()?new Texture(file):null;
     }
 
-    private static void clear(boolean release) {
+    /** Resume between batches. Never delete handles belonging to a previous GL owner. */
+    public static void invalidateGl() {
+        clear(false);
+    }
+
+    public static void dispose() {
+        clear(ownerApp!=null && ownerApp==Gdx.app && ownerGl!=null && ownerGl==Gdx.gl);
+    }
+
+    private static void clear(boolean disposeTextures) {
+        ownerApp=ownerGl=null;
+        contextGeneration++;
         for(int i=0;i<cache.length;i++) {
             Texture t=cache[i];
             cache[i]=null;
             checked[i]=false;
-            deferred[i]=false;
-            if(release && t!=null) try { t.dispose(); } catch(RuntimeException ignored) {}
+            retryCount[i]=0;
+            nextRetryNs[i]=0L;
+            if(disposeTextures && t!=null) try {
+                int handle=t.getTextureObjectHandle();
+                if(handle!=0 && Gdx.gl.glIsTexture(handle)) t.dispose();
+            } catch(RuntimeException ignored) {}
         }
     }
 
     public static void reload() {
         dispose();
         for(int i=0;i<NAMES.length;i++) texture(i);
+    }
+
+    private static final int[] fitRect=new int[4];
+
+    /** Top-left coordinates. Invalid dimensions yield an empty rectangle at the box origin. */
+    public static void computeFitRect(int srcW,int srcH,int boxX,int boxY,int boxW,int boxH,int[] out4) {
+        if(out4==null || out4.length<4) return;
+        if(srcW<=0 || srcH<=0 || boxW<=0 || boxH<=0) {
+            out4[0]=boxX;
+            out4[1]=boxY;
+            out4[2]=out4[3]=0;
+            return;
+        }
+        float scale=Math.min((float)boxW/srcW,(float)boxH/srcH);
+        int dw=Math.max(1,Math.min(boxW,Math.round(srcW*scale)));
+        int dh=Math.max(1,Math.min(boxH,Math.round(srcH*scale)));
+        out4[0]=boxX+(boxW-dw)/2;
+        out4[1]=boxY+(boxH-dh)/2;
+        out4[2]=dw;
+        out4[3]=dh;
+    }
+
+    public static boolean drawIconFit(SpriteBatch batch,int id,int x,int y,int w,int h,float alpha) {
+        if(batch==null || w<=0 || h<=0 || !(alpha>0f)) return false;
+        saved.set(batch.getColor());
+        try {
+            Texture t=tex(id);
+            if(t==null) return false;
+            computeFitRect(t.getWidth(),t.getHeight(),x,y,w,h,fitRect);
+            if(fitRect[2]<=0 || fitRect[3]<=0) return false;
+            Image p=ImageManager.getImage(Images.pix255_255_255);
+            batch.setColor(1f,1f,1f,Math.min(1f,alpha));
+            batch.draw(t,fitRect[0],-fitRect[1]-fitRect[3]-(p==null?1:p.getHeight()),fitRect[2],fitRect[3]);
+            return true;
+        } catch(RuntimeException unavailable) {
+            return false;
+        } finally {
+            batch.setColor(saved);
+        }
     }
 
     private static void fill(SpriteBatch sb,Image pixel,int x,int y,int w,int h,int rgb) {
@@ -126,7 +212,7 @@ public final class HudSkin399s43 {
                 sb.draw(t,x,-y-h-(p==null?1:p.getHeight()),w,h);
                 return true;
             }
-            if(p==null) return false;
+            if(p==null || slot>=CMD_BAR_BG) return false;
             if(slot==PANEL_MAPMODE_BG) {
                 sb.setColor(.10f,.13f,.16f,.88f);
                 p.draw(sb,x,y,w,h);

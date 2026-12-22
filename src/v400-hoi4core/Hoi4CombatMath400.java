@@ -66,4 +66,130 @@ public final class Hoi4CombatMath400 {
     public static double hoursPerSecond(int speed) {
         return SPEED_HOURS_PER_SEC[Math.max(1, Math.min(5, speed)) - 1];
     }
+
+    // Towns, plains and unknown tags share the plains profile.
+    public static double terrainBaseWidth(String tag) {
+        if ("森林".equals(tag)) return WIDTH_FOREST;
+        if ("丛林".equals(tag)) return WIDTH_JUNGLE;
+        if ("丘陵".equals(tag)) return WIDTH_HILLS;
+        if ("山地".equals(tag)) return WIDTH_MOUNTAIN;
+        if ("citi".equals(tag)) return WIDTH_URBAN;
+        if ("沙漠".equals(tag)) return WIDTH_DESERT;
+        if ("沼泽".equals(tag)) return WIDTH_MARSH;
+        if ("港口".equals(tag)) return WIDTH_PORT;
+        if ("河流".equals(tag)) return WIDTH_RIVER;
+        if ("荒芜之地".equals(tag)) return WIDTH_WASTELAND;
+        return WIDTH_PLAINS;
+    }
+
+    public static double terrainAttackMult(String tag) {
+        if ("森林".equals(tag)) return ATTACK_FOREST;
+        if ("丛林".equals(tag)) return ATTACK_JUNGLE;
+        if ("丘陵".equals(tag)) return ATTACK_HILLS;
+        if ("山地".equals(tag)) return ATTACK_MOUNTAIN;
+        if ("citi".equals(tag)) return ATTACK_URBAN;
+        if ("沙漠".equals(tag)) return ATTACK_DESERT;
+        if ("沼泽".equals(tag)) return ATTACK_MARSH;
+        if ("港口".equals(tag)) return ATTACK_PORT;
+        if ("河流".equals(tag)) return ATTACK_RIVER;
+        if ("荒芜之地".equals(tag)) return ATTACK_WASTELAND;
+        return ATTACK_PLAINS;
+    }
+
+    public static double terrainDefenseMult(String tag) {
+        if ("森林".equals(tag)) return DEFENSE_FOREST;
+        if ("丛林".equals(tag)) return DEFENSE_JUNGLE;
+        if ("丘陵".equals(tag)) return DEFENSE_HILLS;
+        if ("山地".equals(tag)) return DEFENSE_MOUNTAIN;
+        if ("citi".equals(tag)) return DEFENSE_URBAN;
+        if ("沙漠".equals(tag)) return DEFENSE_DESERT;
+        if ("沼泽".equals(tag)) return DEFENSE_MARSH;
+        if ("港口".equals(tag)) return DEFENSE_PORT;
+        if ("河流".equals(tag)) return DEFENSE_RIVER;
+        if ("荒芜之地".equals(tag)) return DEFENSE_WASTELAND;
+        return DEFENSE_PLAINS;
+    }
+
+    public static double effectiveCombatWidth(double baseTerrainWidth, int attackDirections) {
+        int extra = Math.max(1, Math.min(6, attackDirections)) - 1;
+        double width = finiteNonNeg(baseTerrainWidth) * (1.0 + FLANK_WIDTH_STEP * extra);
+        return isFinite(width) ? width : Double.MAX_VALUE;
+    }
+
+    public static double overwidthMultiplier(double usedWidth, double combatWidth) {
+        double width = finiteNonNeg(combatWidth);
+        if (width == 0.0) return 1.0;
+        double excess = finiteNonNeg(usedWidth) / width - 1.0;
+        return 1.0 - Math.min(MAX_OVERWIDTH_PENALTY, Math.max(0.0, excess));
+    }
+
+    public static double fortAttackMultiplier(int fortLevel, int attackDirections) {
+        int extra = Math.max(1, attackDirections) - 1;
+        int level = Math.max(0, Math.max(0, fortLevel) - extra);
+        return 1.0 - Math.min(MAX_FORT_PENALTY, level * FORT_PENALTY_PER_LEVEL);
+    }
+
+    public static double riverAttackMultiplier(boolean minorRiver, boolean majorRiver) {
+        if (majorRiver) return 1.0 - RIVER_MAJOR_PENALTY;
+        return minorRiver ? 1.0 - RIVER_MINOR_PENALTY : 1.0;
+    }
+
+    public static double hourlyArmorOrgMultiplier(double attackerArmor, double defenderPiercing,
+                                                   double defenderArmor, double attackerPiercing) {
+        double pressure = finiteNonNeg(attackerArmor) > finiteNonNeg(defenderPiercing)
+                ? ARMOR_ORG_PRESSURE_HOI4 : 1.0;
+        return pressure * hourlyArmorStrMultiplier(defenderArmor, attackerPiercing);
+    }
+
+    public static double hourlyArmorStrMultiplier(double defenderArmor, double attackerPiercing) {
+        return finiteNonNeg(defenderArmor) > finiteNonNeg(attackerPiercing)
+                ? ARMOR_UNPIERCED_TAKEN_MULT : 1.0;
+    }
+
+    private static double supplyMultiplier(double supplyRatio) {
+        return finiteClamp(supplyRatio, MIN_SUPPLY_MULT, 1.0);
+    }
+
+    public static double computeTotalAttackMod(String terrainTag, int fortLevel, int attackDirs,
+                                                boolean minorRiver, boolean majorRiver, boolean isNight,
+                                                boolean encircled, double planningBonus,
+                                                double supplyRatio, double usedWidth) {
+        double width = effectiveCombatWidth(terrainBaseWidth(terrainTag), attackDirs);
+        double mod = terrainAttackMult(terrainTag)
+                * fortAttackMultiplier(fortLevel, attackDirs)
+                * riverAttackMultiplier(minorRiver, majorRiver)
+                * (isNight ? NIGHT_ATTACK_MULT : 1.0)
+                * (encircled ? ENCIRCLEMENT_MULT : 1.0)
+                * (1.0 + finiteClamp(planningBonus, 0.0, MAX_PLANNING_BONUS))
+                * supplyMultiplier(supplyRatio) * overwidthMultiplier(usedWidth, width);
+        return finiteClamp(mod, MIN_TOTAL_MOD, MAX_TOTAL_MOD);
+    }
+
+    public static double computeTotalDefenseMod(String terrainTag, boolean encircled,
+                                                 double entrenchmentPoints, double supplyRatio,
+                                                 double usedWidth, double baseWidth) {
+        double width = finiteNonNeg(baseWidth);
+        if (width == 0.0) width = terrainBaseWidth(terrainTag);
+        double points = finiteClamp(entrenchmentPoints, 0.0, MAX_ENTRENCH_POINTS);
+        double mod = terrainDefenseMult(terrainTag) * (encircled ? ENCIRCLEMENT_MULT : 1.0)
+                * (1.0 + points * ENTRENCH_PER_POINT)
+                * supplyMultiplier(supplyRatio) * overwidthMultiplier(usedWidth, width);
+        return finiteClamp(mod, MIN_TOTAL_MOD, MAX_TOTAL_MOD);
+    }
+
+    public static double hourlyReinforceChance(double baseRate, double radioBonus, double supplyRatio) {
+        double supply = supplyMultiplier(supplyRatio);
+        double rate = finiteNonNeg(baseRate) * supply + finiteNonNeg(radioBonus) * supply;
+        return Math.min(MAX_REINFORCE_RATE_HOURLY, rate);
+    }
+
+    public static double clampHourlyStrLoss(double rawLoss, double currentStr, double maxStr) {
+        return Math.min(finiteNonNeg(rawLoss), Math.min(finiteNonNeg(currentStr),
+                finiteNonNeg(maxStr) * MAX_HOURLY_STR_LOSS_RATIO));
+    }
+
+    public static double clampHourlyOrgLoss(double rawLoss, double currentOrg, double orgCap) {
+        return Math.min(finiteNonNeg(rawLoss), Math.min(finiteNonNeg(currentOrg),
+                finiteNonNeg(orgCap) * MAX_HOURLY_ORG_LOSS_RATIO));
+    }
 }

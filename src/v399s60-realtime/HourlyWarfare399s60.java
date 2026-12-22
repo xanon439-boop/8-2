@@ -23,6 +23,8 @@ public final class HourlyWarfare399s60 {
 
     public static void resetSession() {
         Hoi4HourlyMarch506.resetSession();
+        Hoi4CombatTick500.resetSession();
+        Hoi4LandBattle500.resetSession();
         lastSessionGen = -1;
         beginTurn(-1);
         activeCombatShard = -1;
@@ -122,6 +124,74 @@ public final class HourlyWarfare399s60 {
         return dailyScale;
     }
 
+    private static int owner(int provinceId) {
+        if (CFG.game == null || provinceId < 0 || provinceId >= CFG.game.getProvincesSize()) return 0;
+        Province p = CFG.game.getProvince(provinceId);
+        return p == null ? 0 : p.getCivID();
+    }
+
+    public static double scaleCombatHitForHit(Daily398t$Hit hit, java.util.List forces,
+            int dayStep, double damage) {
+        ensureSession();
+        double base = scaleCombatHit(damage);
+        if (!(base > 0.0) || Double.isInfinite(base)) return 0.0;
+        if (forces == null) return base;
+        for (int i = 0; i < forces.size(); i++) {
+            Object entry = forces.get(i);
+            if (!(entry instanceof DivisionCombat$Force)) continue;
+            DivisionCombat$Force f = (DivisionCombat$Force) entry;
+            if (f.d == null) continue;
+            // The list contains the targets, whereas the multiplier describes the shooter.
+            boolean attackingTarget = f.d.moving && f.d.marchAttack && f.d.marchTarget > 0L;
+            int battleProv = attackingTarget ? (int) f.d.marchTarget : f.d.province;
+            int other = hit == null ? 0 : hit.other;
+            int atkCiv = attackingTarget ? f.c : other;
+            int defCiv = attackingTarget ? (other > 0 ? other : owner(battleProv)) : f.c;
+            int hour = Clock399s43.hour();
+            int turn = hit != null ? hit.turn : Game_Calendar.TURN_ID;
+            if (turn >= 0 && dayStep >= 1 && dayStep <= 3 && hour >= 0 && hour < HOURS
+                    && CFG.game != null && battleProv >= 0 && battleProv < CFG.game.getProvincesSize()) {
+                long absoluteHour = turn * 72L + (dayStep - 1) * HOURS + hour;
+                Hoi4CombatTick500.onHour(battleProv, absoluteHour);
+            }
+            double tactic = Hoi4LandBattle500.provinceCombatMultiplier(
+                    battleProv, atkCiv, defCiv, hour, !attackingTarget);
+            double combined = Hoi4LandBattle500.combineWithDailyScale(1.0, tactic);
+            double out = base * combined;
+            if (Double.isNaN(out) || out <= 0.0) return 0.0;
+            return Double.isInfinite(out) || out > 1.0e150 ? 1.0e150 : out;
+        }
+        return base;
+    }
+
+    public static double scaleCombatHitInProvince(int provinceId, double damage) {
+        ensureSession();
+        double base = scaleCombatHit(damage);
+        if (base <= 0.0 || Double.isNaN(base) || Double.isInfinite(base)) return 0.0;
+        if (provinceId <= 0 || CFG.game == null || provinceId >= CFG.game.getProvincesSize()) {
+            return base;
+        }
+        Province p = CFG.game.getProvince(provinceId);
+        int defCiv = p != null ? p.getCivID() : 0;
+        int hour = Clock399s43.hour();
+        double tactic = Hoi4LandBattle500.provinceCombatMultiplier(provinceId, 0, defCiv, hour, false);
+        double combined = Hoi4LandBattle500.combineWithDailyScale(1.0, tactic);
+        double out = base * combined;
+        if (Double.isNaN(out) || out <= 0.0) return 0.0;
+        return Double.isInfinite(out) || out > 1.0e150 ? 1.0e150 : out;
+    }
+
+    /** Pass the daily scale, before applying it to absolute damage. */
+    public static double scaleCombatHitWithContext(double damage, int provinceId,
+            int attackerCiv, int defenderCiv, boolean forAttacker) {
+        double base = scaleCombatHit(damage);
+        int shard = activeCombatShard();
+        int hour = shard >= 0 ? shard : Clock399s43.hour();
+        double tactic = Hoi4LandBattle500.provinceCombatMultiplier(
+                provinceId, attackerCiv, defenderCiv, hour, forAttacker);
+        return Hoi4LandBattle500.combineWithDailyScale(base, tactic);
+    }
+
     public static boolean shouldSkipMidnightMarch(int turnId) {
         ensureSession();
         return turnId >= 0 && turnId == hourlyMarchTurn
@@ -164,7 +234,7 @@ public final class HourlyWarfare399s60 {
             keys[index] = id;
             size++;
         }
-        int whole = (int) exactLoss;
+        long whole = (long) exactLoss;
         double fraction = fractions[index] + (exactLoss - whole);
         if (fraction >= 1.0) {
             whole++;
@@ -176,6 +246,6 @@ public final class HourlyWarfare399s60 {
             fraction = 0.0;
         }
         fractions[index] = fraction;
-        return whole;
+        return (int) Math.min(whole, Integer.MAX_VALUE);
     }
 }
