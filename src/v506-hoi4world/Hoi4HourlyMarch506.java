@@ -8,6 +8,9 @@ import com.badlogic.gdx.graphics.Pixmap$Format;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.List;
 
 public final class Hoi4HourlyMarch506 {
     private static boolean validNumber(double v) {
@@ -310,6 +313,70 @@ public final class Hoi4HourlyMarch506 {
         return Math.max(1.0 / 168, Math.min(1.0 / 6, Math.min(1.0, supplies) / hours));
     }
 
+    public static int estimateLegHours(float supplies, float marchWait, double progress) {
+        double step = computeHourlyStep(supplies, marchWait);
+        if (step <= 0.0) return -1;
+        if (!validNumber(progress)) progress = 0.0;
+        progress = Math.max(0.0, Math.min(1.0 - 1e-9, progress));
+        double hours = Math.ceil((1.0 - 1e-9 - progress) / step);
+        return (int) Math.max(1, Math.min(Integer.MAX_VALUE / 4, hours));
+    }
+
+    private static boolean land(Province p) {
+        return p != null && !p.getSeaProvince() && p.getWasteland() < 0;
+    }
+
+    private static DivisionModel$Division selectedDivision(DivisionModel$State state, Object unit) {
+        for (int i = 0; i < state.divisions.size(); i++) {
+            DivisionModel$Division d = (DivisionModel$Division) state.divisions.get(i);
+            if (d == null || d.id <= 0L || d.men <= 0) continue;
+            if (unit == d || (unit instanceof Long && ((Long) unit).longValue() == d.id)) return d;
+        }
+        return null;
+    }
+
+    public static int estimateDirectMarchHours(int civ, int target, List<?> selectedUnits) {
+        return estimateDirectMarchHours(civ, target, (Collection<?>) selectedUnits);
+    }
+
+    // FieldTouch.units is a Set of IDs. Scan the country's roster without copying the selection.
+    static int estimateDirectMarchHours(int civ, int target, Collection<?> selectedUnits) {
+        Game game = CFG.game;
+        if (game == null || civ <= 0 || civ >= game.getCivsSize()
+                || selectedUnits == null || selectedUnits.isEmpty()) return -1;
+        int provinces = game.getProvincesSize();
+        if (target <= 0 || target >= provinces || !land(game.getProvince(target))) return -1;
+        Civilization country = game.getCiv(civ);
+        if (country == null || country.civGameData == null) return -1;
+        DivisionModel$State state = country.civGameData.divisionState;
+        if (state == null || state.divisions == null) return -1;
+        List<?> list = selectedUnits instanceof List ? (List<?>) selectedUnits : null;
+        Iterator<?> ids = list == null ? selectedUnits.iterator() : null;
+        int slowest = -1;
+        for (int j = 0; list != null ? j < list.size() : ids.hasNext(); j++) {
+            DivisionModel$Division d = selectedDivision(state, list != null ? list.get(j) : ids.next());
+            if (d == null) continue;
+            int from = d.province;
+            if (from <= 0 || from >= provinces || from == target) return -1;
+            Province origin = game.getProvince(from);
+            if (!land(origin)) return -1;
+            // The simulation also accepts sea links. A direct land ETA must not use them.
+            int k = 0, n = origin.getNeighboringProvincesSize();
+            while (k < n && origin.getNeighboringProvinces(k) != target) k++;
+            if (k == n) return -1;
+
+            boolean marching = d.moving && d.marchTarget == target;
+            int i = marching ? find(d.id) : -1;
+            boolean sameLeg = i >= 0 && i < count && divIds[i] == d.id && recCiv[i] == civ
+                    && fromProv[i] == from && toProv[i] == target && !settled[i];
+            int hours = estimateLegHours((float) d.supplies, marching ? d.marchWait : 1f,
+                    sameLeg ? progress[i] : 0.0);
+            if (hours < 0) return -1;
+            slowest = Math.max(slowest, hours);
+        }
+        return slowest;
+    }
+
     private static Object context, glContext;
     private static Texture white;
     private static final Color savedColor = new Color();
@@ -331,6 +398,42 @@ public final class Hoi4HourlyMarch506 {
         float half = thickness * 0.5f;
         batch.draw(white, x, y - half, 0f, half, length, thickness,
                 1f, 1f, angle, 0, 0, 2, 2, false, false);
+    }
+
+    private static boolean textureReady() {
+        if (context != Gdx.app || glContext != Gdx.gl) {
+            context = Gdx.app;
+            glContext = Gdx.gl;
+            white = null;
+        }
+        if (context == null || glContext == null) return false;
+        if (white != null && !Gdx.gl.glIsTexture(white.getTextureObjectHandle())) white = null;
+        return true;
+    }
+
+    // Screen-space endpoints. Both helpers use the caller's current batch color.
+    static void drawLine(SpriteBatch batch, float x, float y, float ex, float ey, float thickness) {
+        drawSegment(batch, x, y, ex, ey, thickness, false);
+    }
+
+    static void drawArrow(SpriteBatch batch, float x, float y, float ex, float ey, float thickness) {
+        drawSegment(batch, x, y, ex, ey, thickness, true);
+    }
+
+    private static void drawSegment(SpriteBatch batch, float x, float y, float ex, float ey,
+                                    float thickness, boolean arrow) {
+        if (batch == null || !validNumber(thickness) || thickness <= 0f) return;
+        float dx = ex - x, dy = ey - y;
+        float length = (float) Math.hypot(dx, dy);
+        if (!validNumber(length) || length <= 0f || !textureReady()) return;
+        if (white == null) white = createWhite();
+        float angle = (float) Math.toDegrees(Math.atan2(dy, dx));
+        stroke(batch, x, y, length, thickness, angle);
+        if (arrow) {
+            float wing = Math.min(11f, length * 0.5f);
+            stroke(batch, ex, ey, wing, thickness, angle - 140f);
+            stroke(batch, ex, ey, wing, thickness, angle + 140f);
+        }
     }
 
     private static Province lastGlideProv;
@@ -395,13 +498,7 @@ public final class Hoi4HourlyMarch506 {
 
     public static void drawLinearMarchOverlay(SpriteBatch batch) {
         if (batch == null || count == 0 || !mapReady() || CFG.map.getMapScale() == null) return;
-        if (context != Gdx.app || glContext != Gdx.gl) {
-            context = Gdx.app;
-            glContext = Gdx.gl;
-            white = null;
-        }
-        if (context == null || glContext == null) return;
-        if (white != null && !Gdx.gl.glIsTexture(white.getTextureObjectHandle())) white = null;
+        if (!textureReady()) return;
         float scale = CFG.map.getMapScale().getCurrentScale();
         float worldW = CFG.map.getMapBG().getWidth();
         if (!validNumber(scale) || !validNumber(worldW) || scale <= 0f || worldW <= 0f) return;

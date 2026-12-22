@@ -11,9 +11,19 @@ public final class Hoi4LandBattle500 {
     private static final int[] directions = new int[SIZE];
     private static final boolean[] surrounded = new boolean[SIZE];
     private static int turn, hour, next, used;
+    private static Object cachedGame, cachedMap;
+    private static int cachedSession = Integer.MIN_VALUE;
 
     public static void resetSession() {
+        clearCache();
+    }
+
+    public static void clearCache() {
         next = used = 0;
+        cachedGame = cachedMap = null;
+        try {
+            Hoi4CombatSnapshot520.clear();
+        } catch (RuntimeException | LinkageError ignored) {}
     }
 
     private static Province province(int id) {
@@ -26,8 +36,14 @@ public final class Hoi4LandBattle500 {
         Game game = CFG.game;
         if (game == null || defender <= 0 || defender >= game.getCivsSize()
                 || id < 0 || id >= game.getProvincesSize()) return -1;
-        if (turn != Game_Calendar.TURN_ID || hour != h) {
-            resetSession();
+        int session = HourlyWarfare399s60.currentSessionId();
+        if (cachedGame != CFG.game || cachedMap != CFG.map || cachedSession != session
+                || turn != Game_Calendar.TURN_ID || hour != h) {
+            // Only the neighbor cache expires hourly. Combat snapshots span midnight.
+            next = used = 0;
+            cachedGame = CFG.game;
+            cachedMap = CFG.map;
+            cachedSession = session;
             turn = Game_Calendar.TURN_ID;
             hour = h;
         }
@@ -106,8 +122,18 @@ public final class Hoi4LandBattle500 {
         }
     }
 
+    private static int fortLevel(Province p) {
+        long fort = (long) Math.max(0, p.getLevelOfBunker()) + Math.max(0, p.getLevelOfFort());
+        return (int) Math.min(Integer.MAX_VALUE, fort);
+    }
+
     public static double provinceCombatMultiplier(int provinceId, int attackerCiv,
             int defenderCiv, int hourOfDay, boolean forAttacker) {
+        return provinceCombatMultiplier(provinceId, attackerCiv, defenderCiv, hourOfDay, forAttacker, -1);
+    }
+
+    public static double provinceCombatMultiplier(int provinceId, int attackerCiv,
+            int defenderCiv, int hourOfDay, boolean forAttacker, int dayStep) {
         try {
             int i = snapshot(provinceId, Math.max(0, attackerCiv), defenderCiv, hourOfDay);
             if (i < 0) return 1.0;
@@ -117,20 +143,40 @@ public final class Hoi4LandBattle500 {
             String tag = CFG.terrainTypesManager != null && terrain >= 0
                     && terrain < CFG.terrainTypesManager.getTerrainsSize()
                     ? CFG.terrainTypesManager.getTag(terrain) : null;
-            double mult;
+            double mult, terrainMult;
+            int fort = 0;
+            boolean night = false;
+            double fortMult = 1.0, nightMult = 1.0;
             if (forAttacker) {
-                long fort = (long) Math.max(0, p.getLevelOfBunker()) + Math.max(0, p.getLevelOfFort());
-                mult = Hoi4CombatMath400.terrainAttackMult(tag)
-                        * Hoi4CombatMath400.fortAttackMultiplier(
-                                (int) Math.min(Integer.MAX_VALUE, fort), directions[i]);
-                double night = isProvinceNight(provinceId, hourOfDay) ? Hoi4Defines400.NIGHT_ATTACK_MULT : 1.0;
-                mult *= 0.5 + 0.5 * night;
+                fort = fortLevel(p);
+                terrainMult = Hoi4CombatMath400.terrainAttackMult(tag);
+                fortMult = Hoi4CombatMath400.fortAttackMultiplier(fort, directions[i]);
+                mult = terrainMult * fortMult;
+                night = isProvinceNight(provinceId, hourOfDay);
+                nightMult = 0.5 + 0.5 * (night ? Hoi4Defines400.NIGHT_ATTACK_MULT : 1.0);
+                mult *= nightMult;
             } else {
-                mult = Hoi4CombatMath400.terrainDefenseMult(tag);
+                terrainMult = Hoi4CombatMath400.terrainDefenseMult(tag);
+                mult = terrainMult;
             }
             if (!finite(mult)) return 1.0;
             mult = Math.max(0.45, Math.min(1.55, mult));
             if (surrounded[i]) mult *= forAttacker ? 1.30 : Hoi4Defines400.ENCIRCLEMENT_MULT;
+            if (attackerCiv > 0) {
+                try {
+                    // Defender damage never depends on these two display fields.
+                    if (!forAttacker) {
+                        fort = fortLevel(p);
+                        night = isProvinceNight(provinceId, hourOfDay);
+                    }
+                    Hoi4CombatSnapshot520.recordProvinceEval(provinceId, attackerCiv, defenderCiv,
+                            Game_Calendar.TURN_ID, Clock399s43.hour(), HourlyWarfare399s60.currentSessionId(),
+                            terrain, fort, directions[i], night, surrounded[i],
+                            terrainMult, fortMult, nightMult, mult, forAttacker, dayStep);
+                } catch (RuntimeException | LinkageError unavailable) {
+                    // Missing display data must not replace the computed multiplier.
+                }
+            }
             return mult;
         } catch (RuntimeException | LinkageError unavailable) {
             return 1.0;

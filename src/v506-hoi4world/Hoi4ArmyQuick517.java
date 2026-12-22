@@ -8,7 +8,10 @@ import java.util.Set;
 @SuppressWarnings({"rawtypes", "unchecked"})
 public final class Hoi4ArmyQuick517 {
     public static final int ARMY_LIMIT = 24;
-    private static long pendingClearSlot, pendingClearNs;
+    private static final String CLEAR_PROMPT = "再点确认删除当前计划";
+    private static long pendingClearSlot, pendingClearNs, pendingClearPlanId;
+    private static DivisionModel$State pendingClearState;
+    private static BattlePlans$Plan pendingClearPlan;
     private static String feedbackText;
     private static long feedbackUntilNs;
 
@@ -28,12 +31,19 @@ public final class Hoi4ArmyQuick517 {
     }
 
     public static boolean isClearArmed(long slot) {
-        return slot > 0 && slot == pendingClearSlot
-                && System.nanoTime() - pendingClearNs < 2500000000L;
+        if (pendingClearPlan == null) return false;
+        if (slot > 0 && slot == pendingClearSlot && System.nanoTime() - pendingClearNs < 2500000000L
+                && currentState() == pendingClearState && pendingClearPlan.id == pendingClearPlanId
+                && findPrimaryPlan(pendingClearState, slot) == pendingClearPlan) return true;
+        resetClearArm();
+        return false;
     }
 
     public static void resetClearArm() {
-        pendingClearSlot = pendingClearNs = 0L;
+        pendingClearSlot = pendingClearNs = pendingClearPlanId = 0L;
+        pendingClearState = null;
+        pendingClearPlan = null;
+        if (CLEAR_PROMPT.equals(feedbackText)) clearFeedback();
     }
     private Hoi4ArmyQuick517() {}
 
@@ -47,7 +57,7 @@ public final class Hoi4ArmyQuick517 {
     }
 
     public static boolean bindArmyDesk(DivisionModel$State s) {
-        if (s == null || CFG.game == null) return false;
+        if (s == null || s.divisions == null || s.battlePlans == null || CFG.game == null) return false;
         int civ = currentCiv();
         if (civ <= 0) return false;
         ArmyDesk.game = CFG.game;
@@ -69,17 +79,18 @@ public final class Hoi4ArmyQuick517 {
     }
 
     private static long member(DivisionModel$State s, long id) {
+        if (s == null || s.armyMembers == null) return 0L;
         Object value = s.armyMembers.get(id);
         return value instanceof Long ? (Long) value : 0L;
     }
 
     private static boolean valid(DivisionModel$State s, long slot) {
-        return s != null && slot > 0 && s.armySlots.containsKey(slot);
+        return s != null && slot > 0 && s.armySlots != null && s.armySlots.containsKey(slot);
     }
 
     private static int count(DivisionModel$State s, long slot) {
         int n = 0;
-        if (s != null) for (Object obj : s.divisions) {
+        if (s != null && s.divisions != null && s.armyMembers != null) for (Object obj : s.divisions) {
             DivisionModel$Division d = (DivisionModel$Division) obj;
             if (d != null && d.men > 0 && member(s, d.id) == slot) n++;
         }
@@ -92,7 +103,7 @@ public final class Hoi4ArmyQuick517 {
 
     public static int getUnassignedCount() {
         DivisionModel$State s = currentState();
-        if (s == null) return 0;
+        if (s == null || s.divisions == null || s.armyMembers == null || s.battlePlans == null) return 0;
         Set<Long> candidates = availableIds(s);
         int n = 0;
         for (Object obj : s.divisions) {
@@ -104,8 +115,8 @@ public final class Hoi4ArmyQuick517 {
     public static BattlePlans$Plan findPrimaryPlan(DivisionModel$State s, long slot) {
         BattlePlans$Plan best = null;
         if (s == null || slot <= 0 || s.battlePlans == null) return null;
-        for (Object obj : s.battlePlans) {
-            BattlePlans$Plan p = (BattlePlans$Plan) obj;
+        for (int i = 0; i < s.battlePlans.size(); i++) {
+            BattlePlans$Plan p = (BattlePlans$Plan) s.battlePlans.get(i);
             if (!editableFront(p, slot)) continue;
             if (p == ArmyDesk.line) return p;
             if (best == null || priority(p) > priority(best)
@@ -120,6 +131,37 @@ public final class Hoi4ArmyQuick517 {
 
     public static boolean hasActivePlan(long slot) {
         return findPrimaryPlan(currentState(), slot) != null;
+    }
+
+    // New rosters can have divisions before the first ArmySlots.sync initializes membership.
+    private static DivisionModel$State existingState(int civ) {
+        return FrontlineRules.valid(civ) ? CFG.game.getCiv(civ).civGameData.divisionState : null;
+    }
+
+    public static boolean hasFrontline(long slot) {
+        BattlePlans$Plan p = findPrimaryPlan(existingState(currentCiv()), slot);
+        return p != null && p.front != null && !p.front.isEmpty();
+    }
+
+    private static boolean hasAttackGoals(BattlePlans$Plan p) {
+        return p != null && !p.marine && !p.fallback && p.goals != null && !p.goals.isEmpty();
+    }
+
+    public static boolean hasAttackGoals(long slot) {
+        return hasAttackGoals(findPrimaryPlan(existingState(currentCiv()), slot));
+    }
+
+    public static int countFrontlineReadyUnits(long slot) {
+        DivisionModel$State s = existingState(currentCiv());
+        BattlePlans$Plan p = findPrimaryPlan(s, slot);
+        if (p == null || p.front == null || p.front.isEmpty() || s.divisions == null || s.armyMembers == null) return 0;
+        int ready = 0;
+        for (int i = 0; i < s.divisions.size(); i++) {
+            DivisionModel$Division d = (DivisionModel$Division) s.divisions.get(i);
+            if (d != null && d.men > 0 && d.province > 0 && member(s, d.id) == slot
+                    && p.front.contains(d.province)) ready++;
+        }
+        return ready;
     }
 
     public static boolean isPlanExecuting(long slot) {
@@ -170,6 +212,7 @@ public final class Hoi4ArmyQuick517 {
     }
 
     private static int join(DivisionModel$State s, long slot, boolean selected) {
+        if (s == null || s.divisions == null || s.armyMembers == null || s.battlePlans == null) return 0;
         int existing = slot == 0 ? 0 : count(s, slot);
         int room = capJoinCount(existing, s.divisions.size(), ARMY_LIMIT);
         if (room == 0) {
@@ -222,13 +265,54 @@ public final class Hoi4ArmyQuick517 {
         return n;
     }
 
+    // Match ArmyDesk.available for a single selected ID without building the full candidate set.
+    private static boolean assigned(DivisionModel$State s, Long id) {
+        if (s == null || s.battlePlans == null) return true;
+        if (s.armyMembers != null && s.armyMembers.containsKey(id)) return true;
+        if (s.orders != null) for (int i = 0; i < s.orders.size(); i++) {
+            DivisionModel$Order order = (DivisionModel$Order) s.orders.get(i);
+            if (order != null && order.divisions != null && order.divisions.contains(id)) return true;
+        }
+        for (int i = 0; i < s.battlePlans.size(); i++) {
+            BattlePlans$Plan plan = (BattlePlans$Plan) s.battlePlans.get(i);
+            if (plan != null && plan.units != null && plan.units.contains(id)) return true;
+        }
+        return false;
+    }
+
+    public static boolean canCreateArmyFromSelection() {
+        int civ = currentCiv();
+        if (civ <= 0 || FieldTouch.civ != civ || FieldTouch.units == null || FieldTouch.units.isEmpty()) return false;
+        DivisionModel$State s = existingState(civ);
+        if (s == null || s.divisions == null || s.battlePlans == null) return false;
+        for (int i = 0; i < s.divisions.size(); i++) {
+            DivisionModel$Division d = (DivisionModel$Division) s.divisions.get(i);
+            if (d == null || d.moving || isLockedLanding(d) || d.province <= 0
+                    || d.province >= CFG.game.getProvincesSize()) continue;
+            Long id = Long.valueOf(d.id);
+            if (FieldTouch.units.contains(id) && Army378Ops.fieldUnit(d, civ, civ) && !assigned(s, id)) return true;
+        }
+        return false;
+    }
+
+    public static boolean quickCreateFromSelection() {
+        if (!canCreateArmyFromSelection()) {
+            setFeedback("请选择可编入的己方空闲师");
+            return false;
+        }
+        return createArmy(true);
+    }
+
     public static boolean quickCreateFromDock() {
+        return createArmy(FieldTouch.units != null && !FieldTouch.units.isEmpty());
+    }
+
+    private static boolean createArmy(boolean selected) {
         DivisionModel$State s = currentState();
         if (!bindArmyDesk(s)) {
             setFeedback("无法创建集团军");
             return false;
         }
-        boolean selected = FieldTouch.units != null && !FieldTouch.units.isEmpty();
         if (join(s, 0L, selected) == 0) return false;
         click();
         return true;
@@ -306,7 +390,7 @@ public final class Hoi4ArmyQuick517 {
         ArmyDesk.draftTurn = Game_Calendar.TURN_ID;
         ArmyDesk.commit();
         BattlePlans$Plan added = null;
-        for (Object obj : s.battlePlans) {
+        if (s.battlePlans != null) for (Object obj : s.battlePlans) {
             BattlePlans$Plan p = (BattlePlans$Plan) obj;
             if (old.contains(p) || !editableFront(p, slot) || p.enemy != foe) continue;
             if (p == ArmyDesk.line) {
@@ -424,15 +508,36 @@ public final class Hoi4ArmyQuick517 {
         BattlePlans$Plan primary = findPrimaryPlan(s, slot);
         if (primary == null) return;
         int stance = nextStance(primary.stance);
-        for (Object obj : s.battlePlans) {
+        if (s.battlePlans != null) for (Object obj : s.battlePlans) {
             BattlePlans$Plan p = (BattlePlans$Plan) obj;
             if (editableFront(p, slot)) p.stance = stance;
         }
         ArmySlots.changed(s);
     }
 
+    public static boolean clearAttackLineOnly(long slot) {
+        int civ = currentCiv();
+        DivisionModel$State s = existingState(civ);
+        if (s == null || s.divisions == null) return false;
+        BattlePlans$Plan p = findPrimaryPlan(s, slot);
+        if (!hasAttackGoals(p)) return false;
+        resetClearArm();
+        p.enabled = false;
+        p.holdUntilWar = false;
+        p.launched = false;
+        p.goals.clear();
+        PlanOrders.cancelPlan(s, p);
+        PlanOrders.defend(civ, p, s);
+        ArmySlots.changed(s);
+        Hoi4Hud.invalidateAlerts();
+        Unassigned391.dirty();
+        setFeedback("已清除进攻线，部队保留前线驻守");
+        return true;
+    }
+
     public static void clearArmyOrders(long slot) {
         DivisionModel$State s = currentState();
+        if (s == null || s.divisions == null) return;
         BattlePlans$Plan p = bindArmyDesk(s) ? findPrimaryPlan(s, slot) : null;
         if (p == null) {
             resetClearArm();
@@ -445,8 +550,12 @@ public final class Hoi4ArmyQuick517 {
             return;
         }
         if (!isClearArmed(slot)) {
+            pendingClearState = s;
+            pendingClearPlan = p;
+            pendingClearPlanId = p.id;
             pendingClearSlot = slot;
             pendingClearNs = System.nanoTime();
+            setFeedback(CLEAR_PROMPT);
             return;
         }
         resetClearArm();
@@ -454,7 +563,7 @@ public final class Hoi4ArmyQuick517 {
         p.enabled = false;
         p.launched = false;
         if (p.goals != null) p.goals.clear();
-        if (s.battlePlans.remove(p) && p.units != null) p.units.clear();
+        if (s.battlePlans != null && s.battlePlans.remove(p) && p.units != null) p.units.clear();
         ArmyDesk.undoTurn = 0;
         ArmyDesk.undoState = null;
         if (ArmyDesk.undoArmies != null) ArmyDesk.undoArmies.clear();
@@ -463,11 +572,12 @@ public final class Hoi4ArmyQuick517 {
         ArmySlots.changed(s);
         Hoi4Hud.invalidateAlerts();
         Unassigned391.dirty();
+        setFeedback("已删除当前计划");
     }
 
     private static void selectUnits(long slot, int prov) {
         DivisionModel$State s = currentState();
-        if (s == null) return;
+        if (s == null || s.divisions == null || (slot > 0 && s.armyMembers == null)) return;
         FieldTouch.civ = currentCiv();
         FieldTouch.units.clear();
         for (Object obj : s.divisions) {
@@ -491,7 +601,7 @@ public final class Hoi4ArmyQuick517 {
         int prov = boxes[boxIdx + 4];
         DivisionModel$State s = currentState();
         long slot = 0L;
-        if (s != null && prov > 0) for (Object obj : s.divisions) {
+        if (s != null && s.divisions != null && s.armyMembers != null && prov > 0) for (Object obj : s.divisions) {
             DivisionModel$Division d = (DivisionModel$Division) obj;
             if (d == null || d.men <= 0 || d.province != prov || !FieldTouch.matches(boxIdx, d)) continue;
             long next = member(s, d.id);
@@ -503,7 +613,7 @@ public final class Hoi4ArmyQuick517 {
 
     public static long findArmySlotOfProvince(int prov) {
         DivisionModel$State s = currentState();
-        if (s != null && prov > 0) for (Object obj : s.divisions) {
+        if (s != null && s.divisions != null && s.armyMembers != null && prov > 0) for (Object obj : s.divisions) {
             DivisionModel$Division d = (DivisionModel$Division) obj;
             if (d != null && d.men > 0 && d.province == prov && member(s, d.id) > 0) return member(s, d.id);
         }

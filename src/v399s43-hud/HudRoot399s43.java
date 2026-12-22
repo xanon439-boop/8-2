@@ -144,11 +144,15 @@ public final class HudRoot399s43 {
 
     private static void drawHud(SpriteBatch sb) {
         HudClock399s43.draw(sb);
+        drawModes(sb);
         if (tacticalVisible()) Hoi4TacticalHud517.draw(sb);
         else {
             if (pressed == TACTICAL) pressed = 0;
             Hoi4TacticalHud517.hide();
         }
+    }
+
+    private static void drawModes(SpriteBatch sb) {
         updateModeGeometry();
         int w = buttonW, h = buttonH;
         if (w <= 4 || h <= 4) return;
@@ -171,11 +175,18 @@ public final class HudRoot399s43 {
         }
     }
 
-    private static int target(int x, int y) {
+    private static int target(int x, int y, boolean down) {
         // Clock availability includes ModalGuard for every HUD target.
-        if (!suppressLegacyTurnButton() || CFG.menuManager.getVisible_InGame_MapModes()) return 0;
+        if (!suppressLegacyTurnButton() || CFG.menuManager.getVisible_InGame_MapModes()) {
+            Hoi4TacticalHud517.hide();
+            return 0;
+        }
         update(MODES.length, -1);
-        if (tacticalVisible() && Hoi4TacticalHud517.hit(x, y)) return TACTICAL;
+        if (tacticalVisible()) {
+            // The combat card and outside-dismiss gesture own their own hit tests.
+            if (down ? Hoi4TacticalHud517.touchDown(x, y) : Hoi4TacticalHud517.hit(x, y))
+                return TACTICAL;
+        } else Hoi4TacticalHud517.hide();
         int w = modeW(), h = modeH();
         if (w > 4 && h > 4) {
             for (int i = 0; i < MODES.length; i++) {
@@ -213,8 +224,7 @@ public final class HudRoot399s43 {
 
     public static boolean touchDown(int x, int y) {
         if (cancelMultiTouch()) return false;
-        pressed = target(x, y);
-        if (pressed == TACTICAL && !Hoi4TacticalHud517.touchDown(x, y)) pressed = 0;
+        pressed = target(x, y, true);
         primaryConsumed = pressed != 0;
         return primaryConsumed;
     }
@@ -227,14 +237,16 @@ public final class HudRoot399s43 {
         int id = pressed;
         pressed = 0;
         if (id == 0) return consumed;
-        if (target(x, y) != id) {
-            if (id == TACTICAL) Hoi4TacticalHud517.cancelGesture();
+        if (id == TACTICAL) {
+            // The popup may already have closed on down. Never retarget this release.
+            if (suppressLegacyTurnButton() && tacticalVisible()) {
+                update(MODES.length, -1);
+                Hoi4TacticalHud517.touchUp(x, y);
+            } else Hoi4TacticalHud517.hide();
             return true;
         }
+        if (target(x, y, false) != id) return true;
         switch (id) {
-            case TACTICAL:
-                Hoi4TacticalHud517.touchUp(x, y);
-                break;
             case HudClock399s43.GLOBE:
                 if (Clock399s43.available()) WorldTension.open();
                 break;

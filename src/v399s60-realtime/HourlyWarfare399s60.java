@@ -7,7 +7,9 @@ public final class HourlyWarfare399s60 {
     private HourlyWarfare399s60() {}
 
     private static final int HOURS = 24;
-    private static int lastSessionGen = -1;
+    private static volatile int lastSessionGen = -1;
+    private static volatile int sessionId;
+    private static volatile Object sessionGame, sessionMap;
     private static int lastTurnId = -1;
     private static int hourlyMarchTurn = -1;
     private static int hourlyMarchMask;
@@ -21,10 +23,31 @@ public final class HourlyWarfare399s60 {
     private static double[] fractions = new double[keys.length];
     private static int size;
 
+    // Track consecutive display sessions without consuming ensureSession's reset.
+    private static Object observedGame, observedMap;
+    private static int observedId, observedClock, displayGeneration;
+
+    public static synchronized int currentSessionId() {
+        int id = sessionId;
+        int clock = Clock399s43.sessionGeneration();
+        if (observedGame != CFG.game || observedMap != CFG.map || observedId != id || observedClock != clock) {
+            observedGame = CFG.game;
+            observedMap = CFG.map;
+            observedId = id;
+            observedClock = clock;
+            displayGeneration++;
+        }
+        return displayGeneration;
+    }
+
     public static void resetSession() {
         Hoi4HourlyMarch506.resetSession();
         Hoi4CombatTick500.resetSession();
+        // Also clears Hoi4CombatSnapshot520 through the land battle cache.
         Hoi4LandBattle500.resetSession();
+        sessionGame = CFG.game;
+        sessionMap = CFG.map;
+        sessionId++;
         lastSessionGen = -1;
         beginTurn(-1);
         activeCombatShard = -1;
@@ -47,6 +70,14 @@ public final class HourlyWarfare399s60 {
         if (generation != lastSessionGen) {
             resetSession();
             lastSessionGen = generation;
+        } else if (sessionGame != CFG.game || sessionMap != CFG.map) {
+            // The clock alone owns ledger resets. Retire only display data here.
+            try {
+                Hoi4CombatSnapshot520.clear();
+            } catch (RuntimeException | LinkageError ignored) {}
+            sessionGame = CFG.game;
+            sessionMap = CFG.map;
+            sessionId++;
         }
     }
 
@@ -57,6 +88,9 @@ public final class HourlyWarfare399s60 {
             ensureSession();
             if (turnId < lastTurnId) return;
             if (turnId != lastTurnId) beginTurn(turnId);
+            try {
+                Hoi4CombatSnapshot520.noteClockHour(turnId, hour, currentSessionId());
+            } catch (RuntimeException | LinkageError ignored) {}
             int bit = 1 << hour;
             if (hour == lastHour || (hourMask & bit) != 0) return;
             hourMask |= bit;
@@ -154,9 +188,19 @@ public final class HourlyWarfare399s60 {
                 long absoluteHour = turn * 72L + (dayStep - 1) * HOURS + hour;
                 Hoi4CombatTick500.onHour(battleProv, absoluteHour);
             }
+            boolean forAttacker = !attackingTarget;
+            // A neutral fallback can skip the province callback entirely.
+            try {
+                Hoi4CombatSnapshot520.invalidateSide(battleProv, atkCiv, defCiv,
+                        Game_Calendar.TURN_ID, hour, currentSessionId(), forAttacker, dayStep);
+            } catch (RuntimeException | LinkageError ignored) {}
             double tactic = Hoi4LandBattle500.provinceCombatMultiplier(
-                    battleProv, atkCiv, defCiv, hour, !attackingTarget);
+                    battleProv, atkCiv, defCiv, hour, forAttacker, dayStep);
             double combined = Hoi4LandBattle500.combineWithDailyScale(1.0, tactic);
+            try {
+                Hoi4CombatSnapshot520.recordFinalEval(battleProv, atkCiv, defCiv,
+                        Game_Calendar.TURN_ID, hour, currentSessionId(), combined, forAttacker, dayStep);
+            } catch (RuntimeException | LinkageError ignored) {}
             double out = base * combined;
             if (Double.isNaN(out) || out <= 0.0) return 0.0;
             return Double.isInfinite(out) || out > 1.0e150 ? 1.0e150 : out;
