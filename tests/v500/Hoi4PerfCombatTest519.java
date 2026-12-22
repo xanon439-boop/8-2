@@ -104,10 +104,10 @@ public final class Hoi4PerfCombatTest519 {
             eq(80 + 80 * FLANK_WIDTH_STEP * extra[i], effectiveCombatWidth(80, dirs[i]), "dirs " + dirs[i]);
         eq(1, overwidthMultiplier(80, 80), "exact width");
         eq(0.8, overwidthMultiplier(96, 80), "excess");
-        eq(0.67, overwidthMultiplier(800, 80), "width cap");
+        eq(0.55, overwidthMultiplier(800, 80), "width cap");
         eq(0.25, fortAttackMultiplier(5, 1), "fort front");
         eq(0.55, fortAttackMultiplier(5, 3), "fort flank");
-        eq(1, fortAttackMultiplier(5, 6), "fort bypass");
+        eq(0.70, fortAttackMultiplier(5, 6), "fort bypass");
         eq(0.7, riverAttackMultiplier(true, false), "minor river");
         eq(0.4, riverAttackMultiplier(false, true), "major river");
         eq(0.4, riverAttackMultiplier(true, true), "river once");

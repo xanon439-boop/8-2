@@ -42,6 +42,12 @@ public final class CompleteConfig399s15 {
     public static boolean prodLinkageEnabled;
     public static float prodRifleReserveFloor;
     public static int prodMaxShiftPerTurn;
+
+    static int productionShiftBudget(int milFactories) {
+        int dynamic = (int) Math.max(1L, Math.min(5L, (milFactories * 3L + 99L) / 100L));
+        return Math.max(prodMaxShiftPerTurn, dynamic);
+    }
+
     public static boolean turnPerfEnabled;
     public static boolean fastGarrisonBfs;
     public static int peaceIdleGarrisonInterval;

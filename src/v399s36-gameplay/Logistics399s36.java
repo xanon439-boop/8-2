@@ -6,7 +6,7 @@ final class Logistics399s36 {
     static final double[] ATTACK={0,.05,.15,.30,.45,.60};
     static final double[] DEFENSE={0,.02,.08,.15,.25,.40};
     static final double[] RECOVERY={0,.15,.35,.60,.80,.95};
-    static final double[] RATE={1,.95,.85,.75,.60,.45,.30,.25,.20,.15,.10,.075,.05};
+    static final double[] RATE={1,.95,.85,.75,.60,.45,.45,.375,.30,.25,.20,.075,.05};
 
     static int radius(int setting) {
         // HubSupply.effectiveRange adds two tiles to positive base radii.
@@ -60,7 +60,13 @@ final class Logistics399s36 {
         if(hub<0 || hub>=net.coverage.length)return 100;
         float coverage=net.coverage[hub];
         if(coverage>=1.0f)return 0;
-        return Math.min(100,Math.max(1,100-Math.round(100f*coverage)));
+        if(!(coverage>0f))return 100;
+        return Math.min(99,Math.max(1,100-Math.round(100f*coverage)));
+    }
+
+    static int upkeepGap(DivisionModel$Division d,int netGap) {
+        // Native maintenance saves a streak, not the unpaid amount.
+        return d.supplyShortage>0 ? Math.max(netGap,35) : netGap;
     }
 
     // The saved severity is in percent. One full delivery halves the previous
@@ -69,7 +75,8 @@ final class Logistics399s36 {
         if(d.logTurn36==turn+1)return false;
         d.logTurn36=turn+1;
         if(missing>0){
-            d.logDays36=d.logRelief36?1:Math.min(5,d.logDays36+1);
+            if(d.logRelief36)d.logDays36=0;
+            if(missing>=10)d.logDays36=Math.min(5,d.logDays36+1);
             d.logLoss36=Math.min(100,missing);
             d.logRelief36=false;
             if(d.logDays36>=3) d.stability=Math.max(0,d.stability-
@@ -85,8 +92,7 @@ final class Logistics399s36 {
     }
 
     static void maintain(DivisionModel$Division d, DivisionRuntime$World w) {
-        int gap=gap(d.province,w.c);
-        if(d.supplyShortage>0)gap=100;
+        int gap=upkeepGap(d,gap(d.province,w.c));
         if(!advance(d,w.turn(),gap))return;
         // The original maintenance pass already charges wear on unpaid upkeep.
         if(gap>0 && d.supplyShortage==0)
@@ -96,7 +102,7 @@ final class Logistics399s36 {
     static double factor(DivisionModel$Division d,int civ,boolean attack) {
         int days=Math.max(0,Math.min(5,d.logDays36)), missing=d.logLoss36;
         if(days==0 || d.logRelief36){
-            int now=gap(d.province,civ);
+            int now=upkeepGap(d,gap(d.province,civ));
             if(now>0 && (days==0 || now>missing)){days=1;missing=now;}
         }
         return 1.0-(attack?ATTACK:DEFENSE)[days]*missing/100.0;

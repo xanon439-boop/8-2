@@ -99,8 +99,8 @@ public final class Hoi4ArmyUxTest520 {
 
     private static void march() {
         // Full leg hours and progress in eighths keep rounding expectations exact.
-        double[][] legs = {{1,1,24}, {2,0,24}, {1,1.5,36}, {.5,2,96}, {.125,1,168},
-                {.01,1,120}, {0,10,1200}, {-1,2,240}, {Double.NaN,2,48},
+        double[][] legs = {{1,1,24}, {2,0,24}, {1,1.5,36}, {.5,2,96}, {.125,1,120},
+                {.01,1,120}, {0,10,168}, {-1,2,168}, {Double.NaN,2,48},
                 {.5,Double.POSITIVE_INFINITY,48}, {Double.NEGATIVE_INFINITY,-1,24}};
         for (double[] leg : legs) {
             float supply = (float) leg[0], wait = (float) leg[1];
@@ -113,7 +113,21 @@ public final class Hoi4ArmyUxTest520 {
             check(estimateLegHours(supply, wait, Double.NaN) == full, "NaN progress " + full);
             check(estimateLegHours(supply, wait, Double.POSITIVE_INFINITY) == full, "infinite progress " + full);
         }
-        check(estimateLegHours(0, Float.MAX_VALUE, 0) == Integer.MAX_VALUE / 4, "ETA overflow");
+        check(estimateLegHours(0, Float.MAX_VALUE, 0) == 168, "ETA minimum step at maximum wait");
+        for (float supply : new float[]{Math.nextDown(.01f), .01f, Math.nextUp(.01f)}) {
+            check(estimateLegHours(supply, 1f, 0) == 120, "ETA near 1% supply " + supply);
+        }
+        int previous = 120;
+        for (int i = 0; i <= 1000; i++) {
+            float supply = i / 1000f;
+            double factor = Math.max(0.20, Math.min(1.0, supply));
+            double step = Math.max(1.0 / 168, Math.min(1.0 / 6, factor / 24.0));
+            int expected = (int) Math.ceil((1.0 - 1e-9) / step);
+            int actual = estimateLegHours(supply, 1f, 0);
+            check(actual == expected, "ETA at supply " + supply + " expected " + expected);
+            check(actual <= previous && previous - actual <= 1, "ETA discontinuity at supply " + supply);
+            previous = actual;
+        }
     }
 
     private static void hud() {

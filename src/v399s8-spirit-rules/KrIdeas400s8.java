@@ -44,25 +44,32 @@ final class KrIdeas400s8 {
             String key = tag + "|" + internal + "|" + map + "|"
                     + (internal || !file.exists() ? 0L : file.lastModified() * 31L + file.length());
             if (key.equals(cacheKey)) return cacheValue;
+            String value = file.exists() ? parseIdeas(file.readString("UTF-8")) : null;
             cacheKey = key;
-            cacheValue = file.exists() ? build(file.readString("UTF-8")) : null;
-            return cacheValue;
+            cacheValue = value;
+            return value;
+        } catch (RuntimeException failure) {
+            cacheKey = null;
+            cacheValue = null;
+            return null;
+        }
+    }
+
+    /** 将 CONTENT.json 文本转换为完整配置 JSON；没有 ideas 或不是对象返回 null。 */
+    static String build(String text) {
+        try {
+            return parseIdeas(text);
         } catch (RuntimeException failure) {
             return null;
         }
     }
 
-    /** CONTENT.json 文本 -> 完整配置 JSON；没有 ideas 或不是对象返回 null。 */
-    static String build(String text) {
-        try {
-            JsonValue root = new JsonReader().parse(text);
-            if (root == null || !root.isObject()) return null;
-            JsonValue ideas = root.get("ideas");
-            if (ideas == null || !ideas.isObject() || ideas.size == 0) return null;
-            return HEAD + write(new StringBuilder(), ideas).toString() + TAIL;
-        } catch (RuntimeException failure) {
-            return null;
-        }
+    private static String parseIdeas(String text) {
+        JsonValue root = new JsonReader().parse(text);
+        if (root == null || !root.isObject()) return null;
+        JsonValue ideas = root.get("ideas");
+        if (ideas == null || !ideas.isObject() || ideas.size == 0) return null;
+        return HEAD + write(new StringBuilder(), ideas).toString() + TAIL;
     }
 
     /** 把 JsonValue 树写回 JSON 文本（字符串转义；数字沿用原文）。 */

@@ -322,25 +322,19 @@ public final class Hoi4HourlyMarch506 {
     }
 
     private static double computeHourlyStep(float supplies, float marchWait) {
-        double step = baseHourlyStep(supplies, marchWait);
-        if (supplies > 0f && supplies < 0.20f) {
-            double zeroSupplyStep = baseHourlyStep(0f, marchWait);
-            return Math.max(step, zeroSupplyStep);
-        }
-        return step;
+        return baseHourlyStep(supplies, marchWait);
     }
 
     private static double baseHourlyStep(float supplies, float marchWait) {
         if (!validNumber(supplies)) supplies = 1.0f;
         if (!validNumber(marchWait)) marchWait = 1.0f;
         double hours = marchWait > 1f ? marchWait * 24.0 : 24.0;
-        if (supplies <= 0.01f) return 0.20 / hours;
-        return Math.max(1.0 / 168, Math.min(1.0 / 6, Math.min(1.0, supplies) / hours));
+        double factor = Math.max(0.20, Math.min(1.0, supplies));
+        return Math.max(1.0 / 168, Math.min(1.0 / 6, factor / hours));
     }
 
     public static int estimateLegHours(float supplies, float marchWait, double progress) {
-        // Keep the legacy conservative estimate for callers of the public API.
-        return remainingHours(baseHourlyStep(supplies, marchWait), progress);
+        return remainingHours(computeHourlyStep(supplies, marchWait), progress);
     }
 
     private static int remainingHours(double step, double progress) {

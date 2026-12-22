@@ -142,9 +142,11 @@ public final class AiForceProd399s15 {
         }
 
         double mil = IndustryRules.factories(civId, true);
-        double floor = prodRifleReserveFloor;
+        double netRifles = total[RIFLE] - stock[RIFLE];
+        double floor = netRifles > 0.0 ? prodRifleReserveFloor : 0.0;
         double factories = Math.floor(mil);
-        double budget = Math.min(prodMaxShiftPerTurn, factories - Math.ceil(factories * floor));
+        int shiftLimit = productionShiftBudget((int) factories);
+        double budget = Math.min(shiftLimit, factories - Math.ceil(factories * floor));
         if (!(budget > 0.0) || !(mil >= infArtyMinMilFactories)) return;
         double netRoom = Double.POSITIVE_INFINITY;
         if (floor > 0.0) {
@@ -152,7 +154,6 @@ public final class AiForceProd399s15 {
             for (int i = RIFLE; i < Equipment.N; i++) {
                 netTotal += Math.max(0.0, total[i] - stock[i]);
             }
-            double netRifles = Math.max(0.0, total[RIFLE] - stock[RIFLE]);
             netRoom = netRifles / floor - netTotal;
             if (!(netRoom > 0.0)) return;
         }
@@ -194,27 +195,32 @@ public final class AiForceProd399s15 {
             base += total[i];
             if (i <= SUPPORT && goal[i] > 0.0) {
                 double orders = demand[0][i] + demand[1][i];
-                double target = Math.max(0.0, stock[i] - orders) + goal[i] * scale;
-                goal[i] = Math.max(0.0, target - reserve[i]);
+                double spare = Math.max(0.0, stock[i] - orders);
+                double netExisting = Math.max(0.0, reserve[i] - spare);
+                goal[i] = Math.max(0.0, goal[i] * scale - netExisting);
                 added += goal[i];
-                existing += reserve[i];
+                existing += netExisting;
                 fixed += orders;
             } else {
                 fixed += total[i];
             }
         }
-        if (!(added > 0.0) || !(base > 0.0) || Double.isInfinite(base)) return;
+        if (!(added > 0.0) || Double.isInfinite(base)) return;
 
         // Charge existing forecast slots against the same stable shift budget on re-entry.
-        double shiftRatio = prodMaxShiftPerTurn / Math.max(1.0, mil);
-        // Gross additions bound the increase in unmet demand even with spare stock.
-        double room = Math.min(fixed * shiftRatio - existing, netRoom);
+        double shiftRatio = shiftLimit / Math.max(1.0, mil);
+        // Only unmet reserve demand consumes room.
+        double room = netRifles <= 0.0 ? budget - existing
+                : Math.min(fixed * shiftRatio - existing, netRoom);
         // Leave rounding headroom at the boundary. Only the new orders may shrink.
         double tolerance = (Equipment.N + 2) * Math.ulp(base + Math.min(added, room));
         if (!(room > tolerance * 2.0) || added <= tolerance) return;
         double fraction = Math.min(1.0, (room - tolerance) / added);
         for (int i = GUN; i <= SUPPORT; i++) {
-            reserve[i] += goal[i] * fraction;
+            double increment = goal[i] * fraction;
+            if (increment <= 0.0) continue;
+            double orders = demand[0][i] + demand[1][i];
+            reserve[i] = Math.max(reserve[i], stock[i] - orders) + increment;
         }
     }
 

@@ -230,9 +230,10 @@ public final class Hoi4LandBattle500 {
                 } catch (RuntimeException | LinkageError ignored) {}
             }
             if (!finite(mult)) return 1.0;
-            mult = Math.max(0.45, Math.min(1.55, mult));
+            double floor = forAttacker ? Hoi4Defines400.MIN_PROVINCE_ATTACK_MULT : 0.45;
+            mult = Math.max(floor, Math.min(1.55, mult));
             if (surrounded[i]) mult *= forAttacker ? 1.30 : Hoi4Defines400.ENCIRCLEMENT_MULT;
-            mult = Math.max(0.45, Math.min(1.55, mult));
+            mult = Math.max(floor, Math.min(1.55, mult));
             if (attackerCiv > 0) {
                 try {
                     // Defender damage never depends on these two display fields.
@@ -268,13 +269,43 @@ public final class Hoi4LandBattle500 {
                             totalGap += Logistics399s36.gap(o.from, attackerCiv);
                             count++;
                         } catch (RuntimeException | LinkageError unavailable) {
-                            // Skip unreadable origins without substituting unrelated neighbors.
+                            // Continue with other orders before consulting divisions.
                         }
                     }
                 }
             }
         } catch (RuntimeException | LinkageError unavailable) {
             // Retain any measured origins if the order list becomes unavailable.
+        }
+        if (count == 0) {
+            try {
+                Game game = CFG.game;
+                DivisionModel$State state = game.getCiv(attackerCiv).civGameData.divisionState;
+                if (state == null || state.divisions == null) return 0;
+                // Prefer confirmed attackers. Only estimate from neighbors if none were measured.
+                for (int pass = 0; pass < 2 && count == 0; pass++) {
+                    int neighbors = pass == 0 ? 0 : target.getNeighboringProvincesSize();
+                    for (int n = 0; n < state.divisions.size(); n++) {
+                        DivisionModel$Division d = (DivisionModel$Division) state.divisions.get(n);
+                        if (d == null || d.men <= 0 || d.province == provinceId
+                                || d.province < 0 || d.province >= game.getProvincesSize()) continue;
+                        if (pass == 0) {
+                            if (!d.moving || !d.marchAttack || d.marchTarget != provinceId) continue;
+                        } else {
+                            if (d.moving && d.marchAttack && d.marchTarget != provinceId) continue;
+                            int k = 0;
+                            while (k < neighbors && target.getNeighboringProvinces(k) != d.province) k++;
+                            if (k >= neighbors) continue;
+                        }
+                        try {
+                            totalGap += Logistics399s36.gap(d.province, attackerCiv);
+                            count++;
+                        } catch (RuntimeException | LinkageError ignored) {}
+                    }
+                }
+            } catch (RuntimeException | LinkageError unavailable) {
+                // Preserve any divisions already measured.
+            }
         }
         return count == 0 ? 0 : (int) Math.round((double) totalGap / count);
     }

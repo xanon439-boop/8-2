@@ -155,8 +155,9 @@ final class ArmyStats399s26 {
         breakthrough += row[BREAK] * strength;
         double plate = row[ARMOR] * strength;
         pen *= strength;
-        armor += plate;
-        piercing += pen;
+        // Ordinary support companies do not enter either battalion average.
+        if (company < 0 || row[ARMOR] > 0) armor += plate;
+        if (company < 0 || company == 5) piercing += pen;
         maxArmor = Math.max(maxArmor, plate);
         maxPiercing = Math.max(maxPiercing, pen);
         if (company < 0) {
@@ -180,7 +181,7 @@ final class ArmyStats399s26 {
             if (id == 2) guns += LINE[id][SOFT] * staff * gear;
             if (base == 0 || base == 3) infantryHealth += LINE[id][HP];
         }
-        int count = lines;
+        int armorCount = lines, piercingCount = lines;
         for (int i = 0; i < SUPPORT.length; i++) {
             if (!has(t, i)) continue;
             double gear = d == null ? 1 : companyReady(d, recipe, i);
@@ -189,15 +190,16 @@ final class ArmyStats399s26 {
             if (i == 1) recon = gear;
             if (i == 2) guns += soft - before;
             if (i == 3) hospital = gear;
-            count++;
+            if (SUPPORT[i][ARMOR] > 0) armorCount++;
+            if (i == 5) piercingCount++;
         }
         if (lines == 0) return;
         // Only apply the synergy to its own category. Soft attack already
         // includes manpower and weapons. The health denominator stays nominal.
         soft += .10 * guns * recon;
         hp += .10 * infantryHealth * hospital;
-        armor = .4 * maxArmor + .6 * armor / count;
-        piercing = .4 * maxPiercing + .6 * piercing / count;
+        armor = .3 * maxArmor + .7 * armor / armorCount;
+        piercing = .4 * maxPiercing + .6 * piercing / piercingCount;
         hardness = staff > 0 ? hardness / lines : 0;
     }
 

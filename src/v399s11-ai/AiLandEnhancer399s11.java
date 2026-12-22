@@ -49,12 +49,12 @@ public final class AiLandEnhancer399s11 {
         }
         if (guards > 0 && CFG.game != null) {
             if (port == 0 && Hoi4LandBattle500.isProvinceEncircled(targetId, defender)) {
-                score += 40.0;
+                score += 14.0;
             }
             if (finite(defense) && defense > 1e-6) {
                 double ratio = adjacentForce(p, defender) / (double) guards;
-                if (ratio >= 2.0) score += 12.0;
-                else if (ratio >= 1.5) score += 6.0;
+                if (ratio >= 2.0) score += 6.0;
+                else if (ratio >= 1.5) score += 3.0;
             }
         }
         if (AiWarfareConfig399s11.sealPocketBonus > 0.0 && CFG.game != null) {
@@ -82,29 +82,50 @@ public final class AiLandEnhancer399s11 {
     }
 
     // Ai318.prepare sets the country for this assault before target scoring.
-    private static long adjacentForce(Province target, int defender) {
+    private static double adjacentForce(Province target, int defender) {
         int attacker = Ai318.current;
         if (attacker <= 0 || attacker >= CFG.game.getCivsSize() || defender <= 0
                 || sameSide(attacker, defender) || !CFG.game.getCivsAtWar(attacker, defender)) return 0L;
-        long strongest = 0L;
+        double strongest = 0.0;
         for (int i = 0; i < target.getNeighboringProvincesSize(); i++) {
-            Province nb = FrontlineRules.province(target.getNeighboringProvinces(i));
+            int from = target.getNeighboringProvinces(i);
+            Province nb = FrontlineRules.province(from);
             if (!friendlyLand(nb, attacker)) continue;
-            long troops = 0L;
+            double troops = 0.0;
             for (int a = 0; a < nb.getArmySize(); a++) {
                 int civ = nb.getCivID(a);
                 if (sameSide(attacker, civ) && !sameSide(defender, civ)
-                        && CFG.game.getCivsAtWar(civ, defender)) troops += Math.max(0, nb.getArmy(a));
+                        && CFG.game.getCivsAtWar(civ, defender) && nb.getArmy(a) > 0) {
+                    troops += nb.getArmy(a) * averageOrganization(civ, from);
+                }
             }
             strongest = Math.max(strongest, troops);
         }
         return strongest;
     }
 
+    private static double averageOrganization(int civ, int from) {
+        DivisionModel$State state = DivisionRuntime.state(civ);
+        if (state == null || state.divisions == null) return 0.0;
+        double sum = 0.0;
+        double totalMen = 0.0;
+        for (Object row : DivisionModel.at(state, from)) {
+            DivisionModel$Division d = (DivisionModel$Division) row;
+            if (d == null || d.template == null || d.men <= 0) continue;
+            double cap = Organization399s28.capacity(d);
+            if (cap > 0.0 && finite(d.stability)) {
+                sum += d.men * Math.max(0.0, Math.min(1.0, d.stability / cap));
+            }
+            totalMen += d.men;
+        }
+        return totalMen == 0.0 ? 0.0 : sum / totalMen;
+    }
+
     private static double bestSeal(Province target, int targetId) {
         int enemyCiv = target.getCivID();
         if (enemyCiv <= 0) return 0.0;
         double bonus = AiWarfareConfig399s11.sealPocketBonus;
+        if (bonus == 1.6f) bonus = 2.5;
         double best = 0.0;
         for (int i = 0; i < target.getNeighboringProvincesSize(); i++) {
             Province nb = FrontlineRules.province(target.getNeighboringProvinces(i));

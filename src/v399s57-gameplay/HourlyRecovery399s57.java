@@ -69,6 +69,7 @@ public final class HourlyRecovery399s57 {
         int hour = zeroBased ? elapsedHours + 1 : elapsedHours;
         if (hour <= lastRecoveredHour || hour > 24) return;
         int delta = hour - lastRecoveredHour;
+        // Only the current hour is known to be eligible. Consume all skipped hours below.
 
         for (int civId = 1, n = CFG.game.getCivsSize(); civId < n; civId++) {
             DivisionModel$State st = DivisionRuntime.state(civId);
@@ -76,7 +77,7 @@ public final class HourlyRecovery399s57 {
             for (int i = 0, count = st.divisions.size(); i < count; i++) {
                 DivisionModel$Division d = (DivisionModel$Division) st.divisions.get(i);
                 double gain = hourlyGainFor(d, null, 1.0, civId);
-                if (gain > 0.0) d.stability = Math.min(d.cap(), d.stability + gain * delta);
+                if (gain > 0.0) d.stability = Math.min(d.cap(), d.stability + gain);
             }
         }
         lastRecoveredHour = hour;
@@ -91,20 +92,20 @@ public final class HourlyRecovery399s57 {
     // Live ticks already know the country, so no World allocation is needed.
     private static double hourlyGainFor(DivisionModel$Division d, DivisionModel$Resources resources,
                                         double rate, int country) {
-        if (d == null || d.men <= 0 || d.moving || d.supplyShortage > 0
+        if (d == null || d.men <= 0 || d.moving
                 || !finite(rate) || rate <= 0.0) return 0.0;
         double cap = d.cap();
         if (!finite(cap) || cap <= 0.0 || !finite(d.stability)
                 || d.stability >= cap || Land397l.pending(d)) return 0.0;
         if (country <= 0 && (resources == null || !resources.supplied(d.province))) return 0.0;
-        double supply = country > 0 ? 1.0 - Logistics399s36.gap(d.province, country) / 100.0 : 1.0;
-        if (!finite(supply)) return 0.0;
-        supply = Math.max(0.0, Math.min(1.0, supply));
-        if (supply == 0.0) return 0.0;
-        double hourly = Hoi4CombatMath400.hourlyOrgRecovery(cap, d.stability, supply,
+        int netGap = country > 0 ? Logistics399s36.gap(d.province, country) : 0;
+        int gap = Logistics399s36.upkeepGap(d, netGap);
+        if (gap >= 100) return 0.0;
+        double supply = 1.0 - gap / 100.0;
+        double hourly = Hoi4CombatMath400.hourlyOrgRecovery(cap, d.stability, 1.0,
                 Recovery43.threatened(country, d.province), false, false);
         if (!finite(hourly)) return 0.0;
-        return Math.min(cap - d.stability, Math.max(0.10, hourly) * rate);
+        return Math.min(cap - d.stability, Math.max(0.10, hourly) * supply * rate);
     }
 
     public static double dailyGain(DivisionModel$Division d, DivisionModel$Resources resources, double rate) {

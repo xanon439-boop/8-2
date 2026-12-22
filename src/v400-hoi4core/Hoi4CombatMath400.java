@@ -3,18 +3,18 @@ package age.of.civilizations2.jakowski.lukasz;
 import static age.of.civilizations2.jakowski.lukasz.Hoi4Defines400.*;
 
 public final class Hoi4CombatMath400 {
-    private static boolean isFinite(double v) {
+    private static boolean finite(double v) {
         return !Double.isNaN(v) && !Double.isInfinite(v);
     }
 
     private Hoi4CombatMath400() {}
 
     private static double finiteNonNeg(double v) {
-        return isFinite(v) && v > 0.0 ? v : 0.0;
+        return finite(v) && v > 0.0 ? v : 0.0;
     }
 
     private static double finiteClamp(double v, double lo, double hi) {
-        return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : lo;
+        return finite(v) ? Math.max(lo, Math.min(hi, v)) : lo;
     }
 
     public static double effectiveHits(double attack, double defenseOrBreakthrough) {
@@ -113,7 +113,7 @@ public final class Hoi4CombatMath400 {
     public static double effectiveCombatWidth(double baseTerrainWidth, int attackDirections) {
         int extra = Math.max(1, Math.min(6, attackDirections)) - 1;
         double width = finiteNonNeg(baseTerrainWidth) * (1.0 + FLANK_WIDTH_STEP * extra);
-        return isFinite(width) ? width : Double.MAX_VALUE;
+        return finite(width) ? width : Double.MAX_VALUE;
     }
 
     public static double overwidthMultiplier(double usedWidth, double combatWidth) {
@@ -124,7 +124,7 @@ public final class Hoi4CombatMath400 {
     }
 
     public static double fortAttackMultiplier(int fortLevel, int attackDirections) {
-        int extra = Math.max(1, attackDirections) - 1;
+        int extra = Math.min(MAX_FLANK_FORT_REDUCTION, Math.max(1, attackDirections) - 1);
         int level = Math.max(0, Math.max(0, fortLevel) - extra);
         return 1.0 - Math.min(MAX_FORT_PENALTY, level * FORT_PENALTY_PER_LEVEL);
     }

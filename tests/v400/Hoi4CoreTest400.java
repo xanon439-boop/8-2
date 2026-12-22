@@ -39,7 +39,7 @@ public final class Hoi4CoreTest400 {
         near("river", .7, combatModifier(0, 0, false, true, false, 0, 1));
         near("landing", .5, combatModifier(0, 0, false, false, true, 0, 1));
         near("width", .8, combatModifier(0, 0, false, false, false, .2, 1));
-        near("width cap", .67, combatModifier(0, 0, false, false, false, .8, 1));
+        near("width cap", .55, combatModifier(0, 0, false, false, false, .8, 1));
         near("supply", .35, combatModifier(0, 0, false, true, false, 0, .5));
         near("floor", .1, combatModifier(0, 0, true, true, true, 0, 1));
         near("ceiling", 3, combatModifier(150, 0, false, false, false, 0, 1));

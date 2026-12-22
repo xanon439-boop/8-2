@@ -54,7 +54,7 @@ public final class NavalOverhaul399s15 {
     public static double adjustConvoyTradeRate(CampaignTrade$Result result, double baseRate) {
         CompleteConfig399s15.ensureLoaded();
         if (!CompleteConfig399s15.navalOverhaulEnabled || !CompleteConfig399s15.subRaidingEnabled
-                || baseRate <= 0.0 || result == null) return baseRate;
+                || baseRate == 0.0 || result == null) return baseRate;
         Integer civId;
         synchronized (TradeOwners.MAP) {
             WeakHashMap<CampaignTrade$Result, Integer> owners = TradeOwners.MAP.get(CFG.game);
@@ -79,7 +79,7 @@ public final class NavalOverhaul399s15 {
             weightedNet += net;
             totalWeight += 1.0;
         }
-        if (totalWeight <= 0.0) return 1.0;
+        if (totalWeight <= 0.0) return Math.max(0.0, Math.min(1.0, baseRate));
         if (weightedNet <= 0.0) return baseRate;
         // Escort recovery was applied separately in each zone.
         return adjustConvoyEfficiency(civId, -1, baseRate, weightedNet / totalWeight, 0.0);

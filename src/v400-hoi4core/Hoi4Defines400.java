@@ -11,7 +11,7 @@ public final class Hoi4Defines400 {
     public static final double ARMOR_UNPIERCED_TAKEN_MULT = 0.5;
     public static final double REINFORCE_CHANCE_HOURLY = 0.02;
     public static final double COMBAT_OVER_WIDTH_PENALTY = -1.0;
-    public static final double COMBAT_OVER_WIDTH_PENALTY_MAX = -0.33;
+    public static final double COMBAT_OVER_WIDTH_PENALTY_MAX = -0.45;
 
     public static final double HOURLY_ORG_MOVEMENT_IMPACT = -0.2;
     public static final double ORG_LOSS_FACTOR_ON_CONQUER = 0.2;
@@ -41,8 +41,10 @@ public final class Hoi4Defines400 {
     public static final long FRAME_BUDGET_NANOS = 4_000_000L;
 
     public static final double ARMOR_ORG_PRESSURE_HOI4 = 1.40;
-    public static final double FLANK_WIDTH_STEP = 0.50;
-    public static final double MAX_OVERWIDTH_PENALTY = 0.33;
+    public static final double FLANK_WIDTH_STEP = 0.35;
+    public static final double MAX_OVERWIDTH_PENALTY = -COMBAT_OVER_WIDTH_PENALTY_MAX;
+    public static final int MAX_FLANK_FORT_REDUCTION = 3;
+    public static final double MIN_PROVINCE_ATTACK_MULT = 0.22;
     public static final double FORT_PENALTY_PER_LEVEL = 0.15;
     public static final double MAX_FORT_PENALTY = 0.75;
     public static final double RIVER_MINOR_PENALTY = 0.30;
