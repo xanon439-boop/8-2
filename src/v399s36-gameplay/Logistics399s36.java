@@ -27,31 +27,37 @@ final class Logistics399s36 {
         return fraction>0 ? RATE[distance]*Math.min(1f,fraction) : 0;
     }
 
-    static double partial(int country,int id) {
+    private static SupplyNetwork snapshot(int id) {
         SupplyNetwork net=SupplyNetwork.published;
-        if(net==null || SupplyNetwork.publishedGame!=CFG.game ||
+        if(net==null || CFG.game==null || SupplyNetwork.publishedGame!=CFG.game ||
                 id<0 || net.nodes==null || id>=net.nodes.length || net.coverage==null ||
-                net.replacementDistances==null || id>=net.replacementDistances.length)return 0;
+                net.replacementDistances==null || id>=net.replacementDistances.length)return null;
+        return net;
+    }
+
+    static double partial(int country,int id) {
+        SupplyNetwork net=snapshot(id);
+        if(net==null)return 0;
         int hub=net.stationFor(country,id);
-        if(hub<0)return 0;
-        int distance=net.replacementDistances[id];
+        return replacement(net,hub,stationDistance(net,country,id,hub));
+    }
+
+    private static int stationDistance(SupplyNetwork net,int country,int id,int hub) {
+        if(hub<0 || hub>=net.coverage.length)return -1;
         if(CFG.game.getProvince(id).getCivID()!=country){
-            if(net.guestStations==null)return 0;
+            if(net.guestStations==null)return -1;
             SupplyNetwork$Station station=(SupplyNetwork$Station)net.guestStations.get(
                     ((long)country<<32)|(id&0xffffffffL));
-            if(station==null || station.hub!=hub)return 0;
-            distance=station.distance;
+            return station!=null && station.hub==hub ? station.distance : -1;
         }
-        return replacement(net,hub,distance);
+        return net.replacementDistances[id];
     }
 
     static int gap(int id,int country) {
-        SupplyNetwork net=SupplyNetwork.published;
-        if (net==null || SupplyNetwork.publishedGame!=CFG.game || id<0 || net.nodes==null || id>=net.nodes.length) return 0;
+        SupplyNetwork net=snapshot(id);
+        if(net==null)return 100;
         int hub=country>0?net.stationFor(country,id):net.nodes[id];
-        if (hub<0 || net.coverage==null || hub>=net.coverage.length) {
-            return SupplyRules.supplied!=null && id<SupplyRules.supplied.length && SupplyRules.supplied[id]?0:100;
-        }
+        if(hub<0 || hub>=net.coverage.length)return 100;
         return Math.max(0,Math.min(100,100-Math.round(100f*net.coverage[hub])));
     }
 
@@ -94,9 +100,29 @@ final class Logistics399s36 {
         return 1.0-(attack?ATTACK:DEFENSE)[days]*missing/100.0;
     }
 
+    // The native recovery hook has no country argument. Division IDs are local to a country.
+    private static int recoveryCountry(DivisionModel$Division d,Province p) {
+        for(int i=0;i<p.getArmySize();i++){
+            int country=p.getCivID(i);
+            if(country<=0 || country>=CFG.game.getCivsSize())continue;
+            Civilization c=CFG.game.getCiv(country);
+            if(c==null || c.civGameData==null)continue;
+            DivisionModel$State state=c.civGameData.divisionState;
+            if(state!=null && DivisionModel.find(state,d.id)==d)return country;
+        }
+        return 0;
+    }
+
     static double recovery(DivisionModel$Division d,double base) {
         int days=Math.max(0,Math.min(5,d.logDays36));
-        return base*(1.0-RECOVERY[days]*d.logLoss36/100.0);
+        int id=d.province;
+        SupplyNetwork net=snapshot(id);
+        int distance=-1;
+        if(net!=null){
+            int country=recoveryCountry(d,CFG.game.getProvince(id));
+            if(country>0)distance=stationDistance(net,country,id,net.stationFor(country,id));
+        }
+        return base*(1.0-RECOVERY[days]*d.logLoss36/100.0)*orgRecoveryFactor(distance);
     }
 
     static float estimate(int id) {

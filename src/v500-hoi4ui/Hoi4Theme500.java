@@ -102,10 +102,17 @@ public final class Hoi4Theme500 {
         return Math.max(44, (int) Math.ceil(48.0 * density));
     }
 
+    private static boolean sameRgb(Color c, Color fill) {
+        final float tolerance = 0.5f / 255f;
+        return Math.abs(c.r - fill.r) <= tolerance && Math.abs(c.g - fill.g) <= tolerance
+                && Math.abs(c.b - fill.b) <= tolerance;
+    }
+
     /** Remap a caller-owned fill in place, leaving its alpha untouched. */
     public static void rethemeColor(Color c) {
-        if (c == null || c == BG_SELECTED || !(c.b > c.r + 0.03f && c.b > 0.08f && c.r < 0.25f)
-                || c.g > c.b) {
+        if (c == null || !(c.b > c.r + 0.03f && c.b > 0.08f && c.r < 0.25f)
+                || c.g > c.b || sameRgb(c, BG_SELECTED) || sameRgb(c, BG_DRAWER)
+                || sameRgb(c, BG_CARD) || sameRgb(c, BG_HEADER) || sameRgb(c, BG_BUTTON)) {
             return;
         }
         float luma = 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;

@@ -36,8 +36,10 @@ public final class Hoi4HourlyMarch506 {
     private static int[] lastHourKey = new int[INITIAL_CAPACITY];
     private static int[] recCiv = new int[INITIAL_CAPACITY];
     private static int[] countryScannedKey;
+    private static int[] countryHours;
+    private static int scanTurn;
     private static boolean[] settled = new boolean[INITIAL_CAPACITY];
-    private static int[] arrivals = new int[INITIAL_CAPACITY];
+    private static final double RETRY_PROGRESS = 0.99f;
     private static long[] hashKeys = new long[hashCapacity(INITIAL_CAPACITY)];
     private static int[] hashSlots = new int[hashKeys.length];
     private static int[] occupied = new int[INITIAL_CAPACITY];
@@ -96,7 +98,7 @@ public final class Hoi4HourlyMarch506 {
             double length = Math.hypot(dx, dy);
             segDx[i] = dx;
             segDy[i] = dy;
-            segLen[i] = length <= 220.0 ? (float) length : -1f;
+            segLen[i] = length <= 520.0 ? (float) length : -1f;
             if (segLen[i] > 0f) segAngleDeg[i] = (float) Math.toDegrees(Math.atan2(dy, dx));
             segWidth[i] = width;
         }
@@ -108,6 +110,7 @@ public final class Hoi4HourlyMarch506 {
         lastGlideProv = null;
         clearHash(count);
         countryScannedKey = null;
+        countryHours = null;
         count = 0;
     }
 
@@ -155,7 +158,6 @@ public final class Hoi4HourlyMarch506 {
         progress = Arrays.copyOf(progress, newCap);
         hourDelta = Arrays.copyOf(hourDelta, newCap);
         settled = Arrays.copyOf(settled, newCap);
-        arrivals = Arrays.copyOf(arrivals, newCap);
         lastHourKey = Arrays.copyOf(lastHourKey, newCap);
         recCiv = Arrays.copyOf(recCiv, newCap);
         hashKeys = new long[hashCapacity(newCap)];
@@ -201,7 +203,7 @@ public final class Hoi4HourlyMarch506 {
         }
         lastHourKey[i] = key;
         double next = progress[i] + delta;
-        boolean arrived = next >= 1.0 - 1e-9;
+        boolean arrived = progress[i] == RETRY_PROGRESS || next >= 1.0 - 1e-9;
         progress[i] = arrived ? 1.0 : next;
         hourDelta[i] = arrived ? 0.0 : delta;
         return arrived && !settled[i] ? i : -1;
@@ -251,13 +253,26 @@ public final class Hoi4HourlyMarch506 {
         int[] scanned = countryScannedKey;
         if (scanned == null || scanned.length != countries) {
             scanned = new int[countries];
+            countryHours = countryHours == null ? new int[countries] : Arrays.copyOf(countryHours, countries);
             countryScannedKey = scanned;
         }
-        // Invalidate previous successes even on a same-hour retry or at hour zero.
-        Arrays.fill(scanned, ~key);
+        if (scanTurn != turnId) {
+            Arrays.fill(countryHours, 0);
+            scanTurn = turnId;
+        }
+        int bit = 1 << hour;
         for (int civId = 1; civId < scanned.length; civId++) {
+            if ((countryHours[civId] & bit) != 0) {
+                scanned[civId] = ~key;
+                continue;
+            }
+            scanned[civId] = ~key;
             try {
-                tickCountry(civId, provinces, key);
+                DivisionModel$State st = DivisionRuntime.state(civId);
+                tickCountry(civId, provinces, key, st);
+                countryHours[civId] |= bit;
+                // Native midnight checks this per-country stamp before the global guard.
+                if (st != null && countryHours[civId] == 0xFFFFFF) st.marchTurnPlusOne = turnId + 1;
                 scanned[civId] = key;
             } catch (RuntimeException | LinkageError failure) {
                 complete = false;
@@ -277,8 +292,7 @@ public final class Hoi4HourlyMarch506 {
         return false;
     }
 
-    private static void tickCountry(int civId, int provinces, int key) {
-        DivisionModel$State st = DivisionRuntime.state(civId);
+    private static void tickCountry(int civId, int provinces, int key, DivisionModel$State st) {
         if (st == null || st.divisions == null || st.divisions.isEmpty()) return;
         int arrivalCount = 0;
         for (int j = 0; j < st.divisions.size(); j++) {
@@ -296,16 +310,33 @@ public final class Hoi4HourlyMarch506 {
             int index = advance(d.id, from, to, delta, key, civId);
             if (index >= 0) {
                 d.marchWait = 0;
-                arrivals[arrivalCount++] = index;
+                arrivalCount++;
             }
         }
         // Resume once after scanning, since resume can mutate the division list.
         if (arrivalCount == 0) return;
         LandMarch.resume(civId, st);
-        for (int j = 0; j < arrivalCount; j++) settled[arrivals[j]] = true;
+        for (int j = 0; j < st.divisions.size(); j++) {
+            DivisionModel$Division d = (DivisionModel$Division) st.divisions.get(j);
+            if (d == null) continue;
+            int i = find(d.id);
+            if (i < 0 || recCiv[i] != civId || lastHourKey[i] != key
+                    || progress[i] < 1.0 || settled[i]) continue;
+            settled[i] = d.province != fromProv[i] || !d.moving;
+            if (!settled[i]) progress[i] = RETRY_PROGRESS;
+        }
     }
 
     private static double computeHourlyStep(float supplies, float marchWait) {
+        double step = baseHourlyStep(supplies, marchWait);
+        if (supplies > 0f && supplies < 0.20f) {
+            double zeroSupplyStep = baseHourlyStep(0f, marchWait);
+            return Math.max(step, zeroSupplyStep);
+        }
+        return step;
+    }
+
+    private static double baseHourlyStep(float supplies, float marchWait) {
         if (!validNumber(supplies)) supplies = 1.0f;
         if (!validNumber(marchWait)) marchWait = 1.0f;
         double hours = marchWait > 1f ? marchWait * 24.0 : 24.0;
@@ -314,7 +345,11 @@ public final class Hoi4HourlyMarch506 {
     }
 
     public static int estimateLegHours(float supplies, float marchWait, double progress) {
-        double step = computeHourlyStep(supplies, marchWait);
+        // Keep the legacy conservative estimate for callers of the public API.
+        return remainingHours(baseHourlyStep(supplies, marchWait), progress);
+    }
+
+    private static int remainingHours(double step, double progress) {
         if (step <= 0.0) return -1;
         if (!validNumber(progress)) progress = 0.0;
         progress = Math.max(0.0, Math.min(1.0 - 1e-9, progress));
@@ -369,8 +404,9 @@ public final class Hoi4HourlyMarch506 {
             int i = marching ? find(d.id) : -1;
             boolean sameLeg = i >= 0 && i < count && divIds[i] == d.id && recCiv[i] == civ
                     && fromProv[i] == from && toProv[i] == target && !settled[i];
-            int hours = estimateLegHours((float) d.supplies, marching ? d.marchWait : 1f,
-                    sameLeg ? progress[i] : 0.0);
+            int hours = sameLeg && progress[i] == RETRY_PROGRESS ? 1
+                    : remainingHours(computeHourlyStep((float) d.supplies, marching ? d.marchWait : 1f),
+                            sameLeg ? progress[i] : 0.0);
             if (hours < 0) return -1;
             slowest = Math.max(slowest, hours);
         }
@@ -492,8 +528,8 @@ public final class Hoi4HourlyMarch506 {
         }
         if (best < 0) return;
         if (!cacheSegment(best, p, worldW)) return;
-        lastGlideDx = (float) (segDx[best] * t * 0.76);
-        lastGlideDy = (float) (segDy[best] * t * 0.76);
+        lastGlideDx = (float) (segDx[best] * t * 0.90f);
+        lastGlideDy = (float) (segDy[best] * t * 0.90f);
     }
 
     public static void drawLinearMarchOverlay(SpriteBatch batch) {

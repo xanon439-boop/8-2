@@ -11,7 +11,11 @@ public final class Hoi4Sound515 {
         "move.wav", "diplo.wav", "war.wav", "focus_start.wav", "focus_done.wav", "research.wav"
     };
     private static final Sound[] sounds = new Sound[NAMES.length];
-    private static final boolean[] missing = new boolean[NAMES.length];
+    private static final int MAX_RETRIES = 3;
+    private static final long RETRY_DELAY_NS = 3000000000L;
+    private static final long LONG_RETRY_DELAY_NS = 30_000L * 1_000_000L;
+    private static final int[] failures = new int[NAMES.length];
+    private static final long[] failedAt = new long[NAMES.length];
     private static final long[] last = new long[NAMES.length];
     private static Application owner;
 
@@ -53,22 +57,31 @@ public final class Hoi4Sound515 {
     private static synchronized boolean play(SoundsManager sm, int slot, float scale) {
         if (owner != Gdx.app) {
             // Old audio handles belong to a different backend.
-            reset(false);
+            reset();
             owner = Gdx.app;
         }
         if (sm == null) return false;
         try {
             float volume = sm.getSoundsVolume() * sm.getMasterVolume() * scale;
             if (volume <= 0.001f) return true;
-            if (missing[slot] || Gdx.audio == null || Gdx.files == null) return false;
+            if (Gdx.audio == null || Gdx.files == null) return false;
             Sound sound = sounds[slot];
             if (sound == null) {
-                FileHandle file = Gdx.files.internal("hoi4_sfx/" + NAMES[slot]);
-                if (!file.exists() || (sound = Gdx.audio.newSound(file)) == null) {
-                    missing[slot] = true;
+                long delay = failures[slot] > MAX_RETRIES ? LONG_RETRY_DELAY_NS : RETRY_DELAY_NS;
+                if (failures[slot] > 0 && System.nanoTime() - failedAt[slot] < delay) return false;
+                try {
+                    FileHandle file = Gdx.files.internal("hoi4_sfx/" + NAMES[slot]);
+                    if (file.exists()) sound = Gdx.audio.newSound(file);
+                } catch (RuntimeException ignored) {
+                    // A backend still starting up can fail even for a valid asset.
+                }
+                if (sound == null) {
+                    if (failures[slot] <= MAX_RETRIES) failures[slot]++;
+                    failedAt[slot] = System.nanoTime();
                     return false;
                 }
                 sounds[slot] = sound;
+                failures[slot] = 0;
             }
             long now = System.currentTimeMillis();
             if (now >= last[slot] && now - last[slot] < 45L) return true;
@@ -76,27 +89,28 @@ public final class Hoi4Sound515 {
             last[slot] = now;
             return true;
         } catch (RuntimeException ignored) {
-            if (sounds[slot] == null) missing[slot] = true;
             return false;
         }
     }
 
     public static synchronized void dispose() {
-        reset(owner == Gdx.app);
+        reset();
         owner = null;
     }
 
-    private static void reset(boolean release) {
+    private static void reset() {
         for (int i = 0; i < sounds.length; i++) {
-            if (release && sounds[i] != null) {
+            Sound sound = sounds[i];
+            sounds[i] = null;
+            if (sound != null) {
                 try {
-                    sounds[i].dispose();
+                    sound.dispose();
                 } catch (RuntimeException ignored) {
                     // Continue clearing the remaining slots.
                 }
             }
-            sounds[i] = null;
-            missing[i] = false;
+            failures[i] = 0;
+            failedAt[i] = 0L;
             last[i] = 0L;
         }
     }

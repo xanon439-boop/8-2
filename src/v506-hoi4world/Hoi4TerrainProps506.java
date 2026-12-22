@@ -63,7 +63,7 @@ public final class Hoi4TerrainProps506 {
             + " float frost = v_snow * smoothstep(0.15, 0.65, v_relZ) * 0.62;\n"
             + " base = mix(base, vec3(0.86, 0.90, 0.95), frost);\n"
             + " vec3 c = base * mix(vec3(1.0), vec3(0.28, 0.35, 0.50), v_night);\n"
-            + " if(v_color.a >= 0.90 && v_night > 0.10){\n"
+            + " if(v_color.a >= 0.95 && v_night > 0.10){\n"
             + "  float band = abs(fract(v_height / 3.0) - 0.5);\n"
             + "  float glow = (1.0 - smoothstep(0.07,0.24,band)) * smoothstep(0.10,1.0,v_night);\n"
             + "  c += vec3(1.0,0.68,0.26) * glow * 0.42 * smoothstep(0.12,0.32,v_relZ) * (1.0-smoothstep(0.72,1.0,v_relZ));\n"
@@ -254,7 +254,9 @@ public final class Hoi4TerrainProps506 {
             char[] ix = indices[kind-1];
             double angle = random.nextDouble() * 2 * Math.PI;
             float c = (float)Math.cos(angle), s = (float)Math.sin(angle);
-            color = Color.toFloatBits(1f, 1f, 1f, (kind < FOREST || kind >= BUNKER_KIND) ? 0.99f : 0.80f);
+            // Packed alpha distinguishes lit settlements, unlit buildings and vegetation.
+            boolean windows = kind == CITY || kind == TOWN || kind == PORT;
+            color = Color.toFloatBits(1f, 1f, 1f, windows ? 0.99f : kind >= BUNKER_KIND ? 0.92f : 0.80f);
             int count = ix.length / 3;
             if (triOrder.length < count) {
                 triOrder = new int[count];
@@ -465,8 +467,9 @@ public final class Hoi4TerrainProps506 {
                                 : town ? 9+6*t : port ? 11+7*t : 17+9*t;
                         float radius = textured ? Math.max(footprint[kind-1], 0.5f) : 0.5f;
                         float maxFit = clear / radius;
-                        float s = fallback ? 3f : Math.min(size, maxFit);
-                        if (s < (firstBunker ? 3f : bunker ? 9f : building ? 10f : 4.5f)) continue;
+                        float s = Math.min(size, maxFit);
+                        // Only the best interior point may host a sub-3 first bunker.
+                        if (!(s > 0f) || (!fallback && s < (firstBunker ? 3f : bunker ? 9f : 4.5f))) continue;
                         float rNew = Math.min(clear, s * radius);
                         for (int k = 0; k < placed; k++) {
                             float a = x-placedX[k], b = y-placedY[k];
@@ -556,6 +559,11 @@ public final class Hoi4TerrainProps506 {
         game = CFG.game;
     }
 
+    static void invalidateGlow() {
+        // The new context may already have reused the old texture name.
+        glow = null;
+    }
+
     private static Texture createGlow() {
         Pixmap p = new Pixmap(64, 64, Pixmap$Format.RGBA8888);
         try {
@@ -579,6 +587,7 @@ public final class Hoi4TerrainProps506 {
     private static void drawUrbanLights(SpriteBatch batch, float ox, float oy,
                                         float width, float scale, float sunPhi) {
         if (used == 0) return;
+        if (glow != null && !Gdx.gl.glIsTexture(glow.getTextureObjectHandle())) invalidateGlow();
         if (glow == null) glow = createGlow();
         float right = CFG.GAME_WIDTH / scale, bottom = CFG.GAME_HEIGHT / scale;
         SAVED_COLOR.set(batch.getColor());

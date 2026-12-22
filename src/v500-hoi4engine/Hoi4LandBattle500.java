@@ -1,5 +1,7 @@
 package age.of.civilizations2.jakowski.lukasz;
 
+import java.util.List;
+
 /** Main-thread hourly snapshots. Multipliers describe outgoing hits. */
 public final class Hoi4LandBattle500 {
     private Hoi4LandBattle500() {}
@@ -9,6 +11,9 @@ public final class Hoi4LandBattle500 {
     private static final int[] defenders = new int[SIZE];
     private static final int[] extraAttackers = new int[SIZE];
     private static final int[] directions = new int[SIZE];
+    private static final int[] lineCiv = new int[SIZE * 2];
+    private static final int[] lineDay = new int[SIZE * 2];
+    private static final double[] lineFactor = new double[SIZE * 2];
     private static final boolean[] surrounded = new boolean[SIZE];
     private static int turn, hour, next, used;
     private static Object cachedGame, cachedMap;
@@ -76,6 +81,7 @@ public final class Hoi4LandBattle500 {
             }
         }
         int slot = next;
+        lineCiv[slot] = lineCiv[slot + SIZE] = 0;
         provinces[slot] = id;
         defenders[slot] = defender;
         extraAttackers[slot] = extra;
@@ -127,6 +133,48 @@ public final class Hoi4LandBattle500 {
         return (int) Math.min(Integer.MAX_VALUE, fort);
     }
 
+    // The hit callback exposes targets only. Estimate the firing side from its
+    // existing roster once per province, side and combat hour, without creating state.
+    private static double lineMultiplier(int slot, int civ, boolean attack, int dayStep, String tag) {
+        if (civ <= 0 || civ >= CFG.game.getCivsSize()) return 1.0;
+        int key = attack ? slot : slot + SIZE;
+        if (lineCiv[key] == civ && lineDay[key] == dayStep) return lineFactor[key];
+        int target = provinces[slot];
+        double baseWidth = Hoi4CombatMath400.terrainBaseWidth(tag);
+        double effWidth = Hoi4CombatMath400.effectiveCombatWidth(baseWidth, directions[slot]);
+        double usedWidth = 0.0, riverLoss = 0.0;
+        try {
+            DivisionModel$State state = CFG.game.getCiv(civ).civGameData.divisionState;
+            if (state != null && state.divisions != null) {
+                for (int n = 0; n < state.divisions.size(); n++) {
+                    DivisionModel$Division d = (DivisionModel$Division) state.divisions.get(n);
+                    if (d == null || d.men <= 0) continue;
+                    if (attack) {
+                        if (!d.moving || !d.marchAttack || d.marchTarget != target) continue;
+                    } else if (d.province != target || d.moving) continue;
+                    double width = CombatWidth.unit(d);
+                    if (!(width > 0.0) || !finite(width)) continue;
+                    usedWidth += width;
+                    if (attack) {
+                        try {
+                            int level = RiverCombat397j.crossingLevel(d.province, target);
+                            riverLoss += width * (1.0 - Hoi4CombatMath400.riverAttackMultiplier(
+                                    level == 1, level >= 2));
+                        } catch (RuntimeException | LinkageError ignored) {}
+                    }
+                }
+            }
+        } catch (RuntimeException | LinkageError unavailable) {
+            return 1.0;
+        }
+        double factor = Hoi4CombatMath400.overwidthMultiplier(usedWidth, effWidth);
+        if (usedWidth > 0.0) factor *= 1.0 - riverLoss / usedWidth;
+        lineCiv[key] = civ;
+        lineDay[key] = dayStep;
+        lineFactor[key] = factor;
+        return factor;
+    }
+
     public static double provinceCombatMultiplier(int provinceId, int attackerCiv,
             int defenderCiv, int hourOfDay, boolean forAttacker) {
         return provinceCombatMultiplier(provinceId, attackerCiv, defenderCiv, hourOfDay, forAttacker, -1);
@@ -159,9 +207,20 @@ public final class Hoi4LandBattle500 {
                 terrainMult = Hoi4CombatMath400.terrainDefenseMult(tag);
                 mult = terrainMult;
             }
+            int civ = forAttacker ? attackerCiv : defenderCiv;
+            mult *= lineMultiplier(i, civ, forAttacker, dayStep, tag);
+            if (civ > 0 && civ < CFG.game.getCivsSize()) {
+                try {
+                    int gap = forAttacker ? attackerSupplyGap(p, provinceId, attackerCiv)
+                            : Logistics399s36.gap(provinceId, defenderCiv);
+                    double supply = 1.0 - gap / 100.0;
+                    mult *= Math.max(Hoi4Defines400.MIN_SUPPLY_MULT, Math.min(1.0, supply));
+                } catch (RuntimeException | LinkageError ignored) {}
+            }
             if (!finite(mult)) return 1.0;
             mult = Math.max(0.45, Math.min(1.55, mult));
             if (surrounded[i]) mult *= forAttacker ? 1.30 : Hoi4Defines400.ENCIRCLEMENT_MULT;
+            mult = Math.max(0.45, Math.min(1.55, mult));
             if (attackerCiv > 0) {
                 try {
                     // Defender damage never depends on these two display fields.
@@ -181,6 +240,31 @@ public final class Hoi4LandBattle500 {
         } catch (RuntimeException | LinkageError unavailable) {
             return 1.0;
         }
+    }
+
+    private static int attackerSupplyGap(Province target, int provinceId, int attackerCiv) {
+        long totalGap = 0;
+        int count = 0;
+        try {
+            DivisionModel$State state = DivisionRuntime.state(attackerCiv);
+            if (state != null) {
+                List dueOrders = DivisionModel.due(state, Game_Calendar.TURN_ID);
+                for (int i = 0; dueOrders != null && i < dueOrders.size(); i++) {
+                    DivisionModel$Order o = (DivisionModel$Order) dueOrders.get(i);
+                    if (o != null && o.to == provinceId && o.from >= 0) {
+                        try {
+                            totalGap += Logistics399s36.gap(o.from, attackerCiv);
+                            count++;
+                        } catch (RuntimeException | LinkageError unavailable) {
+                            // Skip unreadable origins without substituting unrelated neighbors.
+                        }
+                    }
+                }
+            }
+        } catch (RuntimeException | LinkageError unavailable) {
+            // Retain any measured origins if the order list becomes unavailable.
+        }
+        return count == 0 ? 0 : (int) Math.round((double) totalGap / count);
     }
 
     private static boolean finite(double value) {

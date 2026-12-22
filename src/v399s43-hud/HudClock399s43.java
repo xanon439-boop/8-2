@@ -45,7 +45,12 @@ public final class HudClock399s43 {
             speed = Clock399s43.speed();
             if (revision == Clock399s43.revision()) break;
             if (valid) return digits;
-            if (retry == 3) break;
+            // Allow one extra first-frame read. Never publish a torn date.
+            if (retry == 4) {
+                framePaused = paused;
+                frameSpeed = speed;
+                return "----.--.-- --:00";
+            }
         }
         framePaused = paused;
         frameSpeed = speed;
@@ -187,18 +192,20 @@ public final class HudClock399s43 {
     }
 
     static int hit(int x, int y) {
-        if (clockW > 0 && x >= globeX && x < globeX + globeSize
+        if (!Clock399s43.hudVisible() || clockW <= 0 || clockH <= 0) return 0;
+        if (globeSize > 0 && x >= globeX && x < globeX + globeSize
                 && y >= globeY && y < globeY + globeSize) return GLOBE;
         int top = buttonTop();
-        if (y >= top && y < top + buttonSize) {
+        if (buttonSize > 0 && y >= top && y < top + buttonSize) {
             if (x >= minusX && x < minusX + buttonSize) return 1;
             if (x >= toggleX && x < toggleX + buttonSize) return 2;
             if (x >= plusX && x < plusX + buttonSize) return 3;
         }
-        if (y >= speedY && y < speedY + speedH) {
+        if (speedH > 0 && y >= speedY && y < speedY + speedH) {
             for (int i = 0; i < SPEED_CELLS; i++) {
                 int left = speedCellX(i);
-                if (x >= left && x < left + speedCellW(i)) return 4 + i;
+                int width = speedCellW(i);
+                if (width > 0 && x >= left && x < left + width) return 4 + i;
             }
         }
         return 0;

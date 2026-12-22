@@ -10,7 +10,7 @@ public final class Hoi4TacticalHud517 {
 
     private static final int FRONT=1, ATTACK=2, EXECUTE=3, STANCE=4, MORE=5, DESK=6,
             CANCEL=7, BACKGROUND=8, BOX=9, AUTO=10, CREATE=11, REFILL=12, ALL=13,
-            DROP_ATTACK=14, DROP_ALL=15, CLOSE=16, EXIT=17, CARD=18, OUTSIDE=19, POP_FILL=20, SPLIT=21, FALLBACK=22, RAIL=23;
+            DROP_ATTACK=14, DROP_ALL=15, CLOSE=16, EXIT=17, OUTSIDE=19, POP_FILL=20, SPLIT=21, FALLBACK=22, RAIL=23;
     private static final int[][] bars={
         {}, {BOX,AUTO}, {CREATE,RAIL,CANCEL}, {REFILL,BOX,MORE}, {FRONT,ATTACK,EXECUTE,MORE}
     };
@@ -191,6 +191,19 @@ public final class Hoi4TacticalHud517 {
             barH=Math.min(barH,Math.min(edge-top,Math.max(20,(edge-top)/2)));
             if (barH<1) return;
             barY=edge-barH;
+        }
+        if ((stateId==1 || stateId==2) && CFG.menuManager!=null) {
+            SliderMenu menu=CFG.menuManager.getInGame_ProvinceAction();
+            if (menu!=null && menu.getVisible() && barY+barH>menu.getPosY()-pad) {
+                int beside=Math.max(left,menu.getPosX()+menu.getWidth()+pad);
+                if (right-beside>=24*keys) left=beside;
+                else {
+                    int edge=menu.getPosY()-pad;
+                    barH=Math.min(barH,edge-top);
+                    if (barH<1) return;
+                    barY=edge-barH;
+                }
+            }
         }
         int available=right-left;
         cell=Math.min(Math.max(2*barH,6*text),available/keys);
@@ -413,7 +426,6 @@ public final class Hoi4TacticalHud517 {
 
             }
             if (moreOpen) drawPopup(batch);
-            else Hoi4MobileCmd517.drawCombatModifierCard(batch);
         } finally {
             batch.setColor(saved);
             if (hasFont && CFG.fontMain != null) CFG.fontMain.getData().setScale(oldSx, oldSy);
@@ -463,10 +475,6 @@ public final class Hoi4TacticalHud517 {
     static boolean touchDown(int x,int y) {
         if (hidden) return false;
         boolean modal=moreOpen;
-        if (!modal && Hoi4MobileCmd517.handleCombatCardTouch(x,y,true)) {
-            pressed=CARD;
-            return true;
-        }
         int initial=target(x,y);
         if (initial==0) return false;
         refresh=true;
@@ -486,7 +494,6 @@ public final class Hoi4TacticalHud517 {
     }
 
     static void cancelGesture() {
-        if (pressed==CARD) Hoi4MobileCmd517.handleCombatCardTouch(-1,-1,false);
         pressed=0;
         downPrimary=null;
     }
@@ -494,10 +501,6 @@ public final class Hoi4TacticalHud517 {
     static boolean touchUp(int x,int y) {
         int id=pressed;
         pressed=0;
-        if (id==CARD) {
-            Hoi4MobileCmd517.handleCombatCardTouch(moreOpen ? -1 : x,moreOpen ? -1 : y,false);
-            return true;
-        }
         if (id==0) return false;
         if (hidden || id==BACKGROUND || id==OUTSIDE) return true;
         refresh=true;

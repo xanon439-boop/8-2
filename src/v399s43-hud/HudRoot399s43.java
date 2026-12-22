@@ -11,7 +11,35 @@ public final class HudRoot399s43 {
     private static final String[] MODES = {"政治", "外交", "补给", "地形", "铁路"};
     private static final Color hudColor=new Color();
     private static final int TACTICAL = Integer.MIN_VALUE;
+    private static final int COMBAT_CARD = Integer.MIN_VALUE + 1;
+    static boolean drawingTactical;
     private static int pressed;
+
+    private static void hideCombatCard() {
+        Hoi4MobileCmd517.clearCombatCardBounds();
+        if (pressed == COMBAT_CARD) pressed = 0;
+    }
+
+    private static boolean isCombatDetailOpen() {
+        MenuManager manager = CFG.menuManager;
+        if (manager == null || !HudPlacement.visibleHere(CombatPanel397q.active)) return false;
+        // A combat detail may remain mounted behind another drawer.
+        return !HudPlacement.visibleHere((SliderMenu) IndustryUi.PANELS.get(manager))
+                && !HudPlacement.visibleHere((SliderMenu) DecisionsUi.PANELS.get(manager))
+                && !HudPlacement.visibleHere((SliderMenu) FocusTrees.PANELS.get(manager))
+                && !HudPlacement.visibleHere((SliderMenu) Advisors.PANELS.get(manager))
+                && !HudPlacement.visibleHere((SliderMenu) NavalUi.PANELS.get(manager))
+                && !HudPlacement.visibleHere((SliderMenu) WorldTension.PANELS.get(manager))
+                && !HudPlacement.visibleHere((SliderMenu) DivisionUi.PANELS.get(manager))
+                && !HudPlacement.visibleHere((SliderMenu) BattleReportLog.DRAWERS.get(manager))
+                && !TechView.visible() && !DivisionUi.picking && BattlePlans.picking == 0;
+    }
+
+    private static boolean combatCardVisible() {
+        return Clock399s43.hudVisible() && mapPanelsClear()
+                && (!Hoi4Hud.panelBlocking() || isCombatDetailOpen())
+                && !Hoi4TacticalHud517.hit(-1, -1);
+    }
     private static boolean gestureSuppressed, primaryConsumed;
     private static final MenuElement[] hiddenDate = new MenuElement[5];
     private static final boolean[] dateVisible = new boolean[5];
@@ -48,11 +76,12 @@ public final class HudRoot399s43 {
         if (Clock399s43.hudVisible()) Clock399s43.pumpBackgroundTurn();
         cancelMultiTouch();
         if (!suppressLegacyTurnButton()) {
+            hideCombatCard();
             Hoi4TacticalHud517.hide();
             pressed = 0;
             return;
         }
-        if (oSB == null) return;
+        if (oSB == null) { hideCombatCard(); return; }
         update(MODES.length, -1);
         hudColor.set(oSB.getColor());
         try {
@@ -130,7 +159,7 @@ public final class HudRoot399s43 {
     }
 
     // Both callers already checked Clock399s43.hudVisible(), including ModalGuard and dialogs.
-    private static boolean tacticalVisible() {
+    private static boolean mapPanelsClear() {
         return !CFG.menuManager.getVisible_InGame_MapModes()
                 && (OrderMenu.active == null || !OrderMenu.active.open)
                 && ArmyDesk.panel == null && !Hoi4Hud.sideExpanded
@@ -138,18 +167,27 @@ public final class HudRoot399s43 {
                 && !DipDesk400.open && !LawDesk400.open
                 && !CFG.menuManager.getVisible_InGame_FlagAction()
                 && !CFG.menuManager.getVisible_InGame_FlagAction_Console()
-                && !CommanderLedger399s15.isLedgerOpen() && !Hoi4Hud.panelBlocking()
-                && Hoi4MobileCmd517.canShowTacticalHud();
+                && !CommanderLedger399s15.isLedgerOpen();
+    }
+
+    private static boolean tacticalVisible() {
+        return mapPanelsClear() && !Hoi4Hud.panelBlocking() && Hoi4MobileCmd517.canShowTacticalHud();
     }
 
     private static void drawHud(SpriteBatch sb) {
         HudClock399s43.draw(sb);
         drawModes(sb);
-        if (tacticalVisible()) Hoi4TacticalHud517.draw(sb);
-        else {
+        if (tacticalVisible()) {
+            // Suppress the nested legacy card call. The root draws it once below.
+            drawingTactical = true;
+            try { Hoi4TacticalHud517.draw(sb); }
+            finally { drawingTactical = false; }
+        } else {
             if (pressed == TACTICAL) pressed = 0;
             Hoi4TacticalHud517.hide();
         }
+        if (combatCardVisible()) Hoi4MobileCmd517.drawCombatModifierCard(sb);
+        else hideCombatCard();
     }
 
     private static void drawModes(SpriteBatch sb) {
@@ -178,12 +216,14 @@ public final class HudRoot399s43 {
     private static int target(int x, int y, boolean down) {
         // Clock availability includes ModalGuard for every HUD target.
         if (!suppressLegacyTurnButton() || CFG.menuManager.getVisible_InGame_MapModes()) {
+            hideCombatCard();
             Hoi4TacticalHud517.hide();
             return 0;
         }
         update(MODES.length, -1);
+        if (!combatCardVisible()) hideCombatCard();
+        else if (down && Hoi4MobileCmd517.handleCombatCardTouch(x, y, true)) return COMBAT_CARD;
         if (tacticalVisible()) {
-            // The combat card and outside-dismiss gesture own their own hit tests.
             if (down ? Hoi4TacticalHud517.touchDown(x, y) : Hoi4TacticalHud517.hit(x, y))
                 return TACTICAL;
         } else Hoi4TacticalHud517.hide();
@@ -200,6 +240,7 @@ public final class HudRoot399s43 {
     public static void cancelGesture() {
         Hoi4MobileCmd517.cancelGesture();
         Hoi4TacticalHud517.cancelGesture();
+        hideCombatCard();
         pressed = 0;
         gestureSuppressed = true;
     }
@@ -236,6 +277,14 @@ public final class HudRoot399s43 {
         if (cancelMultiTouch()) return consumed;
         int id = pressed;
         pressed = 0;
+        if (!combatCardVisible()) {
+            hideCombatCard();
+            if (id == COMBAT_CARD) return consumed;
+        }
+        if (id == COMBAT_CARD) {
+            Hoi4MobileCmd517.handleCombatCardTouch(x, y, false);
+            return true;
+        }
         if (id == 0) return consumed;
         if (id == TACTICAL) {
             // The popup may already have closed on down. Never retarget this release.

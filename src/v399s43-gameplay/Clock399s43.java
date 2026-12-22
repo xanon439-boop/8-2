@@ -74,6 +74,11 @@ public final class Clock399s43 {
     }
 
     private static void anchorNextDay() {
+        // Returning to input does not prove the native turn committed.
+        if (Game_Calendar.TURN_ID <= turn) {
+            deferTurn();
+            return;
+        }
         double carry = carryMs;
         anchor();
         // Store game milliseconds so a speed change cannot rescale elapsed time.
@@ -341,6 +346,10 @@ public final class Clock399s43 {
                     }
                     return;
                 }
+                // Only finish an already committed day during a manual pause.
+                if (paused() && !RTS.PAUSED_BY_NEXT_TURN
+                        && !(state == Game_Action$TurnStates.LOADING_NEXT_TURN
+                        && Game_Calendar.TURN_ID > turn)) return;
                 if (pending) {
                     pending = false;
                     nativeTurn = true;

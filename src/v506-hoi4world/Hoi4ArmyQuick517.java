@@ -17,7 +17,7 @@ public final class Hoi4ArmyQuick517 {
 
     public static void setFeedback(String msg) {
         feedbackText = msg;
-        feedbackUntilNs = msg == null ? 0L : System.nanoTime() + 2400000000L;
+        feedbackUntilNs = msg == null ? 0L : System.nanoTime() + 2500000000L;
     }
 
     public static String getFeedbackText() {
@@ -118,7 +118,7 @@ public final class Hoi4ArmyQuick517 {
         for (int i = 0; i < s.battlePlans.size(); i++) {
             BattlePlans$Plan p = (BattlePlans$Plan) s.battlePlans.get(i);
             if (!editableFront(p, slot)) continue;
-            if (p == ArmyDesk.line) return p;
+            if (p == ArmyDesk.line && !p.front.isEmpty()) return p;
             if (best == null || priority(p) > priority(best)
                     || (priority(p) == priority(best) && p.id > best.id)) best = p;
         }
@@ -126,7 +126,8 @@ public final class Hoi4ArmyQuick517 {
     }
 
     private static int priority(BattlePlans$Plan p) {
-        return (p.front != null && !p.front.isEmpty() ? 2 : 0) + (p.enabled ? 1 : 0);
+        int rank = p.front == null || p.front.isEmpty() ? 0 : hasAttackGoals(p) ? 8 : 4;
+        return rank + (p.enabled ? 1 : 0);
     }
 
     public static boolean hasActivePlan(long slot) {
@@ -296,7 +297,6 @@ public final class Hoi4ArmyQuick517 {
     }
 
     public static boolean quickCreateFromSelection() {
-        clearRailDeployIfActive();
         if (!canCreateArmyFromSelection()) {
             setFeedback("请选择可编入的己方空闲师");
             return false;
@@ -305,8 +305,8 @@ public final class Hoi4ArmyQuick517 {
     }
 
     public static boolean quickCreateFromDock() {
-        clearRailDeployIfActive();
-        return createArmy(FieldTouch.units != null && !FieldTouch.units.isEmpty());
+        if (FieldTouch.units != null && !FieldTouch.units.isEmpty()) return quickCreateFromSelection();
+        return createArmy(false);
     }
 
     private static boolean createArmy(boolean selected) {
@@ -316,6 +316,7 @@ public final class Hoi4ArmyQuick517 {
             return false;
         }
         if (join(s, 0L, selected) == 0) return false;
+        clearRailDeployIfActive();
         click();
         return true;
     }
@@ -355,11 +356,15 @@ public final class Hoi4ArmyQuick517 {
         int civ = currentCiv(), foe = ArmySlots.owner(tappedProv), start = 0;
         if (foe == civ) {
             for (Object obj : ArmySlots.neighbors(tappedProv)) {
-                foe = ArmySlots.owner((Integer) obj);
-                if (foe > 0 && foe != civ && ArmySlots.border(tappedProv, civ, foe)) {
-                    start = tappedProv;
-                    break;
-                }
+                int neighbor = ArmySlots.owner((Integer) obj);
+                if (neighbor <= 0 || neighbor == civ || !ArmySlots.border(tappedProv, civ, neighbor)) continue;
+                boolean enemy = CFG.game.getCivsAtWar(civ, neighbor);
+                if (!enemy && (start != 0 || CFG.game.isAlly(civ, neighbor)
+                        || CFG.game.getMilitaryAccess(civ, neighbor) > 0
+                        || CFG.game.getMilitaryAccess(neighbor, civ) > 0)) continue;
+                foe = neighbor;
+                start = tappedProv;
+                if (enemy) break;
             }
         } else if (foe > 0) {
             Province tap = CFG.game.getProvince(tappedProv);
@@ -394,12 +399,22 @@ public final class Hoi4ArmyQuick517 {
         BattlePlans$Plan added = null;
         if (s.battlePlans != null) for (Object obj : s.battlePlans) {
             BattlePlans$Plan p = (BattlePlans$Plan) obj;
-            if (old.contains(p) || !editableFront(p, slot) || p.enemy != foe) continue;
+            if (!editableFront(p, slot) || p.enemy != foe || p.front.isEmpty()) continue;
+            if (old.contains(p)) {
+                if (ArmyDesk.mode != 0 || !p.front.contains(start)) continue;
+                if (p == ArmyDesk.line) {
+                    added = p;
+                    break;
+                }
+                if (added == null && p.front.size() == front.size()
+                        && p.front.containsAll(front)) added = p;
+                continue;
+            }
             if (p == ArmyDesk.line) {
                 added = p;
                 break;
             }
-            if (added == null) added = p;
+            if (added == null || old.contains(added)) added = p;
         }
         if (added == null) {
             if (ArmyDesk.mode == 1) ArmyDesk.clearMode();
@@ -459,23 +474,38 @@ public final class Hoi4ArmyQuick517 {
             setFeedback("时间已推进，请重新划进攻线");
             return false;
         }
-        if (ArmyDesk.draft == null || ArmyDesk.draft.isEmpty()) return rejectAttack();
+        if (ArmyDesk.draft == null) return rejectAttack();
         BattlePlans$Plan p = ArmyDesk.line;
         if (!editableFront(p, ArmyDesk.slot) || s.battlePlans == null
                 || !s.battlePlans.contains(p) || p.goals == null) return rejectAttack();
         int enemy = ArmyDesk.foe > 0 ? ArmyDesk.foe : p.enemy;
-        if (endProv > 0 && enemy > 0 && ArmySlots.owner(endProv) == enemy && !ArmyDesk.draft.contains(endProv)) {
-            int last = (Integer) ArmyDesk.draft.get(ArmyDesk.draft.size() - 1);
-            if (!BattlePlans.adjacent(last, endProv)) {
+        int limit = CFG.game.getProvincesSize();
+        if (enemy <= 0 || enemy == ArmyDesk.c || (p.enemy > 0 && enemy != p.enemy)
+                || (endProv > 0 && (endProv >= limit || ArmySlots.owner(endProv) != enemy))) {
+            return rejectAttack();
+        }
+        ArrayList<Integer> expected = new ArrayList<Integer>();
+        for (Object item : ArmyDesk.draft) {
+            if (!(item instanceof Integer)) return rejectAttack();
+            int id = (Integer) item;
+            if (id <= 0 || id >= limit || ArmySlots.owner(id) != enemy) return rejectAttack();
+            if (!expected.contains(id)) expected.add(id);
+        }
+        if (endProv > 0 && !expected.contains(endProv)) {
+            int size = expected.size();
+            if (size > 0 && !BattlePlans.adjacent(expected.get(size - 1), endProv)) {
                 ArmyDesk.clearMode();
                 setFeedback("划动过快断开，请沿敌境连续划动");
                 return false;
             }
-            ArmyDesk.draft.add(Integer.valueOf(endProv));
+            expected.add(endProv);
         }
-        ArrayList expected = new ArrayList(ArmyDesk.draft);
+        if (expected.isEmpty()) return rejectAttack();
+        ArmyDesk.foe = enemy;
+        ArmyDesk.draft.clear();
+        ArmyDesk.draft.addAll(expected);
         ArmyDesk.commit();
-        if (ArmyDesk.mode != 0 || p.goals == null || !p.goals.containsAll(expected)) {
+        if (ArmyDesk.mode != 0 || p.enemy != enemy || !expected.equals(p.goals)) {
             ArmyDesk.clearMode();
             setFeedback("进攻线保存失败，请沿有效敌境重划");
             return false;
@@ -510,10 +540,8 @@ public final class Hoi4ArmyQuick517 {
         BattlePlans$Plan primary = findPrimaryPlan(s, slot);
         if (primary == null) return;
         int stance = nextStance(primary.stance);
-        if (s.battlePlans != null) for (Object obj : s.battlePlans) {
-            BattlePlans$Plan p = (BattlePlans$Plan) obj;
-            if (editableFront(p, slot)) p.stance = stance;
-        }
+        primary.stance = stance;
+        setFeedback(stance == 1 ? "姿态：谨慎" : stance == 2 ? "姿态：激进" : "姿态：均衡");
         ArmySlots.changed(s);
     }
 
@@ -561,11 +589,15 @@ public final class Hoi4ArmyQuick517 {
             return;
         }
         resetClearArm();
+        if (s.battlePlans == null || !s.battlePlans.remove(p)) {
+            setFeedback("当前计划删除失败");
+            return;
+        }
         PlanOrders.cancelPlan(s, p);
         p.enabled = false;
         p.launched = false;
         if (p.goals != null) p.goals.clear();
-        if (s.battlePlans != null && s.battlePlans.remove(p) && p.units != null) p.units.clear();
+        if (p.units != null) p.units.clear();
         ArmyDesk.undoTurn = 0;
         ArmyDesk.undoState = null;
         if (ArmyDesk.undoArmies != null) ArmyDesk.undoArmies.clear();
@@ -605,18 +637,47 @@ public final class Hoi4ArmyQuick517 {
         java.util.Iterator it = FieldTouch.units.iterator();
         while (it.hasNext()) {
             Object id = it.next();
-            if (kept < keep && selected.contains(id)) kept++;
+            if (kept < keep && selected.remove(id)) kept++;
             else it.remove();
         }
+        for (Object obj : s.divisions) {
+            DivisionModel$Division d = (DivisionModel$Division) obj;
+            if (d != null && selected.contains(d.id)) stopManualMarch(s, d);
+        }
         FieldTouch.refreshSelection();
-        setFeedback("已对半拆兵：保留 " + keep + " 师，其余 " + (total - keep) + " 师留守");
+        setFeedback("已对半拆兵：保留 " + keep + " 师，脱选 " + (total - keep) + " 师");
         return keep;
+    }
+
+    private static void stopManualMarch(DivisionModel$State s, DivisionModel$Division d) {
+        if (isLockedLanding(d) || d.retreatRoute162 > 0 || s.orders == null) return;
+        boolean removed = false;
+        for (int i = s.orders.size() - 1; i >= 0; i--) {
+            DivisionModel$Order order = (DivisionModel$Order) s.orders.get(i);
+            if (order == null || order.divisions == null || !order.divisions.contains(d.id)) continue;
+            if (order.combatSuspended || order.battleDays397k > 0 || PlanOrders.origin(order, d.id) != 0L) return;
+        }
+        for (int i = s.orders.size() - 1; i >= 0; i--) {
+            DivisionModel$Order order = (DivisionModel$Order) s.orders.get(i);
+            if (order != null && order.divisions != null && order.divisions.contains(d.id)) {
+                PlanOrders.remove(s, d.id, order);
+                removed = true;
+            }
+        }
+        if (!removed && s.battlePlans != null) for (Object obj : s.battlePlans) {
+            BattlePlans$Plan p = (BattlePlans$Plan) obj;
+            if (p != null && p.units != null && p.units.contains(d.id)) return;
+        }
+        if (d.moving || d.marchTarget != 0L) {
+            LandMarch.target(d, 0L);
+            d.moving = false;
+        }
     }
 
     public static boolean startFallbackLine(long slot) {
         DivisionModel$State s = currentState();
         if (slot <= 0 || s == null || s.divisions == null || getArmyUnitCount(slot) <= 0 || !valid(s, slot)) {
-            if (ArmyDesk.mode == 3 && ArmyDesk.panel == null) ArmyDesk.clearMode();
+            if (ArmyDesk.mode == 3 || ArmyDesk.panel != null) ArmyDesk.clearMode();
             setFeedback("请先为集团军编入部队");
             return false;
         }
@@ -651,14 +712,22 @@ public final class Hoi4ArmyQuick517 {
         Rail398t.forget();
     }
 
+    private static boolean selectionBelongsTo(long slot) {
+        if (FieldTouch.civ != currentCiv() || FieldTouch.units == null || FieldTouch.units.isEmpty()) return false;
+        DivisionModel$State s = currentState();
+        for (Object id : FieldTouch.units) {
+            if (!(id instanceof Long) || member(s, (Long) id) != slot) return false;
+        }
+        return true;
+    }
+
     public static boolean toggleRailDeploy(long slot) {
-        if (isRailDeployActive()) {
+        if (isRailDeployActive() && (slot <= 0 || selectionBelongsTo(slot))) {
             Rail398t.forget();
             FieldTouch.armyTarget = false;
             setFeedback("已关闭铁路战略部署");
             return false;
         }
-        Rail398t.forget();
         if (slot > 0) {
             if (getArmyUnitCount(slot) <= 0) {
                 setFeedback("请先为集团军编入部队");
@@ -670,6 +739,7 @@ public final class Hoi4ArmyQuick517 {
             setFeedback("请先选中有兵部队再开启铁路部署");
             return false;
         }
+        Rail398t.forget();
         Rail398t.modeButton(13);
         if (!isRailDeployActive()) {
             Rail398t.forget();

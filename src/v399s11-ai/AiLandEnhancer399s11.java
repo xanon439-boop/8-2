@@ -7,6 +7,10 @@ import java.util.Set;
 public final class AiLandEnhancer399s11 {
     private AiLandEnhancer399s11() {}
 
+    private static boolean finite(double value) {
+        return !Double.isNaN(value) && !Double.isInfinite(value);
+    }
+
     public static int attack(int civId, List army) {
         AiWarfareConfig399s11.ensureLoaded();
         if (AiWarfareConfig399s11.landEnabled && AiWarfareConfig399s11.evacuateBeforeAssault
@@ -24,12 +28,15 @@ public final class AiLandEnhancer399s11 {
 
     public static double adjustTargetScore(int targetId, double baseScore, double defense) {
         AiWarfareConfig399s11.ensureLoaded();
-        if (!AiWarfareConfig399s11.landEnabled || !Double.isFinite(baseScore)) return baseScore;
+        if (!AiWarfareConfig399s11.landEnabled || !finite(baseScore)) return baseScore;
         Province p = FrontlineRules.province(targetId);
         if (p == null) return baseScore;
 
         double score = baseScore;
-        boolean defended = Double.isFinite(defense) && defense > 1e-6;
+        int defender = p.getCivID();
+        long guards = sideTroops(p, defender);
+        // The target constructor can normalize invalid defense to zero.
+        boolean defended = guards > 0 || !finite(defense) || defense < 0.0 || defense > 1e-6;
         if (!defended) score += AiWarfareConfig399s11.emptyProvinceBonus;
         int supply = Math.max(0, p.getLevelOfSupply());
         if (supply > 0) score += AiWarfareConfig399s11.supplyHubBonus * Math.min(3, supply);
@@ -40,10 +47,20 @@ public final class AiLandEnhancer399s11 {
         if (fort > 0 && defended) {
             score -= AiWarfareConfig399s11.highFortPenaltyPerLevel * Math.min(8, fort);
         }
+        if (guards > 0 && CFG.game != null) {
+            if (port == 0 && Hoi4LandBattle500.isProvinceEncircled(targetId, defender)) {
+                score += 40.0;
+            }
+            if (finite(defense) && defense > 1e-6) {
+                double ratio = adjacentForce(p, defender) / (double) guards;
+                if (ratio >= 2.0) score += 12.0;
+                else if (ratio >= 1.5) score += 6.0;
+            }
+        }
         if (AiWarfareConfig399s11.sealPocketBonus > 0.0 && CFG.game != null) {
             score += bestSeal(p, targetId);
         }
-        return Double.isFinite(score) ? score : baseScore;
+        return finite(score) ? score : baseScore;
     }
 
     private static boolean sameSide(int a, int b) {
@@ -55,11 +72,33 @@ public final class AiLandEnhancer399s11 {
                 && sameSide(civId, p.getCivID());
     }
 
-    private static boolean hasArmy(Province p) {
+    private static long sideTroops(Province p, int side) {
+        if (side <= 0) return 0L;
+        long troops = 0L;
         for (int a = 0; a < p.getArmySize(); a++) {
-            if (p.getArmy(a) > 0) return true;
+            if (sameSide(side, p.getCivID(a))) troops += Math.max(0, p.getArmy(a));
         }
-        return false;
+        return troops;
+    }
+
+    // Ai318.prepare sets the country for this assault before target scoring.
+    private static long adjacentForce(Province target, int defender) {
+        int attacker = Ai318.current;
+        if (attacker <= 0 || attacker >= CFG.game.getCivsSize() || defender <= 0
+                || sameSide(attacker, defender) || !CFG.game.getCivsAtWar(attacker, defender)) return 0L;
+        long strongest = 0L;
+        for (int i = 0; i < target.getNeighboringProvincesSize(); i++) {
+            Province nb = FrontlineRules.province(target.getNeighboringProvinces(i));
+            if (!friendlyLand(nb, attacker)) continue;
+            long troops = 0L;
+            for (int a = 0; a < nb.getArmySize(); a++) {
+                int civ = nb.getCivID(a);
+                if (sameSide(attacker, civ) && !sameSide(defender, civ)
+                        && CFG.game.getCivsAtWar(civ, defender)) troops += Math.max(0, nb.getArmy(a));
+            }
+            strongest = Math.max(strongest, troops);
+        }
+        return strongest;
     }
 
     private static double bestSeal(Province target, int targetId) {
@@ -69,7 +108,7 @@ public final class AiLandEnhancer399s11 {
         double best = 0.0;
         for (int i = 0; i < target.getNeighboringProvincesSize(); i++) {
             Province nb = FrontlineRules.province(target.getNeighboringProvinces(i));
-            if (!friendlyLand(nb, enemyCiv) || !hasArmy(nb)) continue;
+            if (!friendlyLand(nb, enemyCiv) || sideTroops(nb, enemyCiv) == 0L) continue;
             int exits = 0;
             for (int j = 0; j < nb.getNeighboringProvincesSize(); j++) {
                 int id = nb.getNeighboringProvinces(j);
@@ -84,8 +123,8 @@ public final class AiLandEnhancer399s11 {
 
     public static double bookedPenalty(double booked, double potentialWidth) {
         AiWarfareConfig399s11.ensureLoaded();
-        double denom = Math.max(1.0, Double.isFinite(potentialWidth) ? potentialWidth : 1.0);
-        if (!Double.isFinite(booked) || booked <= 0.0) return 0.0;
+        double denom = Math.max(1.0, finite(potentialWidth) ? potentialWidth : 1.0);
+        if (!finite(booked) || booked <= 0.0) return 0.0;
         double ratio = booked / denom;
         if (!AiWarfareConfig399s11.landEnabled) return ratio;
         double grace = AiWarfareConfig399s11.concentrationGraceRatio;
@@ -96,12 +135,14 @@ public final class AiLandEnhancer399s11 {
 
     public static double singleExitMultiplier(int civId, DivisionModel$Division div,
                                               int exitProvId, double defaultMult) {
-        if (!Double.isFinite(defaultMult)) return defaultMult;
+        if (!finite(defaultMult)) return defaultMult;
         AiWarfareConfig399s11.ensureLoaded();
         if (!AiWarfareConfig399s11.landEnabled || AiWarfareConfig399s11.isHumanCiv(civId)) {
             return defaultMult;
         }
-        if (defaultMult <= 1.6) return AiWarfareConfig399s11.singleExitWornMultiplier;
+        if (defaultMult <= 1.6 || (div != null && !Organization399s28.attack(div, 30.0))) {
+            return AiWarfareConfig399s11.singleExitWornMultiplier;
+        }
         Province exitProv = FrontlineRules.province(exitProvId);
         double exitThreat = 0.0;
         if (exitProv != null) {
@@ -111,7 +152,7 @@ public final class AiLandEnhancer399s11 {
                 // Fall back to the base multiplier.
             }
         }
-        if (Double.isFinite(exitThreat) && exitThreat > 1e-6) {
+        if (finite(exitThreat) && exitThreat > 1e-6) {
             return AiWarfareConfig399s11.singleExitDeterioratingMultiplier;
         }
         return AiWarfareConfig399s11.singleExitBaseMultiplier;

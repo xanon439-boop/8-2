@@ -71,7 +71,7 @@ public final class Hoi4MapStyle514 {
     private static final float[] vertices = new float[4096 * 6 * 6];
     private static Object app, context, lastGame;
     private static ShaderProgram shader;
-    private static int cursor, lastSize, lastTurn, ownerHash, frames;
+    private static int cursor, lastSize, lastTurn, ownerHash, colorHash, frames;
 
     private static void flush() {
         if (cursor == 0) return;
@@ -115,6 +115,31 @@ public final class Hoi4MapStyle514 {
                 coast ? 0.52f : 0.72f, 0f);
     }
 
+    private static float nearX(float x, float origin, float worldW) {
+        if (x - origin > worldW * 0.5f) return x - worldW;
+        if (x - origin < -worldW * 0.5f) return x + worldW;
+        return x;
+    }
+
+    private static boolean containsPoint(Province p, float px, float py, float worldW) {
+        int count = p.getPointsSize();
+        if (count < 3) return false;
+        // Province getters already include map scale. Unwrap around the probe.
+        float ax = nearX(p.getPointsX(count - 1), px, worldW);
+        float ay = p.getPointsY(count - 1);
+        boolean inside = false;
+        for (int i = 0; i < count; i++) {
+            float by = p.getPointsY(i);
+            float bx = nearX(p.getPointsX(i), px, worldW);
+            if ((ay > py) != (by > py) && px < ax + (py - ay) * (bx - ax) / (by - ay)) {
+                inside = !inside;
+            }
+            ax = bx;
+            ay = by;
+        }
+        return inside;
+    }
+
     private static void borders(Province p, List<?> edges, boolean coast, int size, int factor, float worldW) {
         if (edges == null) return;
         for (int i = 0; i < edges.size(); i++) {
@@ -147,13 +172,16 @@ public final class Hoi4MapStyle514 {
                 }
                 float nx = -dy / len, ny = dx / len;
                 float mx = (x + u) * 0.5f, my = (y + v) * 0.5f;
-                float cx = p.getCenterX();
-                if (cx - mx > worldW * 0.5f) cx -= worldW;
-                else if (cx - mx < -worldW * 0.5f) cx += worldW;
-                float dirP = (cx - mx) * nx + (p.getCenterY() - my) * ny < 0f ? -1f : 1f;
-                glow(p, x, y, u, v, nx * dirP, ny * dirP, coast);
+                for (float probe = 1.0f; probe >= 0.25f; probe *= 0.5f) {
+                    boolean plus = containsPoint(p, mx + nx * probe, my + ny * probe, worldW);
+                    boolean minus = containsPoint(p, mx - nx * probe, my - ny * probe, worldW);
+                    if (plus == minus) continue;
+                    float dirP = plus ? 1f : -1f;
+                    glow(p, x, y, u, v, nx * dirP, ny * dirP, coast);
+                    if (!coast && q.getCivID() > 0) glow(q, x, y, u, v, nx * -dirP, ny * -dirP, false);
+                    break;
+                }
                 if (!coast) {
-                    if (q.getCivID() > 0) glow(q, x, y, u, v, nx * -dirP, ny * -dirP, false);
                     strip(x - nx * 0.75f, y - ny * 0.75f, u - nx * 0.75f, v - ny * 0.75f,
                             nx * 1.5f, ny * 1.5f, 0.07f, 0.08f, 0.10f, 0.78f, 0.78f);
                 }
@@ -183,7 +211,13 @@ public final class Hoi4MapStyle514 {
 
     private static void refresh(float worldW) {
         int size = CFG.game.getProvincesSize(), turn = Game_Calendar.TURN_ID;
-        boolean changed = CFG.game != lastGame || size != lastSize;
+        int colors = 1;
+        for (int i = 0, n = CFG.game.getCivsSize(); i < n; i++) {
+            Civilization c = CFG.game.getCiv(i);
+            int rgb = c == null ? -1 : (c.getR() << 16) | (c.getG() << 8) | c.getB();
+            colors = colors * 31 + rgb;
+        }
+        boolean changed = CFG.game != lastGame || size != lastSize || colors != colorHash;
         if (!changed && turn == lastTurn && ++frames < 12) return;
         frames = 0;
         lastTurn = turn;
@@ -205,6 +239,7 @@ public final class Hoi4MapStyle514 {
         lastGame = CFG.game;
         lastSize = size;
         ownerHash = hash;
+        colorHash = colors;
     }
 
     private static int glValue(GL20 gl, int name) {

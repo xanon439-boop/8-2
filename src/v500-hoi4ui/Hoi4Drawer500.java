@@ -60,8 +60,8 @@ public final class Hoi4Drawer500 {
 
     /** Reuse this rectangle for both containsPoint and drawCloseButton. */
     public static void computeCloseRect(int[] drawer, float density, int[] outRect) {
-        int size = Hoi4Theme500.minTouchSize(density);
-        if (drawer[2] < size || drawer[3] < size) size = 0;
+        int size = Math.max(0, Math.min(Hoi4Theme500.minTouchSize(density),
+                Math.min(drawer[2] / 3, drawer[3])));
         outRect[0] = drawer[0] + drawer[2] - size;
         outRect[1] = drawer[1];
         outRect[2] = outRect[3] = size;
@@ -88,12 +88,12 @@ public final class Hoi4Drawer500 {
     private static void plate(SpriteBatch sb, int slot, Color fill, int x, int y, int w, int h) {
         if (sb == null || w <= 0 || h <= 0) return;
         boolean close = slot == HudSkin399s43.DRAWER_CLOSE;
-        if (close ? HudSkin399s43.drawIconFit(sb, slot, x, y, w, h, 1f)
-                  : HudSkin399s43.draw(sb, slot, x, y, w, h)) return;
-        Image pixel = ImageManager.getImage(Images.pix255_255_255);
-        if (pixel == null) return;
         saved.set(sb.getColor());
         try {
+            if (close ? HudSkin399s43.drawIconFit(sb, slot, x, y, w, h, 1f)
+                      : HudSkin399s43.draw(sb, slot, x, y, w, h)) return;
+            Image pixel = ImageManager.getImage(Images.pix255_255_255);
+            if (pixel == null) return;
             sb.setColor(fill);
             pixel.draw(sb, x, y, w, h);
             sb.setColor(Hoi4Theme500.BORDER_BRASS);

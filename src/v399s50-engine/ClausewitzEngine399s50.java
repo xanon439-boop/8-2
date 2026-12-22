@@ -188,15 +188,6 @@ public final class ClausewitzEngine399s50 {
         Civilization civ = game.getCiv(civId);
         if (civ == null || civ.getControlledByPlayer()) return true;
 
-        boolean atWar = civ.isAtWar();
-        boolean scheduled = !atWar && (turn <= 3 || (civId + turn) % 7 == 0);
-        long hash = 0L;
-        if (!atWar) {
-            // Even scheduled peace turns need a baseline for same-count swaps next turn.
-            int count = civ.getNumOfProvinces();
-            hash = splitMix64(~(long) count);
-            for (int i = 0; i < count; i++) hash += splitMix64(civ.getProvinceID(i));
-        }
         boolean run;
         synchronized (AI_LOCK) {
             if (game != aiLastGame) resetAiCache(game);
@@ -209,8 +200,19 @@ public final class ClausewitzEngine399s50 {
                 aiLastTerrHash = java.util.Arrays.copyOf(aiLastTerrHash, size);
                 aiSeen = java.util.Arrays.copyOf(aiSeen, size);
             }
-            if (atWar) {
+            if (civ.isAtWar()) {
                 aiWasAtWar[civId] = true;
+                return true;
+            }
+            boolean scheduled = turn <= 3 || (civId + turn) % 7 == 0;
+            // Even scheduled peace turns need a baseline for same-count swaps next turn.
+            int count = civ.getNumOfProvinces();
+            long hash = splitMix64(~(long) count);
+            try {
+                for (int i = 0; i < count; i++) hash += splitMix64(civ.getProvinceID(i));
+            } catch (IndexOutOfBoundsException changed) {
+                // Native territory writers may not share AI_LOCK.
+                aiSeen[civId] = false;
                 return true;
             }
             run = scheduled || !aiSeen[civId] || aiWasAtWar[civId] || aiLastTerrHash[civId] != hash;
@@ -218,7 +220,10 @@ public final class ClausewitzEngine399s50 {
             aiLastTerrHash[civId] = hash;
             aiSeen[civId] = true;
         }
-        if (run) return true;
+        return run || hasUrgentAiWork(civ);
+    }
+
+    static boolean hasUrgentAiWork(Civilization civ) {
         if (civ.civGameData != null) {
             if (civ.civGameData.civPlans != null
                     && civ.civGameData.civPlans.iWarPreparationsSize > 0) return true;

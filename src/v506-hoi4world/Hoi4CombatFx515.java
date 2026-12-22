@@ -11,6 +11,7 @@ public final class Hoi4CombatFx515 {
     private Hoi4CombatFx515() {}
 
     public static void invalidateGl() {
+        Hoi4TerrainProps506.invalidateGlow();
         ring = null;
         smoke = null;
         flash = null;
@@ -20,6 +21,10 @@ public final class Hoi4CombatFx515 {
     private static final int[] provIds = new int[MAX_BATTLES];
     private static final double[] prog = new double[MAX_BATTLES];
     private static final int[] turnStamp = new int[MAX_BATTLES];
+    private static final long[] lastMs = new long[MAX_BATTLES];
+    private static final long LIFE_MS = 2500L, FADE_MS = 350L;
+    private static long pausedAtMs, pausedTotalMs;
+    private static boolean frozen;
     private static final int[] seed = new int[MAX_BATTLES];
     private static int count, evictCursor;
     private static Object sessionGame, app, gl;
@@ -29,6 +34,8 @@ public final class Hoi4CombatFx515 {
     public static void resetSession() {
         count = 0;
         evictCursor = 0;
+        frozen = false;
+        pausedTotalMs = 0L;
         sessionGame = CFG.game;
     }
 
@@ -48,18 +55,20 @@ public final class Hoi4CombatFx515 {
         provIds[i] = provinceId;
         prog[i] = Math.max(1.0, Math.min(99.0, progress));
         turnStamp[i] = Game_Calendar.TURN_ID;
+        lastMs[i] = System.nanoTime() / 1000000L;
         seed[i] = provinceId * 73856093 ^ attackerCiv * 19349663 ^ defenderCiv * 83492791;
     }
 
-    private static void expire(int turn) {
+    private static void expire(int turn, long nowMs) {
         for (int i = count - 1; i >= 0; i--) {
             int age = turn - turnStamp[i];
-            if (age >= 0 && age <= 1) continue;
+            if (age >= 0 && age <= 1 && nowMs - lastMs[i] < LIFE_MS) continue;
             // The tail has already been checked this frame.
             --count;
             provIds[i] = provIds[count];
             prog[i] = prog[count];
             turnStamp[i] = turnStamp[count];
+            lastMs[i] = lastMs[count];
             seed[i] = seed[count];
         }
     }
@@ -112,10 +121,18 @@ public final class Hoi4CombatFx515 {
             gl = Gdx.gl;
         }
         if (count == 0) return;
-        expire(Game_Calendar.TURN_ID);
+        long nowMs = System.nanoTime() / 1000000L;
+        expire(Game_Calendar.TURN_ID, nowMs);
+        boolean paused = Clock399s43.paused();
+        if (paused && !frozen) pausedAtMs = nowMs;
+        if (!paused && frozen) pausedTotalMs += nowMs - pausedAtMs;
+        frozen = paused;
+        float pauseAlpha = paused ? 1f - (nowMs - pausedAtMs) / (float)FADE_MS : 1f;
+        if (pauseAlpha <= 0f) return;
         if (count == 0 || batch == null || app == null || gl == null || CFG.map == null) return;
         float scale = CFG.map.getMapScale().getCurrentScale();
-        if (!(scale >= 0.20f)) return;
+        if (!(scale >= 0.14f)) return;
+        float minSize = Math.min(44f, 6f / scale);
         if (ring != null && !Gdx.gl.glIsTexture(ring.getTextureObjectHandle())) ring = null;
         if (smoke != null && !Gdx.gl.glIsTexture(smoke.getTextureObjectHandle())) smoke = null;
         if (flash != null && !Gdx.gl.glIsTexture(flash.getTextureObjectHandle())) flash = null;
@@ -125,9 +142,10 @@ public final class Hoi4CombatFx515 {
         if (width <= 0 || height <= 0 || realWidth <= 0) return;
         double ox = CFG.map.getMapCoordinates().getPosX();
         double oy = CFG.map.getMapCoordinates().getPosY();
-        double right = CFG.GAME_WIDTH / (double) scale + 20.0;
-        double bottom = CFG.GAME_HEIGHT / (double) scale + 20.0;
-        double time = System.nanoTime() * 1.0e-9;
+        double margin = Math.max(20.0, minSize + 12.0);
+        double right = CFG.GAME_WIDTH / (double) scale + margin;
+        double bottom = CFG.GAME_HEIGHT / (double) scale + margin;
+        double time = ((paused ? pausedAtMs : nowMs) - pausedTotalMs) * 0.001;
         double sinDec = Light397.sunSinDec(), cosDec = Light397.sunCosDec();
         SAVED_COLOR.set(batch.getColor());
         try {
@@ -136,9 +154,9 @@ public final class Hoi4CombatFx515 {
                 Province p = CFG.game.getProvince(provIds[i]);
                 if (p == null) continue;
                 double cy = p.getCenterY(), y = cy + oy;
-                if (y < -20.0 || y > bottom) continue;
+                if (y < -margin || y > bottom) continue;
                 double cx = p.getCenterX(), x = cx + ox;
-                x -= Math.floor((x + 20.0) / width) * width;
+                x -= Math.floor((x + margin) / width) * width;
                 if (x > right) continue;
                 if (ring == null) ring = texture(RING);
                 if (smoke == null) smoke = texture(SMOKE);
@@ -147,8 +165,9 @@ public final class Hoi4CombatFx515 {
                 double sun = Math.sin(lat) * sinDec + Math.cos(lat) * cosDec
                         * Light397.hourCos(cx * realWidth / width);
                 float night = (float)Math.max(0.0, Math.min(1.0, (0.025 - sun) / 0.115));
+                float fade = pauseAlpha * Math.min(1f, (LIFE_MS - (nowMs - lastMs[i])) / (float)FADE_MS);
                 for (; x <= right; x += width) {
-                    drawBattle(batch, i, (float)x, (float)-y, time, night);
+                    drawBattle(batch, i, (float)x, (float)-y, time, night, minSize, fade);
                 }
             }
         } finally {
@@ -156,11 +175,12 @@ public final class Hoi4CombatFx515 {
         }
     }
 
-    private static void drawBattle(SpriteBatch batch, int i, float x, float y, double time, float night) {
+    private static void drawBattle(SpriteBatch batch, int i, float x, float y, double time, float night,
+                                   float minSize, float fade) {
         double t = time + (seed[i] & 65535) / 4096.0;
         float pulse = (float)Math.sin(t * 3.0);
-        float size = 13f + 2f * pulse;
-        float alpha = 0.66f + 0.18f * pulse;
+        float size = Math.max(13f + 2f * pulse, minSize * 1.65f);
+        float alpha = (0.66f + 0.18f * pulse) * fade;
         if (prog[i] >= 55) batch.setColor(0.12f, 1f, 0.55f, alpha);
         else if (prog[i] >= 40) batch.setColor(1f, 0.73f, 0.12f, alpha);
         else batch.setColor(1f, 0.19f, 0.12f, alpha);
@@ -169,21 +189,24 @@ public final class Hoi4CombatFx515 {
         for (int k = 0; k < 2; k++) {
             double phase = t / 3.8 + k * 0.5;
             float age = (float)(phase - Math.floor(phase));
-            size = 5f + 8f * age;
+            size = Math.max(5f + 8f * age, minSize * (1f + 0.6f * age));
             float sx = x + (k == 0 ? -2f : 2f) + 3f * age;
-            batch.setColor(0.27f, 0.24f, 0.21f, 0.78f * (1f - age) * Math.min(1f, age * 8f));
+            batch.setColor(0.27f, 0.24f, 0.21f, fade * 0.78f * (1f - age) * Math.min(1f, age * 8f));
             batch.draw(smoke, sx - size / 2, y + 11f * age - size / 2, size, size);
         }
 
         for (int k = 0; k < 3; k++) {
             double phase = t / 1.65 + k / 3.0;
-            float age = (float)(phase - Math.floor(phase)) * 9f;
+            float age = (float)(phase - Math.floor(phase)) * 1650f / FADE_MS;
             if (age >= 1f) continue;
             double angle = (seed[i] >>> 16) * 0.0000958738 + k * 2.0943951;
             float fx = x + 3f * (float)Math.cos(angle);
             float fy = y + 3f * (float)Math.sin(angle);
-            size = (7f + 4f * night) * (1f - 0.35f * age);
-            batch.setColor(1f, 1f, 1f, (0.88f + 0.12f * night) * (1f - age * age));
+            size = Math.max(7f + 4f * night, minSize) * (1f + 0.7f * age);
+            batch.setColor(0.78f, 0.70f, 0.59f, fade * 0.6f * (1f - age));
+            batch.draw(ring, fx - size / 2, fy - size / 2, size, size);
+            size = Math.max((7f + 4f * night) * (1f - 0.35f * age), minSize);
+            batch.setColor(1f, 1f, 1f, fade * (0.88f + 0.12f * night) * (1f - age * age));
             batch.draw(flash, fx - size / 2, fy - size / 2, size, size);
         }
     }
