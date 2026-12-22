@@ -69,9 +69,11 @@ public final class Hoi4MapStyle514 {
     private static final Matrix4 matrix = new Matrix4();
     private static final ArrayList<Mesh> meshes = new ArrayList<Mesh>();
     private static final float[] vertices = new float[4096 * 6 * 6];
-    private static Object app, context, lastGame;
+    private static Object app, context, lastGame, lastMap;
     private static ShaderProgram shader;
-    private static int cursor, lastSize, lastTurn, ownerHash, colorHash, frames;
+    private static int cursor, lastSize, lastTurn, lastFactor, frames;
+    private static float lastWidth, lastHeight, lastRealWidth;
+    private static int[] owners = new int[0], colors = new int[0];
 
     private static void flush() {
         if (cursor == 0) return;
@@ -103,11 +105,40 @@ public final class Hoi4MapStyle514 {
         vertex(x + dx, y + dy, r, g, b, inner);
     }
 
+    // Intersect an inward normal with the nearest opposing polygon edge.
+    private static float depth(Province p, float x, float y, float nx, float ny, float worldW) {
+        int n = p.getPointsSize();
+        if (n < 3 || !containsPoint(p, x + nx * 0.125f, y + ny * 0.125f, worldW)) return 0f;
+        float ax = nearX(p.getPointsX(n-1), x, worldW) - x, ay = p.getPointsY(n-1) - y;
+        float side = ax * ny - ay * nx;
+        float best = Float.MAX_VALUE;
+        for (int i = 0; i < n; i++) {
+            float bx = nearX(p.getPointsX(i), x, worldW) - x, by = p.getPointsY(i) - y;
+            float next = bx * ny - by * nx;
+            if ((side > 0f) != (next > 0f)) {
+                float t = side / (side - next);
+                float distance = (ax + t * (bx - ax)) * nx + (ay + t * (by - ay)) * ny;
+                if (distance > 0.01f) best = Math.min(best, distance);
+            }
+            ax = bx;
+            ay = by;
+            side = next;
+        }
+        return best == Float.MAX_VALUE ? 0f : best;
+    }
+
     private static void glow(Province p, float x, float y, float u, float v,
-                             float nx, float ny, boolean coast) {
+                             float nx, float ny, boolean coast, float worldW) {
         Civilization c = civ(p.getCivID());
         if (c == null) return;
-        float width = coast ? 9.5f : 14f;
+        float span = Math.min(p.getMaxX() - p.getMinX(), p.getMaxY() - p.getMinY());
+        float width = Math.min(coast ? 9.5f : 14f, span * 0.5f);
+        for (int i = 1; i <= 3; i++) {
+            float t = i * 0.25f;
+            float local = depth(p, x + (u - x) * t, y + (v - y) * t, nx, ny, worldW);
+            width = Math.min(width, local * 0.5f);
+            if (width <= 0f) return;
+        }
         float r = c.getR() / 255f, g = c.getG() / 255f, b = c.getB() / 255f;
         float l = 0.299f * r + 0.587f * g + 0.114f * b;
         strip(x, y, u, v, nx * width, ny * width, clamp01(l + (r - l) * 1.25f),
@@ -177,8 +208,8 @@ public final class Hoi4MapStyle514 {
                     boolean minus = containsPoint(p, mx - nx * probe, my - ny * probe, worldW);
                     if (plus == minus) continue;
                     float dirP = plus ? 1f : -1f;
-                    glow(p, x, y, u, v, nx * dirP, ny * dirP, coast);
-                    if (!coast && q.getCivID() > 0) glow(q, x, y, u, v, nx * -dirP, ny * -dirP, false);
+                    glow(p, x, y, u, v, nx * dirP, ny * dirP, coast, worldW);
+                    if (!coast && q.getCivID() > 0) glow(q, x, y, u, v, nx * -dirP, ny * -dirP, false, worldW);
                     break;
                 }
                 if (!coast) {
@@ -197,7 +228,7 @@ public final class Hoi4MapStyle514 {
         }
         meshes.clear();
         cursor = 0;
-        lastGame = null;
+        lastGame = lastMap = null;
     }
 
     public static void dispose() {
@@ -211,24 +242,31 @@ public final class Hoi4MapStyle514 {
 
     private static void refresh(float worldW) {
         int size = CFG.game.getProvincesSize(), turn = Game_Calendar.TURN_ID;
-        int colors = 1;
-        for (int i = 0, n = CFG.game.getCivsSize(); i < n; i++) {
+        int factor = CFG.map.getMapBG().getMapScale();
+        float height = CFG.map.getMapBG().getHeight(), realWidth = CFG.map.getMapBG().getWidth_Real();
+        int civCount = CFG.game.getCivsSize();
+        boolean changed = CFG.game != lastGame || CFG.map != lastMap || size != lastSize
+                || factor != lastFactor || worldW != lastWidth || height != lastHeight
+                || realWidth != lastRealWidth || colors.length != civCount;
+        if (colors.length != civCount) colors = new int[civCount];
+        for (int i = 0; i < civCount; i++) {
             Civilization c = CFG.game.getCiv(i);
             int rgb = c == null ? -1 : (c.getR() << 16) | (c.getG() << 8) | c.getB();
-            colors = colors * 31 + rgb;
+            if (colors[i] != rgb) changed = true;
+            colors[i] = rgb;
         }
-        boolean changed = CFG.game != lastGame || size != lastSize || colors != colorHash;
         if (!changed && turn == lastTurn && ++frames < 12) return;
         frames = 0;
         lastTurn = turn;
-        int hash = 1;
+        if (owners.length != size) owners = new int[size];
         for (int i = 0; i < size; i++) {
             Province p = CFG.game.getProvince(i);
-            if (p != null && !p.getSeaProvince()) hash = hash * 31 + p.getCivID();
+            int owner = p == null || p.getSeaProvince() ? Integer.MIN_VALUE : p.getCivID();
+            if (owners[i] != owner) changed = true;
+            owners[i] = owner;
         }
-        if (!changed && hash == ownerHash) return;
+        if (!changed) return;
         clearMeshes(true);
-        int factor = CFG.map.getMapBG().getMapScale();
         for (int i = 0; i < size; i++) {
             Province p = CFG.game.getProvince(i);
             if (p == null || p.getSeaProvince() || p.getCivID() <= 0) continue;
@@ -238,8 +276,11 @@ public final class Hoi4MapStyle514 {
         flush();
         lastGame = CFG.game;
         lastSize = size;
-        ownerHash = hash;
-        colorHash = colors;
+        lastMap = CFG.map;
+        lastWidth = worldW;
+        lastHeight = height;
+        lastRealWidth = realWidth;
+        lastFactor = factor;
     }
 
     private static int glValue(GL20 gl, int name) {

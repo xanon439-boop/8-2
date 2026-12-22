@@ -73,6 +73,12 @@ public final class HourlyScheduler399s57 {
         constructionDoneTurn[civId] = turnId;
     }
 
+    // A change of player leaves the world's hourly and daily work intact.
+    static void onPlayerChanged() {
+        ClausewitzEngine399s50.recordHumanCiv();
+        ClausewitzEngine399s50.markMinimapDirty();
+    }
+
     public static void resetSession() {
         if (resettingSession) return;
         resettingSession = true;
@@ -302,6 +308,11 @@ public final class HourlyScheduler399s57 {
         boolean retry = current && civId < aiRetryTurn.length && aiRetryTurn[civId] == closingTurn;
         // Recheck war status and territory even for countries throttled earlier today.
         if (!retry) return ClausewitzEngine399s50.shouldRunAiCountryTurn(civId);
+        Civilization civ = CFG.game.getCiv(civId);
+        if (civ == null || civ.getControlledByPlayer()) {
+            aiRetryTurn[civId] = NONE;
+            return false;
+        }
         if (!ClausewitzEngine399s50.shouldRunAiCountryTurn(civId, retry)) return false;
         // The native guard has no success callback. Run the retry once via the same bridge.
         return !tryAiCountry(civId, closingTurn);

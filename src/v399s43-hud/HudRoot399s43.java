@@ -9,7 +9,7 @@ import static age.of.civilizations2.jakowski.lukasz.HudSkin399s43.*;
 public final class HudRoot399s43 {
     private HudRoot399s43() {}
     private static final String[] MODES = {"政治", "外交", "补给", "地形", "铁路"};
-    private static final Color hudColor=new Color();
+    private static final Color hudColor = new Color(1f, 1f, 1f, 1f);
     private static final int TACTICAL = Integer.MIN_VALUE;
     private static final int COMBAT_CARD = Integer.MIN_VALUE + 1;
     static boolean drawingTactical;
@@ -94,7 +94,7 @@ public final class HudRoot399s43 {
 
     private static final Color gold = new Color(1f, .84f, .52f, 1f);
     private static final Color silver = new Color(.84f, .87f, .89f, 1f);
-    private static final Color frameColor = new Color();
+    private static final Color frameColor = new Color(1f, 1f, 1f, 1f);
 
     private static void highlight(SpriteBatch sb, int x, int y, int w, int h) {
         Image pixel = ImageManager.getImage(Images.pix255_255_255);
@@ -158,9 +158,13 @@ public final class HudRoot399s43 {
         return HudSkin399s43.draw(sb, slot, iconX[k], iconY[k], iconW[k], iconH[k]);
     }
 
+    private static boolean nativeMapMenuClosed() {
+        return !CFG.menuManager.getVisible_InGame_MapModes();
+    }
+
     // Both callers already checked Clock399s43.hudVisible(), including ModalGuard and dialogs.
     private static boolean mapPanelsClear() {
-        return !CFG.menuManager.getVisible_InGame_MapModes()
+        return nativeMapMenuClosed()
                 && (OrderMenu.active == null || !OrderMenu.active.open)
                 && ArmyDesk.panel == null && !Hoi4Hud.sideExpanded
                 && !Board400.open && !ArmyDesk400.open && !TradeDesk400.open
@@ -175,8 +179,10 @@ public final class HudRoot399s43 {
     }
 
     private static void drawHud(SpriteBatch sb) {
-        HudClock399s43.draw(sb);
-        drawModes(sb);
+        if (nativeMapMenuClosed()) {
+            HudClock399s43.draw(sb);
+            drawModes(sb);
+        }
         if (tacticalVisible()) {
             // Suppress the nested legacy card call. The root draws it once below.
             drawingTactical = true;
@@ -215,7 +221,7 @@ public final class HudRoot399s43 {
 
     private static int target(int x, int y, boolean down) {
         // Clock availability includes ModalGuard for every HUD target.
-        if (!suppressLegacyTurnButton() || CFG.menuManager.getVisible_InGame_MapModes()) {
+        if (!suppressLegacyTurnButton() || !nativeMapMenuClosed()) {
             hideCombatCard();
             Hoi4TacticalHud517.hide();
             return 0;

@@ -51,7 +51,7 @@ public final class Hoi4TerrainProps506 {
             "#ifdef GL_ES\nprecision mediump float;\n#endif\n"
             + "varying mediump vec4 v_color;\n"
             + "varying mediump float v_snow;\nvarying mediump float v_relZ;\nvarying mediump float v_height;\nvarying mediump vec2 v_uv;\nvarying mediump float v_night;\n"
-            + "uniform sampler2D u_texture;\n"
+            + "uniform sampler2D u_texture;\nuniform float u_fade;\n"
             + "void main(){\n"
             + " vec4 tex = texture2D(u_texture, v_uv);\n"
             + " if (tex.a < 0.35) discard;\n"
@@ -67,7 +67,7 @@ public final class Hoi4TerrainProps506 {
             + "  float band = abs(fract(v_height / 3.0) - 0.5);\n"
             + "  float glow = (1.0 - smoothstep(0.07,0.24,band)) * smoothstep(0.10,1.0,v_night);\n"
             + "  c += vec3(1.0,0.68,0.26) * glow * 0.42 * smoothstep(0.12,0.32,v_relZ) * (1.0-smoothstep(0.72,1.0,v_relZ));\n"
-            + " } gl_FragColor = vec4(c,v_color.a < 0.5 ? v_color.a : 1.0);\n"
+            + " } gl_FragColor = vec4(c,u_fade * (v_color.a < 0.5 ? v_color.a : 1.0));\n"
             + "}";
 
     private static final ArrayList<Mesh> meshes = new ArrayList<Mesh>();
@@ -76,11 +76,22 @@ public final class Hoi4TerrainProps506 {
     private static Texture glow, atlas;
     private static float sinDec, cosDec, mapHeight;
 
+    private static Builder builder;
+    private static Object lastMap;
+    private static float worldW, lastHeight, lastRealWidth;
+    private static int lastFactor;
+    private static float[] polygonX = new float[0];
+    private static byte[] kinds = new byte[0];
+
+    private static float wrapX(float x) {
+        return x - (float)Math.floor(x / worldW) * worldW;
+    }
+
     private static double polygonArea(Province p) {
         int n = p.getPointsSize();
-        double x = p.getPointsX(n-1), y = p.getPointsY(n-1), sum = 0;
+        double x = polygonX[n-1], y = p.getPointsY(n-1), sum = 0;
         for (int i = 0; i < n; i++) {
-            double u = p.getPointsX(i), v = p.getPointsY(i);
+            double u = polygonX[i], v = p.getPointsY(i);
             sum += x*v - u*y;
             x = u;
             y = v;
@@ -91,9 +102,9 @@ public final class Hoi4TerrainProps506 {
     private static float edgeClearance(Province p, float px, float py) {
         int n = p.getPointsSize();
         if (n < 3) return 0f;
-        double ax = p.getPointsX(n-1), ay = p.getPointsY(n-1), best = Double.MAX_VALUE;
+        double ax = polygonX[n-1], ay = p.getPointsY(n-1), best = Double.MAX_VALUE;
         for (int i = 0; i < n; i++) {
-            double bx = p.getPointsX(i), by = p.getPointsY(i);
+            double bx = polygonX[i], by = p.getPointsY(i);
             double dx = bx-ax, dy = by-ay, len2 = dx*dx + dy*dy;
             double x = px-ax, y = py-ay;
             double t = len2 == 0 ? 0 : Math.max(0, Math.min(1, (x*dx+y*dy)/len2));
@@ -109,9 +120,9 @@ public final class Hoi4TerrainProps506 {
     private static boolean containsPoint(Province p, float px, float py) {
         boolean inside = false;
         int n = p.getPointsSize();
-        double x = p.getPointsX(n-1), y = p.getPointsY(n-1);
+        double x = polygonX[n-1], y = p.getPointsY(n-1);
         for (int k = 0; k < n; k++) {
-            double u = p.getPointsX(k), v = p.getPointsY(k);
+            double u = polygonX[k], v = p.getPointsY(k);
             double cross = (px-x)*(v-y) - (py-y)*(u-x);
             if (cross == 0 && (px-x)*(px-u) <= 0 && (py-y)*(py-v) <= 0) return false;
             if ((y > py) != (v > py) && (cross < 0) == (v > y)) inside = !inside;
@@ -390,26 +401,40 @@ public final class Hoi4TerrainProps506 {
 
         // A scanline just above the lowest vertex intersects any nondegenerate
         // integer polygon. Pick the midpoint of its first interior interval.
-        float interiorX(Province p, float y) {
+        float interiorX(Province p, float y, float centerX) {
             double left = Double.MAX_VALUE, right = Double.MAX_VALUE;
             int n = p.getPointsSize();
             for (int k = 0, j = n - 1; k < n; j = k++) {
                 double ay = p.getPointsY(j), by = p.getPointsY(k);
                 if ((ay > y) == (by > y)) continue;
-                double x = p.getPointsX(j) + (y - ay) * (p.getPointsX(k) - p.getPointsX(j)) / (by - ay);
+                double x = polygonX[j] + (y - ay) * (polygonX[k] - polygonX[j]) / (by - ay);
                 if (x < left) {
                     right = left;
                     left = x;
                 } else if (x < right) right = x;
             }
-            return right == Double.MAX_VALUE ? p.getCenterX() : (float)((left + right) * 0.5);
+            return right == Double.MAX_VALUE ? centerX : (float)((left + right) * 0.5);
         }
 
         void cluster(Province p, byte terrain, int bunkers, int factories, int docks) {
             int buildings = bunkers + factories + docks;
             boolean city = terrain == CITY, port = terrain == PORT;
             boolean town = terrain == TOWN;
-            int dx = p.getMaxX()-p.getMinX(), dy = p.getMaxY()-p.getMinY();
+            int n = p.getPointsSize();
+            if (polygonX.length < n) polygonX = new float[n];
+            float left = polygonX[0] = p.getPointsX(0), right = left;
+            for (int k = 1; k < n; k++) {
+                float x = p.getPointsX(k);
+                while (x - polygonX[k-1] > worldW * 0.5f) x -= worldW;
+                while (polygonX[k-1] - x > worldW * 0.5f) x += worldW;
+                polygonX[k] = x;
+                left = Math.min(left, x);
+                right = Math.max(right, x);
+            }
+            float dx = right - left, dy = p.getMaxY()-p.getMinY();
+            float centerX = p.getCenterX();
+            centerX += Math.round(((left + right) * 0.5f - centerX) / worldW) * worldW;
+            if (centerX < left || centerX > right) centerX = (left + right) * 0.5f;
             if (dx <= 0 || dy <= 0) return;
             if (dx < 6 || dy < 6 || polygonArea(p) < 28f) {
                 if (buildings == 0) return;
@@ -437,20 +462,20 @@ public final class Hoi4TerrainProps506 {
                 for (int attempt = 0; attempt < (firstBunker ? 97 : building ? 96 : i < groups ? 24 : 14); attempt++) {
                     boolean center = i == -buildings && attempt == 0;
                     boolean nearCenter = cityCore && attempt < 12;
-                    float x = center ? p.getCenterX() : nearCenter
-                            ? p.getCenterX() + (random.nextFloat()-0.5f)*0.5f*dx
-                            : p.getMinX()+random.nextFloat()*dx;
+                    float x = center ? centerX : nearCenter
+                            ? centerX + (random.nextFloat()-0.5f)*0.5f*dx
+                            : left+random.nextFloat()*dx;
                     float y = center ? p.getCenterY() : nearCenter
                             ? p.getCenterY() + (random.nextFloat()-0.5f)*0.5f*dy
                             : p.getMinY()+random.nextFloat()*dy;
                     if (core && attempt < 10) {
-                        x = p.getCenterX() + (x-p.getCenterX())*0.38f;
+                        x = centerX + (x-centerX)*0.38f;
                         y = p.getCenterY() + (y-p.getCenterY())*0.38f;
                     }
                     boolean fallback = firstBunker && attempt == 96;
                     if (fallback) {
                         y = bestClear >= 0f ? bestY : p.getMinY() + 0.5f;
-                        x = bestClear >= 0f ? bestX : interiorX(p, y);
+                        x = bestClear >= 0f ? bestX : interiorX(p, y, centerX);
                     }
                     if (!containsPoint(p,x,y)) continue;
                     float clear = edgeClearance(p,x,y);
@@ -476,7 +501,8 @@ public final class Hoi4TerrainProps506 {
                             float gap = (rNew + placedR[k]) * (building || k < buildingsPlaced ? 1f : spacing);
                             if (a*a+b*b < gap*gap) continue candidates;
                         }
-                        placedX[placed] = instX[count] = x;
+                        placedX[placed] = x;
+                        instX[count] = wrapX(x);
                         placedY[placed] = instY[count] = y;
                         placedR[placed++] = rNew;
                         instScale[count] = s;
@@ -488,7 +514,7 @@ public final class Hoi4TerrainProps506 {
                         float r = city ? 3.5f+random.nextFloat()*4f
                                 : port ? 3f+random.nextFloat()*3.4f : 2.4f+random.nextFloat()*2.4f;
                         r *= core ? 1.12f : 0.65f;
-                        lights[used++] = x;
+                        lights[used++] = wrapX(x);
                         lights[used++] = y;
                         lights[used++] = Math.min(r, clear * 0.90f);
                         lights[used++] = core ? 1.15f : 0.72f;
@@ -508,36 +534,17 @@ public final class Hoi4TerrainProps506 {
         return NONE;
     }
 
-    private static long computeBuildingHash(int total) {
-        long hash = 17;
-        for (int i = 0; i < total; i++) {
-            Province p = CFG.game.getProvince(i);
-            if (p != null && !p.getSeaProvince()) {
-                hash = hash * 31 + i;
-                hash = hash * 31 + p.getLevelOfBunker();
-                hash = hash * 31 + p.getLevelOfFort();
-                hash = hash * 31 + p.getLevelOfWorkshop();
-                hash = hash * 31 + p.getLevelOfSupply();
-                hash = hash * 31 + p.getLevelOfPort();
-            }
-        }
-        return hash;
-    }
-
-    private static void rebuild(int total) {
-        clearMeshes(true);
-        lights = new float[144];
-        used = 0;
-        // Terrain IDs are map-specific. Only mesh generation needs this lookup.
-        byte[] kinds = new byte[CFG.terrainTypesManager.getTerrainsSize()];
-        for (int id = 0; id < kinds.length; id++) {
-            kinds[id] = classify(CFG.terrainTypesManager.getTag(id));
-        }
-        Builder b = new Builder(total);
+    // Use the same capped counts for cache checks and placement.
+    private static long scanProvinces(int total, boolean place) {
+        Builder b = builder;
         boolean hasFactory = b.textured && b.vertices[FACTORY] != null;
         boolean hasBunker = b.textured && b.vertices[BUNKER] != null;
-        buildingFrames = 0;
-        buildingHash = computeBuildingHash(total);
+        int size = CFG.terrainTypesManager.getTerrainsSize();
+        if (kinds.length != size) kinds = new byte[size];
+        for (int id = 0; id < size; id++) {
+            kinds[id] = classify(CFG.terrainTypesManager.getTag(id));
+        }
+        long hash = 17;
         for (int i = 0; i < total; i++) {
             Province p = CFG.game.getProvince(i);
             if (p == null || p.getSeaProvince() || p.getPointsSize() < 3) continue;
@@ -548,11 +555,32 @@ public final class Hoi4TerrainProps506 {
             int bunkers = hasBunker && bunkerLvl > 0 ? Math.min(3, 1 + bunkerLvl / 2) : 0;
             int factories = hasFactory ? Math.min(2, indLvl) : 0;
             int docks = kind != PORT && p.getLevelOfPort() > 0 ? 1 : 0;
+            hash = hash * 1000003L + i;
+            hash = hash * 1000003L + id;
+            hash = hash * 1000003L + kind * 24 + bunkers * 6 + factories * 2 + docks;
+            if (!place) continue;
             if (kind != NONE || bunkers + factories + docks > 0) {
                 b.random.setSeed(506L ^ (i * 0x9e3779b9L));
                 b.cluster(p, kind, bunkers, factories, docks);
             }
         }
+        return hash;
+    }
+
+    private static void rebuild(int total, float width, float realWidth, int factor) {
+        game = null;
+        clearMeshes(true);
+        worldW = width;
+        if (lights == null) lights = new float[144];
+        used = buildingFrames = 0;
+        if (builder == null) builder = new Builder(total);
+        Builder b = builder;
+        b.count = b.cursor = 0;
+        buildingHash = scanProvinces(total, true);
+        lastMap = CFG.map;
+        lastHeight = mapHeight;
+        lastRealWidth = realWidth;
+        lastFactor = factor;
         b.expand();
         b.flush();
         provincesSize = total;
@@ -584,6 +612,11 @@ public final class Hoi4TerrainProps506 {
         }
     }
 
+    private static float fade(float scale, float start) {
+        float t = Math.max(0f, Math.min(1f, (scale - start) / 0.06f));
+        return t * t * (3f - 2f * t);
+    }
+
     private static void drawUrbanLights(SpriteBatch batch, float ox, float oy,
                                         float width, float scale, float sunPhi) {
         if (used == 0) return;
@@ -593,6 +626,7 @@ public final class Hoi4TerrainProps506 {
         SAVED_COLOR.set(batch.getColor());
         try {
             float opacity = scale >= 0.35f ? 0.78f : 0.55f + 0.23f * (scale - 0.16f) / 0.19f;
+            opacity *= fade(scale, 0.16f);
 
             for (int i = 0; i < used; i += 4) {
                 float y = lights[i+1] + oy, r = lights[i+2];
@@ -653,10 +687,14 @@ public final class Hoi4TerrainProps506 {
                 : glValue(gl, GL20.GL_TEXTURE_BINDING_2D);
         try {
             int total = CFG.game.getProvincesSize();
-            if (game != CFG.game || total != provincesSize) rebuild(total);
+            int factor = CFG.map.getMapBG().getMapScale();
+            float realWidth = CFG.map.getMapBG().getWidth_Real();
+            if (game != CFG.game || total != provincesSize || lastMap != CFG.map
+                    || width != worldW || lastHeight != mapHeight || lastFactor != factor
+                    || lastRealWidth != realWidth) rebuild(total, width, realWidth, factor);
             else if (++buildingFrames >= 30) {
                 buildingFrames = 0;
-                if (computeBuildingHash(total) != buildingHash) rebuild(total);
+                if (scanProvinces(total, false) != buildingHash) rebuild(total, width, realWidth, factor);
             }
             if (scale >= 0.18f && !meshes.isEmpty() && meshShader.isCompiled()) {
                 batch.end();
@@ -672,6 +710,7 @@ public final class Hoi4TerrainProps506 {
                     atlas.bind(0);
                     meshShader.setUniformi("u_texture", 0);
                     meshShader.setUniformf("u_sunGeo", sinDec, cosDec, sunPhi, width);
+                    meshShader.setUniformf("u_fade", fade(scale, 0.18f));
                     meshShader.setUniformf("u_winter", winter);
                     meshShader.setUniformf("u_mapHeight", mapHeight);
                     double w = width;
@@ -749,6 +788,8 @@ public final class Hoi4TerrainProps506 {
         if (release && glow != null) glow.dispose();
         if (release && atlas != null) atlas.dispose();
         atlas = null;
+        builder = null;
+        lastMap = null;
         meshShader = null;
         glow = null;
         lights = null;

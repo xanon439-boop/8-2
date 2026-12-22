@@ -272,12 +272,20 @@ public final class Clock399s43 {
         }
         int country = ClausewitzEngine399s50.inputPlayerCountry();
         int currentTurn = Game_Calendar.TURN_ID;
+        boolean playerChanged = country > 0 && sessionCountry > 0 && country != sessionCountry;
         if (game == null) {
             resetSession();
         } else if (game != CFG.game || action != CFG.gameAction
                 || currentTurn < turn || currentTurn - turn > 1
-                || (country > 0 && sessionCountry > 0 && country != sessionCountry)) reset();
-        else if (pending || nativeTurn) {
+                || (currentTurn != turn && playerChanged)) reset();
+        else if (playerChanged) {
+            sessionCountry = country;
+            RTS.PAUSE = true;
+            RTS.PAUSED_BY_NEXT_TURN = false;
+            revision++;
+            HourlyScheduler399s57.onPlayerChanged();
+            return available();
+        } else if (pending || nativeTurn) {
             // LOAD_AI_RTO and LOADING_NEXT_TURN can precede either calendar write.
             if (updating) return false;
             if (CFG.gameAction.getActiveTurnState() != Game_Action$TurnStates.INPUT_ORDERS) {
@@ -414,6 +422,7 @@ public final class Clock399s43 {
         try {
             HourlyScheduler399s57.install();
             HourlyScheduler399s57.pump(hours);
+            if (paused() || !available()) return false;
             int currentSpeed = speed();
             int frameLimit = clampHoursPerFrame(24, currentSpeed);
             double remaining = fraction + carryMs / 3600000.0 + Math.min(0.1, deltaSeconds) * Hoi4CombatMath400.hoursPerSecond(currentSpeed);

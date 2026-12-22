@@ -43,6 +43,11 @@ public final class HourlyWarfare399s60 {
     }
 
     public static void resetSession() {
+        HourlyRecovery399s57.resetSession();
+        resetLedger(Clock399s43.sessionGeneration());
+    }
+
+    private static void resetLedger(int generation) {
         Hoi4HourlyMarch506.resetSession();
         Hoi4CombatTick500.resetSession();
         // Also clears Hoi4CombatSnapshot520 through the land battle cache.
@@ -50,7 +55,7 @@ public final class HourlyWarfare399s60 {
         sessionGame = CFG.game;
         sessionMap = CFG.map;
         sessionId++;
-        lastSessionGen = -1;
+        lastSessionGen = generation;
         beginTurn(-1);
         activeCombatShard = -1;
         Arrays.fill(combatSettledTurn, -1);
@@ -68,15 +73,14 @@ public final class HourlyWarfare399s60 {
 
     private static void ensureSession() {
         int generation = Clock399s43.sessionGeneration();
-        if (generation != lastSessionGen) {
-            resetSession();
-            lastSessionGen = generation;
-        } else if (sessionGame != CFG.game || sessionMap != CFG.map) {
-            // The clock alone owns ledger resets. Retire only display data here.
+        if (generation != lastSessionGen || sessionGame != CFG.game) {
+            // Recovery may already have processed the first hour of this session.
+            HourlyRecovery399s57.ensureSession();
+            resetLedger(generation);
+        } else if (sessionMap != CFG.map) {
             try {
                 Hoi4CombatSnapshot520.clear();
             } catch (RuntimeException | LinkageError ignored) {}
-            sessionGame = CFG.game;
             sessionMap = CFG.map;
             sessionId++;
         }

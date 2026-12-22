@@ -389,12 +389,10 @@ public final class ClausewitzEngine399s50 {
     }
 
     private static void checkSession(int turn) {
-        if (CFG.game != lastGameRef || turn < lastTurnSeen || turn < lastMinimapTurn
-                || lastMinimapTurn < 0) {
+        if (CFG.game != lastGameRef || turn < lastTurnSeen || turn < lastMinimapTurn) {
             resetTurnCaches();
-            lastGameRef = CFG.game;
-            lastMinimapTurn = turn;
         }
+        if (lastMinimapTurn < 0) lastMinimapTurn = turn;
         lastTurnSeen = turn;
     }
 
@@ -476,15 +474,15 @@ public final class ClausewitzEngine399s50 {
 
     private static void resetTurnCaches() {
         synchronized (AI_LOCK) {
-            resetAiCache(null);
+            resetAiCache(CFG.game);
         }
         stabilitySize = -1;
         minimapSize = -1;
         minimapDirty = true;
         minimapView = -1;
         lastMinimapTurn = -1;
-        lastGameRef = null;
-        lastTurnSeen = -1;
+        lastGameRef = CFG.game;
+        lastTurnSeen = Game_Calendar.TURN_ID;
         macroDirty = true;
     }
 

@@ -462,6 +462,29 @@ public final class Hoi4ArmyQuick517 {
         return false;
     }
 
+    static final int END_OK=0, END_FALLBACK=1, END_INVALID=3, END_GAP=4;
+
+    static int attackEndState(int end) {
+        if (ArmyDesk.mode!=2 || ArmyDesk.game==null || ArmyDesk.line==null
+                || ArmyDesk.draftTurn!=Game_Calendar.TURN_ID || ArmyDesk.draft==null
+                || ArmyDesk.draft.isEmpty()) return END_INVALID;
+        int enemy=ArmyDesk.foe>0 ? ArmyDesk.foe : ArmyDesk.line.enemy;
+        int limit=CFG.game.getProvincesSize();
+        if (enemy<=0 || enemy==ArmyDesk.c || (ArmyDesk.line.enemy>0 && ArmyDesk.line.enemy!=enemy))
+            return END_INVALID;
+        boolean included=false;
+        int last=0;
+        for (int i=0;i<ArmyDesk.draft.size();i++) {
+            Object item=ArmyDesk.draft.get(i);
+            if (!(item instanceof Integer)) return END_INVALID;
+            last=(Integer)item;
+            if (last<=0 || last>=limit || ArmySlots.owner(last)!=enemy) return END_INVALID;
+            if (last==end) included=true;
+        }
+        if (end<=0 || end>=limit || ArmySlots.owner(end)!=enemy) return END_FALLBACK;
+        return included || BattlePlans.adjacent(last,end) ? END_OK : END_GAP;
+    }
+
     public static boolean commitQuickAttack() {
         return commitQuickAttack(-1);
     }
@@ -479,28 +502,20 @@ public final class Hoi4ArmyQuick517 {
         if (!editableFront(p, ArmyDesk.slot) || s.battlePlans == null
                 || !s.battlePlans.contains(p) || p.goals == null) return rejectAttack();
         int enemy = ArmyDesk.foe > 0 ? ArmyDesk.foe : p.enemy;
-        int limit = CFG.game.getProvincesSize();
-        if (enemy <= 0 || enemy == ArmyDesk.c || (p.enemy > 0 && enemy != p.enemy)
-                || (endProv > 0 && (endProv >= limit || ArmySlots.owner(endProv) != enemy))) {
-            return rejectAttack();
+        int status = attackEndState(endProv);
+        if (status == END_GAP) {
+            ArmyDesk.clearMode();
+            setFeedback("划动过快断开，请沿敌境连续划动");
+            return false;
         }
+        if (status == END_INVALID) return rejectAttack();
+        if (status == END_FALLBACK) endProv = (Integer) ArmyDesk.draft.get(ArmyDesk.draft.size() - 1);
         ArrayList<Integer> expected = new ArrayList<Integer>();
         for (Object item : ArmyDesk.draft) {
-            if (!(item instanceof Integer)) return rejectAttack();
-            int id = (Integer) item;
-            if (id <= 0 || id >= limit || ArmySlots.owner(id) != enemy) return rejectAttack();
+            Integer id = (Integer) item;
             if (!expected.contains(id)) expected.add(id);
         }
-        if (endProv > 0 && !expected.contains(endProv)) {
-            int size = expected.size();
-            if (size > 0 && !BattlePlans.adjacent(expected.get(size - 1), endProv)) {
-                ArmyDesk.clearMode();
-                setFeedback("划动过快断开，请沿敌境连续划动");
-                return false;
-            }
-            expected.add(endProv);
-        }
-        if (expected.isEmpty()) return rejectAttack();
+        if (!expected.contains(endProv)) expected.add(endProv);
         ArmyDesk.foe = enemy;
         ArmyDesk.draft.clear();
         ArmyDesk.draft.addAll(expected);
@@ -682,6 +697,7 @@ public final class Hoi4ArmyQuick517 {
             return false;
         }
         try {
+            clearRailDeployIfActive();
             openLegacyArmyDesk(slot);
             if (ArmyDesk.panel == null || ArmyDesk.slot != slot) {
                 ArmyDesk.clearMode();

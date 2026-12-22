@@ -51,21 +51,30 @@ public final class Hoi4CombatSnapshot520 {
     }
 
     public static synchronized void noteClockHour(int turn, int hour, int generation) {
-        if (turn >= 0 && hour >= 0 && hour < 24) resolveAbsHour(turn, hour, generation);
+        advanceClock(turn, hour, generation);
     }
 
     public static synchronized long resolveAbsHour(int turn, int hour, int generation) {
-        if (lastSession != generation) {
-            lastSession = generation;
-            lastTurn = -1;
-            lastAbsHour = -1;
-        }
+        if (turn < 0 || hour < 0 || hour >= 24 || generation < 0
+                || (lastSession >= 0 && generation != lastSession)) return -1L;
         long start = (long) turn * 24L;
         long base = start + hour;
         // pending can clear before the calendar advances.
         if (hour == 0 && (Clock399s43.busy() || (lastTurn == turn && lastAbsHour > start))) {
             base = start + 24L;
         }
+        return base;
+    }
+
+    // Explicit generations are monotonic between resets. Readers never adopt a generation.
+    private static long advanceClock(int turn, int hour, int generation) {
+        if (turn < 0 || hour < 0 || hour >= 24 || generation < 0 || generation < lastSession) return -1L;
+        if (generation != lastSession) {
+            lastSession = generation;
+            lastTurn = -1;
+            lastAbsHour = -1L;
+        }
+        long base = resolveAbsHour(turn, hour, generation);
         if (base > lastAbsHour) {
             lastTurn = turn;
             lastAbsHour = base;
@@ -95,6 +104,7 @@ public final class Hoi4CombatSnapshot520 {
             int generation, boolean forAttacker, int step) {
         if (!validStep(step) || !validKey(id, attacker, defender, t, h)) return;
         long now = resolveAbsHour(t, h, generation);
+        if (now < 0) return;
         for (int i = 0; i < CAP; i++) {
             if (provId[i] != id) continue;
             if (!matches(i, attacker, defender, now, generation, step)
@@ -113,7 +123,8 @@ public final class Hoi4CombatSnapshot520 {
 
     private static int acquire(int id, int attacker, int defender, int t, int h, int generation, int step) {
         if (!validKey(id, attacker, defender, t, h)) return -1;
-        long now = resolveAbsHour(t, h, generation);
+        long now = advanceClock(t, h, generation);
+        if (now < 0) return -1;
         int slot = 0;
         for (int i = 0; i < CAP; i++) {
             if (provId[i] == id) {
@@ -214,7 +225,7 @@ public final class Hoi4CombatSnapshot520 {
     }
 
     public static synchronized int findSlotRaw(int id, int currentTurn, int currentHour, int currentSession) {
-        if (currentTurn < 0 || currentHour < 0 || currentHour >= 24) return -1;
+        if (currentSession != lastSession || currentTurn < 0 || currentHour < 0 || currentHour >= 24) return -1;
         long now = resolveAbsHour(currentTurn, currentHour, currentSession);
         for (int i = 0; i < CAP; i++) {
             if (provId[i] == id) return fresh(i, now, currentSession) ? i : -1;
@@ -238,7 +249,7 @@ public final class Hoi4CombatSnapshot520 {
 
     /** Diagnostic lookup independent of the live diplomacy state. */
     public static synchronized int findLatestActiveSlot(int currentTurn, int currentHour, int currentSession) {
-        if (currentTurn < 0 || currentHour < 0 || currentHour >= 24) return -1;
+        if (currentSession != lastSession || currentTurn < 0 || currentHour < 0 || currentHour >= 24) return -1;
         long now = resolveAbsHour(currentTurn, currentHour, currentSession);
         int latest = -1;
         for (int i = 0; i < CAP; i++) {
@@ -250,7 +261,7 @@ public final class Hoi4CombatSnapshot520 {
     }
 
     private static boolean valid(int i) {
-        return i >= 0 && i < CAP && provId[i] >= 0;
+        return i >= 0 && i < CAP && provId[i] >= 0 && session[i] == lastSession;
     }
 
     /**

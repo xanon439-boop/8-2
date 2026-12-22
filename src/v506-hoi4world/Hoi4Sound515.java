@@ -63,7 +63,8 @@ public final class Hoi4Sound515 {
         if (sm == null) return false;
         try {
             float volume = sm.getSoundsVolume() * sm.getMasterVolume() * scale;
-            if (volume <= 0.001f) return true;
+            if (Float.isNaN(volume) || Float.isInfinite(volume) || volume <= 0.001f) return true;
+            volume = Math.max(0f, Math.min(1f, volume));
             if (Gdx.audio == null || Gdx.files == null) return false;
             Sound sound = sounds[slot];
             if (sound == null) {

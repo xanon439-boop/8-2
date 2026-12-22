@@ -12,6 +12,7 @@ public final class HourlyRecovery399s57 {
 
     private static final int NONE = Integer.MIN_VALUE;
     private static Object sessionGame;
+    private static int sessionGeneration = NONE;
     private static int sessionTurn = NONE;
     private static int lastRecoveredHour;
     private static boolean zeroBased;
@@ -28,6 +29,7 @@ public final class HourlyRecovery399s57 {
 
     public static void resetSession() {
         sessionGame = null;
+        sessionGeneration = NONE;
         sessionTurn = NONE;
         lastRecoveredHour = 0;
         lastConsumedTurn = NONE;
@@ -37,21 +39,28 @@ public final class HourlyRecovery399s57 {
         closingHoursLeft = 24;
     }
 
+    static void ensureSession() {
+        int generation = Clock399s43.sessionGeneration();
+        Object game = CFG.game;
+        if (sessionGame == game && sessionGeneration == generation) return;
+        resetSession();
+        sessionGame = game;
+        sessionGeneration = generation;
+    }
+
     public static void freezeClosingTurn(int turn) {
-        if (sessionGame != CFG.game) resetSession();
+        ensureSession();
         if (closingTurn == turn) return;
-        sessionGame = CFG.game;
         closingTurn = turn;
         closingHoursLeft = Math.max(0, Math.min(24, Clock399s43.remainingRecoveryHours(turn)));
     }
 
     public static void onHour(int turn, int elapsedHours) {
+        ensureSession();
         if (CFG.game == null || !DivisionRuntime.running()) return;
         if (elapsedHours < 0 || elapsedHours > 24) return;
-        if (CFG.game != sessionGame) resetSession();
         if (turn == closingTurn) return;
         if (turn != sessionTurn) {
-            sessionGame = CFG.game;
             sessionTurn = turn;
             lastRecoveredHour = 0;
             // Clock399s43 sends 1..24. A turn starting at 0 ends at 23.
@@ -99,11 +108,8 @@ public final class HourlyRecovery399s57 {
     }
 
     public static double dailyGain(DivisionModel$Division d, DivisionModel$Resources resources, double rate) {
+        ensureSession();
         if (resources == null || d == null) return 0.0;
-        if (CFG.game != sessionGame) {
-            resetSession();
-            sessionGame = CFG.game;
-        }
         int turn = Game_Calendar.TURN_ID;
         // TURN_ID may advance before the native settlement hook finishes.
         boolean frozen = closingTurn != NONE && (turn == closingTurn || turn == closingTurn + 1);

@@ -438,6 +438,8 @@ public final class Hoi4TacticalHud517 {
 
     private static int target(int x,int y) {
         if (hidden) return 0;
+        if (inside(x,y,topX,topY,topW,topH))
+            return x>=topX+topW-cancelW ? EXIT : BACKGROUND;
         if (moreOpen) {
             if (!inside(x,y,popup[0],popup[1],popup[2],popup[3])) return OUTSIDE;
             int l=popup[0]+gap, t=popup[1]+gap;
@@ -467,7 +469,7 @@ public final class Hoi4TacticalHud517 {
             int id=keys==1 ? MORE : bar[(x-barX)/cell];
             return enabled(id) ? id : BACKGROUND;
         }
-        return inside(x,y,topX+topW-cancelW,topY,cancelW,topH) ? EXIT : 0;
+        return 0;
     }
 
     static boolean hit(int x,int y) { return target(x,y)!=0; }
@@ -479,7 +481,7 @@ public final class Hoi4TacticalHud517 {
         if (initial==0) return false;
         refresh=true;
         layout();
-        pressed=target(x,y);
+        pressed=initial==BACKGROUND ? BACKGROUND : target(x,y);
         if (modal && (!moreOpen || initial!=pressed)) pressed=OUTSIDE;
         if (pressed==0) pressed=BACKGROUND;
         if (pressed==OUTSIDE) closeMore();

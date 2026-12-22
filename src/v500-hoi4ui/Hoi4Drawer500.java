@@ -60,11 +60,14 @@ public final class Hoi4Drawer500 {
 
     /** Reuse this rectangle for both containsPoint and drawCloseButton. */
     public static void computeCloseRect(int[] drawer, float density, int[] outRect) {
-        int size = Math.max(0, Math.min(Hoi4Theme500.minTouchSize(density),
-                Math.min(drawer[2] / 3, drawer[3])));
-        outRect[0] = drawer[0] + drawer[2] - size;
+        int minTouch = Hoi4Theme500.minTouchSize(density);
+        int drawerW = Math.max(0, drawer[2]);
+        int closeW = Math.min(drawerW, Math.max(drawerW / 3, minTouch));
+        int titleW = drawerW - closeW;
+        outRect[0] = drawer[0] + titleW;
         outRect[1] = drawer[1];
-        outRect[2] = outRect[3] = size;
+        outRect[2] = closeW;
+        outRect[3] = Math.max(0, Math.min(drawer[3], minTouch));
     }
 
     public static void drawDrawerShell(SpriteBatch sb, int x, int y, int w, int h) {
@@ -83,7 +86,7 @@ public final class Hoi4Drawer500 {
         plate(sb, HudSkin399s43.DRAWER_CLOSE, Hoi4Theme500.BG_BUTTON, x, y, w, h);
     }
 
-    private static final Color saved = new Color();
+    private static final Color saved = new Color(1f, 1f, 1f, 1f);
 
     private static void plate(SpriteBatch sb, int slot, Color fill, int x, int y, int w, int h) {
         if (sb == null || w <= 0 || h <= 0) return;

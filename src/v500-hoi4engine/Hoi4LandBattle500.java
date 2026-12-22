@@ -9,7 +9,7 @@ public final class Hoi4LandBattle500 {
     private static final int SIZE = 64;
     private static final int[] provinces = new int[SIZE];
     private static final int[] defenders = new int[SIZE];
-    private static final int[] extraAttackers = new int[SIZE];
+    private static final int[] attackers = new int[SIZE];
     private static final int[] directions = new int[SIZE];
     private static final int[] lineCiv = new int[SIZE * 2];
     private static final int[] lineDay = new int[SIZE * 2];
@@ -37,6 +37,28 @@ public final class Hoi4LandBattle500 {
                 ? game.getProvince(id) : null;
     }
 
+    private static final int[] origins = new int[6];
+
+    private static int attackOrigins(Game game, int attacker, int target) {
+        try {
+            DivisionModel$State state = game.getCiv(attacker).civGameData.divisionState;
+            if (state == null || state.divisions == null) return 1;
+            int count = 0;
+            for (int n = 0; n < state.divisions.size(); n++) {
+                DivisionModel$Division d = (DivisionModel$Division) state.divisions.get(n);
+                if (d == null || d.men <= 0 || !d.moving || !d.marchAttack || d.marchTarget != target
+                        || d.province == target || d.province < 0 || d.province >= game.getProvincesSize()) continue;
+                int j = 0;
+                while (j < count && origins[j] != d.province) j++;
+                if (j == count) origins[count++] = d.province;
+                if (count == origins.length) break;
+            }
+            return Math.max(1, count);
+        } catch (RuntimeException | LinkageError unavailable) {
+            return 1;
+        }
+    }
+
     private static int snapshot(int id, int attacker, int defender, int h) {
         Game game = CFG.game;
         if (game == null || defender <= 0 || defender >= game.getCivsSize()
@@ -52,18 +74,22 @@ public final class Hoi4LandBattle500 {
             turn = Game_Calendar.TURN_ID;
             hour = h;
         }
-        // Declared enemies are already counted, regardless of the leading attacker.
-        int extra = attacker > 0 && attacker < game.getCivsSize() && attacker != defender
-                && !game.getCivsAtWar(defender, attacker) ? attacker : 0;
+        int axes = attacker > 0 && attacker != defender && attacker < game.getCivsSize()
+                ? attackOrigins(game, attacker, id) : 1;
         for (int n = 1; n <= used; n++) {
             int i = (next - n) & (SIZE - 1);
             if (provinces[i] == id && defenders[i] == defender
-                    && (attacker == -1 || extraAttackers[i] == extra)) return i;
+                    && (attacker == -1 || attackers[i] == attacker)) {
+                if (attacker != -1 && directions[i] != axes) {
+                    directions[i] = axes;
+                    lineCiv[i] = lineCiv[i + SIZE] = 0;
+                }
+                return i;
+            }
         }
         Province p = province(id);
         if (p == null || p.getSeaProvince()) return -1;
         boolean escape = p.getLevelOfPort() > 0;
-        int count = 0;
         int neighbors = p.getNeighboringProvincesSize();
         if (neighbors < 0 || neighbors > game.getProvincesSize()) return -1;
         for (int k = 0; k < neighbors; k++) {
@@ -75,7 +101,6 @@ public final class Hoi4LandBattle500 {
                 escape = true;
             } else if (owner > 0 && owner < game.getCivsSize()) {
                 boolean enemy = game.getCivsAtWar(defender, owner);
-                if (enemy || owner == extra) count++;
                 if (!enemy && !escape && (game.getCivsAreAllied(defender, owner)
                         || game.getMilitaryAccess(owner, defender) > 0)) escape = true;
             }
@@ -84,8 +109,8 @@ public final class Hoi4LandBattle500 {
         lineCiv[slot] = lineCiv[slot + SIZE] = 0;
         provinces[slot] = id;
         defenders[slot] = defender;
-        extraAttackers[slot] = extra;
-        directions[slot] = Math.max(1, Math.min(6, count));
+        attackers[slot] = attacker;
+        directions[slot] = axes;
         surrounded[slot] = !escape;
         next = (next + 1) & (SIZE - 1);
         if (used < SIZE) used++;
@@ -111,21 +136,8 @@ public final class Hoi4LandBattle500 {
     }
 
     public static boolean isProvinceNight(int provinceId, int hourOfDay) {
-        boolean fallback = hourOfDay >= 20 || hourOfDay < 5;
-        try {
-            Province p = province(provinceId);
-            if (p == null || CFG.map == null || CFG.map.getMapBG() == null) return fallback;
-            double width = CFG.map.getMapBG().getWidth();
-            double real = CFG.map.getMapBG().getWidth_Real();
-            double height = CFG.map.getMapBG().getHeight();
-            if (!(width > 0 && real > 0 && height > 0)) return fallback;
-            double lat = Math.max(-1.35, Math.min(1.35, (0.5 - p.getCenterY() / height) * 2.4));
-            double sun = Math.sin(lat) * Light397.sunSinDec() + Math.cos(lat)
-                    * Light397.sunCosDec() * Light397.hourCos(p.getCenterX() * real / width);
-            return finite(sun) ? sun < 0.0 : fallback;
-        } catch (RuntimeException | LinkageError unavailable) {
-            return fallback;
-        }
+        // Combat follows the supplied hour, independent of the renderer's solar phase.
+        return hourOfDay >= 20 || hourOfDay < 5;
     }
 
     private static int fortLevel(Province p) {
@@ -229,7 +241,7 @@ public final class Hoi4LandBattle500 {
                         night = isProvinceNight(provinceId, hourOfDay);
                     }
                     Hoi4CombatSnapshot520.recordProvinceEval(provinceId, attackerCiv, defenderCiv,
-                            Game_Calendar.TURN_ID, Clock399s43.hour(), HourlyWarfare399s60.currentSessionId(),
+                            Game_Calendar.TURN_ID, hourOfDay, HourlyWarfare399s60.currentSessionId(),
                             terrain, fort, directions[i], night, surrounded[i],
                             terrainMult, fortMult, nightMult, mult, forAttacker, dayStep);
                 } catch (RuntimeException | LinkageError unavailable) {

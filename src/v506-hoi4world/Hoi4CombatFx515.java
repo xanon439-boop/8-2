@@ -23,7 +23,8 @@ public final class Hoi4CombatFx515 {
     private static final int[] turnStamp = new int[MAX_BATTLES];
     private static final long[] lastMs = new long[MAX_BATTLES];
     private static final long LIFE_MS = 2500L, FADE_MS = 350L;
-    private static long pausedAtMs, pausedTotalMs;
+    private static long pausedAtMs, pausedTotalMs, lastWallMs;
+    private static float pauseAlpha = 1f;
     private static boolean frozen;
     private static final int[] seed = new int[MAX_BATTLES];
     private static int count, evictCursor;
@@ -32,11 +33,30 @@ public final class Hoi4CombatFx515 {
     private static Texture ring, smoke, flash;
 
     public static void resetSession() {
+        java.util.Arrays.fill(provIds, 0);
+        java.util.Arrays.fill(prog, 0.0);
+        java.util.Arrays.fill(turnStamp, 0);
+        java.util.Arrays.fill(lastMs, 0L);
+        java.util.Arrays.fill(seed, 0);
         count = 0;
         evictCursor = 0;
         frozen = false;
-        pausedTotalMs = 0L;
+        pausedAtMs = pausedTotalMs = lastWallMs = 0L;
+        pauseAlpha = 1f;
         sessionGame = CFG.game;
+    }
+
+    private static long updateClock() {
+        long wallMs = System.nanoTime() / 1000000L;
+        // Advance the previous fade first so reversing it preserves brightness.
+        float step = lastWallMs == 0L ? 0f : (wallMs - lastWallMs) / (float)FADE_MS;
+        pauseAlpha = frozen ? Math.max(0f, pauseAlpha - step) : Math.min(1f, pauseAlpha + step);
+        lastWallMs = wallMs;
+        boolean paused = Clock399s43.paused();
+        if (paused && !frozen) pausedAtMs = wallMs;
+        if (!paused && frozen) pausedTotalMs += wallMs - pausedAtMs;
+        frozen = paused;
+        return (paused ? pausedAtMs : wallMs) - pausedTotalMs;
     }
 
     public static void onCombatRecorded(int provinceId, int attackerCiv, int defenderCiv, double progress) {
@@ -55,7 +75,7 @@ public final class Hoi4CombatFx515 {
         provIds[i] = provinceId;
         prog[i] = Math.max(1.0, Math.min(99.0, progress));
         turnStamp[i] = Game_Calendar.TURN_ID;
-        lastMs[i] = System.nanoTime() / 1000000L;
+        lastMs[i] = updateClock();
         seed[i] = provinceId * 73856093 ^ attackerCiv * 19349663 ^ defenderCiv * 83492791;
     }
 
@@ -105,10 +125,27 @@ public final class Hoi4CombatFx515 {
     }
 
     public static void dispose() {
+        releaseTextures();
+        resetSession();
+        sessionGame = null;
+    }
+
+    private static void releaseTexture(Texture texture) {
+        if (texture == null) return;
+        try {
+            texture.dispose();
+        } catch (RuntimeException ignored) {
+            // Continue releasing the remaining textures.
+        }
+    }
+
+    private static void releaseTextures() {
         boolean release = app != null && app == Gdx.app && gl != null && gl == Gdx.gl;
-        if (release && ring != null) ring.dispose();
-        if (release && smoke != null) smoke.dispose();
-        if (release && flash != null) flash.dispose();
+        if (release) {
+            releaseTexture(ring);
+            releaseTexture(smoke);
+            releaseTexture(flash);
+        }
         ring = smoke = flash = null;
         app = gl = null;
     }
@@ -116,18 +153,13 @@ public final class Hoi4CombatFx515 {
     public static void draw(SpriteBatch batch) {
         if (sessionGame != CFG.game) resetSession();
         if (app != Gdx.app || gl != Gdx.gl) {
-            dispose();
+            releaseTextures();
             app = Gdx.app;
             gl = Gdx.gl;
         }
+        long nowMs = updateClock();
         if (count == 0) return;
-        long nowMs = System.nanoTime() / 1000000L;
-        expire(Game_Calendar.TURN_ID, nowMs);
-        boolean paused = Clock399s43.paused();
-        if (paused && !frozen) pausedAtMs = nowMs;
-        if (!paused && frozen) pausedTotalMs += nowMs - pausedAtMs;
-        frozen = paused;
-        float pauseAlpha = paused ? 1f - (nowMs - pausedAtMs) / (float)FADE_MS : 1f;
+        if (!frozen) expire(Game_Calendar.TURN_ID, nowMs);
         if (pauseAlpha <= 0f) return;
         if (count == 0 || batch == null || app == null || gl == null || CFG.map == null) return;
         float scale = CFG.map.getMapScale().getCurrentScale();
@@ -145,7 +177,7 @@ public final class Hoi4CombatFx515 {
         double margin = Math.max(20.0, minSize + 12.0);
         double right = CFG.GAME_WIDTH / (double) scale + margin;
         double bottom = CFG.GAME_HEIGHT / (double) scale + margin;
-        double time = ((paused ? pausedAtMs : nowMs) - pausedTotalMs) * 0.001;
+        double time = nowMs * 0.001;
         double sinDec = Light397.sunSinDec(), cosDec = Light397.sunCosDec();
         SAVED_COLOR.set(batch.getColor());
         try {
@@ -166,6 +198,7 @@ public final class Hoi4CombatFx515 {
                         * Light397.hourCos(cx * realWidth / width);
                 float night = (float)Math.max(0.0, Math.min(1.0, (0.025 - sun) / 0.115));
                 float fade = pauseAlpha * Math.min(1f, (LIFE_MS - (nowMs - lastMs[i])) / (float)FADE_MS);
+                if (fade <= 0f) continue;
                 for (; x <= right; x += width) {
                     drawBattle(batch, i, (float)x, (float)-y, time, night, minSize, fade);
                 }

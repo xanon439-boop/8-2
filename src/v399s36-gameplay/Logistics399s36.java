@@ -58,7 +58,9 @@ final class Logistics399s36 {
         if(net==null)return 100;
         int hub=country>0?net.stationFor(country,id):net.nodes[id];
         if(hub<0 || hub>=net.coverage.length)return 100;
-        return Math.max(0,Math.min(100,100-Math.round(100f*net.coverage[hub])));
+        float coverage=net.coverage[hub];
+        if(coverage>=1.0f)return 0;
+        return Math.min(100,Math.max(1,100-Math.round(100f*coverage)));
     }
 
     // The saved severity is in percent. One full delivery halves the previous
