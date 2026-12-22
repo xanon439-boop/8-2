@@ -166,8 +166,20 @@ public final class Hoi4ArmyQuick517 {
     }
 
     public static boolean isPlanExecuting(long slot) {
-        BattlePlans$Plan p = findPrimaryPlan(currentState(), slot);
+        BattlePlans$Plan p = findPrimaryPlan(existingState(currentCiv()), slot);
         return p != null && p.enabled;
+    }
+
+    public static boolean isExecuting(long slotId) {
+        return isPlanExecuting(slotId);
+    }
+
+    private static boolean canToggleExecute(BattlePlans$Plan p) {
+        return p != null && (p.enabled || hasAttackGoals(p));
+    }
+
+    public static boolean canToggleExecute(long slotId) {
+        return canToggleExecute(findPrimaryPlan(existingState(currentCiv()), slotId));
     }
 
     public static int getPlanStance(long slot) {
@@ -244,6 +256,10 @@ public final class Hoi4ArmyQuick517 {
             ids[i] = d.id;
             if (n < room) n++;
         }
+        if (selected && slot > 0 && n != FieldTouch.units.size()) {
+            setFeedback("所选师无法全部编入，未调整编制");
+            return 0;
+        }
         if (n == 0) {
             setFeedback("暂无可编入的空闲师");
             return 0;
@@ -279,6 +295,62 @@ public final class Hoi4ArmyQuick517 {
             if (plan != null && plan.units != null && plan.units.contains(id)) return true;
         }
         return false;
+    }
+
+    private static final int OTHER_ARMY = -1, UNAVAILABLE = -2;
+
+    // Zero preserves normal switching. A positive count represents a wholly loose selection.
+    private static int looseSelectionCount(DivisionModel$State s, long slot, int civ) {
+        if (civ <= 0 || FieldTouch.civ != civ || FieldTouch.units == null || FieldTouch.units.isEmpty()
+                || !valid(s, slot) || s.divisions == null || s.battlePlans == null) return 0;
+        int own = 0, loose = 0;
+        for (int i = 0; i < s.divisions.size(); i++) {
+            DivisionModel$Division d = (DivisionModel$Division) s.divisions.get(i);
+            if (d == null || d.men <= 0) continue;
+            Long id = Long.valueOf(d.id);
+            if (!FieldTouch.units.contains(id)) continue;
+            long army = member(s, d.id);
+            if (army == slot) own++;
+            else if (army != 0) return OTHER_ARMY;
+            else if (!d.moving && !isLockedLanding(d) && d.province > 0
+                    && d.province < CFG.game.getProvincesSize() && Army378Ops.fieldUnit(d, civ, civ)
+                    && !assigned(s, id)) loose++;
+        }
+        if (own == FieldTouch.units.size()) return 0;
+        return loose == FieldTouch.units.size() ? loose : UNAVAILABLE;
+    }
+
+    public static boolean hasLooseSelectionForAssign(long slotId) {
+        int civ = currentCiv();
+        return looseSelectionCount(existingState(civ), slotId, civ) > 0;
+    }
+
+    public static boolean assignSelectedToArmy(long slotId) {
+        int civ = currentCiv();
+        DivisionModel$State s = existingState(civ);
+        int selected = looseSelectionCount(s, slotId, civ);
+        if (selected == 0) return false;
+        if (selected < 0) {
+            setFeedback(selected == OTHER_ARMY ? "含其他集团军的师，请取消选择或到陆军面板调拨" : "请只选择己方空闲散兵");
+            return true;
+        }
+        int room = Math.max(0, ARMY_LIMIT - count(s, slotId));
+        if (selected > room) {
+            setFeedback("集团军仅余 " + room + " 个名额，无法编入所选 " + selected + " 师");
+            return true;
+        }
+        if (!bindArmyDesk(s) || !valid(s, slotId) || s.armyMembers == null) {
+            setFeedback("无法编入该集团军");
+            return true;
+        }
+        int added = join(s, slotId, true);
+        if (added > 0) {
+            resetClearArm();
+            FieldTouch.refreshSelection();
+            setFeedback("已将 " + added + " 师并入所选集团军");
+            click();
+        }
+        return true;
     }
 
     public static boolean canCreateArmyFromSelection() {
@@ -539,7 +611,7 @@ public final class Hoi4ArmyQuick517 {
         }
         ArmyDesk.select(slot, p);
         boolean wasEnabled = p.enabled;
-        if (!wasEnabled && (p.goals == null || p.goals.isEmpty())) {
+        if (!canToggleExecute(p)) {
             setFeedback("请先一划设定进攻目标");
             return;
         }
@@ -549,12 +621,32 @@ public final class Hoi4ArmyQuick517 {
         else setFeedback(wasEnabled ? "作战计划未能暂停" : "作战计划未能启动");
     }
 
+    // The plan stores balanced as 0 and cautious as 1. The direct UI uses the reverse.
+    private static int swapStance(int stance) {
+        return stance == 0 ? 1 : stance == 1 ? 0 : 2;
+    }
+
+    public static int getStance(long slotId) {
+        return swapStance(getPlanStance(slotId));
+    }
+
+    public static void setStance(long slotId, int stance) {
+        if (stance < 0 || stance > 2) return;
+        DivisionModel$State s = currentState();
+        if (!bindArmyDesk(s)) return;
+        BattlePlans$Plan primary = findPrimaryPlan(s, slotId);
+        if (primary != null) applyStance(s, primary, swapStance(stance));
+    }
+
     public static void cycleStance(long slot) {
         DivisionModel$State s = currentState();
         if (!bindArmyDesk(s)) return;
         BattlePlans$Plan primary = findPrimaryPlan(s, slot);
         if (primary == null) return;
-        int stance = nextStance(primary.stance);
+        applyStance(s, primary, nextStance(primary.stance));
+    }
+
+    private static void applyStance(DivisionModel$State s, BattlePlans$Plan primary, int stance) {
         primary.stance = stance;
         setFeedback(stance == 1 ? "姿态：谨慎" : stance == 2 ? "姿态：激进" : "姿态：均衡");
         ArmySlots.changed(s);
@@ -783,7 +875,6 @@ public final class Hoi4ArmyQuick517 {
     }
 
     public static void selectArmyUnits(long slot) {
-        clearRailDeployIfActive();
         if (slot > 0) selectUnits(slot, 0);
     }
 
