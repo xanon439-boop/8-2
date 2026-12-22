@@ -10,15 +10,21 @@ public final class Hoi4TacticalHud517 {
 
     private static final int FRONT=1, ATTACK=2, EXECUTE=3, STANCE=4, MORE=5, DESK=6,
             CANCEL=7, BACKGROUND=8, BOX=9, AUTO=10, CREATE=11, REFILL=12, ALL=13,
-            DROP_ATTACK=14, DROP_ALL=15, CLOSE=16, EXIT=17, CARD=18, OUTSIDE=19, POP_FILL=20;
+            DROP_ATTACK=14, DROP_ALL=15, CLOSE=16, EXIT=17, CARD=18, OUTSIDE=19, POP_FILL=20, SPLIT=21, FALLBACK=22, RAIL=23;
     private static final int[][] bars={
-        {}, {BOX,AUTO}, {CREATE,BOX,CANCEL}, {REFILL,BOX,MORE}, {FRONT,ATTACK,EXECUTE,MORE}
+        {}, {BOX,AUTO}, {CREATE,RAIL,CANCEL}, {REFILL,BOX,MORE}, {FRONT,ATTACK,EXECUTE,MORE}
     };
-    private static final int[] grid={STANCE,ALL,POP_FILL,DESK,DROP_ATTACK,DROP_ALL};
+    private static final int[] multi={CREATE,SPLIT,RAIL,CANCEL};
+    private static final int[] armyGrid={STANCE,ALL,FALLBACK,RAIL,POP_FILL,DESK,DROP_ATTACK,DROP_ALL};
+    private static final int PAGE=24;
+    private static boolean compact, secondPage;
+    private static int[] grid, bar;
+    private static boolean rail, downRail, lastTarget, lastRailActive;
+    private static final int[] emptyGrid={STANCE,ALL,POP_FILL,DESK,DROP_ATTACK,DROP_ALL};
     private static final int[] popup=new int[4];
     private static final StringBuilder title=new StringBuilder(48);
     static final int FILL=1, CLEAR=2, SELECT=3;
-    private static final Color saved=new Color();
+    private static final Color saved=new Color(0xffffffff);
     private static final Color paper=new Color(0xeee8d6ff), dim=new Color(0x878b8eff),
             steel=new Color(0x202e39ff), brass=new Color(0x937444ff), muted=new Color(0x34393cff),
             green=new Color(0x50f6a2ff), amber=new Color(0xffbc49ff), gold=new Color(0xffd282ff),
@@ -54,18 +60,29 @@ public final class Hoi4TacticalHud517 {
     // Caller owns the x, y, width, height buffer. Four rows include the header.
     static boolean computePopupBounds(int left,int right,int top,int barRight,int barY,
                                       int pad,int width,int rowHeight,int[] out) {
+        return computePopupBounds(left,right,top,barRight,barY,pad,width,rowHeight,4,out);
+    }
+
+    static boolean computePopupBounds(int left,int right,int top,int barRight,int barY,
+                                      int pad,int width,int[] out) {
+        return computePopupBounds(left,right,top,barRight,barY,pad,width,44,out);
+    }
+
+    static boolean computePopupBounds(int left,int right,int top,int barRight,int barY,
+                                       int pad,int width,int rowHeight,int rows,int[] out) {
         int w=Math.min(width,right-left);
-        int rh=Math.min(rowHeight,(barY-top-6*pad)/4);
+        int rh=Math.min(rowHeight,(barY-top-(rows+2)*pad)/rows);
         if (w<3*pad+2 || rh<1) return false;
         out[0]=Math.max(left,Math.min(right-w,barRight-w));
         out[2]=w;
-        out[3]=4*rh+5*pad;
+        out[3]=rows*rh+(rows+1)*pad;
         out[1]=barY-pad-out[3];
         return true;
     }
 
     private static void closeMore() {
         moreOpen=false;
+        secondPage=false;
         Hoi4ArmyQuick517.resetClearArm();
     }
 
@@ -77,13 +94,16 @@ public final class Hoi4TacticalHud517 {
         else if (mode==MODE_LONG_BOX) caption="拖动框选部队 · 松手确认";
         else if (mode==MODE_QUICK_FRONT) caption="点邻国地块沿边境布防";
         else if (mode==MODE_QUICK_ATTACK) caption="在敌境拖划进攻目标，松手保存";
+        else if (!moreOpen && mode==MODE_NONE && rail) caption="铁路战略部署：点击目标省沿铁路高速调兵";
+        else if (feedback!=null) caption=feedback;
         else if (selected>0) caption=message.append("已选 ").append(selected).append(" 师 · 拖棋子或点地图行军");
         else caption=feedback;
         topY=Math.max(Math.max(alertsY+alertsH,clockY+clockH),AdaptiveUi.bottom)+pad;
         if (caption==null || right<=left) return;
-        boolean action=!moreOpen && (boxMode || mode!=MODE_NONE || selected>0);
+        boolean action=!moreOpen && (boxMode || mode!=MODE_NONE || rail || selected>0);
         topH=action ? Math.max(40,text+2*pad) : Math.max(26,Math.min(40,text+pad));
-        if (topY+topH>barY-pad) return;
+        topH=Math.min(topH,barY-pad-topY);
+        if (topH<16) return;
         cancelW=action && mode!=MODE_DRAG_ORDER ? Math.min(right-left,Math.max(64,3*text)) : 0;
         topW=Math.min(right-left,caption.length()*text+cancelW+2*pad);
         topX=left+(right-left-topW)/2;
@@ -104,6 +124,8 @@ public final class Hoi4TacticalHud517 {
         int p=state==null || state.battlePlans==null ? 0 : state.battlePlans.size();
         if (refresh || roster!=state || turn!=Game_Calendar.TURN_ID || n!=divisions
                 || m!=members || p!=plans || line!=ArmyDesk.line || feedback!=lastFeedback) {
+            lastTarget=FieldTouch.armyTarget;
+            lastRailActive=rail;
             roster=state;
             turn=Game_Calendar.TURN_ID;
             divisions=n;
@@ -135,7 +157,9 @@ public final class Hoi4TacticalHud517 {
         boxMode=isBoxSelectMode();
         long active=getActiveArmySlot();
         int count=getSelectedCount();
-        if (active!=slot || selected!=count) refresh=true;
+        rail=isRailDeployActive();
+        if (active!=slot || selected!=count || lastTarget!=FieldTouch.armyTarget
+                || rail!=lastRailActive) refresh=true;
         if (active!=slot || active<=0 || mode!=MODE_NONE || boxMode) closeMore();
         slot=active;
         selected=count;
@@ -143,7 +167,9 @@ public final class Hoi4TacticalHud517 {
         String feedback=Hoi4ArmyQuick517.getFeedbackText();
         updateArmy(feedback);
         stateId=resolveHudState(slot,units,selected);
-        keys=bars[stateId].length;
+        bar=stateId==2 && selected>=2 ? multi : bars[stateId];
+        grid=units>0 ? armyGrid : emptyGrid;
+        keys=bar.length;
         FormationDockUi$Bounds bo=FormationDockUi.shown;
         boolean dock=bo!=null && bo.current();
         int mini=CFG.map==null || CFG.map.getMapBG()==null ? CFG.GAME_WIDTH/4
@@ -154,24 +180,35 @@ public final class Hoi4TacticalHud517 {
         int bottom=dock ? bo.y : Math.min(armyY>0 ? armyY : modesY,modesY);
         barH=Math.max(42,Math.round(CFG.BUTTON_HEIGHT*.68f));
         barY=bottom-tabs-2*pad-barH;
-        layoutTop(safeLeft+pad,CFG.GAME_WIDTH-safeRight-pad,pad,text,feedback);
-        int top=topY+(topW>0 ? topH+pad : 0);
+        int top=Math.max(Math.max(alertsY+alertsH,clockY+clockH),AdaptiveUi.bottom)+pad;
+        int bottomLimit=(dock ? bo.y : CFG.GAME_HEIGHT)-pad;
+        barY=Math.min(barY,bottomLimit-barH);
+        if (slot<=0 && (right-left<24*keys || barY<top)) {
+            left=safeLeft;
+            if (stateId!=2) right=CFG.GAME_WIDTH-safeRight;
+            int edge=Math.min(CFG.GAME_HEIGHT,bottom-pad);
+            if (edge-top<20) edge=bottomLimit;
+            barH=Math.min(barH,Math.min(edge-top,Math.max(20,(edge-top)/2)));
+            if (barH<1) return;
+            barY=edge-barH;
+        }
         int available=right-left;
         cell=Math.min(Math.max(2*barH,6*text),available/keys);
-        if (slot>0 && (available<96 || barY<topY)) {
+        if (slot>0 && (available<96 || barY<top+pad+40 || barY<72)) {
             if (available<36) {
                 left=safeLeft;
-                right=CFG.GAME_WIDTH-safeRight;
                 available=right-left;
             }
-            int edge=Math.min(CFG.GAME_HEIGHT,barY+barH);
-            if (edge-topY<20) edge=CFG.GAME_HEIGHT;
-            barH=Math.min(barH,edge-topY>=20 ? edge-topY : edge);
-            if (available<36 || barH<20) { closeMore(); return; }
-            barY=edge-barH;
+            int space=bottomLimit-top-pad;
+            if (available<36) available=CFG.GAME_WIDTH-safeRight-left;
+            if (available<36 || space<3) { closeMore(); return; }
+            right=left+available;
+            barH=Math.min(barH,Math.max(space/3,space-44));
+            barY=bottomLimit-barH;
             keys=1;
             cell=Math.min(available,Math.max(2*barH,6*text));
-        } else if (cell<24 || barY<topY) return;
+        } else if (stateId==2 ? cell<6 || barY<0 : cell<24 || barY<top) return;
+        layoutTop(safeLeft+pad,CFG.GAME_WIDTH-safeRight-pad,pad,text,feedback);
         barW=keys*cell;
         int center=slot>0 ? CFG.GAME_WIDTH/2 : left+barW/2;
         if (dock && slot>0) for (int i=0;i<bo.count;i++) {
@@ -183,34 +220,32 @@ public final class Hoi4TacticalHud517 {
         barX=clampBarX(center,barW,left,right);
         gap=Math.min(6,pad);
         if (moreOpen) {
-            // Reserve the confirmation line before the first tap so the grid stays put.
-            int hint=Math.max(26,Math.min(40,text+pad));
-            int bottomEdge=barY;
-            if (keys==1) {
+            int rows=1+grid.length/2+(keys==1 ? 1 : 0);
+            int bottomEdge=barY-pad;
+            compact=bottomEdge-top<rows*16;
+            if (!compact) secondPage=false;
+            else rows=2;
+            if (compact || keys==1 || right-left<160) {
                 left=safeLeft;
-                right=CFG.GAME_WIDTH-safeRight;
-                if (barY<4*20+6*gap) bottomEdge=CFG.GAME_HEIGHT;
+                right=compact || bottomEdge<=modesY ? CFG.GAME_WIDTH-safeRight
+                        : Math.min(modesX,CFG.GAME_WIDTH-safeRight)-pad;
             }
-            int reserve=Math.min(hint+pad,Math.max(0,bottomEdge-topY-4*20-6*gap));
-            top=topY+reserve;
-            if (bottomEdge-top<4*20+6*gap) top=Math.max(0,bottomEdge-4*20-6*gap);
-            gap=Math.min(gap,Math.max(0,(bottomEdge-top-4*5)/6));
-            bottomEdge=Math.max(bottomEdge,top+4);
-            computePopupBounds(left,right,top,barX+barW,bottomEdge,gap,
-                    Math.max(260,16*text),Math.min(Math.max(40,text+2*pad),right-left-3*gap),popup);
-            if (keys==1 && popup[0]+popup[2]>modesX && popup[1]+popup[3]>modesY) {
-                int above=modesY-pad-popup[3];
-                int beside=modesX-pad-popup[2];
-                if (above>=0) popup[1]=above;
-                else if (beside>=left) popup[0]=beside;
+            // Keep the grid stationary when the confirmation appears.
+            int hint=Math.max(26,Math.min(40,text+pad));
+            top+=Math.min(hint+pad,Math.max(0,bottomEdge-top-rows*20-(rows+2)*gap));
+            gap=Math.min(gap,Math.max(0,(bottomEdge-top-rows*16)/(rows+1)));
+            // The helper includes one outer gap. Keep the full pad above the bar.
+            if (!computePopupBounds(left,right,top,barX+barW,bottomEdge+gap,gap,
+                    Math.max(260,16*text),Math.min(Math.max(40,text+2*pad),right-left-3*gap),rows,popup)) {
+                closeMore();
+                return;
             }
-            if (topW>0 && topY+topH>popup[1]) {
-                topH=Math.min(topH,popup[1]-pad);
-                topY=Math.max(0,popup[1]-pad-topH);
-                if (topH<=0) topW=0;
+            if (topW>0 && topY+topH+gap>popup[1]) {
+                topH=popup[1]-gap-topY;
+                if (topH<16) topW=0;
             }
-            row=(popup[3]-5*gap)/4;
-            col=(popup[2]-3*gap)/2;
+            row=(popup[3]-(rows+1)*gap)/rows;
+            col=compact ? (popup[2]-5*gap)/4 : (popup[2]-3*gap)/2;
         }
     }
 
@@ -236,14 +271,18 @@ public final class Hoi4TacticalHud517 {
             case BOX: return boxMode ? "框选中" : "框选部队";
             case AUTO: return "自动建军";
             case CREATE: return "编为集团军";
-            case CANCEL: return "取消选择";
-            case EXIT: return boxMode ? "退出" : "取消";
+            case CANCEL: return "取消";
+            case SPLIT: return "拆一半";
+            case FALLBACK: return "后备线";
+            case RAIL: return rail ? "铁路·开" : "铁路部署";
+            case EXIT: return boxMode || rail && mode==MODE_NONE ? "退出" : "取消";
             case STANCE: return stance==1 ? "姿态·谨慎" : stance==2 ? "姿态·激进" : "姿态·均衡";
             case ALL: return "全选本军";
             case DESK: return "详细指挥";
             case DROP_ATTACK: return "只删进攻线";
             case DROP_ALL: return Hoi4ArmyQuick517.isClearArmed(slot) ? "再点确认删除" : "删除当前计划";
             case CLOSE: return "×";
+            case PAGE: return secondPage ? "2/2 上一页" : "1/2 下一页";
             default: return "自动补满";
         }
     }
@@ -256,8 +295,8 @@ public final class Hoi4TacticalHud517 {
             case MORE: return moreOpen ? gold : null;
             case BOX: return boxMode ? gold : null;
             case CREATE: case REFILL: return gold;
-            case EXIT: case DROP_ALL: return red;
-            case DROP_ATTACK: return amber;
+            case RAIL: return rail ? green : null;
+            case EXIT: case DROP_ATTACK: case DROP_ALL: return red;
             default: return null;
         }
     }
@@ -308,15 +347,40 @@ public final class Hoi4TacticalHud517 {
         }
     }
 
+    private static int compactAction(int index) {
+        if (index==6) return PAGE;
+        if (index==7) return CLOSE;
+        int quick=keys==1 ? bar.length-1 : 0;
+        int total=quick+grid.length;
+        int half=(total+1)/2;
+        if (index>=half) return 0;
+        if (secondPage) index+=half;
+        return index>=total ? 0 : index<quick ? bar[index] : grid[index-quick];
+    }
+
     private static void drawPopup(SpriteBatch batch) {
         int x=popup[0]+gap, y=popup[1]+gap, w=popup[2]-2*gap;
         panel(batch,HudSkin399s43.PANEL_MAPMODE_BG,popup[0],popup[1],popup[2],popup[3]);
+        if (compact) {
+            for (int i=0;i<8;i++) {
+                int id=compactAction(i);
+                if (id!=0) button(batch,id,x+i%4*(col+gap),y+i/4*(row+gap),col,row);
+            }
+            return;
+        }
         title.setLength(0);
         title.append("第").append(slot).append("集团军 · ").append(units).append("/24");
         if (w>row+gap) HudClock399s43.label(batch,title,x,y,w-row-gap,row,paper,1f);
         button(batch,CLOSE,x+w-row,y,row,row);
+        y+=row+gap;
+        if (keys==1) {
+            int quick=(w-2*gap)/(bar.length-1);
+            for (int i=0;i<bar.length-1;i++)
+                button(batch,bar[i],x+i*(quick+gap),y,quick,row);
+            y+=row+gap;
+        }
         for (int i=0;i<grid.length;i++)
-            button(batch,grid[i],x+i%2*(col+gap),y+(1+i/2)*(row+gap),col,row);
+            button(batch,grid[i],x+i%2*(col+gap),y+i/2*(row+gap),col,row);
     }
 
     static void hide() {
@@ -345,7 +409,7 @@ public final class Hoi4TacticalHud517 {
             }
             if (barW>0) {
                 panel(batch,HudSkin399s43.CMD_BAR_BG,barX,barY,barW,barH);
-                for (int i=0;i<keys;i++) button(batch,keys==1 ? MORE : bars[stateId][i],barX+i*cell,barY,cell,barH);
+                for (int i=0;i<keys;i++) button(batch,keys==1 ? MORE : bar[i],barX+i*cell,barY,cell,barH);
 
             }
             if (moreOpen) drawPopup(batch);
@@ -365,14 +429,30 @@ public final class Hoi4TacticalHud517 {
         if (moreOpen) {
             if (!inside(x,y,popup[0],popup[1],popup[2],popup[3])) return OUTSIDE;
             int l=popup[0]+gap, t=popup[1]+gap;
+            if (compact) {
+                for (int i=0;i<8;i++) {
+                    if (!inside(x,y,l+i%4*(col+gap),t+i/4*(row+gap),col,row)) continue;
+                    int id=compactAction(i);
+                    return id!=0 && enabled(id) ? id : BACKGROUND;
+                }
+                return BACKGROUND;
+            }
             if (inside(x,y,popup[0]+popup[2]-gap-row,t,row,row)) return CLOSE;
+            t+=row+gap;
+            if (keys==1) {
+                int quick=(popup[2]-4*gap)/(bar.length-1);
+                for (int i=0;i<bar.length-1;i++)
+                    if (inside(x,y,l+i*(quick+gap),t,quick,row))
+                        return enabled(bar[i]) ? bar[i] : BACKGROUND;
+                t+=row+gap;
+            }
             for (int i=0;i<grid.length;i++)
-                if (inside(x,y,l+i%2*(col+gap),t+(1+i/2)*(row+gap),col,row))
+                if (inside(x,y,l+i%2*(col+gap),t+i/2*(row+gap),col,row))
                     return enabled(grid[i]) ? grid[i] : BACKGROUND;
             return OUTSIDE;
         }
         if (inside(x,y,barX,barY,barW,barH)) {
-            int id=keys==1 ? MORE : bars[stateId][(x-barX)/cell];
+            int id=keys==1 ? MORE : bar[(x-barX)/cell];
             return enabled(id) ? id : BACKGROUND;
         }
         return inside(x,y,topX+topW-cancelW,topY,cancelW,topH) ? EXIT : 0;
@@ -399,6 +479,7 @@ public final class Hoi4TacticalHud517 {
         downPrimary=primary;
         downState=stateId;
         downMode=mode;
+        downRail=rail;
         downBox=boxMode;
         downRunning=running;
         return true;
@@ -422,13 +503,17 @@ public final class Hoi4TacticalHud517 {
         refresh=true;
         layout();
         if (id!=target(x,y) || downSlot!=slot || downState!=stateId || downMode!=mode
-                || downBox!=boxMode || downPrimary!=primary || id==EXECUTE && running!=downRunning)
+                || downRail!=rail || downBox!=boxMode || downPrimary!=primary || id==EXECUTE && running!=downRunning)
             return true;
         refresh=true;
         int sound=SoundsManager.SOUND_CLICK;
         if (id!=DROP_ALL) Hoi4ArmyQuick517.resetClearArm();
-        if (id!=MORE && id!=STANCE && id!=DROP_ALL && id!=POP_FILL) closeMore();
+        if (id!=PAGE && id!=MORE && id!=STANCE && id!=DROP_ALL && id!=POP_FILL) closeMore();
         switch (id) {
+            case PAGE: secondPage=!secondPage; break;
+            case SPLIT: splitSelectionHalf(); break;
+            case FALLBACK: startFallbackLine(slot); break;
+            case RAIL: toggleRailDeploy(slot); break;
             case FRONT: startQuickFront(slot); sound=SoundsManager.SOUND_MOVE_ARMY; break;
             case ATTACK: startQuickAttack(slot); sound=SoundsManager.SOUND_WAR; break;
             case EXECUTE:
@@ -457,9 +542,13 @@ public final class Hoi4TacticalHud517 {
                 break;
             case EXIT:
                 if (boxMode) exitBoxSelect();
+                else if (rail && mode==MODE_NONE) toggleRailDeploy(slot);
                 else clearAllSelectionAndMode();
                 break;
-            case CANCEL: clearAllSelectionAndMode(); break;
+            case CANCEL:
+                if (rail) toggleRailDeploy(slot);
+                clearAllSelectionAndMode();
+                break;
             case CLOSE: break;
         }
         Hoi4Sound515.tryPlay(CFG.soundsManager,sound,1f);

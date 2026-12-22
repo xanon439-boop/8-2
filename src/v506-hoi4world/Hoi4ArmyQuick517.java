@@ -296,6 +296,7 @@ public final class Hoi4ArmyQuick517 {
     }
 
     public static boolean quickCreateFromSelection() {
+        clearRailDeployIfActive();
         if (!canCreateArmyFromSelection()) {
             setFeedback("请选择可编入的己方空闲师");
             return false;
@@ -304,6 +305,7 @@ public final class Hoi4ArmyQuick517 {
     }
 
     public static boolean quickCreateFromDock() {
+        clearRailDeployIfActive();
         return createArmy(FieldTouch.units != null && !FieldTouch.units.isEmpty());
     }
 
@@ -575,7 +577,113 @@ public final class Hoi4ArmyQuick517 {
         setFeedback("已删除当前计划");
     }
 
+    public static int computeSplitKeepCount(int total) {
+        return total < 2 ? Math.max(0, total) : total / 2;
+    }
+
+    public static int splitSelectionHalf() {
+        if (FieldTouch.units == null || FieldTouch.units.size() < 2) {
+            setFeedback("至少选中 2 个师才能对半拆兵");
+            return 0;
+        }
+        DivisionModel$State s = currentState();
+        Set<Long> selected = new HashSet<Long>();
+        if (s != null && s.divisions != null && FieldTouch.civ == currentCiv()) {
+            for (Object obj : s.divisions) {
+                DivisionModel$Division d = (DivisionModel$Division) obj;
+                if (d != null && d.men > 0 && FieldTouch.units.contains(d.id)) selected.add(d.id);
+            }
+        }
+        int total = selected.size();
+        if (total < 2) {
+            setFeedback("至少选中 2 个师才能对半拆兵");
+            return 0;
+        }
+        int keep = computeSplitKeepCount(total);
+        clearRailDeployIfActive();
+        int kept = 0;
+        java.util.Iterator it = FieldTouch.units.iterator();
+        while (it.hasNext()) {
+            Object id = it.next();
+            if (kept < keep && selected.contains(id)) kept++;
+            else it.remove();
+        }
+        FieldTouch.refreshSelection();
+        setFeedback("已对半拆兵：保留 " + keep + " 师，其余 " + (total - keep) + " 师留守");
+        return keep;
+    }
+
+    public static boolean startFallbackLine(long slot) {
+        DivisionModel$State s = currentState();
+        if (slot <= 0 || s == null || s.divisions == null || getArmyUnitCount(slot) <= 0 || !valid(s, slot)) {
+            if (ArmyDesk.mode == 3 && ArmyDesk.panel == null) ArmyDesk.clearMode();
+            setFeedback("请先为集团军编入部队");
+            return false;
+        }
+        try {
+            openLegacyArmyDesk(slot);
+            if (ArmyDesk.panel == null || ArmyDesk.slot != slot) {
+                ArmyDesk.clearMode();
+                setFeedback("无法打开所选集团军面板");
+                return false;
+            }
+            ArmyDesk.start(3);
+            if (ArmyDesk.mode != 3 || ArmyDesk.panel == null || ArmyDesk.slot != slot) {
+                ArmyDesk.clearMode();
+                setFeedback("无法启动后备线绘制");
+                return false;
+            }
+        } catch (RuntimeException failure) {
+            ArmyDesk.clearMode();
+            setFeedback("后备线初始化失败，请重新选择集团军");
+            return false;
+        }
+        setFeedback("后备线：在己方领土划出防守阵地线");
+        return true;
+    }
+
+    public static boolean isRailDeployActive() {
+        return FieldTouch.armyTarget && Rail398t.mapRail();
+    }
+
+    public static void clearRailDeployIfActive() {
+        if (isRailDeployActive()) FieldTouch.armyTarget = false;
+        Rail398t.forget();
+    }
+
+    public static boolean toggleRailDeploy(long slot) {
+        if (isRailDeployActive()) {
+            Rail398t.forget();
+            FieldTouch.armyTarget = false;
+            setFeedback("已关闭铁路战略部署");
+            return false;
+        }
+        Rail398t.forget();
+        if (slot > 0) {
+            if (getArmyUnitCount(slot) <= 0) {
+                setFeedback("请先为集团军编入部队");
+                return false;
+            }
+            selectArmyUnits(slot);
+        }
+        if (FieldTouch.units == null || FieldTouch.units.isEmpty()) {
+            setFeedback("请先选中有兵部队再开启铁路部署");
+            return false;
+        }
+        Rail398t.modeButton(13);
+        if (!isRailDeployActive()) {
+            Rail398t.forget();
+            FieldTouch.armyTarget = false;
+            setFeedback("铁路部署未开启，请重新选择部队");
+            return false;
+        }
+        clearFeedback();
+        return true;
+    }
+
     private static void selectUnits(long slot, int prov) {
+        clearRailDeployIfActive();
+        if (FieldTouch.units == null) return;
         DivisionModel$State s = currentState();
         if (s == null || s.divisions == null || (slot > 0 && s.armyMembers == null)) return;
         FieldTouch.civ = currentCiv();
@@ -589,6 +697,7 @@ public final class Hoi4ArmyQuick517 {
     }
 
     public static void selectArmyUnits(long slot) {
+        clearRailDeployIfActive();
         if (slot > 0) selectUnits(slot, 0);
     }
 

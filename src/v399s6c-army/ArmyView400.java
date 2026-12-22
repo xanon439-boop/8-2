@@ -38,6 +38,10 @@ final class ArmyView400 {
     }
 
     private static void frame(SpriteBatch b, int x, int y, int w, int h, Color edge, Color fill) {
+        if (edge == EDGE && (fill == ROW || fill == CARD)) {
+            Hoi4Drawer500.drawDrawerCard(b, x, y, w, h);
+            return;
+        }
         rect(b, x, y, w, h, edge);
         rect(b, x + 1, y + 1, w - 2, h - 2, fill);
     }
@@ -61,7 +65,7 @@ final class ArmyView400 {
         try {
             ArmyLayout400.Layout l = ArmyDesk400.layout();
             int w = l.x1 - l.x0, h = l.y1 - l.y0;
-            rect(b, l.x0, l.y0, w, h, Hoi4Theme500.BG_DRAWER);
+            Hoi4Drawer500.drawDrawerShell(b, l.x0, l.y0, w, h);
             drawHeader(b, l);
             drawEntries(b, l);
             drawTable(b, l);
@@ -101,7 +105,7 @@ final class ArmyView400 {
     }
 
     private static void drawHeader(SpriteBatch b, ArmyLayout400.Layout l) {
-        rect(b, l.x0, l.y0, l.x1 - l.x0, l.headerH, HEAD);
+        Hoi4Drawer500.drawDrawerHeader(b, l.x0, l.y0, l.x1 - l.x0, l.headerH);
         rect(b, l.x0, l.y0 + l.headerH - 1, l.x1 - l.x0, 1, Hoi4Theme500.BORDER_BRASS_HI);
         int block = CFG.TEXT_HEIGHT * 2 + l.pad;
         int ty = l.y0 + Math.max(0, (l.headerH - block) / 2);
@@ -111,10 +115,9 @@ final class ArmyView400 {
         if (!stats.isEmpty()) text(b, stats, l.statsX + l.pad, sy, l.statsW - l.pad, TEXT, false);
         DipLayout400.Hot close = find(l, ArmyLayout400.HOT_CLOSE);
         if (close != null) {
-            frame(b, close.x + 1, close.y + 1, close.w - 2, close.h - 2,
-                    Hoi4Theme500.BORDER_BRASS, down(close) ? CLOSE_DOWN : Hoi4Theme500.BG_BUTTON);
-            text(b, "X", close.x + 2, close.y + (close.h - CFG.TEXT_HEIGHT) / 2,
-                    close.w - 4, Hoi4Theme500.TEXT_MAIN, true);
+            if (down(close)) frame(b, close.x, close.y, close.w, close.h,
+                    Hoi4Theme500.BORDER_BRASS, CLOSE_DOWN);
+            Hoi4Drawer500.drawCloseButton(b, close.x + 1, close.y + 1, close.w - 2, close.h - 2);
         }
     }
 

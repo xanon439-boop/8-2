@@ -592,7 +592,7 @@ final class Board400 {
             int w = l.x1 - l.x0;
             int h = l.y1 - l.y0;
             rect(b, l.x1, l.y0, BoardLayout400.dp(CFG.DENSITY, 4), h, SHADOW);
-            rect(b, l.x0, l.y0, w, h, Hoi4Theme500.BG_DRAWER);
+            Hoi4Drawer500.drawDrawerShell(b, l.x0, l.y0, w, h);
             drawHeader(b, l);
             drawCards(b, l);
             drawFooter(b, l);
@@ -643,7 +643,7 @@ final class Board400 {
     }
 
     private static void drawHeader(SpriteBatch b, BoardLayout400.Layout l) {
-        rect(b, l.x0, l.y0, l.x1 - l.x0, l.headerH, Hoi4Theme500.BG_HEADER);
+        Hoi4Drawer500.drawDrawerHeader(b, l.x0, l.y0, l.x1 - l.x0, l.headerH);
         for (int i = 0; i < l.hots.size(); i++) {
             BoardLayout400.Hot h = l.hots.get(i);
             if (h.id == BoardLayout400.HOT_TAB) {
@@ -655,8 +655,19 @@ final class Board400 {
                 text(b, BoardLayout400.TABS[h.arg], h.x + 2, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w - 4,
                         on ? GOLD : TEXT, true);
             } else if (h.id == BoardLayout400.HOT_CLOSE) {
-                frame(b, h.x, h.y, h.w, h.h, Hoi4Theme500.BORDER_BRASS_HI, Hoi4Theme500.BG_HEADER);
-                text(b, "X", h.x, h.y + (h.h - CFG.TEXT_HEIGHT) / 2, h.w, isDown(h) ? GOLD : TEXT, true);
+                Hoi4Drawer500.drawCloseButton(b, h.x, h.y, h.w, h.h);
+                if (isDown(h)) {
+                    Color prev = b.getColor();
+                    float cr = prev.r, cg = prev.g, cb = prev.b, ca = prev.a;
+                    try {
+                        rect(b, h.x + 1, h.y + 1, h.w - 2, 2, GOLD);
+                        rect(b, h.x + 1, h.y + h.h - 3, h.w - 2, 2, GOLD);
+                        rect(b, h.x + 1, h.y + 3, 2, h.h - 6, GOLD);
+                        rect(b, h.x + h.w - 3, h.y + 3, 2, h.h - 6, GOLD);
+                    } finally {
+                        b.setColor(cr, cg, cb, ca);
+                    }
+                }
             }
         }
         String stats = data == null ? "" : data.stats;
@@ -683,10 +694,14 @@ final class Board400 {
             BoardLayout400.Card card = p.cards.get(i);
             int cy = l.bodyY + pc.y - l.scroll;
             if (cy >= bottom || cy + pc.h <= top) continue;
-            clipFrame(b, pc.x, cy, pc.w, pc.h, top, bottom, EDGE, CARD);
-            clipFrame(b, pc.x + 2, cy + pc.headH + 2, pc.w - 4, pc.h - pc.headH - 4,
-                    top, bottom, RIM, RECESS);
-            clipRect(b, pc.x + 1, cy + 1, pc.w - 2, pc.headH - 2, top, bottom, Hoi4Theme500.BG_CARD);
+            if (cy >= top && cy + pc.h <= bottom) {
+                Hoi4Drawer500.drawDrawerCard(b, pc.x, cy, pc.w, pc.h);
+            } else {
+                clipFrame(b, pc.x, cy, pc.w, pc.h, top, bottom, EDGE, CARD);
+                clipFrame(b, pc.x + 2, cy + pc.headH + 2, pc.w - 4, pc.h - pc.headH - 4,
+                        top, bottom, RIM, RECESS);
+                clipRect(b, pc.x + 1, cy + 1, pc.w - 2, pc.headH - 2, top, bottom, Hoi4Theme500.BG_CARD);
+            }
             clipRect(b, pc.x + 1, cy + pc.headH - 1, pc.w - 2, 1, top, bottom, Hoi4Theme500.BORDER_BRASS);
             if (inside(cy, CFG.TEXT_HEIGHT, (pc.headH - CFG.TEXT_HEIGHT) / 2, top, bottom)) {
                 int titleW = (pc.buttonW > 0 ? pc.buttonX - l.pad : pc.x + pc.w - l.pad * 2) - (pc.x + l.pad * 2);

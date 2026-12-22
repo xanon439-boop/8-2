@@ -174,6 +174,26 @@ public final class HudSkin399s43 {
         out4[3]=dh;
     }
 
+    public static int topEntrySlotForLabel(String label) {
+        if ("政治".equals(label)) return TOP_POLITICS;
+        if ("国策".equals(label)) return TOP_FOCUS;
+        if ("科研".equals(label)) return TOP_RESEARCH;
+        if ("外交".equals(label)) return TOP_DIPLOMACY;
+        if ("贸易".equals(label)) return TOP_TRADE;
+        if ("建设".equals(label)) return TOP_CONSTRUCTION;
+        if ("生产".equals(label)) return TOP_PRODUCTION;
+        if ("陆军".equals(label)) return TOP_ARMY;
+        if ("海军".equals(label)) return TOP_NAVY;
+        return -1;
+    }
+
+    public static boolean drawTopEntryIconByLabel(SpriteBatch batch, String label, int x, int y, int w, int h) {
+        if (batch == null || w <= 0 || h <= 0) return false;
+        int slot = topEntrySlotForLabel(label);
+        if (slot < 0) return false;
+        return drawIconFit(batch, slot, x, y, w, h, 1f);
+    }
+
     public static boolean drawIconFit(SpriteBatch batch,int id,int x,int y,int w,int h,float alpha) {
         if(batch==null || w<=0 || h<=0 || !(alpha>0f)) return false;
         saved.set(batch.getColor());

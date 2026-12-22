@@ -55,6 +55,10 @@ final class DipView400 {
     }
 
     private static void frame(SpriteBatch b, int x, int y, int w, int h, Color edge, Color fill) {
+        if (edge == EDGE && (fill == ROW || fill == CARD)) {
+            Hoi4Drawer500.drawDrawerCard(b, x, y, w, h);
+            return;
+        }
         rect(b, x, y, w, h, edge);
         rect(b, x + 1, y + 1, w - 2, h - 2, fill);
     }
@@ -139,7 +143,7 @@ final class DipView400 {
         try {
             DipLayout400.Layout l = DipDesk400.layout();
             int w = l.x1 - l.x0, h = l.y1 - l.y0;
-            rect(b, l.x0, l.y0, w, h, Hoi4Theme500.BG_DRAWER);
+            Hoi4Drawer500.drawDrawerShell(b, l.x0, l.y0, w, h);
             drawHeader(b, l);
             drawCountries(b, l);
             drawTable(b, l);
@@ -169,7 +173,7 @@ final class DipView400 {
     }
 
     private static void drawHeader(SpriteBatch b, DipLayout400.Layout l) {
-        rect(b, l.x0, l.y0, l.x1 - l.x0, l.headerH, HEAD);
+        Hoi4Drawer500.drawDrawerHeader(b, l.x0, l.y0, l.x1 - l.x0, l.headerH);
         int ty = l.y0 + (l.headerH - CFG.TEXT_HEIGHT) / 2;
         String title = "外交" + (DipDesk400.target > 0 ? " · " + Dip345.name(DipDesk400.target) : "");
         text(b, fit(title, l.titleW), l.titleX, ty, l.titleW, GOLD, false);
@@ -177,9 +181,10 @@ final class DipView400 {
         statTile(b, l, Perf400s6j.stats(), ty);
         DipLayout400.Hot close = find(l, DipLayout400.HOT_CLOSE);
         if (close != null) {
-            frame(b, close.x + 2, close.y + 2, close.w - 4, close.h - 4,
-                    Hoi4Theme500.BORDER_BRASS, down(close) ? BTN_DOWN : HEAD);
-            text(b, "X", close.x + 2, close.y + (close.h - CFG.TEXT_HEIGHT) / 2, close.w - 4, BRASS, true);
+            if (down(close)) {
+                frame(b, close.x, close.y, close.w, close.h, Hoi4Theme500.BORDER_BRASS, BTN_DOWN);
+            }
+            Hoi4Drawer500.drawCloseButton(b, close.x + 2, close.y + 2, close.w - 4, close.h - 4);
         }
         DipLayout400.Hot overview = find(l, DipLayout400.HOT_OVERVIEW);
         if (overview != null) {

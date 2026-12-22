@@ -6,6 +6,7 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.Pixmap$Format;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import java.util.Arrays;
 import java.util.List;
 
 @SuppressWarnings("unchecked")
@@ -13,6 +14,9 @@ public final class Hoi4MobileCmd517 {
     public static final int MODE_NONE=0, MODE_QUICK_FRONT=1, MODE_QUICK_ATTACK=2, MODE_LONG_BOX=3, MODE_DRAG_ORDER=4;
     private static boolean boxArmed, unitPending, dragUsingExistingSelection, confirmFriendly;
     private static int pressBoxIdx=-1, dragStartProv, dragTargetProv, dragKind, dragEtaHours;
+    private static int dragWarnFort, dragWarnHour=-1;
+    private static boolean dragWarnNight, dragWarnEncircled;
+    private static final StringBuilder dragLabelBuf=new StringBuilder(32);
     private static int pulseProv, confirmFromProv, confirmToProv, frontHintCount;
     private static long confirmTime, selectAnimNs;
     private static int[] frontHintProvs=new int[256];
@@ -58,6 +62,10 @@ public final class Hoi4MobileCmd517 {
     public static int getMode() { return mode; }
     public static int getSelectedCount() { return FieldTouch.units.size(); }
     public static long getActiveArmySlot() { return ArmyDesk.slot; }
+    public static boolean startFallbackLine(long s) { cancelMode(); return Hoi4ArmyQuick517.startFallbackLine(s); }
+    public static boolean isRailDeployActive() { return Hoi4ArmyQuick517.isRailDeployActive(); }
+    public static boolean toggleRailDeploy(long s) { cancelMode(); return Hoi4ArmyQuick517.toggleRailDeploy(s); }
+    public static int splitSelectionHalf() { return Hoi4ArmyQuick517.splitSelectionHalf(); }
     public static int getArmyUnitCount(long s) { return Hoi4ArmyQuick517.getArmyUnitCount(s); }
     public static int getUnassignedCount() { return Hoi4ArmyQuick517.getUnassignedCount(); }
     public static boolean hasActivePlan(long s) { return Hoi4ArmyQuick517.hasActivePlan(s); }
@@ -115,6 +123,7 @@ public final class Hoi4MobileCmd517 {
         else cancelMode();
     }
     public static void resetAll() {
+        Hoi4ArmyQuick517.clearRailDeployIfActive();
         cancelMode();
         gestureCancelled=suppressUntilUp=waitAllPointersUp=true;
         unlockIfReleased();
@@ -149,6 +158,7 @@ public final class Hoi4MobileCmd517 {
                 || (OrderMenu.active!=null && OrderMenu.active.open);
     }
     public static void clearAllSelectionAndMode() {
+        Hoi4ArmyQuick517.clearRailDeployIfActive();
         cancelMode();
         FieldTouch.tracking=false;
         FieldTouch.units.clear();
@@ -191,6 +201,7 @@ public final class Hoi4MobileCmd517 {
     }
     public static boolean onTapArmyCard(long slot) {
         if (slot<=0) return false;
+        Hoi4ArmyQuick517.clearRailDeployIfActive();
         cancelMode();
         DivisionModel$State state=Hoi4ArmyQuick517.currentState();
         if (!Hoi4ArmyQuick517.bindArmyDesk(state)) return false;
@@ -301,7 +312,11 @@ public final class Hoi4MobileCmd517 {
             for (int k=hitCounters.nextSetBit(0);k>=0;k=hitCounters.nextSetBit(k+1)) {
                 int boxIdx=k*6;
                 if (boxes[boxIdx+4]!=d.province || !FieldTouch.matches(boxIdx,d)) continue;
-                if (apply && count==0) { FieldTouch.civ=civ; FieldTouch.units.clear(); }
+                if (apply && count==0) {
+                    Hoi4ArmyQuick517.clearRailDeployIfActive();
+                    FieldTouch.civ=civ;
+                    FieldTouch.units.clear();
+                }
                 count++;
                 if (apply) FieldTouch.units.add(d.id);
                 break;
@@ -377,6 +392,7 @@ public final class Hoi4MobileCmd517 {
         return true;
     }
     private static void bindPressed(int civ) {
+        Hoi4ArmyQuick517.clearRailDeployIfActive();
         FieldTouch.civ=civ;
         FieldTouch.units.clear();
         FieldTouch.units.addAll(pressedUnits);
@@ -411,15 +427,42 @@ public final class Hoi4MobileCmd517 {
             }
         }
     }
+    static int formatDragWarning(StringBuilder out,String eta,int fort,boolean night,boolean encircled) {
+        out.setLength(0);
+        out.append(eta);
+        int count=0;
+        if (fort>0) { out.append(" · 堡").append(fort); count++; }
+        if (night) { out.append(" · 夜"); count++; }
+        if (encircled) { out.append(" · 敌围"); count++; }
+        return count;
+    }
+
     private static void updateTarget(int a,int b,boolean force) {
         FieldTouch.x=a; FieldTouch.y=b;
         int target=FieldTouch.point();
-        if (!force && dragKind!=0 && target==dragTargetProv) return;
+        int hour=Clock399s43.hour();
+        if (!force && dragKind!=0 && target==dragTargetProv) {
+            if (hour!=dragWarnHour) updateWarnings(target,hour);
+            return;
+        }
         dragTargetProv=target;
         int civ=Hoi4ArmyQuick517.currentCiv();
         dragKind=orderKind(civ,target,!dragUsingExistingSelection);
+        updateWarnings(target,hour);
         dragEtaHours=force || dragKind==3 ? 0 : Hoi4HourlyMarch506.estimateDirectMarchHours(
                 civ,target,dragUsingExistingSelection ? FieldTouch.units : pressedUnits);
+    }
+    private static void updateWarnings(int target,int hour) {
+        dragWarnHour=hour;
+        if (dragKind==2) {
+            Province p=CFG.game.getProvince(target);
+            dragWarnFort=(int)Math.min(99L,(long)Math.max(0,p.getLevelOfBunker())+Math.max(0,p.getLevelOfFort()));
+            dragWarnNight=Hoi4LandBattle500.isProvinceNight(target,hour);
+            dragWarnEncircled=Hoi4LandBattle500.isProvinceEncircled(target,p.getCivID());
+        } else {
+            dragWarnFort=0;
+            dragWarnNight=dragWarnEncircled=false;
+        }
     }
     public static boolean onFieldMove(int a,int b) {
         if (FieldTouch.pinch || touchedFrom(1)) { cancelGesture(); return false; }
@@ -786,15 +829,29 @@ public final class Hoi4MobileCmd517 {
         else if (!preview) return;
         drawArrow(b,ax,ay,bx,by,kind,alpha,false);
         if (!preview) return;
+        String label=dragEtaHours>240 ? ">10天" : etaLabels[Math.max(0,dragEtaHours)];
+        int warnings=kind==2 ? formatDragWarning(dragLabelBuf,label,dragWarnFort,dragWarnNight,dragWarnEncircled) : 0;
         int h=Math.max(24,CFG.TEXT_HEIGHT+10),w=h*3;
+        if (warnings>0) {
+            int units=0;
+            for (int i=0;i<dragLabelBuf.length();i++) units+=dragLabelBuf.charAt(i)<128 ? 1 : 2;
+            w=Math.min(CFG.GAME_WIDTH,Math.max(w,16+units*(h-8)/2));
+        }
         int u=Math.round((ax+bx)*.5f),v=Math.round((ay+by)*.5f);
         if (!visible(u,v,w/2)) return;
         if (Math.abs(ax-bx)<w+28 && Math.abs(ay-by)<h+28) v+=v>h+20 ? -h-16 : h+16;
         int l=u-w/2,t=v-h/2;
+        if (warnings>0) {
+            l=Math.max(0,Math.min(l,CFG.GAME_WIDTH-w));
+            t=Math.max(0,Math.min(t,CFG.GAME_HEIGHT-h));
+            if (dragWarnEncircled) b.setColor(.15f,.92f,.58f,1f);
+            else b.setColor(1f,.68f,.14f,1f);
+            b.draw(white,l,-t-h,w,h);
+            l+=2; t+=2; w-=4; h-=4;
+        }
         b.setColor(.05f,.08f,.1f,.94f);
         b.draw(white,l,-t-h,w,h);
-        String label=dragEtaHours>240 ? ">10天" : etaLabels[Math.max(0,dragEtaHours)];
-        HudClock399s43.label(b,label,l,t,w,h,brass,.96f);
+        HudClock399s43.label(b,warnings>0 ? dragLabelBuf : label,l,t,w,h,brass,.96f);
     }
 
     private static void ripple(SpriteBatch b,float f) {
@@ -815,6 +872,72 @@ public final class Hoi4MobileCmd517 {
         }
     }
 
+    private static Object supplyCacheGame;
+    private static int supplyCacheSession;
+    private static int supplyCacheTurn=-1, supplyCacheHour=-1, supplyCacheCiv=-1;
+    private static final int[] supplyCacheProv=new int[128];
+    private static final int[] supplyCacheLevel=new int[128];
+
+    static int classifySupplyAlert(int gap,boolean encircled) {
+        if (encircled || gap>=50) return 2;
+        if (gap>=20) return 1;
+        return 0;
+    }
+
+    private static int supplyAlert(int prov,int civ) {
+        int index=prov&127;
+        int gap;
+        try {
+            SupplyNetwork net=SupplyNetwork.published;
+            if (CFG.game==null || net==null || SupplyNetwork.publishedGame!=CFG.game
+                    || net.nodes==null || prov<=0 || prov>=net.nodes.length
+                    || net.coverage==null || net.coverage.length==0) return 0;
+            if (supplyCacheProv[index]==prov) return supplyCacheLevel[index];
+            gap=Logistics399s36.gap(prov,civ);
+        } catch (RuntimeException | LinkageError ignored) {
+            return 0;
+        }
+        int level=classifySupplyAlert(gap,Hoi4LandBattle500.isProvinceEncircled(prov,civ));
+        supplyCacheProv[index]=prov;
+        supplyCacheLevel[index]=level;
+        return level;
+    }
+
+    private static void drawSupplyAlerts(SpriteBatch b) {
+        int[] boxes=FrontRoster.unitBoxes;
+        if (boxes==null || FrontRoster.unitCount<6) return;
+        int civ=Hoi4ArmyQuick517.currentCiv();
+        if (civ<=0) return;
+        int turn=Game_Calendar.TURN_ID, hour=Clock399s43.hour();
+        int session=HourlyWarfare399s60.currentSessionId();
+        if (turn!=supplyCacheTurn || hour!=supplyCacheHour || civ!=supplyCacheCiv
+                || session!=supplyCacheSession || supplyCacheGame!=CFG.game) {
+            supplyCacheSession=session;
+            supplyCacheGame=CFG.game;
+            Arrays.fill(supplyCacheProv,-1);
+            supplyCacheTurn=turn;
+            supplyCacheHour=hour;
+            supplyCacheCiv=civ;
+        }
+        for (int i=0;i<FrontRoster.unitCount;i+=6) {
+            if (boxes[i+5]!=civ || boxes[i+4]<=0 || !project(i,CFG.GAME_WIDTH*.5)
+                    || right<=0 || bottom<=0 || left>=CFG.GAME_WIDTH || top>=CFG.GAME_HEIGHT) continue;
+            int lvl=supplyAlert(boxes[i+4],civ);
+            if (lvl==0) continue;
+            int l=(int)right-9,t=(int)top-3;
+            b.setColor(.08f,.05f,.04f,1f);
+            b.draw(white,l,-t-12,12,12);
+            if (lvl==2) b.setColor(.94f,.1f,.08f,1f);
+            else b.setColor(1f,.78f,.12f,1f);
+            b.draw(white,l+1,-t-11,10,10);
+            if (lvl==2) {
+                b.setColor(1f,1f,1f,1f);
+                b.draw(white,l+5,-t-7,2,5);
+                b.draw(white,l+5,-t-10,2,2);
+            }
+        }
+    }
+
     public static void drawMapOverlay(SpriteBatch batch) {
         unlockIfReleased();
         hold();
@@ -825,10 +948,15 @@ public final class Hoi4MobileCmd517 {
         boolean counters=selected || slot>0 || (unitPending && pressBoxIdx>=0);
         long elapsed=longPressArm ? System.nanoTime()-downTime : 0L;
         boolean charging=elapsed>120_000_000L && elapsed<320_000_000L;
-        if (!ring && !confirmation && !charging && !counters && mode==MODE_NONE) return;
+        boolean idle=!ring && !confirmation && !charging && !counters && mode==MODE_NONE;
+        if (idle && (FrontRoster.unitBoxes==null || FrontRoster.unitCount<6)) return;
         if (batch==null || CFG.game==null || CFG.map==null || !ready()) return;
         saved.set(batch.getColor());
         try {
+            if (idle) {
+                drawSupplyAlerts(batch);
+                return;
+            }
             int civ=Hoi4ArmyQuick517.currentCiv();
             DivisionModel$State state=FrontlineRules.valid(civ) ? CFG.game.getCiv(civ).civGameData.divisionState : null;
             frontLayer(batch,ms,slot,state);
@@ -850,6 +978,7 @@ public final class Hoi4MobileCmd517 {
                 }
             }
             if (counters && civ>0) halos(batch,state,civ,slot,selected);
+            drawSupplyAlerts(batch);
             if (charging) {
                 float p=(elapsed-120_000_000L)/200_000_000f;
                 float radius=42f-20f*p, u=sx, v=sy-radius;
@@ -879,7 +1008,11 @@ public final class Hoi4MobileCmd517 {
                 float fade=1-since/1400f;
                 orderArrow(batch,confirmFromProv,confirmToProv,confirmFriendly?1:2,fade*fade*(3-2*fade),false);
             }
-            if (mode==MODE_DRAG_ORDER) orderArrow(batch,dragStartProv,dragTargetProv,dragKind,1,true);
+            if (mode==MODE_DRAG_ORDER) {
+                int hour=Clock399s43.hour();
+                if (hour!=dragWarnHour) updateWarnings(dragTargetProv,hour);
+                orderArrow(batch,dragStartProv,dragTargetProv,dragKind,1,true);
+            }
             if (ring) ripple(batch,age/650f);
         } finally { batch.setColor(saved); }
     }
