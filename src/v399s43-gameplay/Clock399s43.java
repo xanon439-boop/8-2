@@ -341,6 +341,21 @@ public final class Clock399s43 {
         return true;
     }
 
+    public static boolean tickBackgroundFromRts() {
+        if (!inGame() || !RTS.isEnabled()) return false;
+        if (calendarBlocked() || ClausewitzEngine399s50.hasUrgentMessage()) return true;
+        if (paused() && !RTS.PAUSED_BY_NEXT_TURN) {
+            Game_Action$TurnStates state = CFG.gameAction.getActiveTurnState();
+            boolean finishing = state == Game_Action$TurnStates.LOADING_NEXT_TURN
+                    && Game_Calendar.TURN_ID > turn;
+            boolean anchoring = state == Game_Action$TurnStates.INPUT_ORDERS
+                    && (nativeTurn || (pending && changed()));
+            if (!finishing && !anchoring) return true;
+        }
+        pumpBackgroundTurn();
+        return true;
+    }
+
     public static void pumpBackgroundTurn() {
         if (!RTS.isEnabled() || CFG.game == null || CFG.gameAction == null || !hudVisible()) return;
         if (pumping || updating) return;
@@ -377,14 +392,9 @@ public final class Clock399s43 {
                 }
                 if (state == Game_Action$TurnStates.LOAD_AI_RTO) {
                     if (calendarBlocked()) return;
-                    boolean aiReady = Menu_InGame_RTO2.TIME_CONTINUE > 0L;
-                    if (!aiReady && CFG.gameAction.turnActions != null
-                            && !CFG.gameAction.turnActions.isAlive() && CFG.menuManager != null) {
-                        SliderMenu info = CFG.menuManager.getInGame_ProvinceInfo();
-                        aiReady = info != null && info.getMenuElementsSize() > 0
-                                && info.getMenuElement(0) != null && info.getMenuElement(0).getClickable();
-                    }
-                    if (!aiReady) return;
+                    Thread worker = CFG.gameAction.turnActions;
+                    if (Menu_InGame_RTO2.TIME_CONTINUE <= 0L
+                            && (worker == null || worker.getState() != Thread.State.TERMINATED)) return;
                     Menu_InGame_RTO2.TIME_CONTINUE = -1L;
                     CFG.gameAction.tryToTakeNexTurn();
                     if (CFG.gameAction.getActiveTurnState() == state) return;

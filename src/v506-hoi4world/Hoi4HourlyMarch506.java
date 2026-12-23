@@ -33,13 +33,14 @@ public final class Hoi4HourlyMarch506 {
     private static int[] toProv = new int[INITIAL_CAPACITY];
     private static double[] progress = new double[INITIAL_CAPACITY];
     private static double[] hourDelta = new double[INITIAL_CAPACITY];
-    private static int[] lastHourKey = new int[INITIAL_CAPACITY];
+    private static long[] lastHourKey = new long[INITIAL_CAPACITY];
     private static int[] recCiv = new int[INITIAL_CAPACITY];
-    private static int[] countryScannedKey;
+    private static long[] countryScannedKey;
     private static int[] countryHours;
+    private static final byte PROJECT = 3, INVALIDATE = 2, RESUME = 1;
+    private static byte[] pendingArrival = new byte[0];
     private static int scanTurn;
     private static boolean[] settled = new boolean[INITIAL_CAPACITY];
-    private static final double RETRY_PROGRESS = 0.99f;
     private static long[] hashKeys = new long[hashCapacity(INITIAL_CAPACITY)];
     private static int[] hashSlots = new int[hashKeys.length];
     private static int[] occupied = new int[INITIAL_CAPACITY];
@@ -71,7 +72,7 @@ public final class Hoi4HourlyMarch506 {
                 keys[bucket] = id;
                 slots[bucket] = i;
                 int origin = from[i];
-                if (origin <= 0 || origin >= provinces) continue;
+                if (origin < 0 || origin >= provinces) continue;
                 next[i] = head[origin];
                 head[origin] = i + 1;
             }
@@ -108,6 +109,7 @@ public final class Hoi4HourlyMarch506 {
         clearHash(count);
         countryScannedKey = null;
         countryHours = null;
+        pendingArrival = new byte[0];
         count = 0;
     }
 
@@ -179,6 +181,10 @@ public final class Hoi4HourlyMarch506 {
     }
 
     private static synchronized int advance(long id, int from, int to, double delta, int key, int civId) {
+        return advance(id, from, to, delta, (long) key, civId);
+    }
+
+    private static synchronized int advance(long id, int from, int to, double delta, long key, int civId) {
         if (id <= 0L) return -1;
         int i = find(id);
         boolean added = i < 0;
@@ -191,7 +197,7 @@ public final class Hoi4HourlyMarch506 {
         recCiv[i] = civId;
         boolean repair = !validNumber(progress[i]);
         boolean sameRoute = !added && fromProv[i] == from && toProv[i] == to;
-        if (!sameRoute || repair || settled[i]) {
+        if (!sameRoute || repair) {
             // Keep the last hour stamp so a reissued order cannot move twice.
             fromProv[i] = from;
             toProv[i] = to;
@@ -202,15 +208,21 @@ public final class Hoi4HourlyMarch506 {
             return progress[i] >= 1.0 - 1e-9 && !settled[i] ? i : -1;
         }
         lastHourKey[i] = key;
+        // Recheck access after combat without advancing or submitting the order again.
+        if (settled[i]) return i;
         double next = progress[i] + delta;
-        boolean arrived = progress[i] == RETRY_PROGRESS || next >= 1.0 - 1e-9;
+        boolean arrived = next >= 1.0 - 1e-9;
         progress[i] = arrived ? 1.0 : next;
         hourDelta[i] = arrived ? 0.0 : delta;
         return arrived && !settled[i] ? i : -1;
     }
 
     private static synchronized void prune(int key) {
-        final int[] scanned = countryScannedKey;
+        prune((long) key);
+    }
+
+    private static synchronized void prune(long key) {
+        final long[] scanned = countryScannedKey;
         int oldCount = count;
         for (int i = count - 1; i >= 0; i--) {
             if (lastHourKey[i] == key) continue;
@@ -239,15 +251,16 @@ public final class Hoi4HourlyMarch506 {
     public static synchronized boolean onHourChecked(int turnId, int hour) {
         if (turnId < 0 || hour < 0 || hour >= 24) return false;
         boolean complete = true;
-        int key = turnId * 24 + hour;
+        long absHour = (long) turnId * 24L + hour;
         Game game = CFG.game;
         if (game == null) return false;
         int countries = game.getCivsSize();
         int provinces = game.getProvincesSize();
-        int[] scanned = countryScannedKey;
+        long[] scanned = countryScannedKey;
         if (scanned == null || scanned.length != countries) {
-            scanned = new int[countries];
+            scanned = new long[countries];
             countryHours = countryHours == null ? new int[countries] : Arrays.copyOf(countryHours, countries);
+            pendingArrival = Arrays.copyOf(pendingArrival, countries);
             countryScannedKey = scanned;
         }
         if (scanTurn != turnId) {
@@ -257,23 +270,30 @@ public final class Hoi4HourlyMarch506 {
         int bit = 1 << hour;
         for (int civId = 1; civId < scanned.length; civId++) {
             if ((countryHours[civId] & bit) != 0) {
-                scanned[civId] = ~key;
+                scanned[civId] = ~absHour;
                 continue;
             }
-            scanned[civId] = ~key;
+            scanned[civId] = ~absHour;
             try {
                 DivisionModel$State st = DivisionRuntime.state(civId);
-                tickCountry(civId, provinces, key, st);
+                tickCountry(civId, provinces, absHour, st);
+                if (pendingArrival[civId] != 0) {
+                    if (st == null || st.divisions == null) {
+                        complete = false;
+                        continue;
+                    }
+                    finishArrival(civId, st);
+                }
                 countryHours[civId] |= bit;
                 // Native midnight checks this per-country stamp before the global guard.
                 if (st != null && countryHours[civId] == 0xFFFFFF) st.marchTurnPlusOne = turnId + 1;
-                scanned[civId] = key;
+                scanned[civId] = absHour;
             } catch (RuntimeException | LinkageError failure) {
                 complete = false;
                 // A failed country must not interrupt other countries' marches.
             }
         }
-        prune(key);
+        prune(absHour);
         published = count == 0 ? null : new Routes(provinces);
         return complete;
     }
@@ -286,39 +306,81 @@ public final class Hoi4HourlyMarch506 {
         return false;
     }
 
-    private static void tickCountry(int civId, int provinces, int key, DivisionModel$State st) {
+    static int decodeHopProvince(long raw, int provinces) {
+        if (raw >= 0L && raw < provinces) return (int) raw;
+        if (raw <= 0L || (raw >>> 32) == 0L) return -1;
+        int hop = (int) ((raw >>> 32) - 1L);
+        return hop >= 0 && hop < provinces ? hop : -1;
+    }
+
+    static int decodeFinalProvince(long raw, int provinces) {
+        if (raw >= 0L && raw < provinces) return (int) raw;
+        if (raw <= 0L || (raw >>> 32) == 0L) return -1;
+        long dest = (raw & 0xffffffffL) - 1L;
+        return dest >= 0L && dest < provinces ? (int) dest : -1;
+    }
+
+    public static int decodeTargetProvince(long raw, int provinces) {
+        return decodeHopProvince(raw, provinces);
+    }
+
+    private static boolean canEnter(int civ, Province p) {
+        Game game = CFG.game;
+        int owner = p.getCivID();
+        boolean access = owner == civ || (owner > 0 && owner < game.getCivsSize()
+                && !game.getCivsAtWar(civ, owner)
+                && (game.getCivsAreAllied(civ, owner) || game.getMilitaryAccess(owner, civ) > 0));
+        return access && !FrontlineRules.enemyAt(p, civ);
+    }
+
+    private static void tickCountry(int civId, int provinces, long key, DivisionModel$State st) {
         if (st == null || st.divisions == null || st.divisions.isEmpty()) return;
-        int arrivalCount = 0;
         for (int j = 0; j < st.divisions.size(); j++) {
             DivisionModel$Division d = (DivisionModel$Division) st.divisions.get(j);
             if (d == null || !d.moving) continue;
             int from = d.province;
-            if (from <= 0 || from >= provinces || d.marchTarget <= 0
-                    || d.marchTarget >= provinces || from == d.marchTarget) continue;
-            int to = (int) d.marchTarget;
-            if (to <= 0) continue;
+            int hop = decodeHopProvince(d.marchTarget, provinces);
+            if (from < 0 || from >= provinces || hop < 0 || from == hop) continue;
             Province pFrom = CFG.game.getProvince(from);
-            Province pTo = CFG.game.getProvince(to);
-            if (pFrom == null || pTo == null || !adjacent(pFrom, to)) continue;
+            Province pTo = CFG.game.getProvince(hop);
+            if (pFrom == null || pTo == null || !adjacent(pFrom, hop)) continue;
             double delta = computeHourlyStep((float) d.supplies, d.marchWait);
-            int index = advance(d.id, from, to, delta, key, civId);
-            if (index >= 0) {
-                d.marchWait = 0;
-                arrivalCount++;
+            int index = advance(d.id, from, hop, delta, key, civId);
+            if (index < 0) continue;
+            boolean safe = canEnter(civId, pTo);
+            if (!safe) {
+                if (!settled[index]) {
+                    // Keep the moving order intact for the native combat phase.
+                    d.marchWait = 0;
+                    settled[index] = true;
+                    if (pendingArrival[civId] == 0) pendingArrival[civId] = RESUME;
+                }
+                continue;
             }
+            settled[index] = true;
+            int finalDest = decodeFinalProvince(d.marchTarget, provinces);
+            d.province = hop;
+            d.moving = false;
+            d.marchWait = 0;
+            // resume reads both the completed hop and the destination from the packed value.
+            if (finalDest < 0 || hop == finalDest) d.marchTarget = 0L;
+            pendingArrival[civId] = PROJECT;
         }
-        // Resume once after scanning, since resume can mutate the division list.
-        if (arrivalCount == 0) return;
+    }
+
+    // Advance only after success. A failed stage survives pruning and hour changes.
+    private static void finishArrival(int civId, DivisionModel$State st) {
+        if (pendingArrival[civId] == PROJECT) {
+            DivisionRuntime.project(civId);
+            pendingArrival[civId] = INVALIDATE;
+        }
+        if (pendingArrival[civId] == INVALIDATE) {
+            Army378Detail.invalidateFrame();
+            pendingArrival[civId] = RESUME;
+        }
+        // Native resume may mutate the roster. Combat consumes moving orders separately.
         LandMarch.resume(civId, st);
-        for (int j = 0; j < st.divisions.size(); j++) {
-            DivisionModel$Division d = (DivisionModel$Division) st.divisions.get(j);
-            if (d == null) continue;
-            int i = find(d.id);
-            if (i < 0 || recCiv[i] != civId || lastHourKey[i] != key
-                    || progress[i] < 1.0 || settled[i]) continue;
-            settled[i] = d.province != fromProv[i] || !d.moving;
-            if (!settled[i]) progress[i] = RETRY_PROGRESS;
-        }
+        pendingArrival[civId] = 0;
     }
 
     private static double computeHourlyStep(float supplies, float marchWait) {
@@ -368,7 +430,7 @@ public final class Hoi4HourlyMarch506 {
         if (game == null || civ <= 0 || civ >= game.getCivsSize()
                 || selectedUnits == null || selectedUnits.isEmpty()) return -1;
         int provinces = game.getProvincesSize();
-        if (target <= 0 || target >= provinces || !land(game.getProvince(target))) return -1;
+        if (target < 0 || target >= provinces || !land(game.getProvince(target))) return -1;
         Civilization country = game.getCiv(civ);
         if (country == null || country.civGameData == null) return -1;
         DivisionModel$State state = country.civGameData.divisionState;
@@ -381,7 +443,7 @@ public final class Hoi4HourlyMarch506 {
             DivisionModel$Division d = selectedDivision(state, list != null ? list.get(j) : ids.next());
             if (d == null) continue;
             int from = d.province;
-            if (from <= 0 || from >= provinces || from == target) return -1;
+            if (from < 0 || from >= provinces || from == target) return -1;
             Province origin = game.getProvince(from);
             if (!land(origin)) return -1;
             // The simulation also accepts sea links. A direct land ETA must not use them.
@@ -389,12 +451,11 @@ public final class Hoi4HourlyMarch506 {
             while (k < n && origin.getNeighboringProvinces(k) != target) k++;
             if (k == n) return -1;
 
-            boolean marching = d.moving && d.marchTarget == target;
+            boolean marching = d.moving && decodeHopProvince(d.marchTarget, provinces) == target;
             int i = marching && routes != null ? hashLookup(routes.keys, routes.slots, d.id) : -1;
             boolean sameLeg = i >= 0 && routes.civ[i] == civ && routes.from[i] == from
                     && routes.to[i] == target && !routes.ended[i];
-            int hours = sameLeg && routes.done[i] == RETRY_PROGRESS ? 1
-                    : remainingHours(computeHourlyStep((float) d.supplies, marching ? d.marchWait : 1f),
+            int hours = remainingHours(computeHourlyStep((float) d.supplies, marching ? d.marchWait : 1f),
                             sameLeg ? routes.done[i] : 0.0);
             if (hours < 0) return -1;
             slowest = Math.max(slowest, hours);
@@ -504,11 +565,11 @@ public final class Hoi4HourlyMarch506 {
         if (!validNumber(frac) || !validNumber(worldW) || worldW <= 0f) return;
         int id = p.getProvinceID();
         int total = CFG.game.getProvincesSize();
-        if (id <= 0 || id >= total || id >= routes.head.length) return;
+        if (id < 0 || id >= total || id >= routes.head.length) return;
         int best = -1;
         double t = -1.0;
         for (int i = routes.head[id] - 1; i >= 0; i = routes.next[i] - 1) {
-            if (routes.ended[i] || routes.to[i] <= 0 || routes.to[i] >= total) continue;
+            if (routes.ended[i] || routes.to[i] < 0 || routes.to[i] >= total) continue;
             double candidate = routes.interpolatedProgress(i, frac);
             if (candidate > t) {
                 best = i;
@@ -545,7 +606,7 @@ public final class Hoi4HourlyMarch506 {
         try {
             for (int i = 0; i < routes.size; i++) {
                 if (routes.ended[i] || routes.done[i] >= 1f || routes.from[i] >= total || routes.to[i] >= total) continue;
-                if (routes.from[i] <= 0 || routes.to[i] <= 0) continue;
+                if (routes.from[i] < 0 || routes.to[i] < 0) continue;
                 Province from = CFG.game.getProvince(routes.from[i]);
                 if (from == null || !routes.cacheSegment(i, from, worldW)) continue;
                 float fx = from.getCenterX(), fy = from.getCenterY();

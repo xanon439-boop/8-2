@@ -20,7 +20,8 @@ public final class HourlyScheduler399s57 {
     private static int[] aiRetryTurn = new int[0];
     private static int[] constructionDoneTurn = new int[0];
     private static final int[] nextCiv = new int[24];
-    private static int releasedMask, finishedMask, deferredMask, aiDataTurn = NONE;
+    private static int releasedMask, finishedMask, aiDataTurn = NONE;
+    private static int stabilityCheckedTurn = NONE;
     private static int pendingRetryStabilityTurn = NONE;
     private static int pendingRetryGameDataTurn = NONE;
     private static int pendingSlotMask;
@@ -48,7 +49,8 @@ public final class HourlyScheduler399s57 {
         sessionTurn = closingTurn = aiDataTurn = NONE;
         pendingRetryStabilityTurn = NONE;
         pendingRetryGameDataTurn = NONE;
-        releasedMask = finishedMask = deferredMask = pendingSlotMask = 0;
+        stabilityCheckedTurn = NONE;
+        releasedMask = finishedMask = pendingSlotMask = 0;
         sealed = running = false;
         lastSlotFrameStart = Long.MIN_VALUE;
         Arrays.fill(aiDoneTurn, NONE);
@@ -114,7 +116,8 @@ public final class HourlyScheduler399s57 {
         closingTurn = aiDataTurn = NONE;
         pendingRetryStabilityTurn = NONE;
         pendingRetryGameDataTurn = NONE;
-        releasedMask = finishedMask = deferredMask = pendingSlotMask = 0;
+        stabilityCheckedTurn = NONE;
+        releasedMask = finishedMask = pendingSlotMask = 0;
         sealed = false;
         for (int h = 0; h < 24; h++) nextCiv[h] = h == 0 ? 24 : h;
         Arrays.fill(settledTurn, NONE);
@@ -125,7 +128,7 @@ public final class HourlyScheduler399s57 {
     }
 
     static boolean hasDaytimeBacklog() {
-        return !sealed && (pendingSlotMask != 0 || (releasedMask & ~(finishedMask | deferredMask)) != 0);
+        return !sealed && (pendingSlotMask != 0 || (releasedMask & ~finishedMask) != 0);
     }
 
     public static void onHour(int elapsedHours) {
@@ -169,7 +172,9 @@ public final class HourlyScheduler399s57 {
                 case CITIES: Cities399s24.update(CFG.game_NextTurnUpdate); break;
                 case SUPPLY: CFG.gameAction.updateIsSupplied(); break;
                 case STABILITY:
-                    if (!ClausewitzEngine399s50.shouldRunStabilityTick()) return;
+                    boolean update = ClausewitzEngine399s50.shouldRunStabilityTick();
+                    stabilityCheckedTurn = turn;
+                    if (!update) return;
                     pendingRetryStabilityTurn = turn;
                     CFG.game_NextTurnUpdate.updateProvinceStability();
                     settledTurn[STABILITY] = turn;
@@ -220,7 +225,7 @@ public final class HourlyScheduler399s57 {
     }
 
     private static void pumpShards(int turn) {
-        if (running || sealed || (releasedMask & ~(finishedMask | deferredMask)) == 0
+        if (running || sealed || (releasedMask & ~finishedMask) == 0
                 || Gdx.graphics == null || CFG.oAI == null) return;
         if (remainingNanos() == 0) return;
         running = true;
@@ -242,7 +247,7 @@ public final class HourlyScheduler399s57 {
             }
             for (int h = 0; h < 24; h++) {
                 int bit = 1 << h;
-                if ((releasedMask & ~(finishedMask | deferredMask) & bit) == 0) continue;
+                if ((releasedMask & ~finishedMask & bit) == 0) continue;
                 while (nextCiv[h] < civsSize) {
                     if (remainingNanos() == 0) return;
                     int id = nextCiv[h];
@@ -255,11 +260,10 @@ public final class HourlyScheduler399s57 {
                     }
                     if (remainingNanos() == 0) return;
                     if (ClausewitzEngine399s50.shouldRunAiCountryTurn(id)) {
-                        aiRetryTurn[id] = turn;
                         if (!tryAiCountry(id, turn)) {
-                            // Keep the cursor on the failure. Midnight covers the remaining shard.
-                            deferredMask |= bit;
-                            break;
+                            aiRetryTurn[id] = turn;
+                            nextCiv[h] = id + 24;
+                            continue;
                         }
                     } else {
                         aiThrottledTurn[id] = turn;
@@ -306,7 +310,12 @@ public final class HourlyScheduler399s57 {
                 && sessionGame == CFG.game && sessionAction == CFG.gameAction
                 && lastSessionGen == Clock399s43.sessionGeneration() && civId > 0;
         boolean retry = current && civId < aiRetryTurn.length && aiRetryTurn[civId] == closingTurn;
-        // Recheck war status and territory even for countries throttled earlier today.
+        if (!retry && current && civId < aiThrottledTurn.length
+                && aiThrottledTurn[civId] == closingTurn) {
+            Civilization candidate = CFG.game.getCiv(civId);
+            if (candidate == null || candidate.getControlledByPlayer()) return false;
+            // Reuse the engine check below for war, urgent work and same-count territory swaps.
+        }
         if (!retry) return ClausewitzEngine399s50.shouldRunAiCountryTurn(civId);
         Civilization civ = CFG.game.getCiv(civId);
         if (civ == null || civ.getControlledByPlayer()) {
@@ -329,6 +338,9 @@ public final class HourlyScheduler399s57 {
             pendingRetryStabilityTurn = NONE;
             return true;
         }
+        if (closingTurn != NONE && stabilityCheckedTurn == closingTurn && sessionTurn == closingTurn
+                && sessionGame == CFG.game && sessionAction == CFG.gameAction
+                && lastSessionGen == Clock399s43.sessionGeneration()) return false;
         return ClausewitzEngine399s50.shouldRunStabilityTick();
     }
 

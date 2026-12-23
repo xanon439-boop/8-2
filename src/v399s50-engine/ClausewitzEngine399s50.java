@@ -81,8 +81,17 @@ public final class ClausewitzEngine399s50 {
     }
 
     static int inputPlayerCountry() {
-        if (CFG.SPECTATOR_MODE || CFG.gameAction == null || !Clock399s43.inGameSession()
-                || CFG.gameAction.getActiveTurnState() != Game_Action$TurnStates.INPUT_ORDERS) return -1;
+        if (CFG.SPECTATOR_MODE || CFG.gameAction == null || !Clock399s43.inGameSession()) return -1;
+        if (CFG.gameAction.getActiveTurnState() != Game_Action$TurnStates.INPUT_ORDERS) {
+            if (!validateHumanCache() || lastHumanCivId <= 0) return -1;
+            Civilization civ = CFG.game.getCiv(lastHumanCivId);
+            if (civ == null || !civ.getControlledByPlayer() || civ.getNumOfProvinces() <= 0
+                    || CountryControl.player(lastHumanCivId) < 0) {
+                lastHumanCivId = -1;
+                return -1;
+            }
+            return lastHumanCivId;
+        }
         int id = safeCurrentCivId();
         return id > 0 && CountryControl.player(id) >= 0 ? id : -1;
     }

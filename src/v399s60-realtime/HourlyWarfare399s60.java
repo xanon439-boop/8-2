@@ -99,8 +99,8 @@ public final class HourlyWarfare399s60 {
                 Hoi4CombatSnapshot520.noteClockHour(turnId, hour, currentSessionId());
             } catch (RuntimeException | LinkageError ignored) {}
             int bit = 1 << hour;
-            // Native march uses the 24 clock callbacks. Combat also accepts turn-relative hours.
-            if (day == 0 && (hourlyMarchMask & bit) == 0) {
+            // Settle march once per clock hour, including turn-relative callbacks.
+            if ((hourlyMarchMask & bit) == 0) {
                 // The engine filters duplicate callbacks, so retry a failed scan here too.
                 for (int attempt = 0; attempt < 2; attempt++) {
                     try {
@@ -172,7 +172,7 @@ public final class HourlyWarfare399s60 {
         combatSettledTurn[provId] = record | days;
     }
 
-    /** Each eligible province receives the full native settlement. */
+    /** Daily398t settles one combat day per calendar day. */
     public static int remainingCombatDays(int turnId) {
         ensureSession();
         return 1;
@@ -204,6 +204,13 @@ public final class HourlyWarfare399s60 {
         return f.d.moving && f.d.marchAttack && f.d.marchTarget > 0L;
     }
 
+    private static int battleProvince(DivisionCombat$Force f, boolean forAttacker) {
+        if (forAttacker) return f.d.province;
+        if (CFG.game == null) return -1;
+        int provinces = CFG.game.getProvincesSize();
+        return Hoi4HourlyMarch506.decodeTargetProvince(f.d.marchTarget, provinces);
+    }
+
     private static long hitBit(int dayStep, boolean forAttacker) {
         return dayStep >= 1 && dayStep <= DAYS
                 ? 1L << ((dayStep - 1) * 2 + (forAttacker ? 1 : 0)) : 0L;
@@ -214,7 +221,7 @@ public final class HourlyWarfare399s60 {
         DivisionCombat$Force f = hitTarget(forces);
         if (f == null) return;
         boolean forAttacker = !isAttackingTarget(f);
-        int battleProv = forAttacker ? f.d.province : (int) f.d.marchTarget;
+        int battleProv = battleProvince(f, forAttacker);
         int turn = hit != null ? hit.turn : Game_Calendar.TURN_ID;
         long bit = hitBit(dayStep, forAttacker);
         if (turn >= 0 && bit != 0L && battleProv >= 0 && CFG.game != null
@@ -233,7 +240,7 @@ public final class HourlyWarfare399s60 {
             // The list contains the targets, whereas the multiplier describes the shooter.
             boolean attackingTarget = isAttackingTarget(f);
             boolean forAttacker = !attackingTarget;
-            int battleProv = forAttacker ? f.d.province : (int) f.d.marchTarget;
+            int battleProv = battleProvince(f, forAttacker);
             int turn = hit != null ? hit.turn : Game_Calendar.TURN_ID;
             if (battleProv >= 0 && battleProv < combatSettledTurn.length) {
                 long record = combatSettledTurn[battleProv];
@@ -247,7 +254,7 @@ public final class HourlyWarfare399s60 {
             int hour = Clock399s43.hour();
             if (turn >= 0 && dayStep >= 1 && dayStep <= 3 && hour >= 0 && hour < HOURS
                     && CFG.game != null && battleProv >= 0 && battleProv < CFG.game.getProvincesSize()) {
-                long absoluteHour = ((long) turn * DAYS + dayStep - 1) * HOURS + hour;
+                long absoluteHour = (long) turn * 24L + hour;
                 Hoi4CombatTick500.onHour(battleProv, absoluteHour);
             }
             // A neutral fallback can skip the province callback entirely.
