@@ -80,7 +80,23 @@ public final class NavalWarfare399s14 {
 
     private static WeakReference<Game> orderGame = new WeakReference<Game>(null);
     private static int orderTurn;
-    private static final HashMap<Long, Integer> orders = new HashMap<Long, Integer>();
+    private static final class EscortOrder extends WeakReference<NavalRules$Fleet> {
+        final int expiry = Game_Calendar.TURN_ID + 12;
+
+        final WeakReference<SeaMap$Voyage> voyage;
+        final int[] path;
+        final int mission, slot;
+
+        EscortOrder(SeaMap$Voyage trip) {
+            super(trip.fleet);
+            voyage = new WeakReference<SeaMap$Voyage>(trip);
+            path = trip.path;
+            mission = trip.fleet.mission;
+            slot = trip.slot;
+        }
+    }
+
+    private static final HashMap<Long, EscortOrder> orders = new HashMap<Long, EscortOrder>();
 
     private static void refreshOrders() {
         int turn = Game_Calendar.TURN_ID;
@@ -88,9 +104,9 @@ public final class NavalWarfare399s14 {
             orders.clear();
             orderGame = new WeakReference<Game>(CFG.game);
         } else if (turn > orderTurn) {
-            Iterator<Integer> expiry = orders.values().iterator();
+            Iterator<EscortOrder> expiry = orders.values().iterator();
             while (expiry.hasNext()) {
-                if (expiry.next() < turn) expiry.remove();
+                if (expiry.next().expiry < turn) expiry.remove();
             }
         }
         orderTurn = turn;
@@ -98,11 +114,53 @@ public final class NavalWarfare399s14 {
 
     public static void recordEscortOrder(int civId, int zoneId) {
         refreshOrders();
-        orders.put(orderKey(civId, zoneId), Game_Calendar.TURN_ID + 12);
+        NavalRules$SavedState state = sortieState.get();
+        if (state == null) state = NavalRules.state(civId);
+        // AiCoastalSortie.sail appends one new, slotless voyage immediately before this call.
+        if (state == null || state.voyages == null || state.voyages.isEmpty()) return;
+        Object last = state.voyages.get(state.voyages.size() - 1);
+        if (!(last instanceof SeaMap$Voyage)) return;
+        SeaMap$Voyage trip = (SeaMap$Voyage) last;
+        if (trip.slot < 0 && trip.fleet != null && outboundTo(trip, zoneId)) {
+            orders.put(orderKey(civId, zoneId), new EscortOrder(trip));
+        }
+    }
+
+    private static boolean outboundTo(SeaMap$Voyage trip, int zone) {
+        if (trip.home || trip.path == null || trip.path.length == 0) return false;
+        int target = trip.path[trip.path.length - 1];
+        return target >= 0 && NavalRules.zoneOf(target) == zone;
     }
 
     private static long orderKey(int civId, int zone) {
         return ((long) civId << 32) | (zone & 0xffffffffL);
+    }
+
+    private static boolean activeOrder(int civId, int zone, NavalRules$SavedState state) {
+        long key = orderKey(civId, zone);
+        EscortOrder order = orders.get(key);
+        if (order == null) return false;
+        NavalRules$Fleet expected = order.get();
+        if (state == null) state = NavalRules.state(civId);
+        if (expected != null && escortActive(state, zone, expected, order)) return true;
+        orders.remove(key);
+        return false;
+    }
+
+    private static boolean escortActive(NavalRules$SavedState state, int zone,
+                                        NavalRules$Fleet fleet, EscortOrder order) {
+        if (state == null || fleet.ships == null || SeaMap.count(fleet.ships) <= 0) return false;
+        SeaMap$Voyage trip = SeaMap.trip(state, fleet);
+        if (trip != null) {
+            // SeaMap.order can reuse a voyage object with a replacement path.
+            return trip == order.voyage.get() && trip.fleet == fleet && trip.path == order.path
+                    && trip.slot == order.slot && fleet.mission == order.mission && outboundTo(trip, zone)
+                    && (trip.slot < 0 || (state.fleets != null && state.fleets.get(trip.slot) == fleet));
+        }
+        if (fleet.mission != NavalRules.MISSION_ESCORT || state.fleets == null
+                || !state.fleets.containsValue(fleet)) return false;
+        int position = SeaMap.fleetPosition(state, fleet);
+        return position >= 0 && NavalRules.zoneOf(position) == zone;
     }
 
     public static void coordinateLandingFleets(int civId) {
@@ -136,15 +194,12 @@ public final class NavalWarfare399s14 {
         for (Object value : zones) {
             if (!(value instanceof NavalRules$SeaZone)) continue;
             NavalRules$SeaZone zone = (NavalRules$SeaZone) value;
-            if (!needed.remove(zone.id) || orders.containsKey(orderKey(civId, zone.id))) continue;
+            if (!needed.remove(zone.id) || activeOrder(civId, zone.id, state)) continue;
             if (AiNavalEnhancer399s11.hasLandingControlForCiv(civId,
                     AiNavalEnhancer399s11.landingControl(civId, zone.id))) continue;
-            if (SeaMap.count(state.reserve) <= 0) {
-                if (!redirectEscort(civId, state, zone, landing)) break;
-            } else if (!AiCoastalSortie.sail(civId, state, zone, false)) {
-                continue;
-            }
-            recordEscortOrder(civId, zone.id);
+            boolean sailed = SeaMap.count(state.reserve) > 0 && AiCoastalSortie.sail(civId, state, zone, false);
+            if (sailed) recordEscortOrder(civId, zone.id);
+            else redirectEscort(civId, state, zone, landing);
         }
     }
 
@@ -167,7 +222,7 @@ public final class NavalWarfare399s14 {
                 if (from < 0) continue;
                 int source = NavalRules.zoneOf(from);
                 if (source < 0 || source == zone.id || landing.contains(source)
-                        || orders.containsKey(orderKey(civId, source))
+                        || activeOrder(civId, source, state)
                         || WarAtSea.locked(civId, fleet, from)) continue;
                 for (Object province : zone.provinces) {
                     if (!(province instanceof Integer)) continue;
@@ -186,6 +241,7 @@ public final class NavalWarfare399s14 {
                     status.area = task;
                     SeaAreas.updateRole(fleet, task, from);
                     fleet.assignedTurn380w = PhaseClock.turn() + 1;
+                    orders.put(orderKey(civId, zone.id), new EscortOrder(voyage));
                     return true;
                 }
             }
@@ -212,7 +268,7 @@ public final class NavalWarfare399s14 {
                 || currentStall < 0 || currentStall >= 14 || civId <= 0 || targetSeaOrZone < 0
                 || CFG.game == null) return false;
         refreshOrders();
-        return orders.containsKey(orderKey(civId, targetSeaOrZone));
+        return activeOrder(civId, targetSeaOrZone, sortieState.get());
     }
 
     private static double scaled(double value, float factor, double limit) {
@@ -229,11 +285,10 @@ public final class NavalWarfare399s14 {
 
     public static double scaleNavalHits(double rawHits) {
         WarfareNavalConfig399s14.ensureLoaded();
-        if (!WarfareNavalConfig399s14.navalEnabled || rawHits <= 0.0) return rawHits;
+        if (!WarfareNavalConfig399s14.navalEnabled) return rawHits;
         float multiplier = WarfareNavalConfig399s14.navalHitRateMultiplier;
-        if (multiplier <= 1.0001f) return rawHits;
-        double hits = scaled(rawHits, multiplier, 64.0);
-        return rawHits > 0.05 && rawHits < 1.0 ? Math.max(1.0, hits) : hits;
+        if (!(rawHits > 0.0) || !(multiplier > 0.0f)) return 0.0;
+        return Math.min(64.0, rawHits * multiplier);
     }
 
     public static double scaleEngagementChance(double rawChance) {
@@ -338,11 +393,8 @@ public final class NavalWarfare399s14 {
 
     public static boolean hasRealLosses(NavalEngagement$Report report, int civId, int mySunk,
                                         int myDamaged, int enemySunk, int enemyDamaged) {
-        WarfareNavalConfig399s14.ensureLoaded();
-        if (!WarfareNavalConfig399s14.navalEnabled || !WarfareNavalConfig399s14.navalClearReports) {
-            return originalLossCheck(report, civId);
-        }
-        return report != null && (mySunk > 0 || myDamaged > 0 || enemySunk > 0 || enemyDamaged > 0);
+        // Both filters use the report lines, including detachments absent from the counters.
+        return hasRealLosses(report, civId);
     }
 
     public static String formatBattleSummary(int seaProvince, int mySunk, int myDamaged,

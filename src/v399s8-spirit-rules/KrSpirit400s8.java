@@ -39,7 +39,14 @@ final class KrSpirit400s8 {
             return;
         }
         if (!hits.isEmpty()) {
-            refresh(hits.get(0), days);
+            int keep = 0;
+            for (int i = 1; i < hits.size(); i++) {
+                if (remainingTurns(hits.get(i)) > remainingTurns(hits.get(keep))) keep = i;
+            }
+            refresh(hits.get(keep), days);
+            for (int i = hits.size() - 1; i >= 0; i--) {
+                if (i != keep) SpiritRules.remove(civ, hits.get(i));
+            }
             mark(civId, id, 1.0);
             return;
         }
@@ -57,7 +64,7 @@ final class KrSpirit400s8 {
         bonus.sName = Kr398g.s(def, 0);
         bonus.sDescription = bonus.sName;
         bonus.sIconName = "";
-        bonus.iTurnsLeft = days > 0 ? (days + 2) / 3 : 0;
+        bonus.iTurnsLeft = days > 0 ? 1 + (days - 1) / 3 : 0;
         bonus.iEndYear = 0;
         bonus.systemStability = Kr398g.f(value, "stability");
         bonus.systemWarSupport = Kr398g.f(value, "support");
@@ -77,10 +84,32 @@ final class KrSpirit400s8 {
         if (civ.addNewBonus(bonus)) mark(civId, id, 1.0);
     }
 
+    /** 两种期限取先到者，均无限制才是永久。截止年含当年，三天一回合。 */
+    private static long remainingTurns(CivBonus_GameData bonus) {
+        long turns = Long.MAX_VALUE;
+        if (bonus.iTurnsLeft > 0) {
+            long elapsed = bonus.systemSpiritTickInitialized
+                    ? Math.max(0L, (long) Game_Calendar.TURN_ID - bonus.systemSpiritTickTurn) : 0L;
+            turns = Math.max(0L, bonus.iTurnsLeft - elapsed);
+        }
+        if (bonus.iEndYear <= 0) return turns;
+        long days = 365L * ((long) bonus.iEndYear - Game_Calendar.currentYear) + 1 - Game_Calendar.currentDay;
+        for (int month = Game_Calendar.currentMonth; month <= 12; month++) {
+            days += Game_Calendar.getNumOfDaysInMonth(month);
+        }
+        return Math.min(turns, Math.max(0L, days + 2) / 3);
+    }
+
     /** 已有同 id 精神的计时：天数为 0 不动；天数大于 0 只延长限时精神，永久的保持永久。 */
     static void refresh(CivBonus_GameData bonus, int days) {
-        if (days <= 0 || bonus.iTurnsLeft <= 0) return;
-        bonus.iTurnsLeft = Math.max(bonus.iTurnsLeft, (days + 2) / 3);
+        if (days <= 0) return;
+        long rem = remainingTurns(bonus);
+        if (rem == Long.MAX_VALUE) return;
+        int newTurns = 1 + (days - 1) / 3;
+        if (newTurns > rem && bonus.iEndYear > 0) bonus.iEndYear = 0;
+        bonus.iTurnsLeft = (int) Math.min(Integer.MAX_VALUE, Math.max(rem, newTurns));
+        bonus.systemSpiritTickTurn = Game_Calendar.TURN_ID;
+        bonus.systemSpiritTickInitialized = true;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -90,7 +119,10 @@ final class KrSpirit400s8 {
 
     private static List<?> definition(String id) {
         Map<?, ?> table = Kr398g.table("ideas");
-        return table == null ? null : (List<?>) table.get(id);
+        Object entry = table == null ? null : table.get(id);
+        if (!(entry instanceof List)) return null;
+        List<?> def = (List<?>) entry;
+        return def.size() >= 2 && def.get(1) instanceof Map ? def : null;
     }
 
     /** 定义里的可选分组（存在于条目第二项的 "group"），没有返回空串。 */

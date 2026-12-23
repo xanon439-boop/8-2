@@ -455,7 +455,7 @@ public final class AiBreakthrough399s20 {
         }
 
         AiSupplyConfig399s13.ensureLoaded();
-        double need = GrowthRules292.aiMain();
+        double need = Math.abs(GrowthRules292.aiMain());
         boolean scored = targets.size() >= 16 && need >= 0;
         if (scored) fronts.scoreThresholds(targets.keySet(), Math.abs(need));
         Wave best = null, fallback = null;
@@ -494,7 +494,7 @@ public final class AiBreakthrough399s20 {
             }
         }
         if (best == null) return 0;
-        best = share(best, targets, posts, world, budget);
+        if (targets.containsKey(best.to)) best = share(best, targets, posts, world, budget);
         booked.clear();
         int issued = send(civ, best, posts, booked, ordered);
         if (issued == 0 && fallback != null)
@@ -684,6 +684,7 @@ public final class AiBreakthrough399s20 {
                                       Set<Integer> booked, Set<Long> ordered, double need) {
         int issued = 0;
         int main = booked.iterator().next();
+        boolean defendedMain = targets.containsKey(main) && FrontlineRules.enemyAt(FrontlineRules.province(main), civ);
         // Capture proximity before secondary orders appear. No chain of
         // increasingly distant diversions off a single successful assault.
         Fronts scratch = workspace.get();
@@ -710,7 +711,7 @@ public final class AiBreakthrough399s20 {
             int group = reserved ? 0 : (local ? 1 : 3) + (sources == 1 ? 0 : 1);
             scratch.groups[group][sizes[group]++] = to;
         }
-        int localCount = sizes[0] + sizes[1] + sizes[2];
+        int localCount = defendedMain ? sizes[0] + sizes[1] + sizes[2] : 0;
         int length = 0;
         for (int g = 0; g < sizes.length; g++) {
             System.arraycopy(scratch.groups[g], 0, scratch.axes, length, sizes[g]);
@@ -780,7 +781,7 @@ public final class AiBreakthrough399s20 {
         else if (defended && !local) threshold = Math.max(0.95, threshold * fronts.factor(to));
         WidthBatch399s24 widths = new WidthBatch399s24(civ, to, origins.size(), budget);
         Wave candidate = null;
-        int previous = 0;
+        Set<Long> previous = Collections.emptySet();
         // A local attack that cannot win can still hold a nearby enemy in
         // place with one or two divisions. Never send a larger losing wave.
         int passes = joint ? MAX_PER_ORIGIN : local ? 2 : 1;
@@ -797,8 +798,8 @@ public final class AiBreakthrough399s20 {
                 wave.include(world, origin, limit, widths, index++);
                 if (index == MAX_ORIGINS) break;
             }
-            if (wave.ids.size() <= previous) break;
-            previous = wave.ids.size();
+            if (wave.ids.isEmpty() || wave.ids.equals(previous)) break;
+            previous = wave.ids;
             wave.ratio = DivisionAi.organizationRatio(civ, wave.forces, to);
             if (!Double.isFinite(wave.ratio) || wave.ratio <= 0.0) continue;
             if (wave.ratio >= threshold) {

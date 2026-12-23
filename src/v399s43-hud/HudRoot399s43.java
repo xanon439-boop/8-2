@@ -2,6 +2,8 @@ package age.of.civilizations2.jakowski.lukasz;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import static age.of.civilizations2.jakowski.lukasz.HudLayout399s43.*;
 
@@ -182,6 +184,8 @@ public final class HudRoot399s43 {
         if (nativeMapMenuClosed()) {
             HudClock399s43.draw(sb);
             drawModes(sb);
+        } else {
+            pressed = 0; // Keep primaryConsumed until release.
         }
         if (tacticalVisible()) {
             // Suppress the nested legacy card call. The root draws it once below.
@@ -194,6 +198,64 @@ public final class HudRoot399s43 {
         }
         if (combatCardVisible()) Hoi4MobileCmd517.drawCombatModifierCard(sb);
         else hideCombatCard();
+    }
+
+    private static final Color labelInk = new Color(1f, 1f, 1f, 1f), labelBatch = new Color(1f, 1f, 1f, 1f);
+    private static final GlyphLayout[] modeLabels = new GlyphLayout[2 * MODES.length];
+    private static final float[] baseW = new float[MODES.length], baseH = new float[MODES.length];
+    private static final float[] modeScales = new float[MODES.length];
+    private static final int[] labelHeights = new int[MODES.length];
+    private static BitmapFont labelFont;
+    private static int labelWidth;
+    private static float labelLimit;
+    static {
+        for (int i = 0; i < modeLabels.length; i++) modeLabels[i] = new GlyphLayout();
+    }
+
+    private static void drawModeLabel(SpriteBatch sb, int i, int x, int y, int w, int h, boolean active) {
+        BitmapFont font = CFG.fontMain;
+        if (font == null || w <= 4 || h <= 4) return;
+        if (labelFont != font || labelWidth != w || labelLimit != labelScale) {
+            if (labelFont != font || labelWidth != w) java.util.Arrays.fill(baseW, -1f);
+            java.util.Arrays.fill(labelHeights, 0);
+            labelFont = font;
+            labelWidth = w;
+            labelLimit = labelScale;
+        }
+        float sx = font.getScaleX(), sy = font.getScaleY();
+        labelInk.set(font.getColor());
+        labelBatch.set(sb.getColor());
+        try {
+            // GlyphLayout retains the run color, so keep both button states.
+            GlyphLayout normal = modeLabels[2 * i], selected = modeLabels[2 * i + 1];
+            if (labelHeights[i] != h) {
+                labelHeights[i] = 0;
+                if (baseW[i] < 0f) {
+                    font.getData().setScale(1f);
+                    normal.setText(font, MODES[i]);
+                    baseW[i] = normal.width;
+                    baseH[i] = normal.height;
+                }
+                modeScales[i] = Math.min(labelScale, Math.min((w - 4) / Math.max(1f, baseW[i]),
+                                                             (h - 4) / Math.max(1f, baseH[i])));
+                font.getData().setScale(modeScales[i]);
+                font.setColor(silver);
+                normal.setText(font, MODES[i]);
+                font.setColor(gold);
+                selected.setText(font, MODES[i]);
+                labelHeights[i] = h;
+            } else {
+                font.getData().setScale(modeScales[i]);
+            }
+            font.setColor(active ? gold : silver);
+            GlyphLayout layout = active ? selected : normal;
+            font.draw(sb, layout, x + (int)((w - layout.width) / 2),
+                      -y - (int)((h - layout.height) / 2));
+        } finally {
+            font.getData().setScale(sx, sy);
+            font.setColor(labelInk);
+            sb.setColor(labelBatch);
+        }
     }
 
     private static void drawModes(SpriteBatch sb) {
@@ -213,8 +275,7 @@ public final class HudRoot399s43 {
                 icon = tex(slot);
             }
             boolean hasIcon = drawModeIcon(sb, slot, icon, x);
-            HudClock399s43.label(sb, MODES[i], x, hasIcon ? captionY : y, w, hasIcon ? captionH : h - 1,
-                                 active ? gold : silver, labelScale);
+            drawModeLabel(sb, i, x, hasIcon ? captionY : y, w, hasIcon ? captionH : h - 1, active);
             if (active) highlight(sb, x, y, w, h);
         }
     }

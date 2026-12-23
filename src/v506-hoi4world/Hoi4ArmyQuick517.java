@@ -14,10 +14,22 @@ public final class Hoi4ArmyQuick517 {
     private static BattlePlans$Plan pendingClearPlan;
     private static String feedbackText;
     private static long feedbackUntilNs;
+    private static boolean successFeedback;
 
     public static void setFeedback(String msg) {
+        // The province selection gesture in Hoi4MobileCmd517 uses this legacy entry point.
+        successFeedback = msg != null && msg.startsWith("已全选本省 ");
         feedbackText = msg;
         feedbackUntilNs = msg == null ? 0L : System.nanoTime() + 2500000000L;
+    }
+
+    static void setSuccessFeedback(String msg) {
+        setFeedback(msg);
+        successFeedback = msg != null;
+    }
+
+    public static void clearSuccessFeedback() {
+        if (successFeedback) clearFeedback();
     }
 
     public static String getFeedbackText() {
@@ -26,6 +38,7 @@ public final class Hoi4ArmyQuick517 {
     }
 
     public static void clearFeedback() {
+        successFeedback = false;
         feedbackText = null;
         feedbackUntilNs = 0L;
     }
@@ -206,6 +219,10 @@ public final class Hoi4ArmyQuick517 {
         return dx * dx + dy * dy;
     }
 
+    static void playReject() {
+        Hoi4Sound515.tryPlay(CFG.soundsManager, SoundsManager.SOUND_CLICK3, .55f);
+    }
+
     private static void click() {
         Hoi4Sound515.tryPlay(CFG.soundsManager, SoundsManager.SOUND_CLICK, 1f);
     }
@@ -225,7 +242,10 @@ public final class Hoi4ArmyQuick517 {
     }
 
     private static int join(DivisionModel$State s, long slot, boolean selected) {
-        if (s == null || s.divisions == null || s.armyMembers == null || s.battlePlans == null) return 0;
+        if (s == null || s.divisions == null || s.armyMembers == null || s.battlePlans == null) {
+            setFeedback("集团军数据不可用，无法编入");
+            return 0;
+        }
         int existing = slot == 0 ? 0 : count(s, slot);
         int room = capJoinCount(existing, s.divisions.size(), ARMY_LIMIT);
         if (room == 0) {
@@ -278,7 +298,7 @@ public final class Hoi4ArmyQuick517 {
         ArmySlots.changed(s);
         Unassigned391.dirty();
         Hoi4Hud.invalidateAlerts();
-        setFeedback("已编入 " + n + " 师");
+        setSuccessFeedback("已编入 " + n + " 师");
         return n;
     }
 
@@ -332,24 +352,27 @@ public final class Hoi4ArmyQuick517 {
         if (selected == 0) return false;
         if (selected < 0) {
             setFeedback(selected == OTHER_ARMY ? "含其他集团军的师，请取消选择或到陆军面板调拨" : "请只选择己方空闲散兵");
+            playReject();
             return true;
         }
         int room = Math.max(0, ARMY_LIMIT - count(s, slotId));
         if (selected > room) {
             setFeedback("集团军仅余 " + room + " 个名额，无法编入所选 " + selected + " 师");
+            playReject();
             return true;
         }
         if (!bindArmyDesk(s) || !valid(s, slotId) || s.armyMembers == null) {
             setFeedback("无法编入该集团军");
+            playReject();
             return true;
         }
         int added = join(s, slotId, true);
         if (added > 0) {
             resetClearArm();
             FieldTouch.refreshSelection();
-            setFeedback("已将 " + added + " 师并入所选集团军");
-            click();
-        }
+            setSuccessFeedback("已将 " + added + " 师并入所选集团军");
+            Hoi4Sound515.tryPlay(CFG.soundsManager, SoundsManager.SOUND_MOVE_ARMY, 1f);
+        } else playReject();
         return true;
     }
 
@@ -408,8 +431,8 @@ public final class Hoi4ArmyQuick517 {
                 ArmySlots.followFront(ArmyDesk.c, p, s);
                 int afterUnits = p.units == null ? 0 : p.units.size();
                 ArmySlots.changed(s);
-                if (afterUnits > beforeUnits) setFeedback("已补入 " + added + " 师并派往防线");
-                else setFeedback("已补入 " + added + " 师（已归入该集团军）");
+                if (afterUnits > beforeUnits) setSuccessFeedback("已补入 " + added + " 师并派往防线");
+                else setSuccessFeedback("已补入 " + added + " 师（已归入该集团军）");
             }
         }
         return added;
@@ -498,9 +521,9 @@ public final class Hoi4ArmyQuick517 {
         if (ArmyDesk.line != added || ArmyDesk.slot != slot) ArmyDesk.select(slot, added);
         ArmySlots.changed(s);
         Hoi4Hud.invalidateAlerts();
-        if (count(s, slot) == 0) setFeedback("前线已建立（请点补满编入部队）");
-        else if (added.units != null && !added.units.isEmpty()) setFeedback("已沿边境建线并派兵填线");
-        else setFeedback("前线已建立，暂无可派遣的部队");
+        if (count(s, slot) == 0) setSuccessFeedback("前线已建立（请点补满编入部队）");
+        else if (added.units != null && !added.units.isEmpty()) setSuccessFeedback("已沿边境建线并派兵填线");
+        else setSuccessFeedback("前线已建立，暂无可派遣的部队");
         click();
         return true;
     }
@@ -597,28 +620,41 @@ public final class Hoi4ArmyQuick517 {
             setFeedback("进攻线保存失败，请沿有效敌境重划");
             return false;
         }
-        setFeedback("进攻线已保存，点 ▶执行 发动");
+        setSuccessFeedback("进攻线已保存，点 ▶执行 发动");
         click();
         return true;
     }
 
     public static void toggleExecute(long slot) {
+        tryToggleExecute(slot);
+    }
+
+    static boolean tryToggleExecute(long slot) {
         DivisionModel$State s = currentState();
-        BattlePlans$Plan p = bindArmyDesk(s) ? findPrimaryPlan(s, slot) : null;
+        if (!bindArmyDesk(s) || !valid(s, slot)) {
+            setFeedback("集团军已失效，请重新选择");
+            return false;
+        }
+        BattlePlans$Plan p = findPrimaryPlan(s, slot);
         if (p == null) {
-            setFeedback("请先点「前线」沿边境布防");
-            return;
+            setFeedback("作战计划已不存在，请先画前线");
+            return false;
         }
         ArmyDesk.select(slot, p);
         boolean wasEnabled = p.enabled;
         if (!canToggleExecute(p)) {
-            setFeedback("请先一划设定进攻目标");
-            return;
+            setFeedback("无进攻目标，无法执行");
+            return false;
         }
         ArmyDesk.execute(!wasEnabled, p);
-        if (p.enabled != wasEnabled) setFeedback(p.enabled ? "作战计划已启动" : "作战计划已暂停");
+        if (!s.battlePlans.contains(p)) setFeedback("作战计划已不存在");
+        else if (p.enabled != wasEnabled) {
+            setSuccessFeedback(p.enabled ? "作战计划已启动" : "作战计划已暂停");
+            return true;
+        }
         else if (!wasEnabled && (p.units == null || p.units.isEmpty())) setFeedback("请先为前线编入部队");
         else setFeedback(wasEnabled ? "作战计划未能暂停" : "作战计划未能启动");
+        return false;
     }
 
     // The plan stores balanced as 0 and cautious as 1. The direct UI uses the reverse.
@@ -631,33 +667,55 @@ public final class Hoi4ArmyQuick517 {
     }
 
     public static void setStance(long slotId, int stance) {
-        if (stance < 0 || stance > 2) return;
-        DivisionModel$State s = currentState();
-        if (!bindArmyDesk(s)) return;
-        BattlePlans$Plan primary = findPrimaryPlan(s, slotId);
-        if (primary != null) applyStance(s, primary, swapStance(stance));
+        trySetStance(slotId, stance);
+    }
+
+    static boolean trySetStance(long slotId, int stance) {
+        if (stance < 0 || stance > 2) {
+            setFeedback("姿态无效，切换失败");
+            return false;
+        }
+        return applyStance(slotId, swapStance(stance));
     }
 
     public static void cycleStance(long slot) {
-        DivisionModel$State s = currentState();
-        if (!bindArmyDesk(s)) return;
-        BattlePlans$Plan primary = findPrimaryPlan(s, slot);
-        if (primary == null) return;
-        applyStance(s, primary, nextStance(primary.stance));
+        applyStance(slot, -1);
     }
 
-    private static void applyStance(DivisionModel$State s, BattlePlans$Plan primary, int stance) {
+    private static boolean applyStance(long slot, int stance) {
+        DivisionModel$State s = currentState();
+        if (!bindArmyDesk(s) || !valid(s, slot)) {
+            setFeedback("集团军已失效，请重新选择");
+            return false;
+        }
+        BattlePlans$Plan primary = findPrimaryPlan(s, slot);
+        if (primary == null) {
+            setFeedback("无作战计划，无法调姿态");
+            return false;
+        }
+        if (stance < 0) stance = nextStance(primary.stance);
         primary.stance = stance;
-        setFeedback(stance == 1 ? "姿态：谨慎" : stance == 2 ? "姿态：激进" : "姿态：均衡");
         ArmySlots.changed(s);
+        if (!s.battlePlans.contains(primary) || primary.stance != stance) {
+            setFeedback("姿态切换失败，请重新选择计划");
+            return false;
+        }
+        setSuccessFeedback(stance == 1 ? "姿态：谨慎" : stance == 2 ? "姿态：激进" : "姿态：均衡");
+        return true;
     }
 
     public static boolean clearAttackLineOnly(long slot) {
         int civ = currentCiv();
         DivisionModel$State s = existingState(civ);
-        if (s == null || s.divisions == null) return false;
+        if (!valid(s, slot) || s.divisions == null) {
+            setFeedback("集团军已失效，请重新选择");
+            return false;
+        }
         BattlePlans$Plan p = findPrimaryPlan(s, slot);
-        if (!hasAttackGoals(p)) return false;
+        if (!hasAttackGoals(p)) {
+            setFeedback(p == null ? "无作战计划，无法删除" : "没有可删除的进攻线");
+            return false;
+        }
         resetClearArm();
         p.enabled = false;
         p.holdUntilWar = false;
@@ -668,23 +726,32 @@ public final class Hoi4ArmyQuick517 {
         ArmySlots.changed(s);
         Hoi4Hud.invalidateAlerts();
         Unassigned391.dirty();
-        setFeedback("已清除进攻线，部队保留前线驻守");
+        setSuccessFeedback("已清除进攻线，部队保留前线驻守");
         return true;
     }
 
     public static void clearArmyOrders(long slot) {
+        tryClearArmyOrders(slot);
+    }
+
+    static boolean tryClearArmyOrders(long slot) {
         DivisionModel$State s = currentState();
-        if (s == null || s.divisions == null) return;
-        BattlePlans$Plan p = bindArmyDesk(s) ? findPrimaryPlan(s, slot) : null;
+        if (!bindArmyDesk(s) || !valid(s, slot)) {
+            resetClearArm();
+            setFeedback("集团军已失效，请重新选择");
+            return false;
+        }
+        BattlePlans$Plan p = findPrimaryPlan(s, slot);
         if (p == null) {
             resetClearArm();
-            return;
+            setFeedback("无作战计划，无法删除");
+            return false;
         }
         if (ArmyDesk.panel != null) {
             resetClearArm();
             ArmyDesk.select(slot, p);
             ArmyDesk.remove();
-            return;
+            return !s.battlePlans.contains(p);
         }
         if (!isClearArmed(slot)) {
             pendingClearState = s;
@@ -693,12 +760,12 @@ public final class Hoi4ArmyQuick517 {
             pendingClearSlot = slot;
             pendingClearNs = System.nanoTime();
             setFeedback(CLEAR_PROMPT);
-            return;
+            return false;
         }
         resetClearArm();
         if (s.battlePlans == null || !s.battlePlans.remove(p)) {
             setFeedback("当前计划删除失败");
-            return;
+            return false;
         }
         PlanOrders.cancelPlan(s, p);
         p.enabled = false;
@@ -713,7 +780,8 @@ public final class Hoi4ArmyQuick517 {
         ArmySlots.changed(s);
         Hoi4Hud.invalidateAlerts();
         Unassigned391.dirty();
-        setFeedback("已删除当前计划");
+        setSuccessFeedback("已删除当前计划");
+        return true;
     }
 
     public static int computeSplitKeepCount(int total) {
@@ -747,22 +815,24 @@ public final class Hoi4ArmyQuick517 {
             if (kept < keep && selected.remove(id)) kept++;
             else it.remove();
         }
+        int stopped = 0;
         for (Object obj : s.divisions) {
             DivisionModel$Division d = (DivisionModel$Division) obj;
-            if (d != null && selected.contains(d.id)) stopManualMarch(s, d);
+            if (d != null && selected.remove(d.id) && stopManualMarch(s, d)) stopped++;
         }
         FieldTouch.refreshSelection();
-        setFeedback("已对半拆兵：保留 " + keep + " 师，脱选 " + (total - keep) + " 师");
+        setSuccessFeedback("保留 " + keep + " 师，脱选 " + (total - keep) + " 师（其中 " + stopped + " 师停止行军）");
         return keep;
     }
 
-    private static void stopManualMarch(DivisionModel$State s, DivisionModel$Division d) {
-        if (isLockedLanding(d) || d.retreatRoute162 > 0 || s.orders == null) return;
+    private static boolean stopManualMarch(DivisionModel$State s, DivisionModel$Division d) {
+        if (isLockedLanding(d) || d.retreatRoute162 > 0 || s.orders == null) return false;
+        boolean marching = d.moving || d.marchTarget != 0L;
         boolean removed = false;
         for (int i = s.orders.size() - 1; i >= 0; i--) {
             DivisionModel$Order order = (DivisionModel$Order) s.orders.get(i);
             if (order == null || order.divisions == null || !order.divisions.contains(d.id)) continue;
-            if (order.combatSuspended || order.battleDays397k > 0 || PlanOrders.origin(order, d.id) != 0L) return;
+            if (order.combatSuspended || order.battleDays397k > 0 || PlanOrders.origin(order, d.id) != 0L) return false;
         }
         for (int i = s.orders.size() - 1; i >= 0; i--) {
             DivisionModel$Order order = (DivisionModel$Order) s.orders.get(i);
@@ -773,19 +843,20 @@ public final class Hoi4ArmyQuick517 {
         }
         if (!removed && s.battlePlans != null) for (Object obj : s.battlePlans) {
             BattlePlans$Plan p = (BattlePlans$Plan) obj;
-            if (p != null && p.units != null && p.units.contains(d.id)) return;
+            if (p != null && p.units != null && p.units.contains(d.id)) return false;
         }
         if (d.moving || d.marchTarget != 0L) {
             LandMarch.target(d, 0L);
             d.moving = false;
         }
+        return (removed || marching) && !d.moving && d.marchTarget == 0L;
     }
 
     public static boolean startFallbackLine(long slot) {
         DivisionModel$State s = currentState();
         if (slot <= 0 || s == null || s.divisions == null || getArmyUnitCount(slot) <= 0 || !valid(s, slot)) {
             if (ArmyDesk.mode == 3 || ArmyDesk.panel != null) ArmyDesk.clearMode();
-            setFeedback("请先为集团军编入部队");
+            setFeedback(valid(s, slot) ? "请先为集团军编入部队" : "集团军已失效，请重新选择");
             return false;
         }
         try {
@@ -807,7 +878,9 @@ public final class Hoi4ArmyQuick517 {
             setFeedback("后备线初始化失败，请重新选择集团军");
             return false;
         }
-        setFeedback("后备线：在己方领土划出防守阵地线");
+        String hint = "后备线：在己方领土划出防守阵地线";
+        setSuccessFeedback(hint);
+        if (CFG.toast != null) CFG.toast.setInView(hint);
         return true;
     }
 
@@ -820,7 +893,7 @@ public final class Hoi4ArmyQuick517 {
         Rail398t.forget();
     }
 
-    private static boolean selectionBelongsTo(long slot) {
+    static boolean selectionBelongsTo(long slot) {
         if (FieldTouch.civ != currentCiv() || FieldTouch.units == null || FieldTouch.units.isEmpty()) return false;
         DivisionModel$State s = currentState();
         for (Object id : FieldTouch.units) {
@@ -833,7 +906,7 @@ public final class Hoi4ArmyQuick517 {
         if (isRailDeployActive() && (slot <= 0 || selectionBelongsTo(slot))) {
             Rail398t.forget();
             FieldTouch.armyTarget = false;
-            setFeedback("已关闭铁路战略部署");
+            setSuccessFeedback("已关闭铁路战略部署");
             return false;
         }
         if (slot > 0) {
@@ -841,7 +914,7 @@ public final class Hoi4ArmyQuick517 {
                 setFeedback("请先为集团军编入部队");
                 return false;
             }
-            selectArmyUnits(slot);
+            if (!trySelectArmyUnits(slot)) return false;
         }
         if (FieldTouch.units == null || FieldTouch.units.isEmpty()) {
             setFeedback("请先选中有兵部队再开启铁路部署");
@@ -855,7 +928,7 @@ public final class Hoi4ArmyQuick517 {
             setFeedback("铁路部署未开启，请重新选择部队");
             return false;
         }
-        clearFeedback();
+        clearSuccessFeedback();
         return true;
     }
 
@@ -875,7 +948,23 @@ public final class Hoi4ArmyQuick517 {
     }
 
     public static void selectArmyUnits(long slot) {
-        if (slot > 0) selectUnits(slot, 0);
+        trySelectArmyUnits(slot);
+    }
+
+    static boolean trySelectArmyUnits(long slot) {
+        DivisionModel$State s = currentState();
+        if (!valid(s, slot)) {
+            setFeedback("集团军已失效，请重新选择");
+            return false;
+        }
+        int expected = count(s, slot);
+        selectUnits(slot, 0);
+        if (expected == 0 || FieldTouch.units == null || FieldTouch.units.size() != expected || !selectionBelongsTo(slot)) {
+            setFeedback(expected == 0 ? "集团军没有可选的师" : "全选失败，请重新选择集团军");
+            return false;
+        }
+        setSuccessFeedback("已全选集团军 " + expected + " 师");
+        return true;
     }
 
     public static long findArmySlotOfCounter(int boxIdx) {

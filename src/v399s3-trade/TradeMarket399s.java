@@ -45,14 +45,17 @@ final class TradeMarket399s {
             // 续算更新前已结算的国家时，保留该期生成库存所用的旧规则。
             reserve = reserved(result, raw, scaledShare(Law341.exportShare(seller)));
         }
-        return Math.max(0, reserve - ResourceDeposits.at(result.exports, raw));
+        return Math.max(0, reserve - Math.max(0, ResourceDeposits.at(result.exports, raw)));
     }
 
     static boolean fitsSupply(CampaignTrade$Market market, Iterable<?> plan, CampaignTrade$Market$Shipment next) {
+        if (next.packed <= 0) return false;
         int free = available(market, next.seller, next.raw);
         for (Object item : plan) {
             CampaignTrade$Market$Shipment prior = (CampaignTrade$Market$Shipment) item;
-            if (prior.seller == next.seller && prior.raw == next.raw) free -= prior.packed;
+            if (prior.seller != next.seller || prior.raw != next.raw || prior.packed <= 0) continue;
+            if (prior.packed > free) return false;
+            free -= prior.packed;
         }
         return next.packed <= free;
     }

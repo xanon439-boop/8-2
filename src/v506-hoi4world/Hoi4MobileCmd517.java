@@ -15,8 +15,8 @@ public final class Hoi4MobileCmd517 {
     private static boolean boxArmed, unitPending, dragUsingExistingSelection, confirmFriendly;
     private static int pressBoxIdx=-1, dragStartProv, dragTargetProv, dragKind, dragEtaHours;
     private static int dragWarnFort, dragWarnHour=-1;
-    private static int lastTapProv, dragCount;
-    private static long lastTapTime;
+    private static int lastTapProv, lastTapX, lastTapY, dragCount;
+    private static long lastTapNs;
     private static boolean dragWarnNight, dragWarnEncircled;
     private static final StringBuilder dragLabelBuf=new StringBuilder(32);
     private static int pulseProv, confirmFromProv, confirmToProv, frontHintCount;
@@ -39,7 +39,8 @@ public final class Hoi4MobileCmd517 {
     private static boolean down, dragged, inUp, friendly, quickAttackStarted;
     private static double quickAttackMaxDistSq;
     private static final float[] trail=new float[512];
-    private static final Color saved=new Color();
+    private static final Color saved=new Color(1f, 1f, 1f, 1f);
+    private static final String FRONT_HINT="点亮起的边境或邻国地块";
     private static Texture white;
     private Hoi4MobileCmd517() {}
 
@@ -116,6 +117,8 @@ public final class Hoi4MobileCmd517 {
         pressedUnits.clear();
     }
     public static void cancelMode() {
+        if (mode==MODE_QUICK_FRONT && FRONT_HINT.equals(Hoi4ArmyQuick517.getFeedbackText()))
+            Hoi4ArmyQuick517.clearFeedback();
         lastTapProv=0;
         if (ArmyDesk.mode==3 || (quickAttackStarted && ArmyDesk.mode!=0) || (mode==MODE_QUICK_ATTACK && ArmyDesk.mode==2)) {
             ArmyDesk.clearMode();
@@ -187,12 +190,13 @@ public final class Hoi4MobileCmd517 {
         modeSlot=slot; mode=MODE_QUICK_FRONT;
         for (int i=1,n=CFG.game.getProvincesSize();i<n;i++) {
             if (ArmySlots.owner(i)!=civ || SeaMap.sea(i)) continue;
-            Province p=CFG.game.getProvince(i);
-            for (int j=0;j<p.getNeighboringProvincesSize();j++) {
-                int next=p.getNeighboringProvinces(j);
+            for (Object obj:ArmySlots.neighbors(i)) {
+                int next=(Integer)obj;
                 if (next<=0 || next>=n || SeaMap.sea(next)) continue;
                 int other=ArmySlots.owner(next);
-                if (other>0 && other!=civ) {
+                if (other>0 && other!=civ && ArmySlots.border(i,civ,other)
+                        && (CFG.game.getCivsAtWar(civ,other) || (!CFG.game.isAlly(civ,other)
+                        && CFG.game.getMilitaryAccess(civ,other)<=0 && CFG.game.getMilitaryAccess(other,civ)<=0))) {
                     if (frontHintCount==frontHintProvs.length)
                         frontHintProvs=java.util.Arrays.copyOf(frontHintProvs,frontHintCount*2);
                     frontHintProvs[frontHintCount++]=i;
@@ -200,6 +204,7 @@ public final class Hoi4MobileCmd517 {
                 }
             }
         }
+        Hoi4ArmyQuick517.setFeedback(FRONT_HINT);
     }
     public static void startQuickAttack(long slot) {
         if (!Hoi4ArmyQuick517.canStartQuickAttack(slot)) {
@@ -226,21 +231,25 @@ public final class Hoi4MobileCmd517 {
         }
         return false;
     }
+    private static boolean rejectArmyCard() {
+        Hoi4ArmyQuick517.playReject();
+        return true;
+    }
     public static boolean onTapArmyCard(long slot) {
         if (slot<=0) return false;
         Hoi4ArmyQuick517.clearRailDeployIfActive();
         cancelMode();
         DivisionModel$State state=Hoi4ArmyQuick517.currentState();
         if ((ArmyDesk.slot<=0 || hasUnboundUnit(state)) && Hoi4ArmyQuick517.assignSelectedToArmy(slot)) return true;
-        if (!Hoi4ArmyQuick517.bindArmyDesk(state)) return false;
+        if (!Hoi4ArmyQuick517.bindArmyDesk(state)) return rejectArmyCard();
         ArmyDesk.pickArmy(slot);
         if (ArmyDesk.panel!=null) {
             ArmyDesk.end();
-            if (!Hoi4ArmyQuick517.bindArmyDesk(state)) return false;
+            if (!Hoi4ArmyQuick517.bindArmyDesk(state)) return rejectArmyCard();
             ArmyDesk.pickArmy(slot);
         }
-        if (ArmyDesk.slot!=slot || ArmyDesk.panel!=null) return false;
-        selectArmyUnits(slot);
+        if (ArmyDesk.slot!=slot || ArmyDesk.panel!=null) return rejectArmyCard();
+        if (!Hoi4ArmyQuick517.trySelectArmyUnits(slot)) return rejectArmyCard();
         selectAnimNs=System.nanoTime();
         play(SoundsManager.SOUND_CLICK2,.90f);
         return true;
@@ -495,11 +504,13 @@ public final class Hoi4MobileCmd517 {
     }
     private static int orderKind(int civ,int target,boolean usePressed) {
         dragCount=0;
-        dragReason="请选择有效的陆地省份";
-        if (target<=0 || target>=CFG.game.getProvincesSize() || SeaMap.sea(target)) return 3;
-        dragReason="目标省份不可见";
+        dragReason="无效目标";
+        if (target<=0 || target>=CFG.game.getProvincesSize()) return 3;
+        dragReason="海域不可达";
+        if (SeaMap.sea(target)) return 3;
+        dragReason="未探索";
         if (!FrontlineRules.visible(target)) return 3;
-        dragReason="所选部队无法抵达该省，请检查路线和移动条件";
+        dragReason="无可用部队";
         if (civ<=0 || (!usePressed && FieldTouch.civ!=civ)) return 3;
         // armyMove reads FieldTouch.units directly. Restore it before committing any order.
         if (usePressed) savedUnits.addAll(FieldTouch.units);
@@ -509,6 +520,7 @@ public final class Hoi4MobileCmd517 {
                 FieldTouch.units.addAll(pressedUnits);
             }
             if (FieldTouch.units.isEmpty()) return 3;
+            dragReason="无可用路线";
             CampaignOps$ArmyMove move=CampaignOps.armyMove(civ,target);
             if (move==null || move.pass==null || move.pass.isEmpty()) return 3;
             dragCount=move.pass.size();
@@ -591,17 +603,20 @@ public final class Hoi4MobileCmd517 {
         return Math.max(24,Math.min(CFG.GAME_WIDTH,CFG.GAME_HEIGHT)/36);
     }
     private static void tapCounter() {
-        long time=now();
-        boolean all=isDoubleTap(time-lastTapTime,lastTapProv,dragStartProv);
+        long time=System.nanoTime();
+        boolean all=isDoubleTapWithinDist(lastTapNs,time,lastTapProv,dragStartProv,
+                x-lastTapX,y-lastTapY,2*slop());
         lastTapProv=all ? 0 : dragStartProv;
-        lastTapTime=time;
+        lastTapNs=time;
+        lastTapX=x;
+        lastTapY=y;
         if (all) {
             pressedUnits.clear();
             for (int i=0;i<pressState.divisions.size();i++) {
                 DivisionModel$Division d=(DivisionModel$Division)pressState.divisions.get(i);
                 if (d!=null && d.men>0 && d.province==dragStartProv) pressedUnits.add(d.id);
             }
-            Hoi4ArmyQuick517.setFeedback("已全选本省 "+pressedUnits.size()+" 师");
+            Hoi4ArmyQuick517.setSuccessFeedback("已全选同省 "+pressedUnits.size()+" 师");
         }
         bindPressed(pressCiv);
         FieldTouch.refreshSelection();
@@ -626,8 +641,15 @@ public final class Hoi4MobileCmd517 {
             x=Tilt381.screenX; y=Tilt381.screenY;
             down=false;
             if (mode==MODE_LONG_BOX) {
-                box(true);
-                exitBoxSelect();
+                int count=box(true);
+                if (count>0) {
+                    exitBoxSelect();
+                    Hoi4ArmyQuick517.setSuccessFeedback("已框选 "+count+" 师");
+                } else {
+                    cancelMode();
+                    Hoi4ArmyQuick517.playReject();
+                    Hoi4ArmyQuick517.setFeedback("未框选到部队，保留原选择");
+                }
                 return true;
             }
             // Tilt381 supplies screen pixels for slop. a,b are the map target.
@@ -991,7 +1013,7 @@ public final class Hoi4MobileCmd517 {
         dragLabelBuf.setLength(0);
         if (kind==1 || kind==2)
             dragLabelBuf.append(kind==1 ? "移动 " : "进攻 ").append(dragCount).append("师 · ").append(label);
-        else dragLabelBuf.append("不可达");
+        else dragLabelBuf.append(dragReason!=null ? dragReason : "无效目标");
         int warnings=kind==2 ? appendWarnings(dragLabelBuf,dragWarnFort,dragWarnNight,dragWarnEncircled) : 0;
         int h=Math.max(24,CFG.TEXT_HEIGHT+10),w=h*3;
         {
@@ -1182,7 +1204,7 @@ public final class Hoi4MobileCmd517 {
         } finally { batch.setColor(saved); }
     }
 
-    private static final Color cardTint=new Color();
+    private static final Color cardTint=new Color(1f, 1f, 1f, 1f);
     private static final StringBuilder cardLine=new StringBuilder(96);
     private static int cardProv=-1, cardSession, cardX, cardY, cardW, cardRow, cardClose;
     private static boolean cardHidden, cardPressed, closePressed;
@@ -1252,6 +1274,11 @@ public final class Hoi4MobileCmd517 {
             cardPanel(batch,HudSkin399s43.DRAWER_HEADER,cardX,cardY,width,cardClose);
             HudClock399s43.label(batch,"战斗修正",cardX,cardY,width-cardClose,cardClose,brass,1f);
             cardPanel(batch,HudSkin399s43.DRAWER_CLOSE,right-cardClose,cardY,cardClose,cardClose);
+            if (closePressed) {
+                batch.setColor(1f,.58f,.12f,.82f);
+                batch.draw(white,right-cardClose+1,-cardY-cardClose+1,cardClose-2,cardClose-2);
+                batch.setColor(1f,1f,1f,1f);
+            }
             HudClock399s43.label(batch,"×",right-cardClose,cardY,cardClose,cardClose);
             int top=cardY+cardClose;
             cardPanel(batch,HudSkin399s43.DRAWER_CARD,cardX,top,width,5*cardRow);
@@ -1307,6 +1334,7 @@ public final class Hoi4MobileCmd517 {
         if (closePressed && close) {
             cardHidden=true;
             cardW=0;
+            play(SoundsManager.SOUND_CLICK3,1f);
         }
         closePressed=false;
         return true;

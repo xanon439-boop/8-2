@@ -12,9 +12,8 @@ public final class Hoi4TacticalHud517 {
             CANCEL=7, BACKGROUND=8, BOX=9, AUTO=10, CREATE=11, REFILL=12, ALL=13,
             DROP_ATTACK=14, DROP_ALL=15, CLOSE=16, EXIT=17, OUTSIDE=19, POP_FILL=20, SPLIT=21, FALLBACK=22, RAIL=23;
     private static final int[][] bars={
-        {}, {BOX,AUTO}, {CREATE,RAIL,CANCEL}, {REFILL,BOX,MORE}, {FRONT,ATTACK,EXECUTE,RAIL,MORE}
+        {}, {BOX,AUTO}, {CREATE,SPLIT,RAIL,CANCEL}, {REFILL,BOX,MORE}, {FRONT,ATTACK,EXECUTE,RAIL,MORE}
     };
-    private static final int[] multi={CREATE,SPLIT,RAIL,CANCEL};
     private static final int PAGE=24, CAUTIOUS=25, BALANCED=26, AGGRESSIVE=27;
     private static final int[] narrowArmy={FRONT,ATTACK,EXECUTE,MORE};
     private static final int[] armyGrid={CAUTIOUS,BALANCED,AGGRESSIVE,FALLBACK,ALL,POP_FILL,
@@ -47,6 +46,7 @@ public final class Hoi4TacticalHud517 {
     private static BattlePlans$Plan primary;
     private static Object line;
     private static String lastFeedback;
+    private static String downReason;
 
     static int clampBarX(int center, int width, int left, int right) {
         return Math.max(left, Math.min(center-width/2, right-width));
@@ -91,14 +91,13 @@ public final class Hoi4TacticalHud517 {
 
     private static void layoutTop(int left,int right,int pad,int text,String feedback) {
         message.setLength(0);
-        if (feedback!=null && (moreOpen || mode==MODE_QUICK_FRONT || mode==MODE_QUICK_ATTACK)) caption=feedback;
+        if (feedback!=null) caption=feedback;
         else if (boxMode) caption="框选模式：直接拖动地图框选部队";
         else if (mode==MODE_DRAG_ORDER) caption="松手下达行军/进攻命令";
         else if (mode==MODE_LONG_BOX) caption="拖动框选部队 · 松手确认";
         else if (mode==MODE_QUICK_FRONT) caption="点邻国地块沿边境布防";
         else if (mode==MODE_QUICK_ATTACK) caption="在敌境拖划进攻目标，松手保存";
         else if (!moreOpen && mode==MODE_NONE && rail) caption="铁路战略部署：点击目标省沿铁路高速调兵";
-        else if (feedback!=null) caption=feedback;
         else if (stateId==2) caption="点底部集团军卡可一步并入";
         else if (selected>0) caption=message.append("已选 ").append(selected).append(" 师 · 拖棋子或点地图行军");
         else caption=feedback;
@@ -158,11 +157,15 @@ public final class Hoi4TacticalHud517 {
         hidden=false;
         int pad=Math.max(3,CFG.PADDING), text=Math.max(1,CFG.TEXT_HEIGHT);
         int safeLeft=Math.max(0,AoCGame.LEFT), safeRight=Math.max(0,AoCGame.RIGHT);
-        mode=getMode();
-        boxMode=isBoxSelectMode();
+        int nextMode=getMode();
+        boolean nextBox=isBoxSelectMode(), nextRail=isRailDeployActive();
+        if ((nextMode!=MODE_NONE && nextMode!=mode) || (nextBox && !boxMode) || (nextRail && !rail))
+            Hoi4ArmyQuick517.clearSuccessFeedback();
+        mode=nextMode;
+        boxMode=nextBox;
         long active=getActiveArmySlot();
         int count=getSelectedCount();
-        rail=isRailDeployActive();
+        rail=nextRail;
         if (active!=slot || selected!=count || lastTarget!=FieldTouch.armyTarget
                 || rail!=lastRailActive) refresh=true;
         if (active!=slot || active<=0 || mode!=MODE_NONE) closeMore();
@@ -172,7 +175,7 @@ public final class Hoi4TacticalHud517 {
         String feedback=Hoi4ArmyQuick517.getFeedbackText();
         updateArmy(feedback);
         stateId=resolveHudState(slot,units,selected);
-        bar=stateId==2 && selected>=2 ? multi : bars[stateId];
+        bar=bars[stateId];
         grid=units>0 ? armyGrid : emptyGrid;
         keys=bar.length;
         FormationDockUi$Bounds bo=FormationDockUi.shown;
@@ -279,17 +282,33 @@ public final class Hoi4TacticalHud517 {
     }
 
     private static boolean enabled(int id) {
+        return disabledReason(id)==null;
+    }
+
+    private static String disabledReason(int id) {
         switch (id) {
-            case ATTACK: return front;
-            case EXECUTE: return canExecute;
-            case DROP_ATTACK: return goals;
-            case DROP_ALL: return plan;
-            case CAUTIOUS: case BALANCED: case AGGRESSIVE: return units>0 && plan;
-            case ALL: return units>0;
-            case POP_FILL: case REFILL: case AUTO: return units<24 && free>0;
-            case CREATE: return canCreate;
-            default: return true;
+            case ATTACK: return front ? null : "请先画前线";
+            case EXECUTE: return canExecute ? null : !front ? "请先画前线" : "无进攻目标，无法执行";
+            case DROP_ATTACK: return goals ? null : "没有可删除的进攻线";
+            case DROP_ALL: return plan ? null : "无作战计划，无法删除";
+            case CAUTIOUS: case BALANCED: case AGGRESSIVE:
+                if (!plan) return "无作战计划，无法调姿态";
+                return units>0 ? null : "请先为集团军编入部队";
+            case ALL: return units>0 ? null : "集团军无可选部队";
+            case POP_FILL: case REFILL: case AUTO:
+                return units>=24 ? "集团军已满编" : free>0 ? null : "暂无可编入的空闲师";
+            case CREATE: return canCreate ? null : "请选择可编入的己方空闲师";
+            case SPLIT: return selected>=2 ? null : "需选中至少 2 师才能拆半";
+            default: return null;
         }
+    }
+
+    private static boolean reject(String reason) {
+        Hoi4ArmyQuick517.resetClearArm();
+        Hoi4ArmyQuick517.setFeedback(reason);
+        Hoi4Sound515.tryPlay(CFG.soundsManager,SoundsManager.SOUND_CLICK3,.55f);
+        CFG.setRender_3(true);
+        return true;
     }
 
     private static String label(int id) {
@@ -449,16 +468,14 @@ public final class Hoi4TacticalHud517 {
             int start=secondPage ? capacity : 0;
             for (int i=0;i<capacity && start+i<gridSize;i++) {
                 if (!inside(x,y,l+i%columns*(col+gap),t+i/columns*(row+gap),col,row)) continue;
-                int id=grid[start+i];
-                return enabled(id) ? id : BACKGROUND;
+                return grid[start+i];
             }
             return BACKGROUND;
         }
         if (inside(x,y,topX,topY,topW,topH))
             return x>=topX+topW-cancelW ? EXIT : BACKGROUND;
         if (inside(x,y,barX,barY,barW,barH)) {
-            int id=bar[(x-barX)/cell];
-            return enabled(id) ? id : BACKGROUND;
+            return bar[(x-barX)/cell];
         }
         return 0;
     }
@@ -470,10 +487,13 @@ public final class Hoi4TacticalHud517 {
         boolean modal=moreOpen;
         int initial=target(x,y);
         if (initial==0) return false;
+        downReason=disabledReason(initial);
         refresh=true;
         layout();
         pressed=initial==BACKGROUND ? BACKGROUND : target(x,y);
         if (modal && (!moreOpen || initial!=pressed)) pressed=OUTSIDE;
+        else if (initial!=pressed) pressed=BACKGROUND;
+        if (downReason==null) downReason=disabledReason(pressed);
         if (pressed==0) pressed=BACKGROUND;
         if (pressed==OUTSIDE) closeMore();
         downSlot=slot;
@@ -498,58 +518,90 @@ public final class Hoi4TacticalHud517 {
         if (hidden || id==BACKGROUND || id==OUTSIDE) return true;
         refresh=true;
         layout();
-        if (id!=target(x,y) || downSlot!=slot || downState!=stateId || downMode!=mode
-                || downRail!=rail || downBox!=boxMode || downPrimary!=primary || id==EXECUTE && running!=downRunning)
-            return true;
+        if (hidden || downMode!=mode || downRail!=rail || downBox!=boxMode) return true;
+        if (id==EXIT || id==CLOSE || id==CANCEL) {
+            if (id!=target(x,y)) return true;
+        } else {
+            if (downSlot>0 && (slot<=0 || roster==null || roster.armySlots==null || !roster.armySlots.containsKey(downSlot)))
+                return reject("集团军已失效，请重新选择");
+            if (downSlot!=slot) return true;
+            if (downPrimary!=null && primary==null) return reject("作战计划已失效，请重新选择");
+            if (id!=target(x,y) || downState!=stateId) return true;
+            String reason=disabledReason(id);
+            if (reason!=null || downReason!=null) return reject(reason!=null ? reason : downReason);
+            if (downPrimary!=primary || id==EXECUTE && running!=downRunning) return true;
+        }
         refresh=true;
         int sound=SoundsManager.SOUND_CLICK;
+        boolean ok=true, played=false;
         if (id!=DROP_ALL) Hoi4ArmyQuick517.resetClearArm();
         if (id!=PAGE && id!=MORE && (id<CAUTIOUS || id>AGGRESSIVE) && id!=DROP_ALL && id!=POP_FILL) closeMore();
         switch (id) {
             case PAGE: secondPage=!secondPage; break;
-            case SPLIT: splitSelectionHalf(); break;
-            case FALLBACK: startFallbackLine(slot); break;
-            case RAIL: toggleRailDeploy(slot); break;
-            case FRONT: startQuickFront(slot); sound=SoundsManager.SOUND_MOVE_ARMY; break;
-            case ATTACK: startQuickAttack(slot); sound=SoundsManager.SOUND_WAR; break;
+            case SPLIT: ok=splitSelectionHalf()>0; break;
+            case FALLBACK: ok=startFallbackLine(slot); break;
+            case RAIL:
+                boolean closing=rail && (slot<=0 || Hoi4ArmyQuick517.selectionBelongsTo(slot));
+                ok=toggleRailDeploy(slot) || (closing && !isRailDeployActive());
+                break;
+            case FRONT:
+                startQuickFront(slot);
+                if (getMode()!=MODE_QUICK_FRONT) return reject("无法进入前线绘制，请重新选择集团军");
+                Hoi4ArmyQuick517.clearSuccessFeedback();
+                sound=SoundsManager.SOUND_MOVE_ARMY;
+                break;
+            case ATTACK:
+                startQuickAttack(slot);
+                if (getMode()!=MODE_QUICK_ATTACK) return reject("无法进入进攻线绘制，请检查前线");
+                Hoi4ArmyQuick517.clearSuccessFeedback();
+                sound=SoundsManager.SOUND_WAR;
+                break;
             case EXECUTE:
-                toggleExecute(slot);
-                if (!downRunning) sound=SoundsManager.SOUND_MOVE_ARMY;
+                ok=Hoi4ArmyQuick517.tryToggleExecute(slot);
+                if (ok && !downRunning) sound=SoundsManager.SOUND_MOVE_ARMY;
                 break;
             case MORE:
                 if (moreOpen) closeMore();
                 else {
-                    if (boxMode) exitBoxSelect();
+                    if (boxMode) { exitBoxSelect(); played=true; }
                     else if (mode==MODE_QUICK_FRONT || mode==MODE_QUICK_ATTACK) Hoi4MobileCmd517.cancelMode();
+                    Hoi4ArmyQuick517.clearSuccessFeedback();
                     moreOpen=true;
                 }
                 break;
-            case BOX: toggleBoxSelect(); break;
-            case AUTO: onCreateFromDock(); break;
-            case CREATE: quickCreateFromSelection(); break;
-            case CAUTIOUS: case BALANCED: case AGGRESSIVE:
-                Hoi4ArmyQuick517.setStance(slot,id-CAUTIOUS);
+            case BOX:
+                Hoi4ArmyQuick517.clearSuccessFeedback();
+                toggleBoxSelect();
+                played=true;
                 break;
-            case REFILL: case POP_FILL: quickFillArmy(slot); break;
-            case ALL: selectArmyUnits(slot); break;
-            case DESK: openLegacyArmyDesk(slot); break;
-            case DROP_ATTACK: clearAttackLineOnly(slot); break;
+            case AUTO: ok=onCreateFromDock(); played=ok; break;
+            case CREATE: ok=quickCreateFromSelection(); played=ok; break;
+            case CAUTIOUS: case BALANCED: case AGGRESSIVE:
+                ok=Hoi4ArmyQuick517.trySetStance(slot,id-CAUTIOUS);
+                break;
+            case REFILL: case POP_FILL: ok=quickFillArmy(slot)>0; break;
+            case ALL: ok=Hoi4ArmyQuick517.trySelectArmyUnits(slot); break;
+            case DESK: openLegacyArmyDesk(slot); ok=ArmyDesk.panel!=null && ArmyDesk.slot==slot; break;
+            case DROP_ATTACK: ok=clearAttackLineOnly(slot); break;
             case DROP_ALL:
-                clearArmyOrders(slot);
-                if (!Hoi4ArmyQuick517.isClearArmed(slot)) closeMore();
+                ok=Hoi4ArmyQuick517.tryClearArmyOrders(slot);
+                if (Hoi4ArmyQuick517.isClearArmed(slot)) {
+                    ok=true;
+                    sound=SoundsManager.SOUND_CLICK2;
+                } else closeMore();
                 break;
             case EXIT:
-                if (boxMode) exitBoxSelect();
-                else if (rail && mode==MODE_NONE) toggleRailDeploy(slot);
+                if (boxMode) { exitBoxSelect(); played=true; }
+                else if (rail && mode==MODE_NONE) toggleRailDeploy(0L);
                 else clearAllSelectionAndMode();
                 break;
             case CANCEL:
-                if (rail) toggleRailDeploy(slot);
+                if (rail) toggleRailDeploy(0L);
                 clearAllSelectionAndMode();
                 break;
             case CLOSE: break;
         }
-        Hoi4Sound515.tryPlay(CFG.soundsManager,sound,1f);
+        if (!played) Hoi4Sound515.tryPlay(CFG.soundsManager,ok ? sound : SoundsManager.SOUND_CLICK3,ok ? 1f : .55f);
         CFG.setRender_3(true);
         return true;
     }

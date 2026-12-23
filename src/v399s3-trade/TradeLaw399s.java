@@ -28,6 +28,7 @@ final class TradeLaw399s {
         if (!PoliticalPower.spend(civ, COST)) return false;
         country.tradeLaw341 = law;
         country.tradeLawTurn341 = Game_Calendar.TURN_ID;
+        Occ340.version++;
         CampaignTrade.invalidateMarketPolicy399s();
         return true;
     }

@@ -10,6 +10,7 @@ public final class Clock399s43 {
     private static boolean dateCached;
     private static int combatHours, recoveryHours;
     private static double fraction, carryMs;
+    private static double visualFloorProgress;
     private static long revision;
     private static long lastPumpFrame = -1L;
     private static final long FRAME_NS = Hoi4Defines400.FRAME_BUDGET_NANOS;
@@ -65,6 +66,7 @@ public final class Clock399s43 {
         baseDay = Game_Calendar.currentDay;
         dateCached = false;
         hours = 0;
+        visualFloorProgress = 0.0;
         combatHours = recoveryHours = 0;
         fraction = 0;
         carryMs = 0;
@@ -181,7 +183,7 @@ public final class Clock399s43 {
     private static double displayFraction() {
         if (hours >= 24) return 0.0;
         if (carryMs >= 3600000.0) return 0.999;
-        return Math.max(0.0, Math.min(fraction, 0.999));
+        return Math.max(visualFloorProgress, Math.min(fraction, 0.999));
     }
 
     public static float hourFraction() { return (float) displayFraction(); }
@@ -249,8 +251,14 @@ public final class Clock399s43 {
         int previous = speed();
         int next = clampSpeed(value);
         if (next < previous) {
-            carryMs = 0.0;
-            fraction = fraction > 0.0 ? Math.min(fraction, Math.nextAfter(0.999, 0.0)) : 0.0;
+            if (hours == 24) {
+                carryMs %= 3600000.0;
+            } else {
+                // Dropping queued hours must not rewind the display or advance settlement.
+                visualFloorProgress = displayFraction();
+                carryMs = 0.0;
+                fraction = fraction > 0.0 ? Math.min(fraction, Math.nextAfter(0.999, 0.0)) : 0.0;
+            }
         }
         RTS.SPEED = next;
         if (!RTS.PAUSE) RTS.resetTime();
@@ -441,6 +449,7 @@ public final class Clock399s43 {
                 remaining -= 1;
                 hoursStartedThisFrame++;
                 hours++;
+                visualFloorProgress = 0.0;
                 revision++;
                 pending = hours == 24;
                 // Keep turnProgress at 1 until the native calendar advances.
@@ -462,6 +471,7 @@ public final class Clock399s43 {
                 }
             }
             fraction = Math.max(0, remaining);
+            if (fraction >= visualFloorProgress) visualFloorProgress = 0.0;
             return false;
         } finally {
             updating = false;

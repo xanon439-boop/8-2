@@ -82,6 +82,19 @@ public final class Hoi4CombatSnapshot520 {
         return base;
     }
 
+    // Only a clock notification can establish midnight after a nonzero hour.
+    private static boolean lateMidnight(int t, int h, int generation) {
+        long start = (long) t * 24L;
+        return h == 0 && generation == lastSession && t == lastTurn
+                && lastAbsHour > start && lastAbsHour < start + 24L;
+    }
+
+    private static boolean stale(int i, int id, long now, int generation, int step) {
+        // Unknown step (-1) ranks below every valid step for this province and hour.
+        return session[i] == generation && (now < absHour[i]
+                || (provId[i] == id && now == absHour[i] && step < dayStep[i]));
+    }
+
     private static boolean validStep(int step) {
         return step == -1 || (step >= 1 && step <= 3);
     }
@@ -103,13 +116,20 @@ public final class Hoi4CombatSnapshot520 {
     static synchronized void invalidateSide(int id, int attacker, int defender, int t, int h,
             int generation, boolean forAttacker, int step) {
         if (!validStep(step) || !validKey(id, attacker, defender, t, h)) return;
+        if (lateMidnight(t, h, generation)) return;
         long now = resolveAbsHour(t, h, generation);
         if (now < 0) return;
         for (int i = 0; i < CAP; i++) {
             if (provId[i] != id) continue;
+            if (stale(i, id, now, generation, step)) return;
             if (!matches(i, attacker, defender, now, generation, step)
                     || !(forAttacker ? hasDefProvince[i] : hasAtkProvince[i])) {
-                provId[i] = -1;
+                // Keep the newest step as a tombstone for late writes to this province.
+                session[i] = generation;
+                absHour[i] = now;
+                dayStep[i] = step;
+                hasAtkProvince[i] = hasDefProvince[i] = false;
+                hasAtkFinal[i] = hasDefFinal[i] = false;
             } else if (forAttacker) {
                 hasAtkProvince[i] = hasAtkFinal[i] = false;
                 terrainAtkMult[i] = fortMult[i] = nightMult[i] = atkProvMult[i] = atkFinalMult[i] = 1.0;
@@ -123,18 +143,20 @@ public final class Hoi4CombatSnapshot520 {
 
     private static int acquire(int id, int attacker, int defender, int t, int h, int generation, int step) {
         if (!validKey(id, attacker, defender, t, h)) return -1;
+        if (lateMidnight(t, h, generation)) return -1;
         long now = advanceClock(t, h, generation);
         if (now < 0) return -1;
         int slot = 0;
         for (int i = 0; i < CAP; i++) {
             if (provId[i] == id) {
-                if (matches(i, attacker, defender, now, generation, step)) return i;
+                if (valid(i) && matches(i, attacker, defender, now, generation, step)) return i;
                 slot = i;
                 break;
             }
-            // An invalidated slot may precede an existing entry for this province.
+            // A free slot may precede an existing entry for this province.
             if (provId[slot] >= 0 && (provId[i] < 0 || seq[i] < seq[slot])) slot = i;
         }
+        if (provId[slot] >= 0 && stale(slot, id, now, generation, step)) return -1;
         provId[slot] = -1;
         absHour[slot] = now;
         dayStep[slot] = step;
@@ -204,6 +226,7 @@ public final class Hoi4CombatSnapshot520 {
     public static synchronized void recordFinalEval(int id, int attacker, int defender, int t, int h,
             int generation, double finalMult, boolean forAttacker, int step) {
         if (!validStep(step) || !validMultiplier(finalMult) || !validKey(id, attacker, defender, t, h)) return;
+        if (lateMidnight(t, h, generation)) return;
         long now = resolveAbsHour(t, h, generation);
         int i = findSlotRaw(id, t, h, generation);
         if (i < 0 || !matches(i, attacker, defender, now, generation, step)) return;
@@ -219,7 +242,7 @@ public final class Hoi4CombatSnapshot520 {
     }
 
     private static boolean fresh(int i, long now, int currentSession) {
-        if (provId[i] < 0 || session[i] != currentSession) return false;
+        if (!valid(i) || session[i] != currentSession) return false;
         long age = now - absHour[i];
         return age >= 0 && age <= 24;
     }
@@ -261,7 +284,8 @@ public final class Hoi4CombatSnapshot520 {
     }
 
     private static boolean valid(int i) {
-        return i >= 0 && i < CAP && provId[i] >= 0 && session[i] == lastSession;
+        return i >= 0 && i < CAP && provId[i] >= 0 && session[i] == lastSession
+                && (hasAtkProvince[i] || hasDefProvince[i]);
     }
 
     /**
