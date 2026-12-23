@@ -246,7 +246,12 @@ public final class Clock399s43 {
 
     public static boolean setSpeed(int value) {
         if (!hudVisible()) return false;
+        int previous = speed();
         int next = clampSpeed(value);
+        if (next < previous) {
+            carryMs = 0.0;
+            fraction = fraction > 0.0 ? Math.min(fraction, Math.nextAfter(0.999, 0.0)) : 0.0;
+        }
         RTS.SPEED = next;
         if (!RTS.PAUSE) RTS.resetTime();
         revision++;
@@ -424,7 +429,7 @@ public final class Clock399s43 {
             HourlyScheduler399s57.pump(hours);
             if (paused() || !available()) return false;
             int currentSpeed = speed();
-            int frameLimit = clampHoursPerFrame(24, currentSpeed);
+            int frameLimit = clampHoursPerFrame(2, currentSpeed);
             double remaining = fraction + carryMs / 3600000.0 + Math.min(0.1, deltaSeconds) * Hoi4CombatMath400.hoursPerSecond(currentSpeed);
             carryMs = 0;
             fraction = 0;
