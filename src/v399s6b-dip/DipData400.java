@@ -252,7 +252,7 @@ final class DipData400 {
             if (Dip345.blocked(me, t)) sb.append(Dip345.embargoed(me, t) ? " · 禁运中" : " · 被禁运");
             if (Dip345.attache(me, t)) sb.append(" · 武官驻在");
             int left = Dip400.guaranteeLeft(me, t);
-            if (left > 0) sb.append(" · 保障 ").append(left).append(" 回合");
+            if (left > 0) sb.append(" · 保障 ").append(left).append(" 天");
         } catch (RuntimeException ex) {
             // 取不到时只显示国名
         }
@@ -335,13 +335,13 @@ final class DipData400 {
         Item a = new Item("vol");
         a.name = "派遣志愿军";
         a.cost = "免费";
-        a.effect = "本国补给，每 20 个师可派 1 个，派出后 " + Vol340.TRANSIT + " 回合到达";
+        a.effect = "本国补给，每 20 个师可派 1 个，派出后 " + Vol340.TRANSIT + " 天到达";
         a.cool = "";
         if (why == null) {
             int n = Math.max(1, Math.min(volN, room));
             a.status = "可派 " + room + " 个师";
             a.tone = TONE_GOOD;
-            a.effect = "派 " + n + " 个师，本国补给，" + Vol340.TRANSIT + " 回合后到达";
+            a.effect = "派 " + n + " 个师，本国补给，" + Vol340.TRANSIT + " 天后到达";
             a.btn(new Btn(ACT_VOL_MINUS, 0, "−", n > 1, "已是最少 1 个师", null, STYLE_SIGN));
             a.btn(new Btn(ACT_VOL_PLUS, 0, "+", n < room, "已达可派上限", null, STYLE_SIGN));
             a.btn(new Btn(ACT_VOL_SEND, n, "派出", true, null, null, STYLE_TEXT));
@@ -366,7 +366,7 @@ final class DipData400 {
             b.tone = TONE_GOOD;
             b.cost = "免费";
             b.effect = self > 0 ? "你在地图上指挥，可召回或交给对方" : "对方电脑指挥，可收回指挥权";
-            b.cool = "召回 " + Vol340.TRANSIT + " 回合";
+            b.cool = "召回 " + Vol340.TRANSIT + " 天";
             b.btn(new Btn(ACT_VOL_RECALL, 0, "召回", true, null, null, STYLE_TEXT));
             if (self > 0) b.btn(new Btn(ACT_VOL_COMMAND, 0, "指挥", true, null, null, STYLE_TEXT));
             b.btn(new Btn(ACT_VOL_SELF, 0, self > 0 ? "交对方" : "收回", true, null, null, STYLE_TEXT));
@@ -382,7 +382,7 @@ final class DipData400 {
         a.name = "保障独立";
         a.cost = "0.5 外交点";
         a.effect = "对方被宣战时，你被召唤参战";
-        a.cool = left > 0 ? "剩 " + left + " 回合" : turns > 0 ? "有效 " + turns + " 回合" : "";
+        a.cool = left > 0 ? "剩 " + left + " 天" : turns > 0 ? "有效 " + turns + " 天" : "";
         boolean full = left > 0 && left >= turns;
         if (left > 0) {
             a.status = "保障中";
@@ -456,7 +456,7 @@ final class DipData400 {
         a.name = "支持政党";
         a.cost = Dip345.PARTY_PP + " PP";
         a.effect = "支持率 +3% · 非执政党关系 −5";
-        a.cool = wait < 0 ? "—" : wait > 0 ? "冷却 " + wait + " 回合" : "每 " + Dip345.PARTY_COOLDOWN + " 回合 1 次";
+        a.cool = wait < 0 ? "—" : wait > 0 ? "冷却 " + wait + " 天" : "每 " + Dip345.PARTY_COOLDOWN + " 天 1 次";
         a.status = why == null ? "可支持" : shortWhy(why);
         a.tone = why == null ? TONE_GOOD : TONE_BAD;
         a.btn(new Btn(ACT_PARTY_TOGGLE, 0, open ? "收起" : "选政党", why == null, why, null, STYLE_TEXT));
@@ -492,7 +492,7 @@ final class DipData400 {
         a.name = "原材料贸易";
         a.cost = "免费";
         a.effect = "打开贸易面板，按资源签进口合同";
-        a.cool = "合同下回合生效";
+        a.cool = "合同次日生效";
         a.status = why == null ? "可贸易" : shortWhy(why);
         a.tone = why == null ? TONE_GOOD : TONE_BAD;
         a.btn(new Btn(ACT_TRADE, 0, "贸易", why == null, why, null, STYLE_TEXT));

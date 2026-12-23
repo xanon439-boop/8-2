@@ -212,7 +212,7 @@ final class Law400 {
     static String banHint(Civilization civ, PartyDecisions$Action a) {
         if (a == PartyDecisions$Action.BAN) {
             return "暂停参选，可花 " + pp(PartyDecisions$Action.REPEAL.basePrice(civ)) + " 解除；再次封禁需等 "
-                    + PartyDecisions.cooldown(civ, a) + " 回合";
+                    + PartyDecisions.cooldown(civ, a) + " 天";
         }
         if (a == PartyDecisions$Action.REPEAL) return "恢复参选资格，支持率从 0% 起";
         return "";
@@ -233,7 +233,7 @@ final class Law400 {
             return "政党数据已更新，请重新查看";
         }
         if (isRoute(a)) return "该决议需要选择路线";
-        if (!PartyDecisions.current(game, me, turn, st)) return "确认已跨回合或国家切换";
+        if (!PartyDecisions.current(game, me, turn, st)) return "已跨日或已切换国家，请重新确认";
         Civilization civ = game.getCiv(me);
         if (!name.equals(st.parties[idx]) || !PartyDecisions.matches(st, snap)) return stale();
         if (price != PartyDecisions.price(me, st, idx, a)) return stale();

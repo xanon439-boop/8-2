@@ -38,7 +38,11 @@ public final class HudRoot399s43 {
     }
 
     private static boolean combatCardVisible() {
-        return Clock399s43.hudVisible() && mapPanelsClear()
+        return Clock399s43.hudVisible() && combatCardPanelsClear();
+    }
+
+    private static boolean combatCardPanelsClear() {
+        return mapPanelsClear()
                 && (!Hoi4Hud.panelBlocking() || isCombatDetailOpen())
                 && !Hoi4TacticalHud517.hit(-1, -1);
     }
@@ -75,9 +79,10 @@ public final class HudRoot399s43 {
     }
 
     public static void draw(SpriteBatch oSB) {
-        if (Clock399s43.hudVisible()) Clock399s43.pumpBackgroundTurn();
+        final boolean visible = Clock399s43.hudVisible();
+        if (visible) Clock399s43.pumpBackgroundTurn();
         cancelMultiTouch();
-        if (!suppressLegacyTurnButton()) {
+        if (!visible) {
             hideCombatCard();
             Hoi4TacticalHud517.hide();
             pressed = 0;
@@ -196,7 +201,7 @@ public final class HudRoot399s43 {
             if (pressed == TACTICAL) pressed = 0;
             Hoi4TacticalHud517.hide();
         }
-        if (combatCardVisible()) Hoi4MobileCmd517.drawCombatModifierCard(sb);
+        if (combatCardPanelsClear()) Hoi4MobileCmd517.drawCombatModifierCard(sb);
         else hideCombatCard();
     }
 
@@ -364,7 +369,7 @@ public final class HudRoot399s43 {
         if (target(x, y, false) != id) return true;
         switch (id) {
             case HudClock399s43.GLOBE:
-                if (Clock399s43.available()) WorldTension.open();
+                if (Clock399s43.hudVisible()) WorldTension.open();
                 break;
             case -1: case -2: case -3: case -4: case -5:
                 selectMode(-1-id);
@@ -456,7 +461,7 @@ public final class HudRoot399s43 {
     }
 
     private static void selectMode(int mode) {
-        if (!Clock399s43.available()) return;
+        if (!Clock399s43.hudVisible()) return;
         if (CFG.viewsManager == null || CFG.game == null || OrderMenu.active != null) return;
         if (mode == 4 && (CFG.SPECTATOR_MODE || SeaMap.specialPicking())) return;
         if (RailConstruction399s38.drawing()) {

@@ -766,12 +766,12 @@ final class DipDesk400 {
                     break;
                 }
                 int sent = Vol340.send(me, target, Math.min(b.param, Vol340.room(me, target)));
-                text = sent > 0 ? "已派出 " + sent + " 个师，" + Vol340.TRANSIT + " 回合后到达" : "没有空闲的师可派";
+                text = sent > 0 ? "已派出 " + sent + " 个师，" + Vol340.TRANSIT + " 天后到达" : "没有空闲的师可派";
                 break;
             }
             case DipData400.ACT_VOL_RECALL: {
                 int k = Vol340.recall(me, target);
-                text = "已召回 " + k + " 个师（" + Vol340.TRANSIT + " 回合后回到本国）";
+                text = "已召回 " + k + " 个师（" + Vol340.TRANSIT + " 天后回到本国）";
                 break;
             }
             case DipData400.ACT_VOL_COMMAND: {
@@ -788,7 +788,7 @@ final class DipDesk400 {
             }
             case DipData400.ACT_GUARANTEE: {
                 String r = Dip400.doGuarantee(me, target);
-                text = r != null ? r : "已保障 " + name() + " 独立，剩 " + Dip400.guaranteeLeft(me, target) + " 回合";
+                text = r != null ? r : "已保障 " + name() + " 独立，剩 " + Dip400.guaranteeLeft(me, target) + " 天";
                 break;
             }
             case DipData400.ACT_GUARANTEE_REVOKE: {

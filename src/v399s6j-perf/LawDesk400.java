@@ -843,7 +843,7 @@ final class LawDesk400 {
             }
             case LawData400.ACT_OCC_SET: {
                 String r = Law400.doOcc(me, b.param);
-                text = r != null ? r : "占领法已改为 " + Law341.OCC[b.param] + "，10 回合内逐步生效";
+                text = r != null ? r : "占领法已改为 " + Law341.OCC[b.param] + "，10 天内逐步生效";
                 changed = r == null;
                 break;
             }

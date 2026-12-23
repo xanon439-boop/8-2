@@ -215,7 +215,7 @@ final class Dip400 {
         if (!Dip345.hasPartyChoice(st)) return "没有可提高支持率的政党";
         int wait = partyWait(me, t);
         if (wait < 0) return "冷却状态读取失败，请稍后重试";
-        if (wait > 0) return wait + " 回合后才能再支持";
+        if (wait > 0) return wait + " 天后才能再支持";
         if (!PoliticalPower.canAfford(me, PARTY_COST)) return "政治点数不足（需要 " + Dip345.PARTY_PP + "）";
         return null;
     }
@@ -401,7 +401,7 @@ final class Dip400 {
         if (!ctx.valid(me, t) || st == null || i < 0 || st.parties == null || i >= st.parties.length
                 || parties == null || i >= parties.length || parties[i] == null
                 || !parties[i].equals(st.parties[i]) || st != party(t)) {
-            FieldTouch.note("外交目标或回合已变，请重新选择");
+            FieldTouch.note("外交目标或日期已变，请重新选择");
             return;
         }
         String r = doParty(me, t, i);

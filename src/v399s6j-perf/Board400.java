@@ -430,7 +430,7 @@ final class Board400 {
         redraw();
         if (changedTurn) {
             ensureFresh();
-            notice("回合已更新，请重新点击");
+            notice("日期已更新，请重新点击");
             return true;
         }
         if (stale || drag || was == null) return true;

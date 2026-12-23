@@ -164,7 +164,7 @@ final class BoardData400 {
         } catch (RuntimeException ex) {
             gain = 0;
         }
-        c.add("政治点", pp + (gain != 0 ? " · 每回合 " + (gain > 0 ? "+" : "") + PoliticalPower.fmt(gain) : ""));
+        c.add("政治点", pp + (gain != 0 ? " · 每日 " + (gain > 0 ? "+" : "") + PoliticalPower.fmt(gain) : ""));
         try {
             String s = Top397w.stability(civ(me));
             if (s != null && !s.isEmpty()) c.add("民心", "").detail(s);
@@ -191,7 +191,7 @@ final class BoardData400 {
             }
             if (node.krDays391 < 0 && node.turns > 0) {
                 l.bar(st.progress / (float) node.turns, GOLD);
-                dur = st.progress + " / " + node.turns + " 回合" + (dur.isEmpty() ? "" : " · " + dur);
+                dur = st.progress + " / " + node.turns + " 天" + (dur.isEmpty() ? "" : " · " + dur);
             }
             String effects = "";
             try {
@@ -226,7 +226,7 @@ final class BoardData400 {
             ecoEffect = "";
         }
         c.add("经济法案", ecoName).tone(GOLD).action(ACT_ECONOMY)
-                .detail(join(cool > 0 ? "冷却 " + cool + " 回合" : "", ecoEffect));
+                .detail(join(cool > 0 ? "冷却 " + cool + " 天" : "", ecoEffect));
         int con = ManpowerSupport.law(civ);
         String conName = con >= 0 && con < ManpowerSupport.LAWS.length ? ManpowerSupport.LAWS[con] : "?";
         String rate = con >= 0 && con < ManpowerSupport.RATES.length ? "可征人口 " + pct(ManpowerSupport.RATES[con]) : "";
@@ -396,7 +396,7 @@ final class BoardData400 {
         BoardLayout400.Card c = new BoardLayout400.Card("库存与产出").button("贸易 ›", ACT_TRADE);
         c.add("装备总库存", IndustryRules.fmt(Equipment.sumStock(me)));
         c.add("燃油", IndustryRules.fmt(IndustryRules.stock(me)));
-        c.add("上回合产量", IndustryRules.fmt(IndustryRules.country(me).lastOutput));
+        c.add("昨日产量", IndustryRules.fmt(IndustryRules.country(me).lastOutput));
         c.add("占领区产能", "40%").tone(DIM);
         try {
             int built = Res340.built(me);

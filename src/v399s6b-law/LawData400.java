@@ -171,9 +171,9 @@ final class LawData400 {
                 sb.append("占领法 · 当前：").append(Law341.OCC[now]);
                 if (progress < 1.0) {
                     sb.append(" · 正在从").append(Law341.OCC[Law341.occPrev(me)]).append("过渡 ")
-                            .append(Math.round(progress * 100)).append("%（每回合 +10%）");
+                            .append(Math.round(progress * 100)).append("%（每日 +10%）");
                 } else {
-                    sb.append(" · 已完全生效 · 换法后 10 回合内过渡");
+                    sb.append(" · 已完全生效 · 换法后 10 天内过渡");
                 }
             } else {
                 PartyPolitics$State st = Law400.partyState(me);
@@ -194,7 +194,7 @@ final class LawData400 {
             return note + "换法要连点两次确认，点别处取消。";
         }
         if (cat == Law400.OCC) {
-            return "占领法决定驻军多少、抵抗与顺从，以及从占领区拿多少东西；换法后效果在 10 回合内逐步生效。"
+            return "占领法决定驻军多少、抵抗与顺从，以及从占领区拿多少东西；换法后效果在 10 天内逐步生效。"
                     + "过渡中再换法会重新计时；进度未过半时，以上一部法为起点。要连点两次确认，点别处取消。";
         }
         return "每个政党有自己的决议；宣传与削弱共用冷却，封禁单独冷却；公投与内战点后要选路线。花点数的决议要连点两次确认，点别处取消。";
@@ -237,7 +237,7 @@ final class LawData400 {
         d.name = "原材料贸易";
         d.cost = "免费";
         d.effect = "打开贸易面板，按资源签进口合同、设预算与批数";
-        d.cool = "合同下回合生效";
+        d.cool = "合同次日生效";
         d.status = block == null ? "可打开" : why(block);
         d.tone = block == null ? TONE_GOOD : TONE_BAD;
         d.btn(new Btn(ACT_OPEN_TRADE, 0, "贸易面板", block == null, block, null, true));
@@ -253,7 +253,7 @@ final class LawData400 {
             a.name = Law341.OCC[law];
             a.effect = Law400.occEffect(law);
             a.cost = "免费";
-            a.cool = "10 回合过渡";
+            a.cool = "10 天过渡";
             if (law == now) {
                 a.status = progress < 1.0 ? "过渡中 " + Math.round(progress * 100) + "%" : "当前";
                 if (progress < 1.0) a.effect += "；现行（过渡插值）：" + Law400.occCurrent(me);
@@ -262,10 +262,10 @@ final class LawData400 {
             } else {
                 a.status = progress < 1.0 && law == prev ? "过渡来源" : "可更换";
                 a.tone = TONE_NORMAL;
-                a.btn(new Btn(ACT_OCC_SET, law, "更换", true, null, "更换为「" + Law341.OCC[law] + "」，10 回合内逐步生效", true)
+                a.btn(new Btn(ACT_OCC_SET, law, "更换", true, null, "更换为「" + Law341.OCC[law] + "」，10 天内逐步生效", true)
                         .ask(null, "换占领法").then(progress < 1.0
                                 ? "过渡中换法会重新计时，起点是「" + Law341.OCC[progress >= 0.5 ? now : prev] + "」"
-                                : "换法后重新计 10 回合过渡"));
+                                : "换法后重新计 10 天过渡"));
             }
             out.add(a);
         }
@@ -330,11 +330,11 @@ final class LawData400 {
             StringBuilder cd = new StringBuilder();
             if (actions.contains(PartyDecisions$Action.CAMPAIGN)) {
                 int w = Law400.partyWait(st, turn, PartyDecisions$Action.CAMPAIGN);
-                if (w > 0) cd.append("宣传冷却 ").append(w).append(" 回合");
+                if (w > 0) cd.append("宣传冷却 ").append(w).append(" 天");
             }
             if (actions.contains(PartyDecisions$Action.BAN)) {
                 int b = Law400.partyWait(st, turn, PartyDecisions$Action.BAN);
-                if (b > 0) cd.append(cd.length() > 0 ? " · " : "").append("封禁冷却 ").append(b).append(" 回合");
+                if (b > 0) cd.append(cd.length() > 0 ? " · " : "").append("封禁冷却 ").append(b).append(" 天");
             }
             h.effect = banned ? "已被封禁：只能解除封禁" : actions.isEmpty() ? "本党没有可办决议"
                     : cd.length() == 0 ? "决议没有冷却" : cd.toString();
@@ -371,9 +371,9 @@ final class LawData400 {
 
     /** 冷却栏：封禁写“冷却 N 回合”，宣传与削弱写“共用冷却 N 回合”（N 取实际值）；剩余回合在状态里说。 */
     private static String coolOf(Civilization civ, PartyDecisions$Action a) {
-        if (a == PartyDecisions$Action.BAN) return "冷却 " + PartyDecisions.cooldown(civ, a) + " 回合";
+        if (a == PartyDecisions$Action.BAN) return "冷却 " + PartyDecisions.cooldown(civ, a) + " 天";
         if (a == PartyDecisions$Action.CAMPAIGN || a == PartyDecisions$Action.OPPOSE) {
-            return "共用冷却 " + PartyDecisions.cooldown(civ, a) + " 回合";
+            return "共用冷却 " + PartyDecisions.cooldown(civ, a) + " 天";
         }
         return "无冷却";
     }
