@@ -1,0 +1,166 @@
+{
+  "calendarOrigin": [1936, 1, 1],
+  "catalogs": {
+    "generals": true,
+    "advisors": true,
+    "admirals": true,
+    "parties": true,
+    "politicalRules": true
+  },
+  "ideologySuffixes": ["极", "工", "激", "社", "自", "贸", "保", "威", "家", "国"],
+  "canonicalTags": {
+    "CANGV": "CAN",
+    "RUS1": "RUS"
+  },
+  "countryAliases": {
+    "CHN": [
+      {"tag": "QIE"},
+      {"tag": "FNG"}
+    ],
+    "OTT": [
+      {"tag": "TUR", "when": ["flag", "TUR_is_ottomans"]},
+      {"tag": "TUR", "nameContains": ["奥斯曼", "ottoman"]}
+    ],
+    "INT": [
+      {"tag": "FRA", "factionLeader": true},
+      {"tag": "FRA"}
+    ],
+    "ENT": [
+      {"tag": "CAN", "factionLeader": true},
+      {"tag": "GBR"},
+      {"tag": "CAN"}
+    ]
+  },
+  "focusTrees": {
+    "JAP": [
+      {"tree": "jap_subject", "subject": true},
+      {"tree": "jap"}
+    ],
+    "RUS": [{"tree": "rus1"}],
+    "CAN": [{"tree": "cangv"}]
+  },
+  "previousFocusTrees": {
+    "jap": ["jap_subject"],
+    "jap_subject": ["jap"]
+  },
+  "ideology": {
+    "ENG": [
+      {"focus": "ENG_home_rule", "value": "激"},
+      {"focus": "ENG_status_quo", "value": "工"},
+      {"focus": "ENG_political_commissars", "value": "极"}
+    ],
+    "AUS": [
+      {"focus": "AUS_sdap_industrial_workers_council", "value": "社"},
+      {"focus": "AUS_cs_national_austerity_council", "value": "保"}
+    ]
+  },
+  "eventContexts": {
+    "russia_elections_events.51": true,
+    "russia_elections_events.52": true
+  },
+  "regions": {
+    "moscow": "219",
+    "moskva": "219",
+    "莫斯科": "219"
+  },
+  "stateRights": {
+    "232": ["GER"],
+    "961": ["GER"],
+    "577": ["JAP"]
+  },
+  "stateFlags": {
+    "231": {
+      "georgian_state": {"country": "RUS", "variable": "georgiaAutonomy399g"}
+    }
+  },
+  "ownershipActions": {
+    "georgianAutonomy": {
+      "country": "RUS",
+      "whenVariable": "unionAutonomies399g",
+      "region": "231",
+      "ownedVariable": "georgiaAutonomy399g"
+    }
+  },
+  "namedOwnershipActions": {
+    "georgia399g": {
+      "country": "RUS",
+      "setVariable": "unionAutonomies399g",
+      "region": "231",
+      "ownedVariable": "georgiaAutonomy399g"
+    }
+  },
+  "missions": {
+    "RUS_land_reform_in_progress": {
+      "country": "RUS",
+      "durationDays": 430,
+      "openingDays": 430,
+      "onDueNative": [
+        [["all", ["ideology", "国"], ["stat", "krx.1e9694240086785517", ">", 2]], ["nativeEvent", "kr_rus_land_reform_result_3"]],
+        [["all", ["ideology", "国"], ["stat", "krx.1e9694240086785517", "=", 2]], ["nativeEvent", "kr_rus_land_reform_result_2"]],
+        [["all", ["ideology", "国"], ["stat", "krx.1e9694240086785517", "=", 1]], ["nativeEvent", "kr_rus_land_reform_result_1"]],
+        [["all", ["ideology", "国"], ["stat", "krx.1e9694240086785517", "=", 0]], ["nativeEvent", "kr_rus_land_reform_result_0"]],
+        [["all", ["not", ["ideology", "国"]], ["not", ["ideology", "极工激"]]], ["nativeEvent", "kr_rus_land_reform_democratic"]]
+      ]
+    },
+    "RUS_political_apathy": {
+      "country": "RUS",
+      "durationDays": 120,
+      "renewDays": 120,
+      "cancelWhenScriptKey": "missionCancel399g",
+      "activeProject": "RUS_political_apathy@ROOT",
+      "removeProjects": ["RUS_maklakov_resign@ROOT", "RUS_pass_progressive_legislation@ROOT"],
+      "onCancel": [["unvar", "RUS_apathy_var"]],
+      "onDue": [
+        ["variable", "RUS_apathy_var", "add", 1],
+        ["missionPenalty", "RUS_apathy_var", "support.base", "party399g"]
+      ]
+    }
+  },
+  "boundedVariables": {
+    "right": {
+      "variable": "RUS_right_anger",
+      "min": 1,
+      "max": 10,
+      "effects": {"RUS_right_anger_pp": 0.04}
+    },
+    "popular": {
+      "variable": "RUS_popular_anger",
+      "min": 1,
+      "max": 10,
+      "effects": {
+        "RUS_popular_anger_pp": 0.04,
+        "RUS_popular_anger_stability": -0.02,
+        "RUS_popular_anger_factory_output": -0.01
+      }
+    },
+    "military": {
+      "variable": "RUS_military_anger",
+      "min": 1,
+      "max": 10,
+      "effects": {
+        "RUS_military_anger_pp": 0.04,
+        "RUS_military_anger_stability": -0.02,
+        "RUS_military_anger_organisation": -0.02
+      },
+      "alternate": {
+        "RUS_military_anger_stability": -0.01,
+        "RUS_military_anger_morale": -0.03
+      }
+    },
+    "left": {
+      "variable": "RUS_left_anger",
+      "min": 1,
+      "max": 10,
+      "effects": {
+        "RUS_left_anger_stability": -0.01,
+        "RUS_left_anger_factory_output": -0.02
+      }
+    }
+  },
+  "legacy": {
+    "timerKeys": [
+      "var/deadline399g_RUS_land_reform_in_progress",
+      "var/deadline399g_RUS_political_apathy"
+    ]
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "migrationAnchor": "kr_generic_army_effort",
+  "migrationPrefix": "gen_",
+  "legacyTree": "__v146_generic",
+  "focusMigrations": {
+    "gen_council": "kr_generic_political_effort",
+    "gen_welfare": "kr_generic_welfare",
+    "gen_industry_survey": "kr_generic_industrial_effort",
+    "gen_industry_works": "kr_generic_construction_effort",
+    "gen_industry_arsenal": "kr_generic_production_effort",
+    "gen_industry_regions": "kr_generic_construction_effort_2",
+    "gen_industry_mass": "kr_generic_production_effort_2",
+    "gen_industry_rails": "kr_generic_infrastructure_effort",
+    "gen_science_chair": "kr_generic_extra_tech_slot",
+    "gen_science_network": "kr_generic_extra_tech_slot_2",
+    "gen_army_review": "kr_generic_army_effort",
+    "gen_army_equipment": "kr_generic_equipment_effort",
+    "gen_army_staff": "kr_generic_doctrine_effort",
+    "gen_army_armor": "kr_generic_armor_effort",
+    "gen_navy_review": "kr_generic_naval_effort",
+    "gen_navy_escort_end": "kr_generic_destroyer_effort",
+    "gen_navy_denial_end": "kr_generic_submarine_effort"
+  },
+  "milestones": {
+    "pol_1": "gen_council",
+    "pol_2": "gen_governance",
+    "pol_order": "gen_mobilize",
+    "pol_liberty": "gen_security",
+    "pol_youth": "gen_reserves",
+    "pol_welfare": "gen_welfare",
+    "pol_rearm": "gen_mobilization_charter",
+    "pol_prosper": "gen_recovery",
+    "pol_hegemon": "gen_defense_budget",
+    "ind_1": "gen_industry_survey",
+    "ind_2": "gen_industry_tools",
+    "ind_mass": "gen_industry_mass",
+    "ind_elite": "gen_industry_spares",
+    "ind_infra": "gen_industry_works",
+    "ind_tech": "gen_science_chair",
+    "ind_arsenal": "gen_industry_arsenal",
+    "ind_total": "gen_industry_disperse",
+    "mil_1": "gen_army_review",
+    "mil_2": "gen_army_guns",
+    "mil_cavalry": "gen_army_defense",
+    "mil_motor": "gen_army_maneuver",
+    "mil_doctrine": "gen_army_staff",
+    "mil_armor": "gen_army_armor",
+    "mil_final": "gen_army_defense_end"
+  },
+  "planningEnd": {
+    "year": 1940,
+    "month": 1,
+    "day": 1
+  },
+  "startingTemplates": [],
+  "iconNames": {
+    "pol_2": "war_support.png",
+    "pol_order": "war_support.png",
+    "pol_rearm": "war_support.png",
+    "war": "war_support.png",
+    "pol_prosper": "economy.png",
+    "ind_1": "economy.png",
+    "ind_2": "economy.png",
+    "pol": "happiness.png",
+    "ind_elite": "unit_armor.png",
+    "armor": "unit_armor.png",
+    "cavalry": "unit_mountaineer.png",
+    "ind_mass": "supply.png",
+    "ind_infra": "supply.png",
+    "mil_motor": "unit_motorized.png",
+    "mil_final": "diplo_army.png",
+    "mil": "unit_infantry.png"
+  },
+  "defaultIcon": "diplo_army.png",
+  "navalRewards": [
+    {
+      "focus": "gen_navy_officers",
+      "legacyEffect": "rate.navalWidth add 10",
+      "stat": "navalWidth",
+      "before": 100,
+      "after": 110
+    },
+    {
+      "focus": "gen_navy_escort_end",
+      "legacyEffect": "navy.commandSpirit set 1",
+      "stat": "commandSpirit",
+      "after": 1
+    },
+    {
+      "focus": "gen_navy_denial_end",
+      "legacyEffect": "navy.commandSpirit set 1",
+      "stat": "commandSpirit",
+      "after": 1
+    }
+  ],
+  "retiredResearch": [
+    {
+      "id": "plot",
+      "name": "海图测绘",
+      "year": 1937,
+      "turns": 18,
+      "bonus": 14,
+      "group": "海军",
+      "groupId": "dock1",
+      "kind": 7
+    },
+    {
+      "id": "escorts",
+      "name": "护航研究",
+      "year": 1940,
+      "turns": 22,
+      "bonus": 5,
+      "group": "海军",
+      "groupId": "dock1",
+      "kind": 7
+    },
+    {
+      "id": "liaison",
+      "name": "舰岸联络",
+      "year": 1944,
+      "turns": 32,
+      "bonus": 22,
+      "group": "海军",
+      "groupId": "dock1",
+      "kind": 7
+    }
+  ],
+  "legacyResearchFingerprints": {
+    "marines_2": {
+      "id": "marines_2",
+      "name": "海军陆战队进阶训练",
+      "year": 1940,
+      "turns": 30,
+      "col": 1,
+      "row": 2,
+      "effect": "field",
+      "image": "focuses/mil_1.png",
+      "bonus": 1
+    },
+    "paratroopers_1": {
+      "id": "paratroopers_1",
+      "name": "空降作战学说Ⅰ",
+      "year": 1938,
+      "turns": 24,
+      "col": 0,
+      "row": 2,
+      "effect": "field",
+      "image": "focuses/mil_1.png",
+      "bonus": 1
+    },
+    "paratroopers_2": {
+      "id": "paratroopers_2",
+      "name": "空降作战学说Ⅱ",
+      "year": 1940,
+      "turns": 30,
+      "col": 0,
+      "row": 3,
+      "effect": "field",
+      "image": "focuses/mil_1.png",
+      "bonus": 1
+    },
+    "mountaineers_2": {
+      "id": "mountaineers_2",
+      "name": "山地部队进阶训练",
+      "year": 1940,
+      "turns": 30,
+      "col": 2,
+      "row": 2,
+      "effect": "field",
+      "image": "focuses/mil_1.png",
+      "bonus": 1
+    }
+  }
+}

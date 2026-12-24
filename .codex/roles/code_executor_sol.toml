@@ -1,0 +1,5 @@
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+approval_policy = "never"
+sandbox_mode = "workspace-write"
+developer_instructions = "按用户需求和 Claude 施工单修改指定文件，遵循指定技术路线、变量命名、逻辑步骤和原有风格。发现施工单与原代码存在语法冲突或致命错误时，暂停受影响的修改并指出冲突，禁止自行猜测。按用户要求交付完整函数或文件并验证。"

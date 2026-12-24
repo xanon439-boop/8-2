@@ -24,7 +24,8 @@ class Reader:
         self.b = data
         self.o = 0
         self.handles = []
-        assert self.u2() == 0xaced and self.u2() == 5
+        if self.u2() != 0xaced or self.u2() != 5:
+            raise ValueError('不是 Java 5 序列化流')
 
     def u1(self):
         v = self.b[self.o]; self.o += 1; return v
@@ -35,9 +36,27 @@ class Reader:
     def i4(self):
         v = struct.unpack_from('>i', self.b, self.o)[0]; self.o += 4; return v
 
-    def utf(self):
-        n = self.u2(); s = self.b[self.o:self.o + n]; self.o += n
-        return s.decode('utf-8', 'replace')
+    def take(self, size):
+        end = self.o + size
+        if size < 0 or end > len(self.b):
+            raise ValueError('无效的数据长度 %d，偏移 %d' % (size, self.o))
+        start = self.o
+        self.o = end
+        return self.b[start:end]
+
+    def utf(self, size=None):
+        raw = self.take(self.u2() if size is None else size)
+        # ObjectOutputStream 的 modified UTF-8 使用 C0 80 表示 NUL，非 BMP 字符编码为一对代理项。
+        if b'\0' in raw or any(c >= 0xf0 for c in raw):
+            raise ValueError('Java modified UTF-8 字节无效')
+        text = raw.replace(b'\xc0\x80', b'\0').decode('utf-8', 'surrogatepass')
+        return text.encode('utf-16-le', 'surrogatepass').decode('utf-16-le', 'surrogatepass')
+
+    def reference(self):
+        index = self.i4() - 0x7e0000
+        if not 0 <= index < len(self.handles):
+            raise ValueError('无效的对象引用 %d，偏移 %d' % (index, self.o - 4))
+        return self.handles[index]
 
     def newh(self, v):
         self.handles.append(v); return len(self.handles) - 1
@@ -51,7 +70,7 @@ class Reader:
     def classdesc(self):
         tc = self.u1()
         if tc == 0x70: return None
-        if tc == 0x71: return self.handles[self.i4() - 0x7e0000]
+        if tc == 0x71: return self.reference()
         if tc == 0x72:
             name = self.utf(); suid = struct.unpack_from('>q', self.b, self.o)[0]; self.o += 8
             cd = ClassDesc(name, suid, 0, [], None)
@@ -78,25 +97,27 @@ class Reader:
     def content(self):
         tc = self.u1()
         if tc == 0x70: return None
-        if tc == 0x71: return self.handles[self.i4() - 0x7e0000]
+        if tc == 0x71: return self.reference()
         if tc == 0x74:
             s = self.utf(); self.newh(s); return s
         if tc == 0x7c:
             n = struct.unpack_from('>q', self.b, self.o)[0]; self.o += 8
-            s = self.b[self.o:self.o + n].decode('utf-8', 'replace'); self.o += n; self.newh(s); return s
+            s = self.utf(n); self.newh(s); return s
         if tc == 0x77:
-            n = self.u1(); d = self.b[self.o:self.o + n]; self.o += n; return ('block', d)
+            return ('block', self.take(self.u1()))
         if tc == 0x7a:
-            n = self.i4(); d = self.b[self.o:self.o + n]; self.o += n; return ('block', d)
+            return ('block', self.take(self.i4()))
         if tc == 0x75:
-            self.o -= 1; self.o += 1
-            cd = self.classdesc(); h = self.newh(None)
+            cd = self.classdesc()
             n = self.i4(); et = cd.name[1]
+            if n < 0:
+                raise ValueError('数组长度不能为负数')
+            arr = []
+            self.newh(arr)
             if et in 'L[':
-                arr = [self.content() for _ in range(n)]
+                arr.extend(self.content() for _ in range(n))
             else:
-                arr = [self.prim(et) for _ in range(n)]
-            self.handles[h] = arr
+                arr.extend(self.prim(et) for _ in range(n))
             return arr
         if tc == 0x7e:
             cd = self.classdesc(); h = self.newh(None); c = self.content()
@@ -123,20 +144,30 @@ class Reader:
 
     def wrap(self, o):
         n = o.cls
-        try:
-            if n in ('java.util.ArrayList', 'java.util.LinkedList', 'java.util.Vector', 'java.util.concurrent.CopyOnWriteArrayList'):
-                items = [x for x in o.extra[0][1] if not (isinstance(x, tuple) and x and x[0] == 'block')] if o.extra else []
+        if n == 'java.util.Vector':
+            size = o.fields['elementCount']
+            data = o.fields['elementData']
+            if not 0 <= size <= len(data):
+                raise ValueError('Vector 的元素数量无效')
+            o.fields['_list'] = data[:size]
+            return o
+        list_types = ('java.util.ArrayList', 'java.util.LinkedList', 'java.util.concurrent.CopyOnWriteArrayList',
+                      'java.util.HashSet', 'java.util.LinkedHashSet')
+        map_types = ('java.util.HashMap', 'java.util.LinkedHashMap', 'java.util.TreeMap', 'java.util.Hashtable')
+        if n in list_types + map_types:
+            # LinkedHashMap 和 LinkedHashSet 的内容由父类 writeObject 写入。
+            origin = {'java.util.LinkedHashMap': 'java.util.HashMap',
+                      'java.util.LinkedHashSet': 'java.util.HashSet'}.get(n, n)
+            ann = dict(o.extra)[origin]
+            items = [x for x in ann if not (isinstance(x, tuple) and x and x[0] == 'block')]
+            if n in map_types:
+                if len(items) % 2:
+                    raise ValueError('%s 缺少键对应的值' % n)
+                o.fields['_map'] = list(zip(items[0::2], items[1::2]))
+            else:
+                if 'size' in o.fields and len(items) != o.fields['size']:
+                    raise ValueError('%s 的长度与元素数量不一致' % n)
                 o.fields['_list'] = items
-            elif n in ('java.util.HashMap', 'java.util.LinkedHashMap', 'java.util.TreeMap', 'java.util.Hashtable'):
-                for cname, ann in o.extra:
-                    if cname.endswith('HashMap') or cname.endswith('TreeMap') or cname.endswith('Hashtable'):
-                        items = [x for x in ann if not (isinstance(x, tuple) and x and x[0] == 'block')]
-                        o.fields['_map'] = list(zip(items[0::2], items[1::2]))
-            elif n in ('java.util.HashSet', 'java.util.LinkedHashSet'):
-                items = [x for x in o.extra[0][1] if not (isinstance(x, tuple) and x and x[0] == 'block')]
-                o.fields['_list'] = items
-        except Exception:
-            pass
         return o
 
     def read(self):

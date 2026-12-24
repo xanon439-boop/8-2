@@ -1,0 +1,28 @@
+loadGame_Scenarios(false) reproduced java.lang.IndexOutOfBoundsException: Index 1 out of bounds for length 1
+java.lang.IndexOutOfBoundsException: Index 1 out of bounds for length 1
+	at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+	at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+	at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+	at java.base/java.util.Objects.checkIndex(Objects.java:385)
+	at java.base/java.util.ArrayList.get(ArrayList.java:427)
+	at age.of.civilizations2.jakowski.lukasz.Game_Scenarios.loadGame_Scenarios(Unknown Source)
+	at age.of.civilizations2.jakowski.lukasz.ScenarioAuditHarness.main(ScenarioAuditHarness.java:39)
+loadGame_Scenarios(true) reproduced java.lang.IndexOutOfBoundsException: Index 1 out of bounds for length 1
+java.lang.IndexOutOfBoundsException: Index 1 out of bounds for length 1
+	at java.base/jdk.internal.util.Preconditions.outOfBounds(Preconditions.java:100)
+	at java.base/jdk.internal.util.Preconditions.outOfBoundsCheckIndex(Preconditions.java:106)
+	at java.base/jdk.internal.util.Preconditions.checkIndex(Preconditions.java:302)
+	at java.base/java.util.Objects.checkIndex(Objects.java:385)
+	at java.base/java.util.ArrayList.get(ArrayList.java:427)
+	at age.of.civilizations2.jakowski.lukasz.Game_Scenarios.loadGame_Scenarios(Unknown Source)
+	at age.of.civilizations2.jakowski.lukasz.ScenarioAuditHarness.main(ScenarioAuditHarness.java:39)
+Local-only list works with identical scenario metadata.
+pre-ready staging retired, live save intact
+ready journal resumed after first shard was already published
+corrupt ready journal left active and blocks recovery, after some live files had been published
+delete restored detached slot when interrupted before index replacement
+delete retired detached slot when interrupted after index replacement
+Jan 1,4,7 scans: Jan 2 window 0 attempts, Jan 4 window 1 attempt. Control Jan 2 scan: 1 attempt.
+Native fixed-365-day ordinal round trips verified: 36865
+Actual dispatch target after backend cancellation sequence: two contact MOVE, stale #1=(590,240).
+Control after explicit original MapPinch385.clear: single contact MOVE.

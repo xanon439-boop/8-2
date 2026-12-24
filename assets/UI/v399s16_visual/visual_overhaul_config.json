@@ -1,0 +1,11 @@
+{
+  "enabled": true,
+  "hud_steel_skin": true,
+  "fuel_gauge_overhaul": true,
+  "army_dock_overhaul": true,
+  "turn_panel_overhaul": true,
+  "map_vignette_enabled": true,
+  "map_vignette_alpha": 0.18,
+  "map_warm_paper_tint": 0.025,
+  "brass_accent_alpha": 0.92
+}

@@ -1,0 +1,7 @@
+{
+  "focuses": true,
+  "ideas": {
+    "RUS_military_anger": ["军队的愤怒", {"support": -0.06}],
+    "RUS_popular_anger": ["民众的愤怒", {"stability": -0.06}]
+  }
+}

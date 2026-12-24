@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "tag": "kaissreich",
+  "sourceCount": 4397,
+  "targetLayout": "Earth:6596:shape-afe27708bf02fd6",
+  "legacyLayout": "Earth:4397:shape-334f2fdc239896c8",
+  "archiveUnmarked": true,
+  "aliases": [
+    [
+      "BEL_保",
+      "BEL_威"
+    ],
+    [
+      "BHU_保",
+      "BHU_家"
+    ],
+    [
+      "DEHGV_保",
+      "DEHGV_家"
+    ],
+    [
+      "ROM_国",
+      "ROM_威"
+    ],
+    [
+      "SHXKMT_威",
+      "SHXKMT_自"
+    ]
+  ],
+  "donorSha256": {
+    "events/kaissreich_E": "2b4fc602cfafe52da73bb144d9f0b85628d9c84d0e0bb07776320bb6a3ea3724",
+    "events/kaissreich_KR399f.json": "c23d5232c59fa374e03c52d33631875217eeb84f1c59ca5ef31c71206474410a",
+    "events/kaissreich_KR399g.json": "8cbff5e51cf0f6d213784272692ad03c8c70a3a286576874937017f5e9998db2",
+    "events/kaissreich_KR_event_archive.json": "4ac139b457832600b60fba767f1d5eccaa72c40e85888acea98dddb901e30429",
+    "events/kaissreich_KR_event_hooks.json": "532b145e117b03320c75a9bf463ea0fffd64ea7a232635f14bdd539fe9ab3299",
+    "events/kaissreich_equivalent_events.json": "18c6a2a6d576bcc6332cf80e321619bb1002f5e0626cc026d1b74fa2032d7e77",
+    "kaissreich": "0079c877fb4b29226f375a1072591c86997d19dbb215b5f8dfa1124f495a5655",
+    "kaissreich_A": "3c34b33f8eabd2674007086ab92386d76d681d45ec99d53cb3b260210d1a4a0e",
+    "kaissreich_BOOKMARK.json": "752b392f4e50f6f229a06249c958a2a8621bb1ed798419bf0d03a8cc5ffd509d",
+    "kaissreich_C": "91be13c5f41b8466cd57df0aaddb76bcb1c7a146c047e1b6ed643a2bb61f8b76",
+    "kaissreich_COMMANDERS.json": "53b3d5bce6a4cd5fbda50678f39f6e728df8310b49e02209be24081c209a8661",
+    "kaissreich_COMPAT.json": "92f3f4ebdee13d22d9a9c2ca049daf25363adc6edc978cb79ded6e5df37119f1",
+    "kaissreich_CONTENT.json": "cf627b0ab4aa54117103f5c5d7c3796d288a9412453556573b9824a6c49e190d",
+    "kaissreich_D": "aea961a600b90e70828fb79fec0fc9afecabbbd9f094edbf3cf250f7ddfb8478",
+    "kaissreich_ECONOMY.json": "1db232423fced251b30b62aa5c5365f1ed273effdac5ce7ef33821ded8249f71",
+    "kaissreich_FOCUSES.json": "ddd0b654d75411d3442927590c05631a1e491eb1a14b6201453c8fa256220dc5",
+    "kaissreich_HRE": "306b0d9b6b09f584daf55f07fdd4bac98d92a6d723e974e6bf6f4296ec17814b",
+    "kaissreich_INFO.json": "bc8e684cd6e0f20f68e7574401a0b270e1a1803a70e7ad31d9f14d31050a8ba5",
+    "kaissreich_NAVY.json": "0ef1f1423da72223ade87854a96826b860737919998975f7b84eb8333a829abb",
+    "kaissreich_PD": "77974e04f05e1e2f44834ab3615b313962e028e2b03d8f17e4328e2b05762440",
+    "kaissreich_RAIL.json": "f4cb544b755328c7d7ae8721a5e2ed68d73cede5326fae13a5819b70076bce15",
+    "kaissreich_RESEARCH.json": "6ebb2f3a13a5e15230079587e1836a6473f55ab4169c9bec2001c44eeaa0bbfe",
+    "kaissreich_RULES.json": "fc9742c3aa1519c8e85752d43bfb51999e52edac08648effc23a27f4264f3cc4",
+    "kaissreich_W": "2e5d9b6fdcdcd9d7db25eb19eb0e138e8160069bfe4db3c190c596170f7a58d0",
+    "kaissreich_Zetvl": "13a0a961c3d6174b391f28774d76942880e4168785bcb38207356f3bec565c85",
+    "preview.png": "c164e5b38a2d0645e105d7099594ea02d522af55031fad4c511649e410cc0656"
+  }
+}

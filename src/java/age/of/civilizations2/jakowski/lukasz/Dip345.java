@@ -15,7 +15,7 @@ import java.util.List;
  *   - 派遣志愿军 / 指挥志愿军 / 召回志愿军
  *   - 租借法案（装备援助）、保障独立、原材料贸易（原“外交行动”按钮里的三项）
  *   - 派遣武官（新）：对方在打仗时，25 PP；可看到对方的精确情报，双方关系 +10；对方停战后武官自动回国
- *   - 禁运 / 解除禁运（新）：25 PP；双方不能互相买卖原料，双方关系 −20；盟友不能禁运
+ *   - 禁运 / 解除禁运（新）：50 PP（发行版由 scripts/v399s3_trade/law.py 在 smali 上改为 50，此处与之保持一致）；双方不能互相买卖原料，双方关系 −20；盟友不能禁运
  *   - 支持政党（新）：50 PP，对同一国家每 6 回合一次；选对方的一个政党，支持率 +3%；
  *     不是执政党时双方关系 −5（干涉内政）
  *  每行：图标 + 名称 + 状态 / 花费；不能做的显示为红色，点一下说明原因（钢铁雄心4的灰色按钮 + 提示）。
@@ -26,7 +26,8 @@ final class Dip345 {
     private Dip345() {}
 
     static final int ATTACHE_PP = 25;
-    static final int EMBARGO_PP = 25;
+    // 发行版 DEX 中禁运为 50 PP（扣 500 个十分位），本文件不参与构建，仅与实际保持一致。
+    static final int EMBARGO_PP = 50;
     static final int PARTY_PP = 50;
     static final int PARTY_SHARE = 30; // 千分比：+3%
     static final int PARTY_COOLDOWN = 6;

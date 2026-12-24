@@ -1,0 +1,25 @@
+{
+  "fBuildCostModifier": 0,
+  "fDefensiveModifier": 0,
+  "fEconomyGrowthModifier": 0,
+  "fMilitaryUpkeepModifier": 0,
+  "fMovementCost": 0.5,
+  "fPopulationGrowthModifier": 0,
+  "oColor": {
+    "fR": 0.075,
+    "fG": 0.3,
+    "fB": 0.14
+  },
+  "sIconName": "sen",
+  "sName": "丛林",
+  "frontlineCombatWidth": 60,
+  "frontlineAttrition": 0.2,
+  "frontlineAttack": -0.3,
+  "frontlineEnemyAir": -0.25,
+  "frontlineFortLimit": 3,
+  "frontlineSickness": 1,
+  "frontlineSupplyPenalty": 0.16,
+  "frontlineTruckAttrition": 3,
+  "frontlineTemperature": 5,
+  "fBaseDevelopmentLevel": 0
+}

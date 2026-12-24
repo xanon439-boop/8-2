@@ -1,0 +1,912 @@
+EXTERNAL_OBLIGATION	age/of/civilizations2/jakowski/lukasz/AndroidLauncher.smali	getWindowManager()Landroid/view/WindowManager;	Lcom/badlogic/gdx/backends/android/AndroidApplicationBase;
+EXTERNAL_OBLIGATION	age/of/civilizations2/jakowski/lukasz/AndroidLauncher.smali	runOnUiThread(Ljava/lang/Runnable;)V	Lcom/badlogic/gdx/backends/android/AndroidApplicationBase;
+EXTERNAL_OBLIGATION	age/of/civilizations2/jakowski/lukasz/AndroidLauncher.smali	startActivity(Landroid/content/Intent;)V	Lcom/badlogic/gdx/backends/android/AndroidApplicationBase;
+EXTERNAL_OBLIGATION	com/badlogic/gdx/backends/android/AndroidApplication.smali	getWindowManager()Landroid/view/WindowManager;	Lcom/badlogic/gdx/backends/android/AndroidApplicationBase;
+EXTERNAL_OBLIGATION	com/badlogic/gdx/backends/android/AndroidApplication.smali	runOnUiThread(Ljava/lang/Runnable;)V	Lcom/badlogic/gdx/backends/android/AndroidApplicationBase;
+EXTERNAL_OBLIGATION	com/badlogic/gdx/backends/android/AndroidApplication.smali	startActivity(Landroid/content/Intent;)V	Lcom/badlogic/gdx/backends/android/AndroidApplicationBase;
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AndroidAudioDevice.smali	pause()V	Lcom/badlogic/gdx/audio/AudioDevice;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AndroidAudioDevice.smali	resume()V	Lcom/badlogic/gdx/audio/AudioDevice;	-
+EXTERNAL_OBLIGATION	com/badlogic/gdx/backends/android/AndroidDaydream.smali	getWindowManager()Landroid/view/WindowManager;	Lcom/badlogic/gdx/backends/android/AndroidApplicationBase;
+EXTERNAL_OBLIGATION	com/badlogic/gdx/backends/android/AndroidDaydream.smali	startActivity(Landroid/content/Intent;)V	Lcom/badlogic/gdx/backends/android/AndroidApplicationBase;
+EXTERNAL_OBLIGATION	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	startActivity(Landroid/content/Intent;)V	Lcom/badlogic/gdx/backends/android/AndroidApplicationBase;
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AndroidGL30.smali	glTexImage2D(IIIIIIIII)V	Lcom/badlogic/gdx/graphics/GL30;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AndroidGL30.smali	glTexSubImage2D(IIIIIIIII)V	Lcom/badlogic/gdx/graphics/GL30;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AndroidGraphics.smali	getGL31()Lcom/badlogic/gdx/graphics/GL31;	Lcom/badlogic/gdx/Graphics;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AndroidGraphics.smali	getGL32()Lcom/badlogic/gdx/graphics/GL32;	Lcom/badlogic/gdx/Graphics;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AndroidGraphics.smali	isGL31Available()Z	Lcom/badlogic/gdx/Graphics;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AndroidGraphics.smali	isGL32Available()Z	Lcom/badlogic/gdx/Graphics;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AndroidGraphics.smali	setGL31(Lcom/badlogic/gdx/graphics/GL31;)V	Lcom/badlogic/gdx/Graphics;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AndroidGraphics.smali	setGL32(Lcom/badlogic/gdx/graphics/GL32;)V	Lcom/badlogic/gdx/Graphics;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AndroidGraphicsLiveWallpaper.smali	getGL31()Lcom/badlogic/gdx/graphics/GL31;	Lcom/badlogic/gdx/Graphics;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AndroidGraphicsLiveWallpaper.smali	getGL32()Lcom/badlogic/gdx/graphics/GL32;	Lcom/badlogic/gdx/Graphics;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AndroidGraphicsLiveWallpaper.smali	isGL31Available()Z	Lcom/badlogic/gdx/Graphics;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AndroidGraphicsLiveWallpaper.smali	isGL32Available()Z	Lcom/badlogic/gdx/Graphics;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AndroidGraphicsLiveWallpaper.smali	setGL31(Lcom/badlogic/gdx/graphics/GL31;)V	Lcom/badlogic/gdx/Graphics;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AndroidGraphicsLiveWallpaper.smali	setGL32(Lcom/badlogic/gdx/graphics/GL32;)V	Lcom/badlogic/gdx/Graphics;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AsynchronousAndroidAudio.smali	getAvailableOutputDevices()[Ljava/lang/String;	Lcom/badlogic/gdx/Audio;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/AsynchronousAndroidAudio.smali	switchOutputDevice(Ljava/lang/String;)Z	Lcom/badlogic/gdx/Audio;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/DefaultAndroidAudio.smali	getAvailableOutputDevices()[Ljava/lang/String;	Lcom/badlogic/gdx/Audio;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/DefaultAndroidAudio.smali	switchOutputDevice(Ljava/lang/String;)Z	Lcom/badlogic/gdx/Audio;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/DefaultAndroidInput.smali	vibrate(IIZ)V	Lcom/badlogic/gdx/Input;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/DefaultAndroidInput.smali	vibrate(IZ)V	Lcom/badlogic/gdx/Input;	-
+ABSTRACT_CANDIDATE	com/badlogic/gdx/backends/android/DefaultAndroidInput.smali	vibrate(Lcom/badlogic/gdx/Input$VibrationType;)V	Lcom/badlogic/gdx/Input;	-
+external ancestor	age/of/civilizations2/jakowski/lukasz/ArmyIndex371.smali	150	Lage/of/civilizations2/jakowski/lukasz/ArmyIndex371;	candidates(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;I)Ljava/util/List;	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DivisionIndex280$Units;	iterator()Ljava/util/Iterator;	Ljava/util/concurrent/CopyOnWriteArrayList;	invoke-virtual {v0}, Lage/of/civilizations2/jakowski/lukasz/DivisionIndex280$Units;->iterator()Ljava/util/Iterator;
+external ancestor	age/of/civilizations2/jakowski/lukasz/CommandStrength376a.smali	1017	Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a;	upgrade(Lage/of/civilizations2/jakowski/lukasz/DivisionModel$State;)V	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a$Members;	putAll(Ljava/util/Map;)V	Ljava/io/Serializable;,Ljava/util/AbstractMap;	invoke-virtual {v0, v1}, Lage/of/civilizations2/jakowski/lukasz/CommandStrength376a$Members;->putAll(Ljava/util/Map;)V
+external ancestor	age/of/civilizations2/jakowski/lukasz/ConstructionCalendar.smali	60	Lage/of/civilizations2/jakowski/lukasz/ConstructionCalendar;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/ConstructionCalendar.smali	79	Lage/of/civilizations2/jakowski/lukasz/ConstructionCalendar;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/ConstructionCalendar.smali	98	Lage/of/civilizations2/jakowski/lukasz/ConstructionCalendar;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/ConstructionCalendar.smali	117	Lage/of/civilizations2/jakowski/lukasz/ConstructionCalendar;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/ConstructionCalendar.smali	136	Lage/of/civilizations2/jakowski/lukasz/ConstructionCalendar;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/ConstructionCalendar.smali	155	Lage/of/civilizations2/jakowski/lukasz/ConstructionCalendar;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/ConstructionCalendar.smali	174	Lage/of/civilizations2/jakowski/lukasz/ConstructionCalendar;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/ConstructionCalendar.smali	193	Lage/of/civilizations2/jakowski/lukasz/ConstructionCalendar;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/ConstructionCalendar.smali	212	Lage/of/civilizations2/jakowski/lukasz/ConstructionCalendar;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/ConstructionCalendar.smali	231	Lage/of/civilizations2/jakowski/lukasz/ConstructionCalendar;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/ConstructionCalendar.smali	1130	Lage/of/civilizations2/jakowski/lukasz/ConstructionCalendar;	turns(Lage/of/civilizations2/jakowski/lukasz/ConstructionType;II)I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {p0}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk$Status.smali	79	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk$Status.smali	98	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk$Status.smali	117	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk$Status.smali	136	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk$Status.smali	155	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk$Status.smali	174	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk$Status.smali	193	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk$Status.smali	212	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk$Status.smali	231	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk$Status.smali	250	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk$Status.smali	414	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;	<init>(I)V	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v2}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk$Status.smali	464	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;	readCooldown(Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;)I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {p1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk$Status.smali	522	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;	active(Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;)I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {p1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk$Status.smali	625	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;	cooldown(Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;)I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {p1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk$Status.smali	1138	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;	requirement(Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;)Ljava/lang/String;	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {p1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk.smali	65	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk.smali	84	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk.smali	103	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk.smali	122	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk.smali	141	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk.smali	160	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk.smali	179	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk.smali	198	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk.smali	217	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk.smali	236	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$DecisionDesk$Decision()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/DecisionDesk.smali	334	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk;	apply(Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Status;Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;)Z	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {p1}, Lage/of/civilizations2/jakowski/lukasz/DecisionDesk$Decision;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/EditorSelections.smali	1624	Lage/of/civilizations2/jakowski/lukasz/EditorSelections;	lambda$1(Lage/of/civilizations2/jakowski/lukasz/EventsManager;Lage/of/civilizations2/jakowski/lukasz/Event_GameData;Lage/of/civilizations2/jakowski/lukasz/Event_SelectCivAction;IILage/of/civilizations2/jakowski/lukasz/Event_Outcome;Lage/of/civilizations2/jakowski/lukasz/SliderMenu;[I)V	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/Event_SelectCivAction;	name()Ljava/lang/String;	Ljava/lang/Enum;	invoke-virtual {p2}, Lage/of/civilizations2/jakowski/lukasz/Event_SelectCivAction;->name()Ljava/lang/String;
+external ancestor	age/of/civilizations2/jakowski/lukasz/EditorSelections.smali	2941	Lage/of/civilizations2/jakowski/lukasz/EditorSelections;	nativeCurrentCountry(Lage/of/civilizations2/jakowski/lukasz/EventsManager;)I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/Event_SelectCivAction;	name()Ljava/lang/String;	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/Event_SelectCivAction;->name()Ljava/lang/String;
+external ancestor	age/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$1.smali	59	Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$1;	lambda$onBackPressed$0$age-of-civilizations2-jakowski-lukasz-FrontRoster$Sheet$1(Landroid/content/DialogInterface;I)V	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$1;	dismiss()V	Landroid/app/Dialog;	invoke-virtual {p0}, Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$1;->dismiss()V
+external ancestor	age/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell.smali	69	Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell;	<init>(Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet;)V	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell;	setOrientation(I)V	Landroid/widget/LinearLayout;	invoke-virtual {v0, v3}, Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell;->setOrientation(I)V
+external ancestor	age/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell.smali	93	Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell;	<init>(Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet;)V	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell;	setPadding(IIII)V	Landroid/widget/LinearLayout;	invoke-virtual {v0, v4, v6, v8, v7}, Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell;->setPadding(IIII)V
+external ancestor	age/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell.smali	101	Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell;	<init>(Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet;)V	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell;	setMinimumHeight(I)V	Landroid/widget/LinearLayout;	invoke-virtual {v0, v4}, Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell;->setMinimumHeight(I)V
+external ancestor	age/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell.smali	158	Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell;	<init>(Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet;)V	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell;	addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V	Landroid/widget/LinearLayout;	invoke-virtual {v0, v12, v13}, Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+external ancestor	age/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell.smali	183	Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell;	<init>(Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet;)V	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell;	addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V	Landroid/widget/LinearLayout;	invoke-virtual {v0, v8, v9}, Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$UnitCell;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+external ancestor	age/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet.smali	592	Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet;	refresh()V	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$RosterList;	notifyDataSetChanged()V	Landroid/widget/BaseAdapter;	invoke-virtual {v0}, Lage/of/civilizations2/jakowski/lukasz/FrontRoster$Sheet$RosterList;->notifyDataSetChanged()V
+external ancestor	age/of/civilizations2/jakowski/lukasz/NativeConstruction.smali	34	Lage/of/civilizations2/jakowski/lukasz/NativeConstruction;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/NativeConstruction.smali	53	Lage/of/civilizations2/jakowski/lukasz/NativeConstruction;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/NativeConstruction.smali	72	Lage/of/civilizations2/jakowski/lukasz/NativeConstruction;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/NativeConstruction.smali	91	Lage/of/civilizations2/jakowski/lukasz/NativeConstruction;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/NativeConstruction.smali	110	Lage/of/civilizations2/jakowski/lukasz/NativeConstruction;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/NativeConstruction.smali	129	Lage/of/civilizations2/jakowski/lukasz/NativeConstruction;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/NativeConstruction.smali	148	Lage/of/civilizations2/jakowski/lukasz/NativeConstruction;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/NativeConstruction.smali	167	Lage/of/civilizations2/jakowski/lukasz/NativeConstruction;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/NativeConstruction.smali	186	Lage/of/civilizations2/jakowski/lukasz/NativeConstruction;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/NativeConstruction.smali	205	Lage/of/civilizations2/jakowski/lukasz/NativeConstruction;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$ConstructionType()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/NativeConstruction.smali	1332	Lage/of/civilizations2/jakowski/lukasz/NativeConstruction;	level(Lage/of/civilizations2/jakowski/lukasz/Province;Lage/of/civilizations2/jakowski/lukasz/ConstructionType;)I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {p1}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/NativeConstruction.smali	1449	Lage/of/civilizations2/jakowski/lukasz/NativeConstruction;	maxLevel(Lage/of/civilizations2/jakowski/lukasz/ConstructionType;)I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {p0}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/NativeConstruction.smali	1566	Lage/of/civilizations2/jakowski/lukasz/NativeConstruction;	name(Lage/of/civilizations2/jakowski/lukasz/ConstructionType;)Ljava/lang/String;	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {p0}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/NativeConstruction.smali	1731	Lage/of/civilizations2/jakowski/lukasz/NativeConstruction;	notice(ILage/of/civilizations2/jakowski/lukasz/Construction_GameData;)Lage/of/civilizations2/jakowski/lukasz/Message;	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v2}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/NativeConstruction.smali	3374	Lage/of/civilizations2/jakowski/lukasz/NativeConstruction;	workKey(Lage/of/civilizations2/jakowski/lukasz/Construction_GameData;)J	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/ConstructionType;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {p0}, Lage/of/civilizations2/jakowski/lukasz/ConstructionType;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/PartyDecisions.smali	41	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$PartyDecisions$Action()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/PartyDecisions.smali	60	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$PartyDecisions$Action()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/PartyDecisions.smali	79	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$PartyDecisions$Action()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/PartyDecisions.smali	98	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$PartyDecisions$Action()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/PartyDecisions.smali	117	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$PartyDecisions$Action()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/PartyDecisions.smali	136	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$PartyDecisions$Action()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/PartyDecisions.smali	155	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions;	$SWITCH_TABLE$age$of$civilizations2$jakowski$lukasz$PartyDecisions$Action()[I	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {v1}, Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/PartyDecisions.smali	558	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions;	blocked(ILage/of/civilizations2/jakowski/lukasz/PartyPolitics$State;IILage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;)Ljava/lang/String;	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {p4}, Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/PartyDecisions.smali	751	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions;	change(Lage/of/civilizations2/jakowski/lukasz/PartyPolitics$State;ILage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;I)V	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;	ordinal()I	Ljava/lang/Enum;	invoke-virtual {p2}, Lage/of/civilizations2/jakowski/lukasz/PartyDecisions$Action;->ordinal()I
+external ancestor	age/of/civilizations2/jakowski/lukasz/Rules397k$Observed.smali	60	Lage/of/civilizations2/jakowski/lukasz/Rules397k$Observed;	<init>(Ljava/util/Map;Ljava/util/Set;)V	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/Rules397k$Observed;	keySet()Ljava/util/Set;	Ljava/util/HashMap;	invoke-virtual {p0}, Lage/of/civilizations2/jakowski/lukasz/Rules397k$Observed;->keySet()Ljava/util/Set;
+external ancestor	age/of/civilizations2/jakowski/lukasz/StartupLoad$Job.smali	221	Lage/of/civilizations2/jakowski/lukasz/StartupLoad$Job;	<init>(Lage/of/civilizations2/jakowski/lukasz/Game;Lage/of/civilizations2/jakowski/lukasz/AoCMap;IIZLjava/util/concurrent/atomic/AtomicReferenceArray;)V	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/StartupLoad$Job;	setDaemon(Z)V	Ljava/lang/Thread;	invoke-virtual {p0, p1}, Lage/of/civilizations2/jakowski/lukasz/StartupLoad$Job;->setDaemon(Z)V
+external ancestor	age/of/civilizations2/jakowski/lukasz/StartupLoad$Job.smali	1190	Lage/of/civilizations2/jakowski/lukasz/StartupLoad$Job;	cancel()V	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/StartupLoad$Job;	interrupt()V	Ljava/lang/Thread;	invoke-virtual {p0}, Lage/of/civilizations2/jakowski/lukasz/StartupLoad$Job;->interrupt()V
+external ancestor	age/of/civilizations2/jakowski/lukasz/StartupLoad.smali	1339	Lage/of/civilizations2/jakowski/lukasz/StartupLoad;	start(Lage/of/civilizations2/jakowski/lukasz/StartupLoad$Job;)V	invoke-virtual	Lage/of/civilizations2/jakowski/lukasz/StartupLoad$Job;	start()V	Ljava/lang/Thread;	invoke-virtual {p0}, Lage/of/civilizations2/jakowski/lukasz/StartupLoad$Job;->start()V
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	136	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	isAnyParentFragmentRemoving()Z	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getParentFragment()Landroidx/fragment/app/Fragment;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getParentFragment()Landroidx/fragment/app/Fragment;
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	235	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	createFiles()Lcom/badlogic/gdx/backends/android/AndroidFiles;	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getResources()Landroid/content/res/Resources;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getResources()Landroid/content/res/Resources;
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	243	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	createFiles()Lcom/badlogic/gdx/backends/android/AndroidFiles;	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getActivity()Landroidx/fragment/app/FragmentActivity;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getActivity()Landroidx/fragment/app/FragmentActivity;
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	259	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	createInput(Lcom/badlogic/gdx/Application;Landroid/content/Context;Ljava/lang/Object;Lcom/badlogic/gdx/backends/android/AndroidApplicationConfiguration;)Lcom/badlogic/gdx/backends/android/AndroidInput;	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getActivity()Landroidx/fragment/app/FragmentActivity;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getActivity()Landroidx/fragment/app/FragmentActivity;
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	293	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	createWakeLock(Z)V	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getActivity()Landroidx/fragment/app/FragmentActivity;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getActivity()Landroidx/fragment/app/FragmentActivity;
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	402	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getApplicationWindow()Landroid/view/Window;	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getActivity()Landroidx/fragment/app/FragmentActivity;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getActivity()Landroidx/fragment/app/FragmentActivity;
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	432	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getContext()Landroid/content/Context;	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getActivity()Landroidx/fragment/app/FragmentActivity;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getActivity()Landroidx/fragment/app/FragmentActivity;
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	568	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getPreferences(Ljava/lang/String;)Lcom/badlogic/gdx/Preferences;	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getActivity()Landroidx/fragment/app/FragmentActivity;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getActivity()Landroidx/fragment/app/FragmentActivity;
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	679	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	initializeForView(Lcom/badlogic/gdx/ApplicationListener;Lcom/badlogic/gdx/backends/android/AndroidApplicationConfiguration;)Landroid/view/View;	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getActivity()Landroidx/fragment/app/FragmentActivity;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getActivity()Landroidx/fragment/app/FragmentActivity;
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	693	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	initializeForView(Lcom/badlogic/gdx/ApplicationListener;Lcom/badlogic/gdx/backends/android/AndroidApplicationConfiguration;)Landroid/view/View;	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getActivity()Landroidx/fragment/app/FragmentActivity;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getActivity()Landroidx/fragment/app/FragmentActivity;
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	725	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	initializeForView(Lcom/badlogic/gdx/ApplicationListener;Lcom/badlogic/gdx/backends/android/AndroidApplicationConfiguration;)Landroid/view/View;	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getActivity()Landroidx/fragment/app/FragmentActivity;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getActivity()Landroidx/fragment/app/FragmentActivity;
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	798	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	initializeForView(Lcom/badlogic/gdx/ApplicationListener;Lcom/badlogic/gdx/backends/android/AndroidApplicationConfiguration;)Landroid/view/View;	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getResources()Landroid/content/res/Resources;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getResources()Landroid/content/res/Resources;
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	930	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	onAttach(Landroid/app/Activity;)V	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getParentFragment()Landroidx/fragment/app/Fragment;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getParentFragment()Landroidx/fragment/app/Fragment;
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	938	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	onAttach(Landroid/app/Activity;)V	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getParentFragment()Landroidx/fragment/app/Fragment;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getParentFragment()Landroidx/fragment/app/Fragment;
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	949	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	onAttach(Landroid/app/Activity;)V	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getTargetFragment()Landroidx/fragment/app/Fragment;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getTargetFragment()Landroidx/fragment/app/Fragment;
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	957	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	onAttach(Landroid/app/Activity;)V	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getTargetFragment()Landroidx/fragment/app/Fragment;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getTargetFragment()Landroidx/fragment/app/Fragment;
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	1043	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	onPause()V	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	isRemoving()Z	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->isRemoving()Z
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	1055	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	onPause()V	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getActivity()Landroidx/fragment/app/FragmentActivity;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getActivity()Landroidx/fragment/app/FragmentActivity;
+external ancestor	com/badlogic/gdx/backends/android/AndroidFragmentApplication.smali	1246	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	runOnUiThread(Ljava/lang/Runnable;)V	invoke-virtual	Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;	getActivity()Landroidx/fragment/app/FragmentActivity;	Landroidx/fragment/app/Fragment;	invoke-virtual {p0}, Lcom/badlogic/gdx/backends/android/AndroidFragmentApplication;->getActivity()Landroidx/fragment/app/FragmentActivity;
+EXTERNAL_HIERARCHY	interface	Landroid/content/DialogInterface$OnCancelListener;	1
+EXTERNAL_HIERARCHY	interface	Landroid/content/DialogInterface$OnClickListener;	6
+EXTERNAL_HIERARCHY	interface	Landroid/content/DialogInterface$OnShowListener;	1
+EXTERNAL_HIERARCHY	interface	Landroid/hardware/SensorEventListener;	1
+EXTERNAL_HIERARCHY	interface	Landroid/media/MediaPlayer$OnCompletionListener;	1
+EXTERNAL_HIERARCHY	interface	Landroid/opengl/GLSurfaceView$EGLConfigChooser;	2
+EXTERNAL_HIERARCHY	interface	Landroid/opengl/GLSurfaceView$EGLContextFactory;	1
+EXTERNAL_HIERARCHY	interface	Landroid/opengl/GLSurfaceView$Renderer;	1
+EXTERNAL_HIERARCHY	interface	Landroid/view/View$OnClickListener;	7
+EXTERNAL_HIERARCHY	interface	Landroid/view/View$OnGenericMotionListener;	1
+EXTERNAL_HIERARCHY	interface	Landroid/view/View$OnKeyListener;	1
+EXTERNAL_HIERARCHY	interface	Landroid/view/View$OnSystemUiVisibilityChangeListener;	1
+EXTERNAL_HIERARCHY	interface	Landroid/view/View$OnTouchListener;	1
+EXTERNAL_HIERARCHY	interface	Landroid/widget/AdapterView$OnItemClickListener;	1
+EXTERNAL_HIERARCHY	interface	Ljava/io/Closeable;	1
+EXTERNAL_HIERARCHY	interface	Ljava/io/DataInput;	1
+EXTERNAL_HIERARCHY	interface	Ljava/io/Serializable;	229
+EXTERNAL_HIERARCHY	interface	Ljava/lang/Appendable;	1
+EXTERNAL_HIERARCHY	interface	Ljava/lang/CharSequence;	1
+EXTERNAL_HIERARCHY	interface	Ljava/lang/Comparable;	5
+EXTERNAL_HIERARCHY	interface	Ljava/lang/Iterable;	46
+EXTERNAL_HIERARCHY	interface	Ljava/lang/Runnable;	1303
+EXTERNAL_HIERARCHY	interface	Ljava/lang/Thread$UncaughtExceptionHandler;	2
+EXTERNAL_HIERARCHY	interface	Ljava/lang/annotation/Annotation;	1
+EXTERNAL_HIERARCHY	interface	Ljava/lang/reflect/InvocationHandler;	1
+EXTERNAL_HIERARCHY	interface	Ljava/util/Comparator;	105
+EXTERNAL_HIERARCHY	interface	Ljava/util/Iterator;	25
+EXTERNAL_HIERARCHY	interface	Ljava/util/RandomAccess;	1
+EXTERNAL_HIERARCHY	interface	Ljava/util/concurrent/Callable;	2
+EXTERNAL_HIERARCHY	interface	Ljava/util/concurrent/ThreadFactory;	5
+EXTERNAL_HIERARCHY	interface	Ljava/util/function/BiConsumer;	13
+EXTERNAL_HIERARCHY	interface	Ljava/util/function/BiFunction;	34
+EXTERNAL_HIERARCHY	interface	Ljava/util/function/Consumer;	29
+EXTERNAL_HIERARCHY	interface	Ljava/util/function/DoubleSupplier;	2
+EXTERNAL_HIERARCHY	interface	Ljava/util/function/Function;	92
+EXTERNAL_HIERARCHY	interface	Ljava/util/function/IntFunction;	3
+EXTERNAL_HIERARCHY	interface	Ljava/util/function/IntPredicate;	42
+EXTERNAL_HIERARCHY	interface	Ljava/util/function/IntUnaryOperator;	3
+EXTERNAL_HIERARCHY	interface	Ljava/util/function/Predicate;	83
+EXTERNAL_HIERARCHY	interface	Ljava/util/function/Supplier;	3
+EXTERNAL_HIERARCHY	interface	Ljava/util/function/ToDoubleFunction;	8
+EXTERNAL_HIERARCHY	interface	Ljava/util/function/ToIntFunction;	32
+EXTERNAL_HIERARCHY	interface	Ljava/util/function/ToLongFunction;	7
+EXTERNAL_HIERARCHY	super	Landroid/app/Activity;	1
+EXTERNAL_HIERARCHY	super	Landroid/app/Dialog;	1
+EXTERNAL_HIERARCHY	super	Landroid/opengl/GLSurfaceView;	1
+EXTERNAL_HIERARCHY	super	Landroid/service/dreams/DreamService;	1
+EXTERNAL_HIERARCHY	super	Landroid/service/wallpaper/WallpaperService$Engine;	1
+EXTERNAL_HIERARCHY	super	Landroid/service/wallpaper/WallpaperService;	1
+EXTERNAL_HIERARCHY	super	Landroid/view/inputmethod/BaseInputConnection;	1
+EXTERNAL_HIERARCHY	super	Landroid/widget/BaseAdapter;	1
+EXTERNAL_HIERARCHY	super	Landroid/widget/LinearLayout;	1
+EXTERNAL_HIERARCHY	super	Landroidx/fragment/app/Fragment;	1
+EXTERNAL_HIERARCHY	super	Ljava/io/ByteArrayOutputStream;	1
+EXTERNAL_HIERARCHY	super	Ljava/io/DataInputStream;	1
+EXTERNAL_HIERARCHY	super	Ljava/io/DataOutputStream;	2
+EXTERNAL_HIERARCHY	super	Ljava/io/FilterInputStream;	1
+EXTERNAL_HIERARCHY	super	Ljava/io/InputStream;	1
+EXTERNAL_HIERARCHY	super	Ljava/io/ObjectInputStream;	3
+EXTERNAL_HIERARCHY	super	Ljava/io/ObjectOutputStream;	1
+EXTERNAL_HIERARCHY	super	Ljava/io/Writer;	2
+EXTERNAL_HIERARCHY	super	Ljava/lang/Enum;	91
+EXTERNAL_HIERARCHY	super	Ljava/lang/Exception;	1
+EXTERNAL_HIERARCHY	super	Ljava/lang/IllegalArgumentException;	1
+EXTERNAL_HIERARCHY	super	Ljava/lang/RuntimeException;	6
+EXTERNAL_HIERARCHY	super	Ljava/lang/Thread;	6
+EXTERNAL_HIERARCHY	super	Ljava/lang/ThreadLocal;	12
+EXTERNAL_HIERARCHY	super	Ljava/util/AbstractList;	1
+EXTERNAL_HIERARCHY	super	Ljava/util/AbstractMap$SimpleEntry;	1
+EXTERNAL_HIERARCHY	super	Ljava/util/AbstractMap;	1
+EXTERNAL_HIERARCHY	super	Ljava/util/AbstractSet;	1
+EXTERNAL_HIERARCHY	super	Ljava/util/ArrayList;	3
+EXTERNAL_HIERARCHY	super	Ljava/util/HashMap;	2
+EXTERNAL_HIERARCHY	super	Ljava/util/HashSet;	1
+EXTERNAL_HIERARCHY	super	Ljava/util/LinkedHashSet;	2
+EXTERNAL_HIERARCHY	super	Ljava/util/Random;	1
+EXTERNAL_HIERARCHY	super	Ljava/util/TimerTask;	1
+EXTERNAL_HIERARCHY	super	Ljava/util/concurrent/CopyOnWriteArrayList;	1
+EXTERNAL_BOUNDARY	external ancestor	Android API	Landroid/app/Dialog;	1
+EXTERNAL_BOUNDARY	external ancestor	Android API	Landroid/widget/BaseAdapter;	1
+EXTERNAL_BOUNDARY	external ancestor	Android API	Landroid/widget/LinearLayout;	5
+EXTERNAL_BOUNDARY	external ancestor	Android or app dependency	Landroidx/fragment/app/Fragment;	19
+EXTERNAL_BOUNDARY	external ancestor	runtime API	Ljava/io/Serializable;	1
+EXTERNAL_BOUNDARY	external ancestor	runtime API	Ljava/lang/Enum;	63
+EXTERNAL_BOUNDARY	external ancestor	runtime API	Ljava/lang/Thread;	3
+EXTERNAL_BOUNDARY	external ancestor	runtime API	Ljava/util/AbstractMap;	1
+EXTERNAL_BOUNDARY	external ancestor	runtime API	Ljava/util/HashMap;	1
+EXTERNAL_BOUNDARY	external ancestor	runtime API	Ljava/util/concurrent/CopyOnWriteArrayList;	1
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/app/Activity;	45
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/app/AlertDialog$Builder;	40
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/app/AlertDialog;	2
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/app/Dialog;	17
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/app/Fragment;	1
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/app/Service;	1
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/app/WallpaperColors;	1
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/content/ClipData$Item;	1
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/content/ClipData;	3
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/content/ClipboardManager;	4
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/content/ContentResolver;	5
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/content/Context;	40
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/content/ContextWrapper;	4
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/content/Intent;	17
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/content/SharedPreferences$Editor;	8
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/content/SharedPreferences;	13
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/content/pm/PackageManager;	2
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/content/res/AssetFileDescriptor;	16
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/content/res/AssetManager;	11
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/content/res/Configuration;	6
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/content/res/Resources;	10
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/database/Cursor;	10
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/graphics/Color;	1
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/graphics/Typeface;	1
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/graphics/drawable/ColorDrawable;	1
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/hardware/Sensor;	6
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/hardware/SensorEvent;	11
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/hardware/SensorManager;	20
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/media/AudioAttributes$Builder;	4
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/media/AudioRecord;	7
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/media/AudioTrack;	10
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/media/MediaPlayer;	26
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/media/SoundPool$Builder;	4
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/media/SoundPool;	22
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/net/Uri;	6
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/opengl/GLES20;	161
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/opengl/GLES30;	94
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/opengl/GLSurfaceView;	17
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/os/Build$VERSION;	11
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/os/Build;	1
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/os/Debug;	4
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/os/Environment;	3
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/os/Handler;	21
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/os/HandlerThread;	3
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/os/Looper;	8
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/os/ParcelFileDescriptor;	1
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/os/Process;	5
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/os/SystemClock;	3
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/os/VibrationEffect;	2
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/os/Vibrator;	5
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/provider/DocumentsContract;	3
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/service/dreams/DreamService;	10
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/service/wallpaper/WallpaperService$Engine;	22
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/service/wallpaper/WallpaperService;	3
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/text/TextUtils$TruncateAt;	2
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/text/method/PasswordTransformationMethod;	1
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/util/DisplayMetrics;	15
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/util/Log;	77
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/Display;	6
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/DisplayCutout;	4
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/KeyEvent;	17
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/MotionEvent;	22
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/Surface;	2
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/SurfaceHolder$Callback;	7
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/SurfaceHolder;	4
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/SurfaceView;	1
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/View$MeasureSpec;	4
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/View$OnGenericMotionListener;	1
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/View$OnKeyListener;	1
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/View$OnTouchListener;	1
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/View;	37
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/ViewGroup;	3
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/Window;	18
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/WindowInsets;	1
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/WindowManager;	5
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/inputmethod/BaseInputConnection;	4
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/inputmethod/EditorInfo;	3
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/view/inputmethod/InputMethodManager;	5
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/widget/BaseAdapter;	1
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/widget/Button;	15
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/widget/EditText;	2
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/widget/FrameLayout$LayoutParams;	6
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/widget/LinearLayout$LayoutParams;	24
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/widget/LinearLayout;	28
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/widget/ListView;	6
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/widget/ScrollView;	2
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/widget/TextView;	34
+EXTERNAL_BOUNDARY	external owner	Android API	Landroid/widget/Toast;	4
+EXTERNAL_BOUNDARY	external owner	Android or app dependency	Landroidx/fragment/app/Fragment;	9
+EXTERNAL_BOUNDARY	external owner	Android or app dependency	Landroidx/fragment/app/FragmentActivity;	5
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/BufferedInputStream;	14
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/BufferedOutputStream;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/BufferedReader;	65
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/ByteArrayInputStream;	17
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/ByteArrayOutputStream;	55
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/Closeable;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/DataInputStream;	206
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/DataOutputStream;	155
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/File;	281
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/FileDescriptor;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/FileFilter;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/FileInputStream;	11
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/FileNotFoundException;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/FileOutputStream;	17
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/FileWriter;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/FilenameFilter;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/FilterInputStream;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/IOException;	91
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/InputStream;	62
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/InputStreamReader;	15
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/ObjectInputStream$GetField;	136
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/ObjectInputStream;	41
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/ObjectOutputStream;	19
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/ObjectStreamClass;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/OutputStream;	49
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/OutputStreamWriter;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/PrintStream;	16
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/PrintWriter;	12
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/RandomAccessFile;	12
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/Reader;	5
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/StringWriter;	12
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/io/Writer;	138
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/ArithmeticException;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/ArrayIndexOutOfBoundsException;	7
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/AssertionError;	4
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Boolean;	404
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Byte;	20
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/CharSequence;	44
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Character$UnicodeBlock;	8
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Character$UnicodeScript;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Character;	195
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Class;	313
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/ClassNotFoundException;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Comparable;	15
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Double;	842
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Enum;	862
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Error;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Exception;	8
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Float;	412
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/IllegalArgumentException;	565
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/IllegalStateException;	194
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/IncompatibleClassChangeError;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/IndexOutOfBoundsException;	104
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Integer;	9679
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Iterable;	43
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Long;	1284
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Math;	8695
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/NegativeArraySizeException;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/NoSuchFieldError;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/NoSuchFieldException;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/NullPointerException;	16
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Number;	100
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/NumberFormatException;	12
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Runnable;	173
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Runtime;	26
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/RuntimeException;	69
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Short;	124
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/StackTraceElement;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/String;	6430
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/StringBuilder;	49454
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/StringIndexOutOfBoundsException;	16
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/System;	1645
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Thread$UncaughtExceptionHandler;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Thread;	87
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/ThreadLocal;	319
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/Throwable;	108
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/UnsupportedOperationException;	38
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/annotation/Annotation;	5
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/annotation/ElementType;	4
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/ref/WeakReference;	94
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/reflect/AccessibleObject;	21
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/reflect/Array;	17
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/reflect/Constructor;	17
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/reflect/Field;	79
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/reflect/GenericArrayType;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/reflect/InvocationTargetException;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/reflect/Method;	76
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/reflect/Modifier;	18
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/reflect/ParameterizedType;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/lang/reflect/Proxy;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/math/BigDecimal;	15
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/math/BigInteger;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/math/RoundingMode;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/net/HttpURLConnection;	7
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/net/InetAddress;	4
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/net/InetSocketAddress;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/net/ServerSocket;	11
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/net/Socket;	23
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/net/URL;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/net/URLConnection;	13
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/net/URLEncoder;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/nio/Buffer;	327
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/nio/ByteBuffer;	141
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/nio/ByteOrder;	18
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/nio/FloatBuffer;	31
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/nio/IntBuffer;	26
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/nio/ShortBuffer;	14
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/nio/channels/FileChannel$MapMode;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/nio/channels/FileChannel;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/nio/charset/StandardCharsets;	7
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/security/MessageDigest;	7
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/text/Format;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/text/MessageFormat;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/text/Normalizer$Form;	8
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/text/Normalizer;	8
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/text/NumberFormat;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/text/SimpleDateFormat;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/AbstractCollection;	5
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/AbstractList;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/AbstractMap$SimpleEntry;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/AbstractMap;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/AbstractSet;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/ArrayDeque;	291
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/ArrayList;	23841
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Arrays;	470
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/BitSet;	415
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Calendar;	15
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Collection;	204
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Collections;	426
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Comparator;	57
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Date;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Deque;	28
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/EmptyStackException;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/GregorianCalendar;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/HashMap;	636
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/HashSet;	430
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/IdentityHashMap;	88
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Iterator;	5973
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/LinkedHashMap;	320
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/LinkedHashSet;	315
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/LinkedList;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/List;	42374
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/ListIterator;	6
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Locale;	152
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Map$Entry;	687
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Map;	4309
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/MissingResourceException;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/NavigableMap;	8
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/NavigableSet;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/NoSuchElementException;	48
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Objects;	85
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Optional;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/OptionalInt;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/PriorityQueue;	23
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Properties;	4
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Queue;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Random;	702
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Set;	2577
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/SortedSet;	5
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Stack;	19
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/StringTokenizer;	53
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Timer;	4
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/TimerTask;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/TreeMap;	32
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/TreeSet;	24
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/UUID;	16
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/Vector;	9
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/WeakHashMap;	298
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/AbstractExecutorService;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/ArrayBlockingQueue;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/ConcurrentHashMap;	20
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/ConcurrentLinkedQueue;	6
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/CopyOnWriteArrayList;	50
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/CopyOnWriteArraySet;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/CountDownLatch;	14
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/ExecutorService;	8
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/Executors;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/Future;	6
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/LinkedBlockingQueue;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/SynchronousQueue;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/ThreadLocalRandom;	74
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/ThreadPoolExecutor;	5
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/TimeUnit;	11
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/atomic/AtomicBoolean;	18
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/atomic/AtomicInteger;	36
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/atomic/AtomicIntegerArray;	4
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/atomic/AtomicLong;	13
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/atomic/AtomicReference;	9
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/concurrent/atomic/AtomicReferenceArray;	8
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/function/Consumer;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/function/DoubleSupplier;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/function/Function;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/function/IntPredicate;	12
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/function/Predicate;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/function/Supplier;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/regex/Matcher;	45
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/regex/Pattern;	26
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/stream/BaseStream;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/stream/Collectors;	8
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/stream/DoubleStream;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/stream/IntStream;	61
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/stream/LongStream;	5
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/stream/Stream;	83
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/zip/CRC32;	16
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/zip/CheckedOutputStream;	1
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/zip/Deflater;	4
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/zip/DeflaterOutputStream;	5
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/zip/GZIPInputStream;	16
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/zip/GZIPOutputStream;	2
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/zip/InflaterInputStream;	4
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/zip/ZipEntry;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/zip/ZipFile;	11
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljava/util/zip/ZipOutputStream;	8
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljavax/microedition/khronos/egl/EGL10;	23
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljavax/microedition/khronos/egl/EGLContext;	3
+EXTERNAL_BOUNDARY	external owner	runtime API	Ljavax/microedition/khronos/opengles/GL10;	9
+EXTERNAL_TYPE	Android API	Landroid/annotation/TargetApi;	5
+EXTERNAL_TYPE	Android API	Landroid/app/Activity;	116
+EXTERNAL_TYPE	Android API	Landroid/app/AlertDialog$Builder;	73
+EXTERNAL_TYPE	Android API	Landroid/app/AlertDialog;	22
+EXTERNAL_TYPE	Android API	Landroid/app/Dialog;	31
+EXTERNAL_TYPE	Android API	Landroid/app/Fragment;	3
+EXTERNAL_TYPE	Android API	Landroid/app/Service;	1
+EXTERNAL_TYPE	Android API	Landroid/app/WallpaperColors;	7
+EXTERNAL_TYPE	Android API	Landroid/content/ClipData$Item;	2
+EXTERNAL_TYPE	Android API	Landroid/content/ClipData;	8
+EXTERNAL_TYPE	Android API	Landroid/content/ClipboardManager;	11
+EXTERNAL_TYPE	Android API	Landroid/content/ContentResolver;	10
+EXTERNAL_TYPE	Android API	Landroid/content/Context;	154
+EXTERNAL_TYPE	Android API	Landroid/content/ContextWrapper;	11
+EXTERNAL_TYPE	Android API	Landroid/content/DialogInterface$OnCancelListener;	2
+EXTERNAL_TYPE	Android API	Landroid/content/DialogInterface$OnClickListener;	19
+EXTERNAL_TYPE	Android API	Landroid/content/DialogInterface$OnShowListener;	2
+EXTERNAL_TYPE	Android API	Landroid/content/DialogInterface;	21
+EXTERNAL_TYPE	Android API	Landroid/content/Intent;	52
+EXTERNAL_TYPE	Android API	Landroid/content/SharedPreferences$Editor;	28
+EXTERNAL_TYPE	Android API	Landroid/content/SharedPreferences;	37
+EXTERNAL_TYPE	Android API	Landroid/content/pm/PackageManager;	4
+EXTERNAL_TYPE	Android API	Landroid/content/pm/ResolveInfo;	1
+EXTERNAL_TYPE	Android API	Landroid/content/res/AssetFileDescriptor;	31
+EXTERNAL_TYPE	Android API	Landroid/content/res/AssetManager;	62
+EXTERNAL_TYPE	Android API	Landroid/content/res/Configuration;	15
+EXTERNAL_TYPE	Android API	Landroid/content/res/Resources;	20
+EXTERNAL_TYPE	Android API	Landroid/database/Cursor;	12
+EXTERNAL_TYPE	Android API	Landroid/graphics/Color;	15
+EXTERNAL_TYPE	Android API	Landroid/graphics/Typeface;	3
+EXTERNAL_TYPE	Android API	Landroid/graphics/drawable/ColorDrawable;	2
+EXTERNAL_TYPE	Android API	Landroid/graphics/drawable/Drawable;	1
+EXTERNAL_TYPE	Android API	Landroid/hardware/Sensor;	21
+EXTERNAL_TYPE	Android API	Landroid/hardware/SensorEvent;	12
+EXTERNAL_TYPE	Android API	Landroid/hardware/SensorEventListener;	28
+EXTERNAL_TYPE	Android API	Landroid/hardware/SensorManager;	45
+EXTERNAL_TYPE	Android API	Landroid/media/AudioAttributes$Builder;	7
+EXTERNAL_TYPE	Android API	Landroid/media/AudioAttributes;	2
+EXTERNAL_TYPE	Android API	Landroid/media/AudioManager;	11
+EXTERNAL_TYPE	Android API	Landroid/media/AudioRecord;	14
+EXTERNAL_TYPE	Android API	Landroid/media/AudioTrack;	20
+EXTERNAL_TYPE	Android API	Landroid/media/MediaPlayer$OnCompletionListener;	2
+EXTERNAL_TYPE	Android API	Landroid/media/MediaPlayer;	56
+EXTERNAL_TYPE	Android API	Landroid/media/SoundPool$Builder;	7
+EXTERNAL_TYPE	Android API	Landroid/media/SoundPool;	61
+EXTERNAL_TYPE	Android API	Landroid/net/Uri;	43
+EXTERNAL_TYPE	Android API	Landroid/opengl/GLES20;	161
+EXTERNAL_TYPE	Android API	Landroid/opengl/GLES30;	94
+EXTERNAL_TYPE	Android API	Landroid/opengl/GLSurfaceView$EGLConfigChooser;	8
+EXTERNAL_TYPE	Android API	Landroid/opengl/GLSurfaceView$EGLContextFactory;	2
+EXTERNAL_TYPE	Android API	Landroid/opengl/GLSurfaceView$Renderer;	3
+EXTERNAL_TYPE	Android API	Landroid/opengl/GLSurfaceView;	18
+EXTERNAL_TYPE	Android API	Landroid/os/Build$VERSION;	11
+EXTERNAL_TYPE	Android API	Landroid/os/Build;	1
+EXTERNAL_TYPE	Android API	Landroid/os/Bundle;	6
+EXTERNAL_TYPE	Android API	Landroid/os/Debug;	4
+EXTERNAL_TYPE	Android API	Landroid/os/Environment;	3
+EXTERNAL_TYPE	Android API	Landroid/os/Handler;	67
+EXTERNAL_TYPE	Android API	Landroid/os/HandlerThread;	8
+EXTERNAL_TYPE	Android API	Landroid/os/IBinder;	4
+EXTERNAL_TYPE	Android API	Landroid/os/Looper;	20
+EXTERNAL_TYPE	Android API	Landroid/os/ParcelFileDescriptor;	3
+EXTERNAL_TYPE	Android API	Landroid/os/Process;	5
+EXTERNAL_TYPE	Android API	Landroid/os/SystemClock;	3
+EXTERNAL_TYPE	Android API	Landroid/os/VibrationEffect;	12
+EXTERNAL_TYPE	Android API	Landroid/os/Vibrator;	17
+EXTERNAL_TYPE	Android API	Landroid/provider/DocumentsContract;	3
+EXTERNAL_TYPE	Android API	Landroid/service/dreams/DreamService;	11
+EXTERNAL_TYPE	Android API	Landroid/service/wallpaper/WallpaperService$Engine;	24
+EXTERNAL_TYPE	Android API	Landroid/service/wallpaper/WallpaperService;	5
+EXTERNAL_TYPE	Android API	Landroid/text/Editable;	1
+EXTERNAL_TYPE	Android API	Landroid/text/TextUtils$TruncateAt;	6
+EXTERNAL_TYPE	Android API	Landroid/text/method/PasswordTransformationMethod;	2
+EXTERNAL_TYPE	Android API	Landroid/text/method/TransformationMethod;	1
+EXTERNAL_TYPE	Android API	Landroid/util/DisplayMetrics;	25
+EXTERNAL_TYPE	Android API	Landroid/util/Log;	77
+EXTERNAL_TYPE	Android API	Landroid/view/Display;	11
+EXTERNAL_TYPE	Android API	Landroid/view/DisplayCutout;	15
+EXTERNAL_TYPE	Android API	Landroid/view/KeyEvent;	23
+EXTERNAL_TYPE	Android API	Landroid/view/MotionEvent;	31
+EXTERNAL_TYPE	Android API	Landroid/view/Surface;	4
+EXTERNAL_TYPE	Android API	Landroid/view/SurfaceHolder$Callback;	20
+EXTERNAL_TYPE	Android API	Landroid/view/SurfaceHolder;	32
+EXTERNAL_TYPE	Android API	Landroid/view/SurfaceView;	1
+EXTERNAL_TYPE	Android API	Landroid/view/View$MeasureSpec;	4
+EXTERNAL_TYPE	Android API	Landroid/view/View$OnClickListener;	14
+EXTERNAL_TYPE	Android API	Landroid/view/View$OnGenericMotionListener;	6
+EXTERNAL_TYPE	Android API	Landroid/view/View$OnKeyListener;	6
+EXTERNAL_TYPE	Android API	Landroid/view/View$OnSystemUiVisibilityChangeListener;	2
+EXTERNAL_TYPE	Android API	Landroid/view/View$OnTouchListener;	3
+EXTERNAL_TYPE	Android API	Landroid/view/View;	148
+EXTERNAL_TYPE	Android API	Landroid/view/ViewGroup$LayoutParams;	26
+EXTERNAL_TYPE	Android API	Landroid/view/ViewGroup;	4
+EXTERNAL_TYPE	Android API	Landroid/view/Window;	42
+EXTERNAL_TYPE	Android API	Landroid/view/WindowInsets;	4
+EXTERNAL_TYPE	Android API	Landroid/view/WindowManager;	17
+EXTERNAL_TYPE	Android API	Landroid/view/inputmethod/BaseInputConnection;	5
+EXTERNAL_TYPE	Android API	Landroid/view/inputmethod/EditorInfo;	5
+EXTERNAL_TYPE	Android API	Landroid/view/inputmethod/InputConnection;	2
+EXTERNAL_TYPE	Android API	Landroid/view/inputmethod/InputMethodManager;	7
+EXTERNAL_TYPE	Android API	Landroid/widget/AdapterView$OnItemClickListener;	2
+EXTERNAL_TYPE	Android API	Landroid/widget/AdapterView;	3
+EXTERNAL_TYPE	Android API	Landroid/widget/BaseAdapter;	2
+EXTERNAL_TYPE	Android API	Landroid/widget/Button;	42
+EXTERNAL_TYPE	Android API	Landroid/widget/EditText;	8
+EXTERNAL_TYPE	Android API	Landroid/widget/FrameLayout$LayoutParams;	14
+EXTERNAL_TYPE	Android API	Landroid/widget/LinearLayout$LayoutParams;	48
+EXTERNAL_TYPE	Android API	Landroid/widget/LinearLayout;	40
+EXTERNAL_TYPE	Android API	Landroid/widget/ListAdapter;	1
+EXTERNAL_TYPE	Android API	Landroid/widget/ListView;	7
+EXTERNAL_TYPE	Android API	Landroid/widget/ScrollView;	3
+EXTERNAL_TYPE	Android API	Landroid/widget/TextView;	74
+EXTERNAL_TYPE	Android API	Landroid/widget/Toast;	6
+EXTERNAL_TYPE	Android API	Ldalvik/annotation/EnclosingClass;	1219
+EXTERNAL_TYPE	Android API	Ldalvik/annotation/EnclosingMethod;	3536
+EXTERNAL_TYPE	Android API	Ldalvik/annotation/InnerClass;	4755
+EXTERNAL_TYPE	Android API	Ldalvik/annotation/MemberClasses;	482
+EXTERNAL_TYPE	Android API	Ldalvik/annotation/MethodParameters;	73
+EXTERNAL_TYPE	Android API	Ldalvik/annotation/Signature;	5140
+EXTERNAL_TYPE	Android API	Ldalvik/annotation/Throws;	309
+EXTERNAL_TYPE	Android or app dependency	Landroidx/fragment/app/Fragment;	16
+EXTERNAL_TYPE	Android or app dependency	Landroidx/fragment/app/FragmentActivity;	16
+EXTERNAL_TYPE	runtime API	Ljava/io/BufferedInputStream;	27
+EXTERNAL_TYPE	runtime API	Ljava/io/BufferedOutputStream;	4
+EXTERNAL_TYPE	runtime API	Ljava/io/BufferedReader;	153
+EXTERNAL_TYPE	runtime API	Ljava/io/ByteArrayInputStream;	36
+EXTERNAL_TYPE	runtime API	Ljava/io/ByteArrayOutputStream;	85
+EXTERNAL_TYPE	runtime API	Ljava/io/Closeable;	86
+EXTERNAL_TYPE	runtime API	Ljava/io/DataInput;	1
+EXTERNAL_TYPE	runtime API	Ljava/io/DataInputStream;	282
+EXTERNAL_TYPE	runtime API	Ljava/io/DataOutputStream;	284
+EXTERNAL_TYPE	runtime API	Ljava/io/EOFException;	1
+EXTERNAL_TYPE	runtime API	Ljava/io/File;	802
+EXTERNAL_TYPE	runtime API	Ljava/io/FileDescriptor;	10
+EXTERNAL_TYPE	runtime API	Ljava/io/FileFilter;	7
+EXTERNAL_TYPE	runtime API	Ljava/io/FileInputStream;	20
+EXTERNAL_TYPE	runtime API	Ljava/io/FileNotFoundException;	7
+EXTERNAL_TYPE	runtime API	Ljava/io/FileOutputStream;	23
+EXTERNAL_TYPE	runtime API	Ljava/io/FileWriter;	2
+EXTERNAL_TYPE	runtime API	Ljava/io/FilenameFilter;	7
+EXTERNAL_TYPE	runtime API	Ljava/io/FilterInputStream;	2
+EXTERNAL_TYPE	runtime API	Ljava/io/IOException;	998
+EXTERNAL_TYPE	runtime API	Ljava/io/InputStream;	293
+EXTERNAL_TYPE	runtime API	Ljava/io/InputStreamReader;	30
+EXTERNAL_TYPE	runtime API	Ljava/io/ObjectInputStream$GetField;	137
+EXTERNAL_TYPE	runtime API	Ljava/io/ObjectInputStream;	59
+EXTERNAL_TYPE	runtime API	Ljava/io/ObjectOutputStream;	25
+EXTERNAL_TYPE	runtime API	Ljava/io/ObjectStreamClass;	7
+EXTERNAL_TYPE	runtime API	Ljava/io/ObjectStreamException;	1
+EXTERNAL_TYPE	runtime API	Ljava/io/ObjectStreamField;	1
+EXTERNAL_TYPE	runtime API	Ljava/io/OutputStream;	140
+EXTERNAL_TYPE	runtime API	Ljava/io/OutputStreamWriter;	6
+EXTERNAL_TYPE	runtime API	Ljava/io/PrintStream;	32
+EXTERNAL_TYPE	runtime API	Ljava/io/PrintWriter;	22
+EXTERNAL_TYPE	runtime API	Ljava/io/RandomAccessFile;	18
+EXTERNAL_TYPE	runtime API	Ljava/io/Reader;	44
+EXTERNAL_TYPE	runtime API	Ljava/io/Serializable;	253
+EXTERNAL_TYPE	runtime API	Ljava/io/StringWriter;	18
+EXTERNAL_TYPE	runtime API	Ljava/io/UnsupportedEncodingException;	6
+EXTERNAL_TYPE	runtime API	Ljava/io/Writer;	268
+EXTERNAL_TYPE	runtime API	Ljava/lang/Appendable;	4
+EXTERNAL_TYPE	runtime API	Ljava/lang/ArithmeticException;	212
+EXTERNAL_TYPE	runtime API	Ljava/lang/ArrayIndexOutOfBoundsException;	14
+EXTERNAL_TYPE	runtime API	Ljava/lang/AssertionError;	8
+EXTERNAL_TYPE	runtime API	Ljava/lang/Boolean;	797
+EXTERNAL_TYPE	runtime API	Ljava/lang/Byte;	39
+EXTERNAL_TYPE	runtime API	Ljava/lang/CharSequence;	1173
+EXTERNAL_TYPE	runtime API	Ljava/lang/Character$UnicodeBlock;	16
+EXTERNAL_TYPE	runtime API	Ljava/lang/Character$UnicodeScript;	4
+EXTERNAL_TYPE	runtime API	Ljava/lang/Character;	369
+EXTERNAL_TYPE	runtime API	Ljava/lang/Class;	1988
+EXTERNAL_TYPE	runtime API	Ljava/lang/ClassCastException;	22
+EXTERNAL_TYPE	runtime API	Ljava/lang/ClassLoader;	2
+EXTERNAL_TYPE	runtime API	Ljava/lang/ClassNotFoundException;	320
+EXTERNAL_TYPE	runtime API	Ljava/lang/Comparable;	40
+EXTERNAL_TYPE	runtime API	Ljava/lang/Deprecated;	142
+EXTERNAL_TYPE	runtime API	Ljava/lang/Double;	1274
+EXTERNAL_TYPE	runtime API	Ljava/lang/Enum;	1057
+EXTERNAL_TYPE	runtime API	Ljava/lang/Error;	2
+EXTERNAL_TYPE	runtime API	Ljava/lang/Exception;	258
+EXTERNAL_TYPE	runtime API	Ljava/lang/Float;	760
+EXTERNAL_TYPE	runtime API	Ljava/lang/IllegalAccessException;	13
+EXTERNAL_TYPE	runtime API	Ljava/lang/IllegalArgumentException;	1338
+EXTERNAL_TYPE	runtime API	Ljava/lang/IllegalStateException;	504
+EXTERNAL_TYPE	runtime API	Ljava/lang/IncompatibleClassChangeError;	4
+EXTERNAL_TYPE	runtime API	Ljava/lang/IndexOutOfBoundsException;	2232
+EXTERNAL_TYPE	runtime API	Ljava/lang/InstantiationException;	2
+EXTERNAL_TYPE	runtime API	Ljava/lang/Integer;	19776
+EXTERNAL_TYPE	runtime API	Ljava/lang/InterruptedException;	17
+EXTERNAL_TYPE	runtime API	Ljava/lang/Iterable;	187
+EXTERNAL_TYPE	runtime API	Ljava/lang/LinkageError;	18
+EXTERNAL_TYPE	runtime API	Ljava/lang/Long;	2770
+EXTERNAL_TYPE	runtime API	Ljava/lang/Math;	8695
+EXTERNAL_TYPE	runtime API	Ljava/lang/NegativeArraySizeException;	2
+EXTERNAL_TYPE	runtime API	Ljava/lang/NoSuchFieldError;	656
+EXTERNAL_TYPE	runtime API	Ljava/lang/NoSuchFieldException;	5
+EXTERNAL_TYPE	runtime API	Ljava/lang/NoSuchMethodError;	3
+EXTERNAL_TYPE	runtime API	Ljava/lang/NoSuchMethodException;	7
+EXTERNAL_TYPE	runtime API	Ljava/lang/NullPointerException;	748
+EXTERNAL_TYPE	runtime API	Ljava/lang/Number;	242
+EXTERNAL_TYPE	runtime API	Ljava/lang/NumberFormatException;	98
+EXTERNAL_TYPE	runtime API	Ljava/lang/Object;	82717
+EXTERNAL_TYPE	runtime API	Ljava/lang/OutOfMemoryError;	147
+EXTERNAL_TYPE	runtime API	Ljava/lang/ReflectiveOperationException;	5
+EXTERNAL_TYPE	runtime API	Ljava/lang/Runnable;	4818
+EXTERNAL_TYPE	runtime API	Ljava/lang/Runtime;	38
+EXTERNAL_TYPE	runtime API	Ljava/lang/RuntimeException;	1359
+EXTERNAL_TYPE	runtime API	Ljava/lang/SafeVarargs;	1
+EXTERNAL_TYPE	runtime API	Ljava/lang/SecurityException;	7
+EXTERNAL_TYPE	runtime API	Ljava/lang/Short;	267
+EXTERNAL_TYPE	runtime API	Ljava/lang/StackOverflowError;	158
+EXTERNAL_TYPE	runtime API	Ljava/lang/StackTraceElement;	5
+EXTERNAL_TYPE	runtime API	Ljava/lang/String;	122597
+EXTERNAL_TYPE	runtime API	Ljava/lang/StringBuilder;	88316
+EXTERNAL_TYPE	runtime API	Ljava/lang/StringIndexOutOfBoundsException;	34
+EXTERNAL_TYPE	runtime API	Ljava/lang/System;	1645
+EXTERNAL_TYPE	runtime API	Ljava/lang/Thread$UncaughtExceptionHandler;	19
+EXTERNAL_TYPE	runtime API	Ljava/lang/Thread;	138
+EXTERNAL_TYPE	runtime API	Ljava/lang/ThreadLocal;	717
+EXTERNAL_TYPE	runtime API	Ljava/lang/Throwable;	1505
+EXTERNAL_TYPE	runtime API	Ljava/lang/UnsupportedOperationException;	77
+EXTERNAL_TYPE	runtime API	Ljava/lang/Void;	3
+EXTERNAL_TYPE	runtime API	Ljava/lang/annotation/Annotation;	29
+EXTERNAL_TYPE	runtime API	Ljava/lang/annotation/Documented;	1
+EXTERNAL_TYPE	runtime API	Ljava/lang/annotation/ElementType;	8
+EXTERNAL_TYPE	runtime API	Ljava/lang/annotation/Target;	1
+EXTERNAL_TYPE	runtime API	Ljava/lang/ref/WeakReference;	282
+EXTERNAL_TYPE	runtime API	Ljava/lang/reflect/AccessibleObject;	21
+EXTERNAL_TYPE	runtime API	Ljava/lang/reflect/Array;	17
+EXTERNAL_TYPE	runtime API	Ljava/lang/reflect/Constructor;	41
+EXTERNAL_TYPE	runtime API	Ljava/lang/reflect/Field;	172
+EXTERNAL_TYPE	runtime API	Ljava/lang/reflect/GenericArrayType;	3
+EXTERNAL_TYPE	runtime API	Ljava/lang/reflect/InvocationHandler;	2
+EXTERNAL_TYPE	runtime API	Ljava/lang/reflect/InvocationTargetException;	6
+EXTERNAL_TYPE	runtime API	Ljava/lang/reflect/Method;	204
+EXTERNAL_TYPE	runtime API	Ljava/lang/reflect/Modifier;	18
+EXTERNAL_TYPE	runtime API	Ljava/lang/reflect/ParameterizedType;	6
+EXTERNAL_TYPE	runtime API	Ljava/lang/reflect/Proxy;	1
+EXTERNAL_TYPE	runtime API	Ljava/lang/reflect/Type;	4
+EXTERNAL_TYPE	runtime API	Ljava/math/BigDecimal;	38
+EXTERNAL_TYPE	runtime API	Ljava/math/BigInteger;	7
+EXTERNAL_TYPE	runtime API	Ljava/math/RoundingMode;	3
+EXTERNAL_TYPE	runtime API	Ljava/net/HttpURLConnection;	31
+EXTERNAL_TYPE	runtime API	Ljava/net/InetAddress;	6
+EXTERNAL_TYPE	runtime API	Ljava/net/InetSocketAddress;	6
+EXTERNAL_TYPE	runtime API	Ljava/net/ServerSocket;	26
+EXTERNAL_TYPE	runtime API	Ljava/net/Socket;	48
+EXTERNAL_TYPE	runtime API	Ljava/net/SocketAddress;	5
+EXTERNAL_TYPE	runtime API	Ljava/net/URL;	6
+EXTERNAL_TYPE	runtime API	Ljava/net/URLConnection;	14
+EXTERNAL_TYPE	runtime API	Ljava/net/URLEncoder;	1
+EXTERNAL_TYPE	runtime API	Ljava/nio/Buffer;	874
+EXTERNAL_TYPE	runtime API	Ljava/nio/ByteBuffer;	634
+EXTERNAL_TYPE	runtime API	Ljava/nio/ByteOrder;	57
+EXTERNAL_TYPE	runtime API	Ljava/nio/CharBuffer;	5
+EXTERNAL_TYPE	runtime API	Ljava/nio/DoubleBuffer;	5
+EXTERNAL_TYPE	runtime API	Ljava/nio/FloatBuffer;	393
+EXTERNAL_TYPE	runtime API	Ljava/nio/IntBuffer;	548
+EXTERNAL_TYPE	runtime API	Ljava/nio/LongBuffer;	15
+EXTERNAL_TYPE	runtime API	Ljava/nio/MappedByteBuffer;	3
+EXTERNAL_TYPE	runtime API	Ljava/nio/ShortBuffer;	103
+EXTERNAL_TYPE	runtime API	Ljava/nio/channels/FileChannel$MapMode;	13
+EXTERNAL_TYPE	runtime API	Ljava/nio/channels/FileChannel;	6
+EXTERNAL_TYPE	runtime API	Ljava/nio/charset/Charset;	14
+EXTERNAL_TYPE	runtime API	Ljava/nio/charset/StandardCharsets;	7
+EXTERNAL_TYPE	runtime API	Ljava/security/MessageDigest;	12
+EXTERNAL_TYPE	runtime API	Ljava/security/NoSuchAlgorithmException;	2
+EXTERNAL_TYPE	runtime API	Ljava/text/Format;	1
+EXTERNAL_TYPE	runtime API	Ljava/text/MessageFormat;	7
+EXTERNAL_TYPE	runtime API	Ljava/text/Normalizer$Form;	24
+EXTERNAL_TYPE	runtime API	Ljava/text/Normalizer;	8
+EXTERNAL_TYPE	runtime API	Ljava/text/NumberFormat;	4
+EXTERNAL_TYPE	runtime API	Ljava/text/SimpleDateFormat;	3
+EXTERNAL_TYPE	runtime API	Ljava/util/AbstractCollection;	5
+EXTERNAL_TYPE	runtime API	Ljava/util/AbstractList;	2
+EXTERNAL_TYPE	runtime API	Ljava/util/AbstractMap$SimpleEntry;	3
+EXTERNAL_TYPE	runtime API	Ljava/util/AbstractMap;	3
+EXTERNAL_TYPE	runtime API	Ljava/util/AbstractSet;	2
+EXTERNAL_TYPE	runtime API	Ljava/util/ArrayDeque;	488
+EXTERNAL_TYPE	runtime API	Ljava/util/ArrayList;	30499
+EXTERNAL_TYPE	runtime API	Ljava/util/Arrays;	470
+EXTERNAL_TYPE	runtime API	Ljava/util/BitSet;	1079
+EXTERNAL_TYPE	runtime API	Ljava/util/Calendar;	25
+EXTERNAL_TYPE	runtime API	Ljava/util/Collection;	1662
+EXTERNAL_TYPE	runtime API	Ljava/util/Collections;	426
+EXTERNAL_TYPE	runtime API	Ljava/util/Comparator;	413
+EXTERNAL_TYPE	runtime API	Ljava/util/ConcurrentModificationException;	1
+EXTERNAL_TYPE	runtime API	Ljava/util/Date;	6
+EXTERNAL_TYPE	runtime API	Ljava/util/Deque;	39
+EXTERNAL_TYPE	runtime API	Ljava/util/EmptyStackException;	4
+EXTERNAL_TYPE	runtime API	Ljava/util/GregorianCalendar;	6
+EXTERNAL_TYPE	runtime API	Ljava/util/HashMap;	1345
+EXTERNAL_TYPE	runtime API	Ljava/util/HashSet;	879
+EXTERNAL_TYPE	runtime API	Ljava/util/IdentityHashMap;	175
+EXTERNAL_TYPE	runtime API	Ljava/util/Iterator;	8851
+EXTERNAL_TYPE	runtime API	Ljava/util/LinkedHashMap;	652
+EXTERNAL_TYPE	runtime API	Ljava/util/LinkedHashSet;	612
+EXTERNAL_TYPE	runtime API	Ljava/util/LinkedList;	5
+EXTERNAL_TYPE	runtime API	Ljava/util/List;	84758
+EXTERNAL_TYPE	runtime API	Ljava/util/ListIterator;	9
+EXTERNAL_TYPE	runtime API	Ljava/util/Locale;	475
+EXTERNAL_TYPE	runtime API	Ljava/util/Map$Entry;	1016
+EXTERNAL_TYPE	runtime API	Ljava/util/Map;	11096
+EXTERNAL_TYPE	runtime API	Ljava/util/MissingResourceException;	11
+EXTERNAL_TYPE	runtime API	Ljava/util/NavigableMap;	27
+EXTERNAL_TYPE	runtime API	Ljava/util/NavigableSet;	1
+EXTERNAL_TYPE	runtime API	Ljava/util/NoSuchElementException;	96
+EXTERNAL_TYPE	runtime API	Ljava/util/Objects;	85
+EXTERNAL_TYPE	runtime API	Ljava/util/Optional;	6
+EXTERNAL_TYPE	runtime API	Ljava/util/OptionalInt;	6
+EXTERNAL_TYPE	runtime API	Ljava/util/PriorityQueue;	31
+EXTERNAL_TYPE	runtime API	Ljava/util/Properties;	5
+EXTERNAL_TYPE	runtime API	Ljava/util/Queue;	21
+EXTERNAL_TYPE	runtime API	Ljava/util/Random;	1343
+EXTERNAL_TYPE	runtime API	Ljava/util/RandomAccess;	1
+EXTERNAL_TYPE	runtime API	Ljava/util/Set;	5897
+EXTERNAL_TYPE	runtime API	Ljava/util/SortedSet;	5
+EXTERNAL_TYPE	runtime API	Ljava/util/Stack;	20
+EXTERNAL_TYPE	runtime API	Ljava/util/StringTokenizer;	58
+EXTERNAL_TYPE	runtime API	Ljava/util/Timer;	12
+EXTERNAL_TYPE	runtime API	Ljava/util/TimerTask;	19
+EXTERNAL_TYPE	runtime API	Ljava/util/TreeMap;	57
+EXTERNAL_TYPE	runtime API	Ljava/util/TreeSet;	43
+EXTERNAL_TYPE	runtime API	Ljava/util/UUID;	25
+EXTERNAL_TYPE	runtime API	Ljava/util/Vector;	11
+EXTERNAL_TYPE	runtime API	Ljava/util/WeakHashMap;	702
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/AbstractExecutorService;	1
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/ArrayBlockingQueue;	2
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/BlockingQueue;	3
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/Callable;	4
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/ConcurrentHashMap;	43
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/ConcurrentLinkedQueue;	13
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/CopyOnWriteArrayList;	86
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/CopyOnWriteArraySet;	2
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/CountDownLatch;	42
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/ExecutionException;	4
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/ExecutorService;	32
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/Executors;	3
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/Future;	21
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/LinkedBlockingQueue;	2
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/SynchronousQueue;	4
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/ThreadFactory;	10
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/ThreadLocalRandom;	111
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/ThreadPoolExecutor;	15
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/TimeUnit;	27
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/atomic/AtomicBoolean;	42
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/atomic/AtomicInteger;	88
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/atomic/AtomicIntegerArray;	10
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/atomic/AtomicLong;	51
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/atomic/AtomicReference;	27
+EXTERNAL_TYPE	runtime API	Ljava/util/concurrent/atomic/AtomicReferenceArray;	24
+EXTERNAL_TYPE	runtime API	Ljava/util/function/BiConsumer;	26
+EXTERNAL_TYPE	runtime API	Ljava/util/function/BiFunction;	83
+EXTERNAL_TYPE	runtime API	Ljava/util/function/Consumer;	70
+EXTERNAL_TYPE	runtime API	Ljava/util/function/DoubleSupplier;	7
+EXTERNAL_TYPE	runtime API	Ljava/util/function/Function;	206
+EXTERNAL_TYPE	runtime API	Ljava/util/function/IntFunction;	7
+EXTERNAL_TYPE	runtime API	Ljava/util/function/IntPredicate;	137
+EXTERNAL_TYPE	runtime API	Ljava/util/function/IntUnaryOperator;	6
+EXTERNAL_TYPE	runtime API	Ljava/util/function/Predicate;	184
+EXTERNAL_TYPE	runtime API	Ljava/util/function/Supplier;	15
+EXTERNAL_TYPE	runtime API	Ljava/util/function/ToDoubleFunction;	16
+EXTERNAL_TYPE	runtime API	Ljava/util/function/ToIntFunction;	68
+EXTERNAL_TYPE	runtime API	Ljava/util/function/ToLongFunction;	14
+EXTERNAL_TYPE	runtime API	Ljava/util/function/UnaryOperator;	4
+EXTERNAL_TYPE	runtime API	Ljava/util/regex/Matcher;	59
+EXTERNAL_TYPE	runtime API	Ljava/util/regex/Pattern;	64
+EXTERNAL_TYPE	runtime API	Ljava/util/stream/BaseStream;	2
+EXTERNAL_TYPE	runtime API	Ljava/util/stream/Collector;	16
+EXTERNAL_TYPE	runtime API	Ljava/util/stream/Collectors;	8
+EXTERNAL_TYPE	runtime API	Ljava/util/stream/DoubleStream;	4
+EXTERNAL_TYPE	runtime API	Ljava/util/stream/IntStream;	122
+EXTERNAL_TYPE	runtime API	Ljava/util/stream/LongStream;	10
+EXTERNAL_TYPE	runtime API	Ljava/util/stream/Stream;	167
+EXTERNAL_TYPE	runtime API	Ljava/util/zip/CRC32;	26
+EXTERNAL_TYPE	runtime API	Ljava/util/zip/CheckedOutputStream;	2
+EXTERNAL_TYPE	runtime API	Ljava/util/zip/Checksum;	1
+EXTERNAL_TYPE	runtime API	Ljava/util/zip/Deflater;	12
+EXTERNAL_TYPE	runtime API	Ljava/util/zip/DeflaterOutputStream;	7
+EXTERNAL_TYPE	runtime API	Ljava/util/zip/GZIPInputStream;	24
+EXTERNAL_TYPE	runtime API	Ljava/util/zip/GZIPOutputStream;	4
+EXTERNAL_TYPE	runtime API	Ljava/util/zip/InflaterInputStream;	8
+EXTERNAL_TYPE	runtime API	Ljava/util/zip/ZipEntry;	10
+EXTERNAL_TYPE	runtime API	Ljava/util/zip/ZipFile;	15
+EXTERNAL_TYPE	runtime API	Ljava/util/zip/ZipOutputStream;	9
+EXTERNAL_TYPE	runtime API	Ljavax/microedition/khronos/egl/EGL10;	72
+EXTERNAL_TYPE	runtime API	Ljavax/microedition/khronos/egl/EGL;	3
+EXTERNAL_TYPE	runtime API	Ljavax/microedition/khronos/egl/EGLConfig;	63
+EXTERNAL_TYPE	runtime API	Ljavax/microedition/khronos/egl/EGLContext;	13
+EXTERNAL_TYPE	runtime API	Ljavax/microedition/khronos/egl/EGLDisplay;	59
+EXTERNAL_TYPE	runtime API	Ljavax/microedition/khronos/opengles/GL10;	16

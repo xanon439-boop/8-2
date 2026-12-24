@@ -1,0 +1,25 @@
+{
+  "fBaseDevelopmentLevel": 0,
+  "fBuildCostModifier": 0,
+  "fDefensiveModifier": 0,
+  "fEconomyGrowthModifier": 0,
+  "fMilitaryUpkeepModifier": 0,
+  "fMovementCost": 0.05,
+  "fPopulationGrowthModifier": 0,
+  "oColor": {
+    "fR": 0.7312187,
+    "fG": 0.6716086,
+    "fB": 0.1818891
+  },
+  "sIconName": "sha",
+  "sName": "沙漠",
+  "frontlineCombatWidth": 70,
+  "frontlineAttrition": 0.15,
+  "frontlineAttack": 0,
+  "frontlineEnemyAir": 0,
+  "frontlineFortLimit": 4,
+  "frontlineSickness": 1,
+  "frontlineSupplyPenalty": 0.14,
+  "frontlineTruckAttrition": 0.5,
+  "frontlineTemperature": 0
+}

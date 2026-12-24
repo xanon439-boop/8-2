@@ -1,0 +1,253 @@
+// KR 1.7.1 人物和职务。政治点数、顾问槽与加成按本模组规则结算。
+// 顾问名单。政党宣传顾问的额外支持率变化在 political_rules.json。
+// 可以编辑数值和游戏文本。// 后面的中文供阅读。
+{
+  // 文件格式版本号。
+  "schemaVersion": 2,
+  // 一个国家同时可用的顾问槽数量。
+  "maxSlots": 3,
+  // 可任命顾问名单。
+  "advisors": [
+    {
+      "id": "schacht",
+      "name": "亚尔马·沙赫特",
+      "role": "财政紧缩倡导者",
+      "country": "ger",
+      "image": "advisors/schacht.png",
+      "costPP": 120,
+      "modifiers": {
+        "ppGain": 0.12,
+        "factorySpeed": 0.05
+      }
+    },
+    {
+      "id": "ickes",
+      "name": "哈罗德·伊克斯",
+      "role": "公共工程主管",
+      "country": "acc",
+      "image": "advisors/ickes.png",
+      "costPP": 110,
+      "modifiers": {
+        "ppGain": 0.15,
+        "factorySpeed": 0.1
+      }
+    },
+    {
+      "id": "lin_sen",
+      "name": "林森",
+      "role": "宪政派元老",
+      "country": "shxkmt",
+      "image": "advisors/lin_sen.png",
+      "costPP": 110,
+      "modifiers": {
+        "ppGain": 0.2,
+        "warSupport": 0.05,
+        "defense": 0.05
+      }
+    },
+    {
+      "id": "zhou_enlai",
+      "name": "周恩来",
+      "role": "政治与情报顾问",
+      "country": "monkmt",
+      "image": "advisors/zhou_enlai.png",
+      "costPP": 120,
+      "modifiers": {
+        "ppGain": 0.25,
+        "warSupport": 0.05,
+        "factorySpeed": 0.05,
+        "militaryOutput": 0.05
+      }
+    },
+    {
+      "id": "adv_workhorse",
+      "name": "实干政治幕僚",
+      "role": "政治顾问",
+      "country": "any",
+      "image": "advisors/workhorse.png",
+      "costPP": 100,
+      "modifiers": {
+        "ppGain": 0.2
+      }
+    },
+    {
+      "id": "adv_builder",
+      "name": "公共工程总监",
+      "role": "工业顾问",
+      "country": "any",
+      "image": "advisors/builder.png",
+      "costPP": 110,
+      "modifiers": {
+        "factorySpeed": 0.16
+      }
+    },
+    {
+      "id": "adv_armaments",
+      "name": "军需生产总监",
+      "role": "军工顾问",
+      "country": "any",
+      "image": "advisors/armaments.png",
+      "costPP": 120,
+      "modifiers": {
+        "militaryOutput": 0.16
+      }
+    },
+    {
+      "id": "adv_propagandist",
+      "name": "战时宣传部长",
+      "role": "宣传顾问",
+      "country": "any",
+      "image": "advisors/propagandist.png",
+      "costPP": 100,
+      "modifiers": {
+        "ppGain": 0.02,
+        "warSupport": 0.14
+      }
+    },
+    {
+      "id": "adv_offense",
+      "name": "总参进攻顾问",
+      "role": "陆军参谋",
+      "country": "any",
+      "image": "advisors/offense.png",
+      "costPP": 120,
+      "modifiers": {
+        "attack": 0.08
+      }
+    },
+    {
+      "id": "adv_defense",
+      "name": "本土防卫顾问",
+      "role": "防卫参谋",
+      "country": "any",
+      "image": "advisors/defense.png",
+      "costPP": 120,
+      "modifiers": {
+        "defense": 0.08
+      }
+    },
+    {
+      "id": "adv_civic_organizer",
+      "name": "公民派组织顾问",
+      "role": "宣传顾问",
+      "country": "any",
+      "image": "advisors/propagandist.png",
+      "costPP": 80,
+      "modifiers": {
+        "ppGain": 0.01
+      }
+    },
+    {
+      "id": "adv_labor_organizer",
+      "name": "劳工派组织顾问",
+      "role": "宣传顾问",
+      "country": "any",
+      "image": "advisors/propagandist.png",
+      "costPP": 80,
+      "modifiers": {
+        "ppGain": 0.01
+      }
+    },
+    {
+      "id": "adv_national_organizer",
+      "name": "国家派组织顾问",
+      "role": "宣传顾问",
+      "country": "any",
+      "image": "advisors/propagandist.png",
+      "costPP": 80,
+      "modifiers": {
+        "ppGain": 0.01
+      }
+    },
+    {
+      "id": "adv_independent_organizer",
+      "name": "独立派组织顾问",
+      "role": "宣传顾问",
+      "country": "any",
+      "image": "advisors/propagandist.png",
+      "costPP": 80,
+      "modifiers": {
+        "ppGain": 0.01
+      }
+    },
+    {
+      "id": "kr_ger_carl_siemens",
+      "name": "卡尔·弗里德里希·冯·西门子",
+      "role": "工业巨头",
+      "country": "ger",
+      "image": "advisors/builder.png",
+      "costPP": 110,
+      "modifiers": {
+        "factorySpeed": 0.12,
+        "militaryOutput": 0.04
+      }
+    },
+    {
+      "id": "kr_rus_pavel_milyukov",
+      "name": "帕维尔·米留科夫",
+      "role": "进步派政治顾问",
+      "country": "rus1",
+      "image": "advisors/workhorse.png",
+      "costPP": 110,
+      "modifiers": {
+        "ppGain": 0.16
+      }
+    },
+    {
+      "id": "kr_rus_pavel_petrov",
+      "name": "帕维尔·彼得罗夫",
+      "role": "总参谋部顾问",
+      "country": "rus1",
+      "image": "advisors/defense.png",
+      "costPP": 110,
+      "modifiers": {
+        "defense": 0.08
+      }
+    },
+    {
+      "id": "kr_eng_rajani_palme_dutt",
+      "name": "拉贾尼·帕姆·杜德",
+      "role": "报刊宣传顾问",
+      "country": "eng",
+      "image": "advisors/propagandist.png",
+      "costPP": 110,
+      "modifiers": {
+        "ppGain": 0.1,
+        "warSupport": 0.04
+      }
+    },
+    {
+      "id": "kr_usa_sam_rayburn",
+      "name": "萨姆·雷伯恩",
+      "role": "公共工程主管",
+      "country": "usa",
+      "image": "advisors/builder.png",
+      "costPP": 110,
+      "modifiers": {
+        "factorySpeed": 0.12
+      }
+    },
+    {
+      "id": "kr_fra_gabriel_lafaye",
+      "name": "加布里埃尔·拉法耶",
+      "role": "铁路建设顾问",
+      "country": "fra",
+      "image": "advisors/builder.png",
+      "costPP": 110,
+      "modifiers": {
+        "factorySpeed": 0.1
+      }
+    },
+    {
+      "id": "kr_jap_godo_takuo",
+      "name": "伍堂卓雄",
+      "role": "军工顾问",
+      "country": "jap",
+      "image": "advisors/armaments.png",
+      "costPP": 110,
+      "modifiers": {
+        "militaryOutput": 0.12
+      }
+    }
+  ]
+}

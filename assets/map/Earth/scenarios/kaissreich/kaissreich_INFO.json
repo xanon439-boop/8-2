@@ -1,0 +1,16 @@
+{
+"Age_of_Civilizations": "Data",
+"Data_Scenario_Info": [
+	{
+		"Age": 8,
+		"Author": "小学长15",
+		"Civs": 113,
+		"Day": 1,
+		"Month": 1,
+		"Name": "世界大战的遗产",
+		"Wiki": "设置事件",
+		"Year": 1936,
+		"iEventSize": 19
+	}
+]
+}

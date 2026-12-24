@@ -14,7 +14,7 @@ import java.util.List;
  *   自由贸易  出口上限 80%，工厂产出 +5%，科研 +5%
  *   有限出口  出口上限 25%，工厂产出 −5%，科研 −4%
  *   封闭经济  不出口，工厂产出 −10%，科研 −5%；只有战争中才能选
- *   本地图的民用工厂就是建造力，所以“建造速度”加成并入工厂产出。换法后 10 回合内不能再换（代替政治点数）。
+ *   本地图的民用工厂就是建造力，所以“建造速度”加成并入工厂产出。玩家换法需支付 150 PP。
  *
  * 占领法（存档值 0 = 标准）：换法后所有效果在 10 回合内从旧法线性过渡到新法。
  *   标准  抵抗 ±0，顺从增长 ×1，驻军 ×1，产出 ×1，人力 ×0.7
@@ -121,18 +121,14 @@ final class Law341 {
     static void setTrade(int civ, int law) {
         IndustryRules$Country c = country(civ);
         if (c == null || law < 0 || law >= TRADE.length || c.tradeLaw341 == law) return;
-        if (law == 3 && !atWar(civ)) return;
-        c.tradeLaw341 = law;
-        c.tradeLawTurn341 = Game_Calendar.TURN_ID;
-        Occ340.version++;
+        TradeLaw399s.trySet(civ, law);
     }
 
     static void setOcc(int civ, int law) {
         IndustryRules$Country c = country(civ);
         if (c == null || law < 0 || law >= OCC.length || law == occ(civ)) return;
-        // 过渡途中再换：从更接近的那一档开始（最多跳半程）
-        int from = progress(civ) >= 0.5 ? occ(civ) : occPrev(civ);
-        c.occLawPrev341 = from;
+        if (occPrev(civ) != occ(civ) && progress(civ) < 1.0) return;
+        c.occLawPrev341 = occ(civ);
         c.occLaw341 = law;
         c.occLawTurn341 = Game_Calendar.TURN_ID;
         Occ340.version++;
@@ -212,38 +208,9 @@ final class Law341 {
     // ------------------------------------------------------------------ 界面
 
     static void tradeMenu(final int civ, final Runnable back) {
-        List<String> rows = new ArrayList<String>();
-        final int cur = trade(civ);
-        final int cd = cooldown(civ);
-        String head = "当前：" + TRADE[cur] + (cd > 0 ? " · " + cd + " 回合后才能再换" : "") + "\n加成都是相对出口导向而言";
-        rows.add(cd > 0 ? Hi341.warn(head) : head);
-        rows.add(Hi341.key("出口份额 = 本国原料产量摆上市场的比例，别国可以买走，即使本国自己也需要；卖出能换来民工"));
-        for (int i = 0; i < TRADE.length; i++) {
-            StringBuilder sb = new StringBuilder(i == cur ? Hi341.KEY + "✓ " : "").append(TRADE[i]);
-            sb.append("\n出口上限 ").append(Math.round(SHARE[i] * 100)).append("% · 工厂产出 ").append(pct(FACTORY[i]))
-                    .append(" · 科研 ").append(pct(RESEARCH[i]));
-            if (i == 3) sb.append(" · 仅战争中可选");
-            if (i == 3 && !atWar(civ) && i != cur) {
-                rows.add(Hi341.WARN + sb.toString());
-                continue;
-            }
-            rows.add(sb.toString());
-        }
-        OrderMenu.show("贸易法", rows, new OrderMenu$Pick() {
+        OrderMenu.show("贸易法", TradeLaw399s.rows(civ), new OrderMenu$Pick() {
             public void choose(int i) {
-                int law = i - 2;
-                if (law < 0 || law >= TRADE.length || law == cur) return;
-                if (cd > 0) {
-                    toast("还要 " + cd + " 回合才能再换贸易法");
-                    return;
-                }
-                if (law == 3 && !atWar(civ)) {
-                    toast("封闭经济只能在战争中选择");
-                    return;
-                }
-                setTrade(civ, law);
-                try { CampaignTrade.invalidateCountryPreview(civ); } catch (RuntimeException ex) { /* 下回合重算 */ }
-                if (back != null) back.run();
+                TradeLaw399s.choose(civ, i, back);
             }
         }, back);
     }

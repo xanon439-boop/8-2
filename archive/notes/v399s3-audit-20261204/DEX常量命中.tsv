@@ -1,0 +1,75 @@
+分类	发布 DEX 类	方法签名或字段	命中文字
+事件资料同名 ID	age.of.civilizations2.jakowski.lukasz.Checks398n	idMatchesElection(Ljava/lang/String;)Z	russia_elections_events.51
+事件资料同名 ID	age.of.civilizations2.jakowski.lukasz.Checks398n	idMatchesElection(Ljava/lang/String;)Z	russia_elections_events.52
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.Focus321	generic(ILjava/util/List;)Ljava/util/List;	kr_generic_army_effort
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.FocusRewards	recoverNavalWidth(I)V	gen_navy_denial_end
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.FocusRewards	recoverNavalWidth(I)V	gen_navy_escort_end
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.FocusRewards	recoverNavalWidth(I)V	gen_navy_officers
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.FocusTrees	drawTechIcon(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;Ljava/lang/String;III)V	ind_1
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.FocusTrees	drawTechIcon(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;Ljava/lang/String;III)V	ind_2
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.FocusTrees	drawTechIcon(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;Ljava/lang/String;III)V	ind_elite
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.FocusTrees	drawTechIcon(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;Ljava/lang/String;III)V	ind_infra
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.FocusTrees	drawTechIcon(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;Ljava/lang/String;III)V	ind_mass
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.FocusTrees	drawTechIcon(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;Ljava/lang/String;III)V	mil_final
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.FocusTrees	drawTechIcon(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;Ljava/lang/String;III)V	mil_motor
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.FocusTrees	drawTechIcon(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;Ljava/lang/String;III)V	pol_2
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.FocusTrees	drawTechIcon(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;Ljava/lang/String;III)V	pol_order
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.FocusTrees	drawTechIcon(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;Ljava/lang/String;III)V	pol_prosper
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.FocusTrees	drawTechIcon(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;Ljava/lang/String;III)V	pol_rearm
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	ind_1
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	ind_2
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	ind_arsenal
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	ind_elite
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	ind_infra
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	ind_mass
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	ind_tech
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	ind_total
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	mil_1
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	mil_2
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	mil_armor
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	mil_cavalry
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	mil_doctrine
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	mil_final
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	mil_motor
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	pol_1
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	pol_2
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	pol_hegemon
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	pol_liberty
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	pol_order
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	pol_prosper
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	pol_rearm
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	pol_welfare
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	<clinit>()V	pol_youth
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	aiValue(ILage/of/civilizations2/jakowski/lukasz/FocusTrees$Node;)D	gen_mobilize
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	aiValue(ILage/of/civilizations2/jakowski/lukasz/FocusTrees$Node;)D	gen_navy_review
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.GenericFocusRules	aiValue(ILage/of/civilizations2/jakowski/lukasz/FocusTrees$Node;)D	gen_security
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.KrFocus391	ideology(I)Ljava/lang/String;	AUS_cs_national_austerity_council
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.KrFocus391	ideology(I)Ljava/lang/String;	AUS_sdap_industrial_workers_council
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.KrFocus391	ideology(I)Ljava/lang/String;	ENG_home_rule
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.KrFocus391	ideology(I)Ljava/lang/String;	ENG_political_commissars
+国策文件同名 ID	age.of.civilizations2.jakowski.lukasz.KrFocus391	ideology(I)Ljava/lang/String;	ENG_status_quo
+指定内容摘要	age.of.civilizations2.jakowski.lukasz.Calendar398k	known(Ljava/lang/String;Z)Z	479437e1e865ccfbcf49c1b3f3cc5ed90b7c7cecbf0f81d2f1e05c09b3b9195f
+指定内容摘要	age.of.civilizations2.jakowski.lukasz.Calendar398k	known(Ljava/lang/String;Z)Z	526f592ecd67a566c5821c1f9255f77ae3099aab5fc4082224535d45535ed896
+指定内容摘要	age.of.civilizations2.jakowski.lukasz.Calendar398k	known(Ljava/lang/String;Z)Z	7ab577a7f584a224c7308f5dcb3c0ba7e894a7b2bb7b159495de5a334341262e
+指定内容摘要	age.of.civilizations2.jakowski.lukasz.Calendar398k	known(Ljava/lang/String;Z)Z	cfb83e853c020d28662733aaf84b7acae44c28d33e37a198a3b24b9c9fb17dbc
+指定剧本或版本标记	age.of.civilizations2.jakowski.lukasz.IndustryRules$Country	readObject(Ljava/io/ObjectInputStream;)V	kr171g
+指定剧本或版本标记	age.of.civilizations2.jakowski.lukasz.Kr322	kaiserreich()Z	kaissreich
+指定剧本或版本标记	age.of.civilizations2.jakowski.lukasz.Kr398g	bonusVolunteers(I)I	kr171g
+指定剧本或版本标记	age.of.civilizations2.jakowski.lukasz.Kr398g	get(ILjava/lang/String;Ljava/lang/String;)D	kr171g
+指定剧本或版本标记	age.of.civilizations2.jakowski.lukasz.Kr398g	mark(Lage/of/civilizations2/jakowski/lukasz/FocusTrees$Node;Ljava/util/Map;)V	kr171g
+指定剧本或版本标记	age.of.civilizations2.jakowski.lukasz.Kr398g	spirit(ILjava/lang/String;IZ)V	kr171g
+指定剧本或版本标记	age.of.civilizations2.jakowski.lukasz.KrCalendar398i	alias(Lage/of/civilizations2/jakowski/lukasz/Civilization;Ljava/lang/String;)Ljava/lang/String;	kr171g_
+指定剧本或版本标记	age.of.civilizations2.jakowski.lukasz.KrCalendar398i	register(ILage/of/civilizations2/jakowski/lukasz/Kr398g$Job;)V	kr171g_
+指定国家前缀的规则或资料键	age.of.civilizations2.jakowski.lukasz.Flow399g	(字段)	RUS_land_reform_in_progress
+指定国家前缀的规则或资料键	age.of.civilizations2.jakowski.lukasz.Flow399g	(字段)	RUS_political_apathy
+指定国家前缀的规则或资料键	age.of.civilizations2.jakowski.lukasz.Flow399g	due(ILjava/lang/String;)I	RUS_land_reform_in_progress
+指定国家前缀的规则或资料键	age.of.civilizations2.jakowski.lukasz.Flow399g	mission(ILjava/lang/String;Ljava/lang/String;ILjava/lang/String;)V	RUS_land_reform_in_progress
+指定国家前缀的规则或资料键	age.of.civilizations2.jakowski.lukasz.Flow399g	mission(ILjava/lang/String;Ljava/lang/String;ILjava/lang/String;)V	RUS_maklakov_resign@ROOT
+指定国家前缀的规则或资料键	age.of.civilizations2.jakowski.lukasz.Flow399g	mission(ILjava/lang/String;Ljava/lang/String;ILjava/lang/String;)V	RUS_pass_progressive_legislation@ROOT
+指定国家前缀的规则或资料键	age.of.civilizations2.jakowski.lukasz.Flow399g	mission(ILjava/lang/String;Ljava/lang/String;ILjava/lang/String;)V	RUS_political_apathy
+指定国家前缀的规则或资料键	age.of.civilizations2.jakowski.lukasz.Flow399g	mission(ILjava/lang/String;Ljava/lang/String;ILjava/lang/String;)V	RUS_political_apathy@ROOT
+指定国家前缀的规则或资料键	age.of.civilizations2.jakowski.lukasz.Flow399g	tick(I)V	RUS_apathy_var
+指定国家前缀的规则或资料键	age.of.civilizations2.jakowski.lukasz.Flow399g	tick(I)V	RUS_land_reform_in_progress
+指定国家前缀的规则或资料键	age.of.civilizations2.jakowski.lukasz.Flow399g	tick(I)V	RUS_political_apathy
+指定国家前缀的规则或资料键	age.of.civilizations2.jakowski.lukasz.Flow399g	timedMission(Ljava/lang/String;)Z	RUS_land_reform_in_progress
+指定国家前缀的规则或资料键	age.of.civilizations2.jakowski.lukasz.Flow399g	timedMission(Ljava/lang/String;)Z	RUS_political_apathy

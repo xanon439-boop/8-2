@@ -1,0 +1,2865 @@
+// KR 1.7.1 的开局海军人物按剧本国家标签分配；保留通用整备军官。
+// 新增人物的港内组织恢复取协调技能加一（最高 6），舰体恢复取防御技能加一（最高 5）。
+{
+  "admirals": [
+    {
+      "id": "pei",
+      "name": "组织整备将领",
+      "rank": "海军少将",
+      "specialty": "组织整备",
+      "organization": 6,
+      "hull": 0,
+      "image": "admirals/pei.png"
+    },
+    {
+      "id": "mara",
+      "name": "舰体维修将领",
+      "rank": "海军少将",
+      "specialty": "舰体维修",
+      "organization": 0,
+      "hull": 5,
+      "image": "admirals/mara.png"
+    },
+    {
+      "id": "ilya",
+      "name": "港口保障将领",
+      "rank": "海军少将",
+      "specialty": "港口保障",
+      "organization": 3,
+      "hull": 3,
+      "image": "admirals/ilya.png"
+    },
+    {
+      "id": "liao",
+      "name": "返港整补将领",
+      "rank": "海军少将",
+      "specialty": "返港整补",
+      "organization": 4,
+      "hull": 2,
+      "image": "admirals/liao.png"
+    },
+    {
+      "id": "kr_ger_karl_donitz",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 5,
+      "hull": 3,
+      "name": "卡尔·邓尼茨",
+      "countries": [
+        "ger"
+      ]
+    },
+    {
+      "id": "raeder",
+      "name": "埃里希·雷德尔",
+      "rank": "海军上将",
+      "specialty": "舰艇战备管理",
+      "countries": [
+        "ger"
+      ],
+      "organization": 3,
+      "hull": 5,
+      "image": "admirals/raeder.png"
+    },
+    {
+      "id": "kr_ger_lothar_von_arnauld_de_la_periere",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 5,
+      "name": "洛塔尔·冯·阿尔诺·德·拉·佩里埃",
+      "countries": [
+        "ger"
+      ]
+    },
+    {
+      "id": "kr_ger_alfred_saalwachter",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 4,
+      "name": "阿尔弗雷德·扎尔韦希特",
+      "countries": [
+        "ger"
+      ]
+    },
+    {
+      "id": "kr_ger_hermann_boehm",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 5,
+      "name": "赫尔曼·伯姆",
+      "countries": [
+        "ger"
+      ]
+    },
+    {
+      "id": "kr_ger_wilhelm_marschall",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "威廉·马沙尔",
+      "countries": [
+        "ger"
+      ]
+    },
+    {
+      "id": "kr_ger_max_bastian",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "马克斯·巴斯蒂安",
+      "countries": [
+        "ger"
+      ]
+    },
+    {
+      "id": "kr_ger_willy_von_nordeck",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "维利·冯·诺德克",
+      "countries": [
+        "ger"
+      ]
+    },
+    {
+      "id": "kr_ger_max_valentiner",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "马克斯·瓦伦蒂纳",
+      "countries": [
+        "ger"
+      ]
+    },
+    {
+      "id": "kr_ger_rolf_carls",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 5,
+      "name": "罗尔夫·卡尔斯",
+      "countries": [
+        "ger"
+      ]
+    },
+    {
+      "id": "kr_ger_gunther_lutjens",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 2,
+      "name": "京特·吕特晏斯",
+      "countries": [
+        "ger"
+      ]
+    },
+    {
+      "id": "kr_ger_bernhard_rogge",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "伯恩哈德·罗格",
+      "countries": [
+        "ger"
+      ]
+    },
+    {
+      "id": "kr_ast_ragnar_colvin",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 4,
+      "name": "拉格纳·科尔文",
+      "countries": [
+        "ast"
+      ]
+    },
+    {
+      "id": "kr_ast_harold_farncomb",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 5,
+      "hull": 4,
+      "name": "哈罗德·法恩科姆",
+      "countries": [
+        "ast"
+      ]
+    },
+    {
+      "id": "kr_ast_victor_crutchley",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "维克托·克拉奇利",
+      "countries": [
+        "ast"
+      ]
+    },
+    {
+      "id": "kr_ast_john_collins",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "约翰·柯林斯",
+      "countries": [
+        "ast"
+      ]
+    },
+    {
+      "id": "kr_ast_john_crace",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "约翰·克雷斯",
+      "countries": [
+        "ast"
+      ]
+    },
+    {
+      "id": "kr_gea_hellmuth_von_muecke",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 4,
+      "name": "赫尔穆特·冯·米克",
+      "countries": [
+        "gea"
+      ]
+    },
+    {
+      "id": "kr_gea_felix_von_luckner",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 5,
+      "name": "费利克斯·冯·卢克纳尔",
+      "countries": [
+        "gea"
+      ]
+    },
+    {
+      "id": "kr_gea_rudolph_firle",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 2,
+      "name": "鲁道夫·菲勒",
+      "countries": [
+        "gea"
+      ]
+    },
+    {
+      "id": "kr_gea_conrad_patzig",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "康拉德·帕齐希",
+      "countries": [
+        "gea"
+      ]
+    },
+    {
+      "id": "kr_gea_ernst_von_weizsacker",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "恩斯特·冯·魏茨泽克",
+      "countries": [
+        "gea"
+      ]
+    },
+    {
+      "id": "kr_ire_seamus_o_muiris",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "谢默斯·奥莫里斯",
+      "countries": [
+        "ire"
+      ]
+    },
+    {
+      "id": "kr_ire_henry_hg_stoker",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "亨利·斯托克",
+      "countries": [
+        "ire"
+      ]
+    },
+    {
+      "id": "kr_den_frederik_af_glucksborg",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "格吕克斯堡的弗雷德里克",
+      "countries": [
+        "den"
+      ]
+    },
+    {
+      "id": "kr_den_aage_helgesen_vedel",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "奥格·黑尔格森·韦德尔",
+      "countries": [
+        "den"
+      ]
+    },
+    {
+      "id": "kr_den_hjalmar_rechnitzer",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "亚尔马·雷希尼策",
+      "countries": [
+        "den"
+      ]
+    },
+    {
+      "id": "kr_den_carl_hammerich",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "卡尔·哈梅里希",
+      "countries": [
+        "den"
+      ]
+    },
+    {
+      "id": "kr_tur_mehmet_ali_ulgen",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "穆罕默德·阿里·于尔根",
+      "countries": [
+        "ott"
+      ]
+    },
+    {
+      "id": "kr_tur_sukru_okan",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "许克吕·奥坎",
+      "countries": [
+        "ott"
+      ]
+    },
+    {
+      "id": "kr_tur_huseyin_rauf_orbay",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 5,
+      "name": "侯赛因·劳夫·奥尔拜",
+      "countries": [
+        "ott"
+      ]
+    },
+    {
+      "id": "kr_tur_mahmud_muhtar_katircioglu",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "马哈茂德·穆赫塔尔·卡德尔哲奥卢",
+      "countries": [
+        "ott"
+      ]
+    },
+    {
+      "id": "kr_geo_giorgi_abashvili",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "吉奥尔吉·阿巴什维利",
+      "countries": [
+        "geo"
+      ]
+    },
+    {
+      "id": "kr_qie_yang_shuzhuang",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "杨树庄",
+      "countries": [
+        "qie"
+      ]
+    },
+    {
+      "id": "kr_qie_wu_yulin",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "吴毓麟",
+      "countries": [
+        "qie"
+      ]
+    },
+    {
+      "id": "kr_qie_sa_zhenbing",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "萨镇冰",
+      "countries": [
+        "qie"
+      ]
+    },
+    {
+      "id": "kr_qie_du_xigui",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "杜锡珪",
+      "countries": [
+        "qie"
+      ]
+    },
+    {
+      "id": "yamamoto",
+      "name": "山本五十六",
+      "rank": "海军上将",
+      "specialty": "远海编队训练",
+      "countries": [
+        "jap"
+      ],
+      "organization": 5,
+      "hull": 3,
+      "image": "admirals/yamamoto.png"
+    },
+    {
+      "id": "kr_jap_koga_mineichi",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 5,
+      "hull": 4,
+      "name": "古贺峯一",
+      "countries": [
+        "jap"
+      ]
+    },
+    {
+      "id": "kr_jap_hasegawa_kiyoshi",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "长谷川清",
+      "countries": [
+        "jap"
+      ]
+    },
+    {
+      "id": "kr_jap_inoue_shigeyoshi",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "井上成美",
+      "countries": [
+        "jap"
+      ]
+    },
+    {
+      "id": "kr_jap_kondo_nobutake",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "近藤信竹",
+      "countries": [
+        "jap"
+      ]
+    },
+    {
+      "id": "kr_jap_takagi_takeo",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 4,
+      "name": "高木武雄",
+      "countries": [
+        "jap"
+      ]
+    },
+    {
+      "id": "kr_jap_toyoda_soemu",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "丰田副武",
+      "countries": [
+        "jap"
+      ]
+    },
+    {
+      "id": "kr_jap_ozawa_jisaburo",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 5,
+      "name": "小泽治三郎",
+      "countries": [
+        "jap"
+      ]
+    },
+    {
+      "id": "kr_jap_yoshida_zengo",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "吉田善吾",
+      "countries": [
+        "jap"
+      ]
+    },
+    {
+      "id": "kr_jap_daigo_tadashige",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "醍醐忠重",
+      "countries": [
+        "jap"
+      ]
+    },
+    {
+      "id": "kr_jap_hyakutake_gengo",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 4,
+      "name": "百武源吾",
+      "countries": [
+        "jap"
+      ]
+    },
+    {
+      "id": "kr_jap_yamaguchi_tamon",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "山口多闻",
+      "countries": [
+        "jap"
+      ]
+    },
+    {
+      "id": "kr_jap_nagumo_chuichi",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "南云忠一",
+      "countries": [
+        "jap"
+      ]
+    },
+    {
+      "id": "kr_pap_junio_valerio_borghese",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "尤尼奥·瓦莱里奥·博尔盖塞",
+      "countries": [
+        "pap"
+      ]
+    },
+    {
+      "id": "kr_pap_luigi_sansonetti",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 2,
+      "name": "路易吉·桑索内蒂",
+      "countries": [
+        "pap"
+      ]
+    },
+    {
+      "id": "kr_ita_costanzo_ciano",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "科斯坦佐·齐亚诺",
+      "countries": [
+        "ita"
+      ]
+    },
+    {
+      "id": "kr_ita_alberto_da_zara",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "阿尔贝托·达扎拉",
+      "countries": [
+        "ita"
+      ]
+    },
+    {
+      "id": "kr_ita_gino_pavesi",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 5,
+      "name": "吉诺·帕韦西",
+      "countries": [
+        "ita"
+      ]
+    },
+    {
+      "id": "kr_ita_raffaele_de_courten",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "拉法埃莱·德库尔滕",
+      "countries": [
+        "ita"
+      ]
+    },
+    {
+      "id": "kr_ita_carlo_bergamini",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "卡洛·贝尔加米尼",
+      "countries": [
+        "ita"
+      ]
+    },
+    {
+      "id": "kr_bel_georges_timmermans",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "乔治·蒂默曼斯",
+      "countries": [
+        "bel"
+      ]
+    },
+    {
+      "id": "kr_bel_victor_billet",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "维克托·比耶",
+      "countries": [
+        "bel"
+      ]
+    },
+    {
+      "id": "kr_hol_johannes_furstner",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 4,
+      "name": "约翰内斯·特奥多吕斯·菲尔斯特纳",
+      "countries": [
+        "hol"
+      ]
+    },
+    {
+      "id": "kr_hol_karel_doorman",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "卡雷尔·多尔曼",
+      "countries": [
+        "hol"
+      ]
+    },
+    {
+      "id": "kr_hol_conrad_helfrich",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "康拉德·赫尔弗里希",
+      "countries": [
+        "hol"
+      ]
+    },
+    {
+      "id": "kr_hol_jan_van_dulm",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "约翰内斯·弗兰斯·范杜尔姆",
+      "countries": [
+        "hol"
+      ]
+    },
+    {
+      "id": "kr_hol_maarten_van_dulm",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "马滕·范杜尔姆",
+      "countries": [
+        "hol"
+      ]
+    },
+    {
+      "id": "kr_hol_willem_jan_kruys",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "威廉·扬·克鲁伊斯",
+      "countries": [
+        "hol"
+      ]
+    },
+    {
+      "id": "kr_hol_albertus_samuel_pinke",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "阿尔贝图斯·萨穆埃尔·平克",
+      "countries": [
+        "hol"
+      ]
+    },
+    {
+      "id": "kr_hol_alfred_de_booy",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "阿尔弗雷德·德博伊",
+      "countries": [
+        "hol"
+      ]
+    },
+    {
+      "id": "kr_por_manuel_ortins_de_bettencourt",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "曼努埃尔·奥廷斯·德贝当古",
+      "countries": [
+        "por"
+      ]
+    },
+    {
+      "id": "kr_por_guilherme_ivens_ferraz",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "吉列尔梅·伊文斯·费拉斯",
+      "countries": [
+        "por"
+      ]
+    },
+    {
+      "id": "kr_por_manuel_sarmento_rodrigues",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "曼努埃尔·萨明托·罗德里格斯",
+      "countries": [
+        "por"
+      ]
+    },
+    {
+      "id": "kr_por_americo_tomas",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "阿梅里科·托马斯",
+      "countries": [
+        "por"
+      ]
+    },
+    {
+      "id": "kr_alb_stefan_maliko_goges",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "斯特凡·马利科·戈盖斯",
+      "countries": [
+        "alb"
+      ]
+    },
+    {
+      "id": "kr_gre_alexandros_sakellariou",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 4,
+      "name": "亚历山德罗斯·萨克拉里欧",
+      "countries": [
+        "gre"
+      ]
+    },
+    {
+      "id": "kr_gre_petros_voulgaris",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "彼得罗斯·武尔加里斯",
+      "countries": [
+        "gre"
+      ]
+    },
+    {
+      "id": "kr_gre_ioannis_toumbas",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "约安尼斯·图姆巴斯",
+      "countries": [
+        "gre"
+      ]
+    },
+    {
+      "id": "kr_gre_grigorios_mezeviris",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 4,
+      "name": "格里戈里奥斯·梅泽维里斯",
+      "countries": [
+        "gre"
+      ]
+    },
+    {
+      "id": "kr_gre_stylianos_lykoudis",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 4,
+      "name": "斯蒂利亚诺斯·利库迪斯",
+      "countries": [
+        "gre"
+      ]
+    },
+    {
+      "id": "kr_bul_ivan_variklechkov",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "伊万·瓦里克莱奇科夫",
+      "countries": [
+        "bul"
+      ]
+    },
+    {
+      "id": "kr_bul_sava_ivanov",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "萨瓦·伊万诺夫",
+      "countries": [
+        "bul"
+      ]
+    },
+    {
+      "id": "kr_bul_hristov_pampulov",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "赫里斯托夫·潘普洛夫",
+      "countries": [
+        "bul"
+      ]
+    },
+    {
+      "id": "kr_rom_horia_macellariu",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "霍里亚·马切拉留",
+      "countries": [
+        "rom"
+      ]
+    },
+    {
+      "id": "kr_pol_jozef_unrug",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "约瑟夫·翁鲁格",
+      "countries": [
+        "pol"
+      ]
+    },
+    {
+      "id": "kr_lit_antanas_kaskelis",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 4,
+      "name": "安塔纳斯·卡什凯利斯",
+      "countries": [
+        "lit"
+      ]
+    },
+    {
+      "id": "kr_lit_povilas_julius_labanauskas",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "波维拉斯·尤利尤斯·拉巴瑙斯卡斯",
+      "countries": [
+        "lit"
+      ]
+    },
+    {
+      "id": "kr_bat_hermann_von_salza",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 5,
+      "name": "赫尔曼·冯·萨尔察",
+      "countries": [
+        "bat"
+      ]
+    },
+    {
+      "id": "kr_bat_archibald_von_keyserling",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "阿奇博尔德·冯·凯泽林",
+      "countries": [
+        "bat"
+      ]
+    },
+    {
+      "id": "kr_bat_adam_friedrich_von_gernet",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "亚当·弗里德里希·冯·格内特",
+      "countries": [
+        "bat"
+      ]
+    },
+    {
+      "id": "kr_nor_carsten_tank_nielsen",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "卡斯滕·坦克-尼尔森",
+      "countries": [
+        "nor"
+      ]
+    },
+    {
+      "id": "kr_nor_henry_diesen",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "亨利·迪森",
+      "countries": [
+        "nor"
+      ]
+    },
+    {
+      "id": "kr_nor_edgar_otto",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "埃德加·奥托",
+      "countries": [
+        "nor"
+      ]
+    },
+    {
+      "id": "kr_nor_elias_corneliussen",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "埃利亚斯·科尔内柳森",
+      "countries": [
+        "nor"
+      ]
+    },
+    {
+      "id": "kr_per_gholamali_bayandor",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "古拉姆阿里·巴扬多尔",
+      "countries": [
+        "per"
+      ]
+    },
+    {
+      "id": "kr_nfa_lucien_lacaze",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "吕西安·拉卡兹",
+      "countries": [
+        "nfa"
+      ]
+    },
+    {
+      "id": "kr_nfa_jean_de_laborde",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "让·德拉博德",
+      "countries": [
+        "nfa"
+      ]
+    },
+    {
+      "id": "kr_nfa_jean_pierre_esteva",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "让-皮埃尔·埃斯特瓦",
+      "countries": [
+        "nfa"
+      ]
+    },
+    {
+      "id": "kr_nfa_jean_marie_charles_abrial",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "让-马里·夏尔·阿布里亚尔",
+      "countries": [
+        "nfa"
+      ]
+    },
+    {
+      "id": "kr_nfa_thierry_dargenlieu",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "蒂埃里·达尔让略",
+      "countries": [
+        "nfa"
+      ]
+    },
+    {
+      "id": "kr_nfa_jean_decoux",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "让·德古",
+      "countries": [
+        "nfa"
+      ]
+    },
+    {
+      "id": "kr_nfa_rene_emile_godfroy",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "勒内-埃米尔·戈德弗鲁瓦",
+      "countries": [
+        "nfa"
+      ]
+    },
+    {
+      "id": "kr_nfa_gabriel_auphan",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "加布里埃尔·奥方",
+      "countries": [
+        "nfa"
+      ]
+    },
+    {
+      "id": "kr_nfa_honore_destienne_dorves",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "奥诺雷·德斯蒂安·多尔夫",
+      "countries": [
+        "nfa"
+      ]
+    },
+    {
+      "id": "kr_mex_othon_pompeyo_blanco_nunez_de_caceres",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "奥通·庞培约·布兰科",
+      "countries": [
+        "mex"
+      ]
+    },
+    {
+      "id": "kr_mex_manuel_zermeno_araico",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "曼努埃尔·塞尔梅尼奥",
+      "countries": [
+        "mex"
+      ]
+    },
+    {
+      "id": "kr_col_luis_acevedo",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "路易斯·阿塞韦多",
+      "countries": [
+        "col"
+      ]
+    },
+    {
+      "id": "kr_col_mario_espinoza_gacitua",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "马里奥·埃斯皮诺萨",
+      "countries": [
+        "col"
+      ]
+    },
+    {
+      "id": "kr_pru_grimaldo_bravo_arenas",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "格里马尔多·布拉沃",
+      "countries": [
+        "pru"
+      ]
+    },
+    {
+      "id": "kr_pru_carlos_rotalde_gonzales_del_valle",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "卡洛斯·罗塔尔德",
+      "countries": [
+        "pru"
+      ]
+    },
+    {
+      "id": "kr_pru_roque_augusto_saldias_maninat",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "罗克·萨尔迪亚斯",
+      "countries": [
+        "pru"
+      ]
+    },
+    {
+      "id": "kr_lba_omar_faiek_shennib",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "欧麦尔·法伊克·谢尼卜",
+      "countries": [
+        "lba"
+      ]
+    },
+    {
+      "id": "kr_oma_ali_bin_serhan",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "阿里·本·塞尔汉",
+      "countries": [
+        "oma"
+      ]
+    },
+    {
+      "id": "kr_phi_jose_andrada",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "何塞·安德拉达",
+      "countries": [
+        "phi"
+      ]
+    },
+    {
+      "id": "kr_phi_jose_francisco",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "何塞·弗朗西斯科",
+      "countries": [
+        "phi"
+      ]
+    },
+    {
+      "id": "kr_phi_enrique_jurado",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "恩里克·胡拉多",
+      "countries": [
+        "phi"
+      ]
+    },
+    {
+      "id": "kr_phi_ramon_alcaraz",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "拉蒙·阿尔卡拉斯",
+      "countries": [
+        "phi"
+      ]
+    },
+    {
+      "id": "kr_cub_ernesto_julio_usatorres_ubieta",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "埃内斯托·乌萨托雷斯",
+      "countries": [
+        "cub"
+      ]
+    },
+    {
+      "id": "kr_arg_eleazar_videla",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "埃莱亚萨尔·比德拉",
+      "countries": [
+        "arg"
+      ]
+    },
+    {
+      "id": "kr_arg_isaac_francisco_rojas",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "伊萨克·罗哈斯",
+      "countries": [
+        "arg"
+      ]
+    },
+    {
+      "id": "kr_arg_manuel_domecq_garcia",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "曼努埃尔·多梅克·加西亚",
+      "countries": [
+        "arg"
+      ]
+    },
+    {
+      "id": "kr_chl_julio_allard_pinto",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "胡利奥·阿利亚德",
+      "countries": [
+        "chl"
+      ]
+    },
+    {
+      "id": "kr_chl_luis_villarroel_de_la_rosa",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "路易斯·比利亚罗埃尔",
+      "countries": [
+        "chl"
+      ]
+    },
+    {
+      "id": "kr_chl_carlos_jouanne_de_la_motte_du_portail",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "卡洛斯·茹阿内",
+      "countries": [
+        "chl"
+      ]
+    },
+    {
+      "id": "kr_chl_olegario_reyes_del_rio",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "奥莱加里奥·雷耶斯",
+      "countries": [
+        "chl"
+      ]
+    },
+    {
+      "id": "kr_chl_vicente_merino_bielich",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "比森特·梅里诺",
+      "countries": [
+        "chl"
+      ]
+    },
+    {
+      "id": "kr_bra_adalberto_nunes",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "阿达尔贝托·努内斯",
+      "countries": [
+        "bra"
+      ]
+    },
+    {
+      "id": "kr_lib_james_cooper",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "詹姆斯·库珀",
+      "countries": [
+        "lib"
+      ]
+    },
+    {
+      "id": "kr_lib_william_henry_carter",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "威廉·亨利·卡特",
+      "countries": [
+        "lib"
+      ]
+    },
+    {
+      "id": "kr_maf_max_von_looff",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 4,
+      "name": "马克斯·冯·洛夫",
+      "countries": [
+        "maf"
+      ]
+    },
+    {
+      "id": "kr_maf_ernst_felix_krueder",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "恩斯特-费利克斯·克吕德",
+      "countries": [
+        "maf"
+      ]
+    },
+    {
+      "id": "kr_ecu_rafael_moran_valverde",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "拉斐尔·莫兰·巴尔韦德",
+      "countries": [
+        "ecu"
+      ]
+    },
+    {
+      "id": "kr_hun_miklos_horthy_de_nagybanya",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "霍尔蒂·米克洛什",
+      "countries": [
+        "aus"
+      ]
+    },
+    {
+      "id": "kr_aus_georg_von_trapp",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 4,
+      "name": "格奥尔格·冯·特拉普",
+      "countries": [
+        "aus"
+      ]
+    },
+    {
+      "id": "kr_aus_heinrich_pergler_von_perglas",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "海因里希·佩格勒·冯·佩格拉斯",
+      "countries": [
+        "aus"
+      ]
+    },
+    {
+      "id": "kr_aus_maximilian_eugen_von_habsburg",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "哈布斯堡的马克西米利安·欧根大公",
+      "countries": [
+        "aus"
+      ]
+    },
+    {
+      "id": "kr_ukr_sviatoslav_shramchenko",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "斯维亚托斯拉夫·什拉姆琴科",
+      "countries": [
+        "ukr"
+      ]
+    },
+    {
+      "id": "kr_ukr_yurii_svirskyi",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "尤里·斯维尔斯基",
+      "countries": [
+        "ukr"
+      ]
+    },
+    {
+      "id": "kr_swe_claes_lindsstrom",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "克拉斯·林德斯特伦",
+      "countries": [
+        "swe"
+      ]
+    },
+    {
+      "id": "kr_swe_fabian_tamm",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "法比安·塔姆",
+      "countries": [
+        "swe"
+      ]
+    },
+    {
+      "id": "kr_swe_gosta_ehrensvard",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 4,
+      "name": "约斯塔·埃伦斯韦德",
+      "countries": [
+        "swe"
+      ]
+    },
+    {
+      "id": "kr_swe_gunnar_bjurner",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "贡纳尔·比尤尔纳",
+      "countries": [
+        "swe"
+      ]
+    },
+    {
+      "id": "kr_swe_harald_akermark",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "哈拉尔德·奥克尔马克",
+      "countries": [
+        "swe"
+      ]
+    },
+    {
+      "id": "kr_ser_milan_spasic",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "米兰·斯帕西奇",
+      "countries": [
+        "ser"
+      ]
+    },
+    {
+      "id": "kr_sic_salvatore_todaro",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "萨尔瓦托雷·托达罗",
+      "countries": [
+        "sic"
+      ]
+    },
+    {
+      "id": "kr_sic_antonino_toscano",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "安东尼诺·托斯卡诺",
+      "countries": [
+        "sic"
+      ]
+    },
+    {
+      "id": "kr_sic_romeo_oliva",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "罗密欧·奥利瓦",
+      "countries": [
+        "sic"
+      ]
+    },
+    {
+      "id": "kr_srd_aimone_aosta",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "萨伏依-奥斯塔的艾莫内",
+      "countries": [
+        "srd"
+      ]
+    },
+    {
+      "id": "kr_srd_domenico_cavagnari",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "多梅尼科·卡瓦尼亚里",
+      "countries": [
+        "srd"
+      ]
+    },
+    {
+      "id": "kr_srd_angelo_iachino",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "安杰洛·亚基诺",
+      "countries": [
+        "srd"
+      ]
+    },
+    {
+      "id": "kr_srd_giovanni_galati",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "乔瓦尼·加拉蒂",
+      "countries": [
+        "srd"
+      ]
+    },
+    {
+      "id": "kr_saf_guy_waterhouse_hallifax",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "盖伊·哈利法克斯",
+      "countries": [
+        "saf"
+      ]
+    },
+    {
+      "id": "kr_saf_pieter_de_waal",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "彼得·德瓦尔",
+      "countries": [
+        "saf"
+      ]
+    },
+    {
+      "id": "kr_saf_cecil_george_williams",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "塞西尔·乔治·威廉斯",
+      "countries": [
+        "saf"
+      ]
+    },
+    {
+      "id": "kr_urg_atilio_frigerio",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "阿蒂利奥·弗里赫里奥",
+      "countries": [
+        "urg"
+      ]
+    },
+    {
+      "id": "kr_ven_mariano_henrique_lopez_mendez_y_ron",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "马里亚诺·洛佩斯·门德斯",
+      "countries": [
+        "ven"
+      ]
+    },
+    {
+      "id": "kr_ven_wolfgang_enrique_larrazabal_ugerto",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "沃尔夫冈·拉腊萨瓦尔",
+      "countries": [
+        "ven"
+      ]
+    },
+    {
+      "id": "kr_usa_william_halsey_jr",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "小威廉·哈尔西",
+      "countries": [
+        "usa"
+      ]
+    },
+    {
+      "id": "kr_usa_raymond_a_spruance",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "雷蒙德·斯普鲁恩斯",
+      "countries": [
+        "usa"
+      ]
+    },
+    {
+      "id": "kr_usa_frank_jack_fletcher",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "弗兰克·杰克·弗莱彻",
+      "countries": [
+        "usa"
+      ]
+    },
+    {
+      "id": "kr_usa_thomas_c_kinkaid",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 5,
+      "name": "托马斯·金凯德",
+      "countries": [
+        "usa"
+      ]
+    },
+    {
+      "id": "kr_usa_charles_m_cooke_jr",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "小查尔斯·库克",
+      "countries": [
+        "usa"
+      ]
+    },
+    {
+      "id": "kr_usa_alfred_m_pride",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "阿尔弗雷德·普赖德",
+      "countries": [
+        "usa"
+      ]
+    },
+    {
+      "id": "kr_usa_daniel_e_barbey",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "丹尼尔·巴比",
+      "countries": [
+        "usa"
+      ]
+    },
+    {
+      "id": "kr_yun_ouyang_ge",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "欧阳格",
+      "countries": [
+        "yun"
+      ]
+    },
+    {
+      "id": "kr_yun_gui_yongqing",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "桂永清",
+      "countries": [
+        "yun"
+      ]
+    },
+    {
+      "id": "kr_sia_thawan_thamrongnawasawat",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 2,
+      "name": "銮探隆",
+      "countries": [
+        "sia"
+      ]
+    },
+    {
+      "id": "kr_sia_sindhu_kamolnawin",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "銮信塔颂堪猜",
+      "countries": [
+        "sia"
+      ]
+    },
+    {
+      "id": "kr_sia_thongdee_suwanprueng",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 4,
+      "name": "披耶威集春拉蒂",
+      "countries": [
+        "sia"
+      ]
+    },
+    {
+      "id": "kr_sia_bunchai_sawathasuk",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "披耶威差恩查吉",
+      "countries": [
+        "sia"
+      ]
+    },
+    {
+      "id": "kr_sia_mongkol_mongkolnawin",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 4,
+      "name": "帕蒙坤纳瓦武",
+      "countries": [
+        "sia"
+      ]
+    },
+    {
+      "id": "kr_som_cismaan_iii_maxamuud",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "奥斯曼三世·马哈茂德",
+      "countries": [
+        "som"
+      ]
+    },
+    {
+      "id": "darlan",
+      "name": "弗朗索瓦·达尔朗",
+      "rank": "海军上将",
+      "specialty": "舰队后勤",
+      "countries": [
+        "fra"
+      ],
+      "organization": 3,
+      "hull": 5,
+      "image": "admirals/darlan.png"
+    },
+    {
+      "id": "kr_fra_raoul_castex",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "拉乌尔·卡斯泰",
+      "countries": [
+        "fra"
+      ]
+    },
+    {
+      "id": "kr_fra_marcel_gensoul",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 5,
+      "hull": 3,
+      "name": "马塞尔·让苏尔",
+      "countries": [
+        "fra"
+      ]
+    },
+    {
+      "id": "kr_fra_emile_muselier",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "埃米尔·米瑟利耶",
+      "countries": [
+        "fra"
+      ]
+    },
+    {
+      "id": "kr_fra_charles_platon",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 4,
+      "name": "夏尔·普拉通",
+      "countries": [
+        "fra"
+      ]
+    },
+    {
+      "id": "kr_fra_robert_jaujard",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "罗贝尔·若雅尔",
+      "countries": [
+        "fra"
+      ]
+    },
+    {
+      "id": "kr_fra_paul_ortoli",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "保罗·奥尔托利",
+      "countries": [
+        "fra"
+      ]
+    },
+    {
+      "id": "kr_fra_louis_de_villefosse",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "路易·德维尔福斯",
+      "countries": [
+        "fra"
+      ]
+    },
+    {
+      "id": "kr_fra_raymond_moullec",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "雷蒙·穆莱克",
+      "countries": [
+        "fra"
+      ]
+    },
+    {
+      "id": "kr_fop_juan_moran",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "胡安·安东尼奥·莫兰",
+      "countries": [
+        "fop"
+      ]
+    },
+    {
+      "id": "kr_fop_luis_alberto_quesada",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "路易斯·阿尔韦托·克萨达",
+      "countries": [
+        "fop"
+      ]
+    },
+    {
+      "id": "kr_sau_khalid_bin_abdulaziz_al_saud",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "哈立德·本·阿卜杜勒-阿齐兹",
+      "countries": [
+        "sau"
+      ]
+    },
+    {
+      "id": "kr_prf_dn_mukerji",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "D·N·穆克吉",
+      "countries": [
+        "prf"
+      ]
+    },
+    {
+      "id": "kr_wif_ralph_leatham",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "拉尔夫·利瑟姆",
+      "countries": [
+        "caf"
+      ]
+    },
+    {
+      "id": "cunningham",
+      "name": "安德鲁·坎宁安",
+      "rank": "海军上将",
+      "specialty": "西印度群岛舰队整备",
+      "countries": [
+        "caf"
+      ],
+      "organization": 5,
+      "hull": 3,
+      "image": "admirals/cunningham.png"
+    },
+    {
+      "id": "kr_cro_duro_jakcin",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "久罗·雅克钦",
+      "countries": [
+        "ill"
+      ]
+    },
+    {
+      "id": "kr_cro_edgar_angeli",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "埃德加·安杰利",
+      "countries": [
+        "ill"
+      ]
+    },
+    {
+      "id": "kr_cro_nikola_steinfel",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "尼古拉·施泰因费尔",
+      "countries": [
+        "ill"
+      ]
+    },
+    {
+      "id": "kr_lec_reginald_yorke_tyrwhitt",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "雷金纳德·蒂里特",
+      "countries": [
+        "lec"
+      ]
+    },
+    {
+      "id": "kr_fin_vaino_valve",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "韦伊诺·瓦尔韦",
+      "countries": [
+        "fin"
+      ]
+    },
+    {
+      "id": "kr_fin_eero_rahola",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "埃罗·拉霍拉",
+      "countries": [
+        "fin"
+      ]
+    },
+    {
+      "id": "kr_fin_svante_sundman",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "斯万特·松德曼",
+      "countries": [
+        "fin"
+      ]
+    },
+    {
+      "id": "kr_shd_lin_jianzhang",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "林建章",
+      "countries": [
+        "sqi"
+      ]
+    },
+    {
+      "id": "kr_fng_shen_honglie",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "沈鸿烈",
+      "countries": [
+        "fng"
+      ]
+    },
+    {
+      "id": "kr_fng_yin_zuoqian",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "尹作乾",
+      "countries": [
+        "fng"
+      ]
+    },
+    {
+      "id": "kr_sri_giuseppe_fioravanzo",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "朱塞佩·菲奥拉万佐",
+      "countries": [
+        "sri"
+      ]
+    },
+    {
+      "id": "kr_sri_carlo_avegno",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "卡洛·阿韦尼奥",
+      "countries": [
+        "sri"
+      ]
+    },
+    {
+      "id": "kr_sri_inigo_campioni",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "伊尼戈·坎皮奥尼",
+      "countries": [
+        "sri"
+      ]
+    },
+    {
+      "id": "kr_sri_riccardo_paladini",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 4,
+      "name": "里卡尔多·帕拉迪尼",
+      "countries": [
+        "sri"
+      ]
+    },
+    {
+      "id": "kr_sri_romeo_bernotti",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "罗密欧·贝尔诺蒂",
+      "countries": [
+        "sri"
+      ]
+    },
+    {
+      "id": "kr_sri_luigi_rizzo",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "路易吉·里佐",
+      "countries": [
+        "sri"
+      ]
+    },
+    {
+      "id": "kr_sri_luigi_biancheri",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "路易吉·比安凯里",
+      "countries": [
+        "sri"
+      ]
+    },
+    {
+      "id": "kr_hnd_ram_dass_katari",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "拉姆·达斯·卡塔里",
+      "countries": [
+        "bhc"
+      ]
+    },
+    {
+      "id": "kr_hnd_kalyani_sen",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "卡利亚妮·森",
+      "countries": [
+        "bhc"
+      ]
+    },
+    {
+      "id": "kr_hnd_adhar_kumar_chatterji",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "阿达尔·库马尔·查特吉",
+      "countries": [
+        "bhc"
+      ]
+    },
+    {
+      "id": "kr_can_percy_nelles",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "珀西·内尔斯",
+      "countries": [
+        "cangv"
+      ]
+    },
+    {
+      "id": "kr_can_harry_dewolf",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "哈里·德沃尔夫",
+      "countries": [
+        "cangv"
+      ]
+    },
+    {
+      "id": "kr_can_leonard_murray",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "伦纳德·默里",
+      "countries": [
+        "cangv"
+      ]
+    },
+    {
+      "id": "kr_can_horatio_lay",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 5,
+      "hull": 3,
+      "name": "霍雷肖·莱",
+      "countries": [
+        "cangv"
+      ]
+    },
+    {
+      "id": "kr_raj_john_henry_godfrey",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 4,
+      "name": "约翰·亨利·戈弗雷",
+      "countries": [
+        "dehgv"
+      ]
+    },
+    {
+      "id": "kr_raj_herbert_fitzherbert",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "赫伯特·菲茨赫伯特",
+      "countries": [
+        "dehgv"
+      ]
+    },
+    {
+      "id": "kr_raj_mohammad_siddiq_choudri",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "穆罕默德·西迪克·乔杜里",
+      "countries": [
+        "dehgv"
+      ]
+    },
+    {
+      "id": "kr_rus_mikhail_kedrov",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 4,
+      "name": "米哈伊尔·克德罗夫",
+      "countries": [
+        "rus1"
+      ]
+    },
+    {
+      "id": "kr_rus_georgy_stark",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 5,
+      "hull": 4,
+      "name": "格奥尔吉·斯塔克",
+      "countries": [
+        "rus1"
+      ]
+    },
+    {
+      "id": "kr_rus_nestor_monastyryov",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "涅斯托尔·莫纳斯特廖夫",
+      "countries": [
+        "rus1"
+      ]
+    },
+    {
+      "id": "kr_rus_aleksandr_nemits",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 2,
+      "name": "亚历山大·涅米茨",
+      "countries": [
+        "rus1"
+      ]
+    },
+    {
+      "id": "kuznetsov",
+      "name": "尼古拉·库兹涅佐夫",
+      "rank": "海军上将",
+      "specialty": "海军动员",
+      "countries": [
+        "rus1"
+      ],
+      "organization": 6,
+      "hull": 2,
+      "image": "admirals/kuznetsov.png"
+    },
+    {
+      "id": "kr_rus_arseny_golovko",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "阿尔谢尼·戈洛夫科",
+      "countries": [
+        "rus1"
+      ]
+    },
+    {
+      "id": "kr_rus_vladimir_tributs",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 4,
+      "name": "弗拉基米尔·特里布茨",
+      "countries": [
+        "rus1"
+      ]
+    },
+    {
+      "id": "kr_rus_ivan_isakov",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "伊万·伊萨科夫",
+      "countries": [
+        "rus1"
+      ]
+    },
+    {
+      "id": "kr_rus_filipp_ivanov",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "菲利普·伊万诺夫",
+      "countries": [
+        "rus1"
+      ]
+    },
+    {
+      "id": "kr_rus_gordey_levchenko",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "戈尔杰·列夫琴科",
+      "countries": [
+        "rus1"
+      ]
+    },
+    {
+      "id": "kr_lep_li_shijia",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "李世甲",
+      "countries": [
+        "lep1"
+      ]
+    },
+    {
+      "id": "kr_lep_wu_zhennan",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "吴振南",
+      "countries": [
+        "lep1"
+      ]
+    },
+    {
+      "id": "kr_spa_manuel_vierna_belando",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "曼努埃尔·别尔纳",
+      "countries": [
+        "spa"
+      ]
+    },
+    {
+      "id": "kr_eng_max_horton",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 4,
+      "name": "马克斯·霍顿",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_eng_reginald_drax",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 5,
+      "hull": 3,
+      "name": "雷金纳德·德拉克斯",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_eng_edward_evans",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "爱德华·埃文斯",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_eng_geoffrey_layton",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 4,
+      "name": "杰弗里·莱顿",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_eng_arthur_power",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "阿瑟·鲍尔",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_eng_robert_don_oliver",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 4,
+      "name": "罗伯特·唐·奥利弗",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_eng_bernard_warburton_lee",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "伯纳德·沃伯顿-李",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_eng_frederic_john_walker",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "弗雷德里克·约翰·沃克",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_eng_algernon_willis",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 4,
+      "name": "阿尔杰农·威利斯",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_eng_percy_addison",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 4,
+      "name": "珀西·艾迪生",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_eng_edmund_anstice",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "埃德蒙·安斯蒂斯",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_eng_geoffrey_barnard",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "杰弗里·巴纳德",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_eng_frank_pegram",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "弗兰克·佩格拉姆",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_eng_anthony_pugsley",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 2,
+      "name": "安东尼·皮尤斯利",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_eng_katherine_furse",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "凯瑟琳·弗斯",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_eng_richard_cayley",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "理查德·凯利",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_eng_stephen_beattie",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 3,
+      "name": "斯蒂芬·比蒂",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_eng_donald_macintyre",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "唐纳德·麦金太尔",
+      "countries": [
+        "eng"
+      ]
+    },
+    {
+      "id": "kr_egy_suleiman_ezzat",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 4,
+      "hull": 3,
+      "name": "苏莱曼·伊扎特",
+      "countries": [
+        "egy1"
+      ]
+    },
+    {
+      "id": "kr_egy_ahmed_bek_badr",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 4,
+      "name": "艾哈迈德·贝克·巴德尔",
+      "countries": [
+        "egy1"
+      ]
+    },
+    {
+      "id": "kr_egy_mohamed_nashid",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 3,
+      "hull": 5,
+      "name": "穆罕默德·纳希德",
+      "countries": [
+        "egy1"
+      ]
+    },
+    {
+      "id": "kr_egy_mahmoud_hamza",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 4,
+      "name": "马哈茂德·哈姆扎",
+      "countries": [
+        "egy1"
+      ]
+    },
+    {
+      "id": "kr_gxc_chen_weizhou",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "陈维周",
+      "countries": [
+        "shxkmt"
+      ]
+    },
+    {
+      "id": "kr_gxc_chen_ce",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 4,
+      "name": "陈策",
+      "countries": [
+        "shxkmt"
+      ]
+    },
+    {
+      "id": "kr_gxc_li_qingwen",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "李清文",
+      "countries": [
+        "shxkmt"
+      ]
+    },
+    {
+      "id": "kr_gxc_tang_tingguang",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "唐廷光",
+      "countries": [
+        "shxkmt"
+      ]
+    },
+    {
+      "id": "kr_gxc_zhou_tianlu",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "周天禄",
+      "countries": [
+        "shxkmt"
+      ]
+    },
+    {
+      "id": "kr_hnn_yang_xuancheng",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "杨宣诚",
+      "countries": [
+        "chire"
+      ]
+    },
+    {
+      "id": "kr_chi_li_zhilong",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 2,
+      "name": "李之龙",
+      "countries": [
+        "monkmt"
+      ]
+    },
+    {
+      "id": "chen",
+      "name": "陈绍宽",
+      "rank": "海军上将",
+      "specialty": "沿海舰队整备",
+      "countries": [
+        "monkmt"
+      ],
+      "organization": 6,
+      "hull": 2,
+      "image": "admirals/chen.png"
+    },
+    {
+      "id": "kr_chi_chen_jiliang",
+      "rank": "海军将领",
+      "specialty": "舰队整备",
+      "organization": 2,
+      "hull": 3,
+      "name": "陈季良",
+      "countries": [
+        "monkmt"
+      ]
+    },
+    {
+      "id": "nimitz",
+      "name": "切斯特·尼米兹",
+      "rank": "海军上将",
+      "specialty": "远洋舰队整备",
+      "countries": [
+        "acc"
+      ],
+      "organization": 4,
+      "hull": 4,
+      "image": "admirals/nimitz.png"
+    }
+  ]
+}

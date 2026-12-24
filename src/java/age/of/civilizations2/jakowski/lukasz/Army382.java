@@ -2,248 +2,188 @@ package age.of.civilizations2.jakowski.lukasz;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.CopyOnWriteArrayList;
 
-/**
- * v387：陆军操作收尾（基于 GPT Earth6596e）。
- *  1. 点卡片编入后，底部集团军栏旁出现“撤销编入”（8 秒），点一下把这次编入的师放回原集团军、原计划。
- *  6. 打开某个集团军时，地图上属于它的兵牌加金框高亮，一眼看出兵在哪。
- */
-@SuppressWarnings({"unchecked", "rawtypes"})
+/** 集团军卡片编入、撤销按钮与地图上的集团军兵牌。 */
+@SuppressWarnings("rawtypes")
 final class Army382 {
     private Army382() {}
 
     static final Color GOLD = new Color(0.98f, 0.80f, 0.30f, 1f);
-    private static final long UNDO_MS = 8000L;
+    private static final String UNDO = "撤销编入";
+    private static int roomLeft, roomRight, bx, by, bw, bh, downX, downY;
+    private static int drawnFrame = -1;
+    private static Object shown, pressed;
+    private static boolean tracking;
 
-    // ------------------------------------------------------------ 1：撤销编入
-
-    private static final class PlanSnap {
-        List units;
-        Map relief, blocked;
-        Set paused;
-        int prepared, carry;
-        boolean enabled;
-        String status;
-
-        PlanSnap(BattlePlans$Plan p) {
-            units = p.units == null ? null : new ArrayList(p.units);
-            relief = p.relief == null ? null : new HashMap(p.relief);
-            blocked = p.blockedReasons == null ? null : new HashMap(p.blockedReasons);
-            paused = p.pausedUnits == null ? null : new HashSet(p.pausedUnits);
-            prepared = p.prepared;
-            carry = p.planningCarry376;
-            enabled = p.enabled;
-            status = p.status;
-        }
-    }
-
-    private static final class Undo {
-        Object game;
-        int turn;
-        DivisionModel$State st;
-        long target, at;
-        int count;
-        final Map<Object, Object> before = new HashMap<Object, Object>(); // 师 → 原集团军（null 为空闲）
-        final Map<Object, Object> after = new HashMap<Object, Object>();
-        final IdentityHashMap<BattlePlans$Plan, PlanSnap> plansBefore = new IdentityHashMap<BattlePlans$Plan, PlanSnap>();
-        final IdentityHashMap<BattlePlans$Plan, List> plansAfter = new IdentityHashMap<BattlePlans$Plan, List>();
-    }
-
-    private static Undo last;
-    private static int bx, by, bw, bh;
-    private static boolean shown, pressed;
-
-    /** 替代 Army379.submit 里的 Army378Ops.assignFromMap：编入前后各拍一张快照，供撤销。 */
-    static int assign(Army378Ops$Selection s, long target) {
-        DivisionModel$State st = Army379.state();
-        Map<Object, Object> members = new HashMap<Object, Object>();
-        IdentityHashMap<BattlePlans$Plan, PlanSnap> plans = new IdentityHashMap<BattlePlans$Plan, PlanSnap>();
-        try {
-            if (st != null && st.armyMembers != null) members.putAll(st.armyMembers);
-            if (st != null && st.battlePlans != null)
-                for (Object o : st.battlePlans) if (o instanceof BattlePlans$Plan) plans.put((BattlePlans$Plan) o, new PlanSnap((BattlePlans$Plan) o));
-        } catch (RuntimeException ignored) {
-            st = null;
-        }
-        int n = Army378Ops.assignFromMap(s, target);
-        if (n <= 0 || st == null || st.armyMembers == null) return n;
-        try {
-            Undo u = new Undo();
-            u.game = CFG.game;
-            u.turn = Game_Calendar.TURN_ID;
-            u.st = st;
-            u.target = target;
-            u.count = n;
-            u.at = System.currentTimeMillis();
-            Set keys = new HashSet(members.keySet());
-            keys.addAll(st.armyMembers.keySet());
-            for (Object k : keys) {
-                Object was = members.get(k), now = st.armyMembers.get(k);
-                if (was == null ? now != null : !was.equals(now)) {
-                    u.before.put(k, was);
-                    u.after.put(k, now);
-                }
-            }
-            if (st.battlePlans != null) for (Object o : st.battlePlans) {
-                if (!(o instanceof BattlePlans$Plan)) continue;
-                BattlePlans$Plan p = (BattlePlans$Plan) o;
-                PlanSnap b = plans.get(p);
-                List nowUnits = p.units == null ? null : new ArrayList(p.units);
-                if (b != null && (b.units == null ? nowUnits != null : !b.units.equals(nowUnits))) {
-                    u.plansBefore.put(p, b);
-                    u.plansAfter.put(p, nowUnits);
-                }
-            }
-            last = u.before.isEmpty() ? null : u;
-            int over = Command375.armyDivisions(st, target) - Command375.ARMY_LIMIT;
-            if (over > 0) FieldTouch.note("已编入 " + Command375.armyName(st, target) + " " + n + " 个师 · 超编 " + over + " 个，将领加成削减");
-        } catch (RuntimeException ignored) {
-            last = null;
-        }
-        return n;
-    }
-
-    private static boolean undoLive() {
-        Undo u = last;
-        if (u == null) return false;
-        if (System.currentTimeMillis() - u.at > UNDO_MS || u.game != CFG.game || u.turn != Game_Calendar.TURN_ID
-                || u.st != Army379.state()) {
-            last = null;
-            return false;
-        }
-        return true;
+    static int assign(Army378Ops$Selection selection, long target) {
+        return Army382Undo.assign(selection, target);
     }
 
     static void undo() {
-        Undo u = last;
-        last = null;
-        if (u == null || u.st == null || u.st.armyMembers == null) return;
-        int back = 0;
-        synchronized (PhaseSettlement.class) {
-            for (Map.Entry<Object, Object> e : u.before.entrySet()) {
-                Object now = u.st.armyMembers.get(e.getKey());
-                Object expect = u.after.get(e.getKey());
-                if (expect == null ? now != null : !expect.equals(now)) continue; // 之后又被动过，不碰
-                if (e.getValue() == null) u.st.armyMembers.remove(e.getKey());
-                else u.st.armyMembers.put(e.getKey(), e.getValue());
-                back++;
-            }
-            for (Map.Entry<BattlePlans$Plan, PlanSnap> e : u.plansBefore.entrySet()) {
-                BattlePlans$Plan p = e.getKey();
-                PlanSnap b = e.getValue();
-                List nowUnits = p.units == null ? null : new ArrayList(p.units);
-                List expect = u.plansAfter.get(p);
-                if (expect == null ? nowUnits != null : !expect.equals(nowUnits)) continue;
-                p.units = b.units == null ? null : new CopyOnWriteArrayList(b.units);
-                if (p.relief != null && b.relief != null) { p.relief.clear(); p.relief.putAll(b.relief); }
-                if (p.blockedReasons != null && b.blocked != null) { p.blockedReasons.clear(); p.blockedReasons.putAll(b.blocked); }
-                if (p.pausedUnits != null && b.paused != null) { p.pausedUnits.clear(); p.pausedUnits.addAll(b.paused); }
-                p.prepared = b.prepared;
-                p.planningCarry376 = b.carry;
-                p.enabled = b.enabled;
-                p.status = b.status;
-            }
-            ArmySlots.changed(u.st);
-        }
-        try {
-            Hoi4Hud.invalidateAlerts();
-        } catch (RuntimeException ignored) {}
-        FieldTouch.note(back > 0 ? "已撤销编入，" + back + " 个师回到原来的集团军（行军命令需重新下达）" : "部队已变化，无法撤销");
+        Army382Undo.undo();
     }
 
-    // ------------------------------------------------------------ 绘制（AoCGame 在 Army379.draw 之后调用）
+    /** commit 校验并过滤锁定的师之后只发一次提示。 */
+    static void transferNote(DivisionModel$State st, long target, int moved, int locked) {
+        String text = target == 0 ? "已移出 " + moved + " 个师"
+                : "已编入 " + Command375.armyName(st, target) + " " + moved + " 个师";
+        if (locked > 0) text += "，" + locked + " 个师正在执行计划";
+        if (target != 0) {
+            int over = Command375.armyDivisions(st, target) - Command375.ARMY_LIMIT;
+            if (over > 0) text += " · 超编 " + over + " 个，将领加成削减";
+        }
+        FieldTouch.note(text);
+    }
+
+    /** 在实际编组兵牌时标记，沿用所在省的可见部队与志愿军分组。 */
+    static void markCounter(DivisionMap$Group group, DivisionModel$Division division) {
+        if (group.armyChosen388 || ArmyDesk.panel == null || ArmyDesk.slot == 0
+                || group.country != ArmyDesk.c) return;
+        DivisionModel$State st = ArmyDesk.s;
+        if (st == null || st.armyMembers == null) return;
+        Object slot = st.armyMembers.get(division.id);
+        group.armyChosen388 = slot instanceof Long && ((Long) slot).longValue() == ArmyDesk.slot;
+    }
+
+    /** x、y、w、h 为当前兵牌（含叠层）的实际绘制矩形，沿用当前地图变换。 */
+    static void drawCounterFrame(SpriteBatch b, int x, int y, int w, int h, DivisionMap$Group group) {
+        if (!group.armyChosen388 || w <= 0 || h <= 0) return;
+        int t = Math.max(2, CFG.PADDING / 2);
+        IndustryUi$StockCard.rect(b, x - t, y - t, w + 2 * t, t, GOLD);
+        IndustryUi$StockCard.rect(b, x - t, y + h, w + 2 * t, t, GOLD);
+        IndustryUi$StockCard.rect(b, x - t, y, t, h, GOLD);
+        IndustryUi$StockCard.rect(b, x + w, y, t, h, GOLD);
+    }
+
+    private static int pad() {
+        return Math.max(3, CFG.PADDING);
+    }
+
+    private static int buttonWidth() {
+        return CFG.frontTextWidth(UNDO) + pad() * 4;
+    }
+
+    /** 在集团军栏已经避开面板、选定的可用区域内，为撤销预留同排位置。 */
+    static long reserveRoom(long room, int cardWidth, int cardHeight) {
+        roomLeft = (int) (room >> 32);
+        int width = (int) room;
+        roomRight = roomLeft + width;
+        if (!Army382Undo.live()) return room;
+        int p = pad(), reserve = buttonWidth() + p;
+        int arrow = Math.max(CFG.TEXT_HEIGHT * 2, cardHeight / 3);
+        if (width - reserve < cardWidth + 2 * (arrow + p)) return room;
+        return ((long) roomLeft << 32) | ((width - reserve) & 0xffffffffL);
+    }
+
+    private static boolean surface() {
+        return Army379.laid && Army379.cardsFrame == Army379.frame && Army379.layoutFrame == Army379.frame
+                && Army379.layoutState == Army379.state() && Army379.inputAvailable(3);
+    }
+
+    private static void block(List obstacles, int x, int y, int w, int h, int top) {
+        Army378.block(obstacles, x, y, w, h, top, top + bh);
+    }
+
+    /** 极窄布局可在上一排放置，避开菜单以及地图上的自绘控件。 */
+    private static boolean placeAbove(int top) {
+        List obstacles = FormationDockUi.obstaclesExcept378(top, top + bh, false, ArmyDesk.panel);
+        if (Outline340.shown) block(obstacles, Outline340.x, Outline340.y, Outline340.w, Outline340.h, top);
+        if (Army379.barFrame == Army379.frame)
+            block(obstacles, FieldTouch.barLeft, FieldTouch.barTop, FieldTouch.barWidth, FieldTouch.barHeight, top);
+        if (Army379.splitShown && Army379.splitFrame == Army379.frame)
+            block(obstacles, Army379.sx, Army379.sy, Army379.sw, Army379.sh, top);
+        if (Army378.inputReady()) {
+            for (int i = 0; i < Army378.bn; i++)
+                block(obstacles, Army378.bx[i], Army378.by[i], Army378.bw[i], Army378.bh, top);
+            if (Army378.detailVisible())
+                block(obstacles, Army378Detail.px, Army378Detail.py, Army378Detail.pw, Army378Detail.ph, top);
+        }
+        int lo = Math.max(0, AoCGame.LEFT) + pad();
+        int hi = CFG.GAME_WIDTH - Math.max(0, AoCGame.RIGHT) - pad();
+        long gap = Command376.gap(lo, hi, top, top + bh, obstacles);
+        int x = (int) (gap >> 32), width = (int) gap;
+        if (width < bw) return false;
+        bx = Math.max(x, Math.min((Army379.stripLeft + Army379.stripRight - bw) / 2, x + width - bw));
+        by = top;
+        return true;
+    }
+
+    private static boolean place() {
+        int p = pad();
+        bw = buttonWidth();
+        bh = Math.max(CFG.TEXT_HEIGHT + p * 2, CFG.BUTTON_HEIGHT * 3 / 5);
+        by = Army379.stripTop;
+        bx = Army379.stripRight + p;
+        if (bx + bw <= roomRight) return true;
+        bx = Army379.stripLeft - p - bw;
+        if (bx >= roomLeft) return true;
+        int minY = Math.max(CFG.BUTTON_HEIGHT, AoCGame.TOP);
+        for (int y = by - p - bh; y >= minY; y -= bh + p) {
+            if (placeAbove(y)) return true;
+        }
+        return false;
+    }
 
     static void draw(SpriteBatch b) {
-        shown = false;
+        shown = null;
+        Object token = Army382Undo.token();
+        if (token == null || !surface() || !place()) return;
         try {
-            highlight(b);
-            if (!undoLive() || Army379.stripTop <= 0) return;
-            int p = Math.max(3, CFG.PADDING);
-            String s = "撤销编入";
-            bh = Math.max(CFG.TEXT_HEIGHT + p * 2, CFG.BUTTON_HEIGHT * 3 / 5);
-            bw = CFG.frontTextWidth(s) + p * 4;
-            by = Army379.stripTop;
-            bx = Army379.stripRight + p;
-            int hi = CFG.GAME_WIDTH - Math.max(0, AoCGame.RIGHT) - p;
-            if (bx + bw > hi) bx = Army379.stripLeft - p - bw;
-            if (bx < Math.max(0, AoCGame.LEFT)) return;
             IndustryUi$StockCard.rect(b, bx, by, bw, bh, GOLD);
-            IndustryUi$StockCard.rect(b, bx + 1, by + 1, bw - 2, bh - 2, pressed ? Army378.BTN_ON : Army378.BTN);
-            UiLayout.text(b, s, bx, by + (bh - CFG.TEXT_HEIGHT) / 2, bw, CFG.TEXT_HEIGHT, GOLD, true);
-            shown = true;
-        } catch (RuntimeException ignored) {
-            shown = false;
+            IndustryUi$StockCard.rect(b, bx + 1, by + 1, bw - 2, bh - 2, pressed == token ? Army378.BTN_ON : Army378.BTN);
+            UiLayout.text(b, UNDO, bx, by + (bh - CFG.TEXT_HEIGHT) / 2, bw, CFG.TEXT_HEIGHT, GOLD, true);
+            drawnFrame = Army379.frame;
+            shown = token;
         } finally {
             b.setColor(Color.WHITE);
         }
     }
 
     private static boolean inside(int x, int y) {
-        return shown && x >= bx && x < bx + bw && y >= by && y < by + bh;
+        return x >= bx && x < bx + bw && y >= by && y < by + bh;
+    }
+
+    private static boolean valid(Object token) {
+        return token != null && token == shown && drawnFrame == Army379.frame
+                && token == Army382Undo.token() && surface();
+    }
+
+    private static boolean tap(int x, int y) {
+        int slop = FieldTouch.slop();
+        return inside(x, y) && Math.abs(x - downX) <= slop && Math.abs(y - downY) <= slop;
     }
 
     static boolean down(int x, int y, int ptr) {
-        if (ptr == 0 && inside(x, y)) {
-            pressed = true;
-            return true;
+        pressed = null;
+        if (ptr == 0) {
+            tracking = inside(x, y) && valid(shown);
+            if (tracking) {
+                downX = x;
+                downY = y;
+                pressed = shown;
+                return true;
+            }
         }
-        pressed = false;
         return Army378.down(x, y, ptr);
     }
 
     static boolean move(int x, int y, int ptr) {
-        if (pressed) return true;
+        if (tracking && ptr == 0) {
+            if (!tap(x, y) || !valid(pressed)) pressed = null;
+            return true;
+        }
         return Army378.move(x, y, ptr);
     }
 
     static boolean up(int x, int y, int ptr) {
-        if (pressed) {
-            pressed = false;
-            if (ptr == 0 && inside(x, y)) {
-                try {
-                    undo();
-                } catch (RuntimeException ex) {
-                    FieldTouch.note("撤销失败");
-                }
-            }
+        if (tracking && ptr == 0) {
+            Object token = pressed;
+            tracking = false;
+            pressed = null;
+            if (tap(x, y) && valid(token)) Army382Undo.undo(token);
             return true;
         }
         return Army378.up(x, y, ptr);
-    }
-
-    // ------------------------------------------------------------ 6：选中集团军的兵牌高亮
-
-    private static void highlight(SpriteBatch b) {
-        if (ArmyDesk.panel == null || ArmyDesk.slot == 0 || Tilt381.drawnK > 0.002f) return;
-        DivisionModel$State st = ArmyDesk.s;
-        if (st == null || st.armyMembers == null || st.divisions == null) return;
-        Set<Integer> provinces = new HashSet<Integer>();
-        Long slot = ArmyDesk.slot;
-        for (Object o : st.divisions) {
-            if (!(o instanceof DivisionModel$Division)) continue;
-            DivisionModel$Division d = (DivisionModel$Division) o;
-            if (d.men > 0 && slot.equals(st.armyMembers.get(d.id))) provinces.add(d.province);
-        }
-        if (provinces.isEmpty()) return;
-        int[] box = FrontRoster.unitBoxes;
-        int n = Math.min(FrontRoster.unitCount, box == null ? 0 : box.length);
-        int civ = ArmyDesk.c;
-        int t = Math.max(2, CFG.PADDING / 2);
-        for (int i = 0; i + 5 < n; i += 6) {
-            if (box[i + 5] != civ || !provinces.contains(box[i + 4])) continue;
-            int x = box[i] - t, y = box[i + 1] - t, w = box[i + 2] + 2 * t, h = box[i + 3] + 2 * t;
-            IndustryUi$StockCard.rect(b, x, y, w, t, GOLD);
-            IndustryUi$StockCard.rect(b, x, y + h - t, w, t, GOLD);
-            IndustryUi$StockCard.rect(b, x, y, t, h, GOLD);
-            IndustryUi$StockCard.rect(b, x + w - t, y, t, h, GOLD);
-        }
     }
 }

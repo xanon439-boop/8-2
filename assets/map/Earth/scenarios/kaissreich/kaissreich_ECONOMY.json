@@ -1,0 +1,22 @@
+{
+  "industry": {
+    "troopsPerStep": 10000,
+    "minimumSteps": 1,
+    "maximumSteps": 50,
+    "factoriesPerStep": 3,
+    "extraFactories": 1,
+    "civilianFirst": 3,
+    "civilianInterval": 3,
+    "capitalCap": 4,
+    "regionalCap": 2,
+    "factoryEfficiency": 1.0,
+    "fuelPerSoldier": 0.02
+  },
+  "equipmentTargets": [200, 60, 80, 80, 40],
+  "aiRefitTemplate": "AI·炮兵步兵师",
+  "aiTemplates": [
+    {"name": "AI·炮兵步兵师", "counts": [8, 0, 2, 0, 0], "support": [4, 0, 2]},
+    {"name": "AI·机动师", "counts": [2, 0, 0, 6, 0], "support": [4, 0, 1]},
+    {"name": "AI·装甲突击师", "counts": [0, 0, 0, 4, 4], "support": [4, 0, 1]}
+  ]
+}

@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>凯撒世界 · APK 离线核对</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; color:#f6f1e5; background:#101c24; font:16px/1.65 system-ui,sans-serif }
+main { max-width:620px; margin:auto; padding:clamp(22px,7vh,72px) 16px }
+header { color:#edc689; letter-spacing:.12em; border-bottom:1px solid #48606c; padding-bottom:12px }
+small { float:right; letter-spacing:0; color:#96e2c7 }
+h1 { font-size:1.75rem; margin:22px 0 4px }
+p { color:#c0ced4; margin:0 0 16px }
+section { background:#1b2e3a; padding:16px; border:1px solid #38515f; border-radius:16px; margin:20px 0 }
+button { background:#f1cb90; border:0; font:inherit; font-weight:bold; color:#15232c; border-radius:10px; min-height:50px; cursor:pointer; width:100% }
+button:disabled { opacity:.55 }
+#status { display:block; margin-top:12px; overflow-wrap:anywhere }
+progress { width:100%; accent-color:#96e2c7 }
+#whole { color:#96e2c7; overflow-wrap:anywhere }
+#result { padding-top:14px }
+#actions { display:flex; gap:12px }
+#save { background:#304b5b; color:white }
+#note { color:#96e2c7; margin:10px 0; font-size:.9rem }
+textarea { resize:vertical; width:100%; background:#101c24; border:1px solid #48606c; color:#f6f1e5; border-radius:8px; font:16px/1.6 monospace; padding:10px; overflow-wrap:anywhere }
+summary { cursor:pointer; min-height:46px; color:#edc689 }
+details,footer { font-size:.9rem; color:#c0ced4; overflow-wrap:anywhere }
+</style>
+<main>
+<header>凯撒世界 <small>离线工具 · v399s23</small></header>
+<h1>APK 离线核对</h1>
+<p>用 Chrome 打开本页，选择手机上的完整安装包。无需上传，断网也能用。</p>
+<section>
+<input type="file" id="file" hidden>
+<button id="pick">选择 APK 或 ZIP</button>
+<noscript>请在支持 JavaScript 的 Chrome 中打开。</noscript>
+<strong id="status" role="status">等待选择文件</strong>
+<div id="result" hidden>
+<div id="whole" role="status"></div>
+<progress hidden id="meter" max="100" value="0" aria-label="整包 CRC32 计算进度"></progress>
+<div id="actions"><button id="copy">复制结果</button><button id="save">下载 TXT</button></div>
+<p id="note" role="status"></p>
+<textarea id="report" readonly rows="13" aria-label="核对结果"></textarea>
+</div>
+</section>
+<details>
+<summary>如何看结果？</summary>
+<p>主 DEX 和剧本分开比对。手机 1.0.1 的主 DEX 与 s22 相同，换成 s23 后仍可识别原剧本。手机与仓库两套剧本有正常差异，未匹配也不代表损坏。</p>
+<p>剧本路径从 assets/map/Earth/scenarios/kaissreich/ 开始，严格区分大小写。各条目仅比较目录记录的未压缩字节数与 CRC32。</p>
+<p>手机 1.0.1 原件记录为 259930270 字节，整包 CRC32 为 64EAF3F8。换过 DEX 或重新签名后不同很正常。整包匹配也不能认证签名。</p>
+<p>增量 ZIP 通常缺少 AndroidManifest.xml 和剧本。遇到缺失或重复，请确认选的是完整 APK。分卷请先合并，ZIP64 暂不支持。</p>
+</details>
+<footer>只读所选文件。发现 AndroidManifest.xml 后自动分块读取整包，不解压，不联网。报告不含设备信息、原包文件名或文件内容。无法验证实际内容、签名或省份数。</footer>
+</main>
+<script>
+'use strict';
+const root = 'assets/map/Earth/scenarios/kaissreich/';
+const baseline = [
+  ['classes.dex', 13371580, '36E0795F'],
+  ['kaissreich', 1327149, '261BC60D'],
+  ['kaissreich_PD', 34569, '484FDE60'],
+  ['kaissreich_W', 193, 'E802A3C0'],
+  ['events/kaissreich_E', 18353, '2392EFF1'],
+  ['kaissreich_INFO.json', 243, '424A64D5'],
+  ['kaissreich_RAIL.json', 51562, '1D22C64D'],
+  ['kaissreich_BOOKMARK.json', 99616, 'B8A0F51E'],
+  ['kaissreich_OWNER_RECOVERY.json', 3010, '73176524']
+];
+const phone = new Map([
+  ['kaissreich', [1262533, '0FC2136D']],
+  ['events/kaissreich_E', [213, '5DDC66BD']],
+  ['kaissreich_INFO.json', [243, 'E8700FF3']],
+  ['kaissreich_OWNER_RECOVERY.json', [2404, 'C7542DBA']]
+]);
+const patch = [13376468, '57729F1E'];
+const paths = baseline.map(([name], i) => i ? root + name : name);
+const manifest = 'AndroidManifest.xml';
+const wanted = new Set([...paths, manifest]);
+const maxName = Math.max(...Array.from(wanted, path => path.length));
+const broken = '目录损坏或文件被截断，请重新选择完整文件。';
+const split = '不支持分卷，请先合并后再选。';
+const large = '暂不支持 ZIP64，请选择普通 ZIP 格式的包。';
+class FormatError extends Error {}
+async function read(file, start, length) {
+  const buffer = await file.slice(start, start + length).arrayBuffer();
+  if (buffer.byteLength !== length) throw new FormatError(broken);
+  return new DataView(buffer);
+}
+async function directory(file) {
+  const length = Math.min(file.size, 65557);
+  const tail = await read(file, file.size - length, length);
+  // EOCD plus the declared comment must end exactly at EOF.
+  let end = -1;
+  for (let i = length - 22; i >= 0; i--) {
+    if (tail.getUint32(i,true) !== 0x06054b50 || i + 22 + tail.getUint16(i+20,true) !== length) continue;
+    if (end !== -1) throw new FormatError('存在多个可能的目录结尾，请检查 ZIP 注释或文件完整性。');
+    end = i;
+  }
+  if (end < 0) throw new FormatError('找不到完整 ZIP 结尾。请检查文件格式、截断或未合并的分卷。');
+  const u16 = offset => tail.getUint16(end + offset, true);
+  const count = u16(10);
+  const size = tail.getUint32(end+12,true);
+  const start = tail.getUint32(end+16,true);
+  const stop = file.size - length + end;
+  if ([u16(4),u16(6),u16(8),count].includes(65535) || [size,start].includes(0xffffffff)) throw new FormatError(large);
+  if (start + size !== stop && stop >= 20) {
+    const locator = end >= 20 ? tail.getUint32(end-20,true) : (await read(file, stop-20, 4)).getUint32(0,true);
+    if (locator === 0x07064b50) throw new FormatError(large);
+  }
+  if (u16(4) || u16(6) || u16(8) !== count) throw new FormatError(split);
+  if (start + size !== stop || count * 46 > size) throw new FormatError(broken);
+
+  const found = new Map();
+  let cursor = start, base = start, chunk = new DataView(new ArrayBuffer(0));
+  for (let i = 0; i < count; i++) {
+    if (cursor + 46 > stop) throw new FormatError(broken);
+    // Keep a full header and every possible target name in one window.
+    if (cursor + 46 + maxName > base + chunk.byteLength && base + chunk.byteLength < stop) {
+      base = cursor;
+      chunk = await read(file, base, Math.min(65536, stop - base));
+    }
+    const pos = cursor - base;
+    const word = offset => chunk.getUint16(pos + offset,true);
+    const dword = offset => chunk.getUint32(pos + offset,true);
+    if (dword(0) !== 0x02014b50) throw new FormatError(broken);
+    if (word(34) === 65535 || [dword(20),dword(24),dword(42)].includes(0xffffffff)) throw new FormatError(large);
+    if (word(34)) throw new FormatError(split);
+    const n = word(28);
+    cursor += 46 + n + word(30) + word(32);
+    if (!n || cursor > stop || dword(42) + 30 + dword(20) > start) throw new FormatError(broken);
+    if (n > maxName) continue;
+    const path = String.fromCharCode(...new Uint8Array(chunk.buffer, pos+46, n));
+    if (!wanted.has(path)) continue;
+    if (!found.has(path)) found.set(path, {count:0, bytes:dword(24), crc:dword(16).toString(16).padStart(8,'0').toUpperCase()});
+    found.get(path).count++;
+  }
+  if (cursor !== stop) throw new FormatError(broken);
+  return {found, comment:u16(20)};
+}
+function summarize({found, comment}) {
+  const m = found.get(manifest);
+  const kind = m ? (m.count === 1 ? '疑似 APK' : '清单重复，无法判断包类型') :
+    (found.has(paths[0]) ? '可能是增量 ZIP' : '普通 ZIP 或不完整包');
+  let repoCount = 0, phoneCount = 0, dex = '无法判断';
+  const rows = baseline.map(([name, bytes, crc], i) => {
+    const item = found.get(paths[i]);
+    if (!item) return name + ' 缺失';
+    if (item.count > 1) return name + ' 重复 ×' + item.count + '，无法比较';
+    const matches = ([length, code]) => item.bytes === length && item.crc === code;
+    const same = matches([bytes, crc]);
+    let label;
+    if (i === 0) {
+      dex = matches(patch) ? 's23' : same ? 's22（手机 1.0.1）' : '未匹配';
+      label = dex;
+    } else {
+      const mobile = phone.has(name) ? matches(phone.get(name)) : same;
+      if (same) repoCount++;
+      if (mobile) phoneCount++;
+      label = same && mobile ? '两者' : same ? '仓库' : mobile ? '手机' : '未匹配';
+    }
+    return [name, item.bytes, item.crc, label].join(' ');
+  });
+  const total = baseline.length - 1;
+  const scenario = phoneCount === total ? '手机 1.0.1' : repoCount === total ? '仓库' : '未完整匹配';
+  const title = kind + ' · 主 DEX ' + dex + ' · 剧本 ' + scenario;
+  const lines = ['v399s23 离线核对', title, manifest + (m ? ' ×' + m.count : ' 缺失')];
+  lines.push('剧本目录匹配 · 手机 1.0.1 ' + phoneCount + '/' + total + ' · 仓库 ' + repoCount + '/' + total);
+  if (comment) lines.push('ZIP 注释已跳过（' + comment + ' 字节）');
+  return {title, text:lines.concat('条目 未压缩字节 CRC32 匹配参考', rows).join('\n')};
+}
+const crcTable = Uint32Array.from({length:256}, (_, value) => {
+  for (let i = 0; i < 8; i++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
+  return value;
+});
+async function wholeCRC(file, progress, active) {
+  const limit = 2 * 1024 * 1024;
+  let crc = 0xffffffff;
+  for (let offset = 0; offset < file.size; offset += limit) {
+    const length = Math.min(limit, file.size - offset);
+    const chunk = await read(file, offset, length);
+    if (!active()) return;
+    const bytes = new Uint8Array(chunk.buffer);
+    for (let i = 0; i < length; i++) crc = crcTable[(crc ^ bytes[i]) & 255] ^ (crc >>> 8);
+    progress(Math.floor(100 * (offset + length) / file.size));
+  }
+  return ((~crc) >>> 0).toString(16).toUpperCase().padStart(8, '0');
+}
+function comparison(size, crc) {
+  const same = size === 259930270 && crc === '64EAF3F8';
+  return '整包 ' + size + ' 字节 · CRC32 ' + crc + ' · 与手机 1.0.1 原件记录' +
+    (same ? '匹配（不认证签名）' : '不同（换过 DEX 或重签后属正常现象）');
+}
+const byId = id => document.getElementById(id);
+const picker = byId('file'), pick = byId('pick'), report = byId('report'), note = byId('note');
+const meter = byId('meter'), whole = byId('whole');
+let selection = 0;
+pick.onclick = () => picker.click();
+picker.onchange = async () => {
+  const file = picker.files[0];
+  if (!file) return;
+  const current = ++selection;
+  const active = () => current === selection;
+  picker.value = '';
+  meter.hidden = true;
+  whole.textContent = '';
+  pick.disabled = true;
+  byId('result').hidden = true;
+  report.value = '';
+  byId('status').textContent = '正在分块读取目录…';
+  let index;
+  try {
+    index = await directory(file);
+    const result = summarize(index);
+    byId('status').textContent = result.title;
+    report.value = result.text;
+    note.textContent = '把下方结果发到聊天即可。';
+    byId('result').hidden = false;
+  } catch (error) {
+    byId('status').textContent = error instanceof FormatError ? error.message : '读取失败，请用 Chrome 选择已下载到本机的文件。';
+    return;
+  } finally {
+    pick.disabled = false;
+  }
+  if (!index.found.has(manifest)) return;
+  const directoryReport = report.value;
+  const prefix = '整包 ' + file.size + ' 字节 · CRC32 ';
+  report.value = prefix + '计算中\n' + directoryReport;
+  note.textContent = '建议等整包核对完成后再复制。';
+  meter.hidden = false;
+  function progress(percent) {
+    meter.value = percent;
+    whole.textContent = prefix + '计算中 ' + percent + '%';
+  }
+  progress(0);
+  try {
+    const crc = await wholeCRC(file, progress, active);
+    if (!active()) return;
+    whole.textContent = comparison(file.size, crc);
+  } catch {
+    if (!active()) return;
+    whole.textContent = prefix + '读取失败，请重新选择本机文件。目录结果已保留。';
+  }
+  meter.hidden = true;
+  report.value = whole.textContent + '\n' + directoryReport;
+  note.textContent = '把下方结果发到聊天即可。';
+};
+byId('copy').onclick = async () => {
+  const text = report.value;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (text !== report.value) return;
+    note.textContent = '已复制，可粘贴到聊天。';
+  } catch {
+    if (text !== report.value) return;
+    report.focus();
+    report.select();
+    note.textContent = '浏览器限制自动复制，请长按文本全选复制。';
+  }
+};
+byId('save').onclick = () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob(['\ufeff',report.value], {type:'text/plain;charset=utf-8'}));
+  link.download = 'v399s23-check.txt';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+};
+</script>
+</html>

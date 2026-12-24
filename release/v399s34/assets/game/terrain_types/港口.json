@@ -1,0 +1,26 @@
+{
+  "fBuildCostModifier": 0,
+  "fDefensiveModifier": 0,
+  "fEconomyGrowthModifier": 0,
+  "fMilitaryUpkeepModifier": 0,
+  "fMovementCost": 0.2,
+  "fPopulationGrowthModifier": 0,
+  "iBaseProvinceValue": 1,
+  "oColor": {
+    "fR": 0.9758213,
+    "fG": 0.62456906,
+    "fB": 0.99499166
+  },
+  "sIconName": "gang",
+  "sName": "港口",
+  "frontlineCombatWidth": 80,
+  "frontlineAttrition": 0,
+  "frontlineAttack": -0.3,
+  "frontlineEnemyAir": -0.5,
+  "frontlineFortLimit": 5,
+  "frontlineSickness": 0,
+  "frontlineSupplyPenalty": -0.2,
+  "frontlineTruckAttrition": 0,
+  "frontlineTemperature": 3,
+  "fBaseDevelopmentLevel": 0
+}

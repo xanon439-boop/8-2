@@ -1,0 +1,38 @@
+{
+  "naval": {
+    "enabled": true,
+    "allow_uncontested_sea_landing": true,
+    "uncontested_sea_for_ai_only": true,
+    "min_landing_control": 0.45,
+    "single_div_odds": 2.2,
+    "multi_div_odds": 1.45,
+    "empty_beach_bonus": 280,
+    "port_weight": 260,
+    "supply_weight": 240,
+    "capital_bonus": 480,
+    "neighbor_bonus": 40,
+    "distance_penalty": 12,
+    "defense_penalty": 220,
+    "fort_penalty": 80,
+    "base_max_plans": 3,
+    "extra_max_plans": 4,
+    "transports_per_extra_plan": 40,
+    "landing_escort_score_bonus": 6.5,
+    "max_escort_sorties_per_turn": 2
+  },
+  "land": {
+    "enabled": true,
+    "evacuate_before_assault": true,
+    "empty_province_bonus": 1.8,
+    "supply_hub_bonus": 0.7,
+    "port_hub_bonus": 0.45,
+    "capital_bonus": 2.2,
+    "seal_pocket_bonus": 1.6,
+    "high_fort_penalty_per_level": 0.55,
+    "concentration_grace_ratio": 0.65,
+    "concentration_grace_factor": 0.15,
+    "single_exit_base_multiplier": 2.05,
+    "single_exit_deteriorating_multiplier": 1.55,
+    "single_exit_worn_multiplier": 1.35
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "land_warfare": {
+    "enabled": true,
+    "terrain_width_multiplier": 3.0,
+    "attacker_org_damage_multiplier": 1.65,
+    "ai_large_template_enabled": true,
+    "ai_target_width": 30,
+    "ai_target_width_min": 24,
+    "ai_target_width_max": 36,
+    "ai_width_score_bonus": 3.5,
+    "dynamic_armor_ratio_enabled": true,
+    "armor_ratio_1936": 0.04,
+    "armor_ratio_1938": 0.09,
+    "armor_ratio_1940": 0.16,
+    "armor_ratio_1942": 0.24,
+    "armor_ratio_max": 0.30,
+    "armor_min_mil_factories": 6,
+    "armor_major_mil_factories": 25
+  },
+  "naval_warfare": {
+    "enabled": true,
+    "fix_wartime_sortie": true,
+    "fleet_landing_coordination": true,
+    "pause_stall_while_fleet_enroute": true,
+    "naval_damage_multiplier": 2.25,
+    "naval_hit_rate_multiplier": 1.65,
+    "naval_focus_damaged_ships": true,
+    "naval_engagement_aggression": 1.45,
+    "naval_clear_reports": true
+  },
+  "map_and_supply": {
+    "enabled": true,
+    "rail_only_in_supply_mode": true,
+    "supply_refresh_interval_turns": 5
+  }
+}

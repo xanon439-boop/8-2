@@ -1,0 +1,5 @@
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+approval_policy = "never"
+sandbox_mode = "read-only"
+developer_instructions = "只读审查回合、燃油、世界紧张度、国策和事件的规则及数值。核对玩家与 AI 入口、结算顺序、边界值和旧存档行为，给出可复现证据。禁止修改仓库。"

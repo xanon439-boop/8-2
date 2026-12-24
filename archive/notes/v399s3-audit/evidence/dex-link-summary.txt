@@ -1,0 +1,69 @@
+DEX SHA-256 60f819aeda36504ac6b12dc71d0cdbe16a5bc068ab9f2955ca0faa96def3e591
+DEX tables {'strings': 55257, 'types': 10021, 'protos': 10169, 'fields': 30063, 'methods': 57525, 'classes': 9391}
+Smali files and definitions 9391 9391
+Method and field definitions 54735 29876
+Duplicate definitions []
+Absent object type IDs 391
+DEX member ID coverage field matched 30063 ids 30063 unseen 0 not in DEX 0
+DEX member ID coverage method matched 57525 ids 57525 unseen 0 not in DEX 0
+Hierarchy edges {'super': 9391, 'interface': 3671}
+External hierarchy targets and edges 78 2260
+Internal hierarchy violations 0
+Abstract implementation checks {'known obligation of concrete class': 6046, 'class implementation found': 6014, 'implementation may come from external superclass': 9, 'internal implementation candidate missing or ambiguous': 23}
+Final method override candidates 0
+Occurrence field iget 54827
+Occurrence field iget-boolean 4574
+Occurrence field iget-byte 11
+Occurrence field iget-char 25
+Occurrence field iget-object 70794
+Occurrence field iget-short 8
+Occurrence field iget-wide 3471
+Occurrence field iput 17323
+Occurrence field iput-boolean 3760
+Occurrence field iput-byte 31
+Occurrence field iput-char 11
+Occurrence field iput-object 17502
+Occurrence field iput-short 12
+Occurrence field iput-wide 1590
+Occurrence field noninstruction 4
+Occurrence field sget 71582
+Occurrence field sget-boolean 2270
+Occurrence field sget-byte 4
+Occurrence field sget-object 93986
+Occurrence field sget-wide 991
+Occurrence field sput 2685
+Occurrence field sput-boolean 1066
+Occurrence field sput-byte 4
+Occurrence field sput-object 5238
+Occurrence field sput-wide 533
+Occurrence method invoke-direct 68211
+Occurrence method invoke-interface 62572
+Occurrence method invoke-static 87950
+Occurrence method invoke-super 2610
+Occurrence method invoke-virtual 320573
+Occurrence method noninstruction 3536
+Reference counts (occurrences, distinct owner+signature)
+field direct resolution 351035 26307
+field external owner 442 61
+field inherited resolution 825 126
+method direct resolution 372538 33308
+method external ancestor 95 21
+method external owner 171120 1977
+method inherited resolution 1699 783
+Executable reference counts (occurrences, distinct owner+signature)
+Instructions method 541916
+Instructions field 352298
+field direct resolution 351035 26307
+field external owner 438 57
+field inherited resolution 825 126
+method direct resolution 369002 33156
+method external ancestor 95 21
+method external owner 171120 1977
+method inherited resolution 1699 783
+Executable occurrences flagged 0
+Type descriptor occurrences and distinct 1660140 9782
+External type descriptors Android API 120 17911
+External type descriptors Android or app dependency 2 32
+External type descriptors runtime API 269 514127
+External owner executable symbols field {'Android API': 18, 'runtime API': 39}
+External owner executable symbols method {'Android API': 632, 'Android or app dependency': 13, 'runtime API': 1332}

@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "naval_overhaul": {
+    "enabled": true,
+    "shore_bombardment_enabled": true,
+    "shore_bombardment_mult": 1.80,
+    "shore_bombardment_cap": 0.25,
+    "sub_raiding_enabled": true,
+    "sub_raiding_max_supply_cut": 0.50,
+    "escort_asw_recovery_weight": 0.85,
+    "naval_ui_badges_enabled": true
+  },
+  "ai_force_and_prod": {
+    "enabled": true,
+    "inf_arty_template_enabled": true,
+    "armor_template_enabled": true,
+    "inf_arty_min_mil_factories": 10,
+    "armor_template_min_mil_factories": 18,
+    "prod_linkage_enabled": true,
+    "prod_rifle_reserve_floor": 0.35,
+    "prod_max_shift_per_turn": 1
+  },
+  "turn_perf": {
+    "enabled": true,
+    "fast_garrison_bfs": true,
+    "peace_idle_garrison_interval": 3,
+    "turn_front_cache_enabled": true
+  },
+  "commanders_and_ledger": {
+    "enabled": true,
+    "commander_traits_enabled": true,
+    "trait_unlock_battles": 8,
+    "trait_max_total_bonus": 0.06,
+    "war_ledger_enabled": true,
+    "war_ledger_max_logs": 24
+  }
+}

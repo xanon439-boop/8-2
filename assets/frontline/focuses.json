@@ -1,2731 +1,2769 @@
-// v321：KR 1.7.1，提交 d21f1c7。仅替换 any 通用树。
-// prereq 为全部满足；prereqAny 内层任选其一、外层全部满足。
-// 例如 "prereqAny": [["a", "b"], ["c", "d"]] 表示 (a 或 b) 且 (c 或 d)。
-// 国策树。旧版树用于存档兼容。常规剧本改 any 或具体国家的树。
-// 可以编辑数值和游戏文本。// 后面的中文供阅读。
 {
-  // 按国家标签组织的国策树。
   "trees": {
-    // 没有专属国策树的国家使用这份通用树。
     "any": [
-  {
-    "id": "kr_generic_army_effort",
-    "name": "陆军建设",
-    "turns": 12,
-    "col": 1,
-    "row": 0,
-    "image": "focuses/mil_1.png",
-    "statEffects": [
-      "research.boost_plan1 add 6"
-    ]
-  },
-  {
-    "id": "kr_generic_equipment_effort",
-    "name": "步兵装备改进",
-    "turns": 12,
-    "col": 0,
-    "row": 1,
-    "image": "focuses/mil_1.png",
-    "prereq": [
-      "kr_generic_army_effort"
-    ],
-    "statEffects": [
-      "research.boost_rifle1 add 12",
-      "research.boost_support1 add 12"
-    ]
-  },
-  {
-    "id": "kr_generic_motorization_effort",
-    "name": "摩托化建设",
-    "turns": 12,
-    "col": 2,
-    "row": 1,
-    "image": "focuses/mil_1.png",
-    "prereq": [
-      "kr_generic_army_effort"
-    ],
-    "statEffects": [
-      "research.boost_motor1 add 12"
-    ]
-  },
-  {
-    "id": "kr_generic_doctrine_effort",
-    "name": "陆军学说研究",
-    "turns": 12,
-    "col": 1,
-    "row": 2,
-    "image": "focuses/mil_1.png",
-    "prereq": [
-      "kr_generic_army_effort"
-    ],
-    "statEffects": [
-      "research.boost_plan1 add 12"
-    ]
-  },
-  {
-    "id": "kr_generic_equipment_effort_2",
-    "name": "步兵装备改进Ⅱ",
-    "turns": 12,
-    "col": 0,
-    "row": 3,
-    "image": "focuses/mil_1.png",
-    "prereq": [
-      "kr_generic_equipment_effort"
-    ],
-    "statEffects": [
-      "research.boost_rifle1 add 12",
-      "research.boost_support1 add 12"
-    ]
-  },
-  {
-    "id": "kr_generic_mechanization_effort",
-    "name": "机械化建设",
-    "turns": 12,
-    "col": 2,
-    "row": 3,
-    "image": "focuses/mil_1.png",
-    "prereq": [
-      "kr_generic_motorization_effort"
-    ],
-    "statEffects": [
-      "research.boost_motor1 add 12"
-    ]
-  },
-  {
-    "id": "kr_generic_doctrine_effort_2",
-    "name": "陆军学说研究Ⅱ",
-    "turns": 12,
-    "col": 1,
-    "row": 4,
-    "image": "focuses/mil_1.png",
-    "prereq": [
-      "kr_generic_doctrine_effort"
-    ],
-    "statEffects": [
-      "research.boost_plan1 add 12"
-    ]
-  },
-  {
-    "id": "kr_generic_equipment_effort_3",
-    "name": "步兵装备改进Ⅲ",
-    "turns": 12,
-    "col": 0,
-    "row": 5,
-    "image": "focuses/mil_1.png",
-    "prereq": [
-      "kr_generic_equipment_effort_2"
-    ],
-    "statEffects": [
-      "research.boost_rifle1 add 12",
-      "research.boost_support1 add 12"
-    ]
-  },
-  {
-    "id": "kr_generic_armor_effort",
-    "name": "装甲部队建设",
-    "turns": 12,
-    "col": 2,
-    "row": 5,
-    "image": "focuses/mil_1.png",
-    "prereq": [
-      "kr_generic_mechanization_effort"
-    ],
-    "statEffects": [
-      "research.boost_armor1 add 24"
-    ]
-  },
-  {
-    "id": "kr_generic_special_forces",
-    "name": "特种部队建设",
-    "turns": 12,
-    "col": 1,
-    "row": 6,
-    "image": "focuses/mil_1.png",
-    "prereq": [
-      "kr_generic_equipment_effort_3",
-      "kr_generic_doctrine_effort_2",
-      "kr_generic_armor_effort"
-    ],
-    "statEffects": [
-      "research.boost_support1 add 12"
-    ]
-  },
-  {
-    "id": "kr_generic_naval_effort",
-    "name": "海军建设",
-    "turns": 12,
-    "col": 5,
-    "row": 0,
-    "image": "focuses/gen_navy.png",
-    "effects": {
-      "dockyards": 1
-    },
-    "statConditions": [
-      "navy.portAccess >= 1"
-    ]
-  },
-  {
-    "id": "kr_generic_flexible_navy",
-    "name": "灵活舰队",
-    "turns": 12,
-    "col": 4,
-    "row": 1,
-    "image": "focuses/gen_navy.png",
-    "prereq": [
-      "kr_generic_naval_effort"
-    ],
-    "mutuallyExclusive": [
-      "kr_generic_large_navy"
-    ],
-    "statEffects": [
-      "rate.sailing add 5"
-    ]
-  },
-  {
-    "id": "kr_generic_large_navy",
-    "name": "大舰队",
-    "turns": 12,
-    "col": 6,
-    "row": 1,
-    "image": "focuses/gen_navy.png",
-    "prereq": [
-      "kr_generic_naval_effort"
-    ],
-    "mutuallyExclusive": [
-      "kr_generic_flexible_navy"
-    ],
-    "statEffects": [
-      "rate.navalOutput add 5"
-    ]
-  },
-  {
-    "id": "kr_generic_submarine_effort",
-    "name": "潜艇发展",
-    "turns": 12,
-    "col": 4,
-    "row": 2,
-    "image": "focuses/gen_navy.png",
-    "prereqAny": [
-      [
-        "kr_generic_flexible_navy",
-        "kr_generic_large_navy"
-      ]
-    ],
-    "statEffects": [
-      "research.boost_dock1 add 12"
-    ]
-  },
-  {
-    "id": "kr_generic_cruiser_effort",
-    "name": "巡洋舰发展",
-    "turns": 12,
-    "col": 6,
-    "row": 2,
-    "image": "focuses/gen_navy.png",
-    "prereqAny": [
-      [
-        "kr_generic_large_navy",
-        "kr_generic_flexible_navy"
-      ]
-    ],
-    "statEffects": [
-      "research.boost_dock1 add 12"
-    ]
-  },
-  {
-    "id": "kr_generic_destroyer_effort",
-    "name": "驱逐舰发展",
-    "turns": 12,
-    "col": 4,
-    "row": 3,
-    "image": "focuses/gen_navy.png",
-    "prereq": [
-      "kr_generic_submarine_effort"
-    ],
-    "statEffects": [
-      "research.boost_dock1 add 12"
-    ]
-  },
-  {
-    "id": "kr_generic_capital_ships_effort",
-    "name": "主力舰发展",
-    "turns": 12,
-    "col": 6,
-    "row": 3,
-    "image": "focuses/gen_navy.png",
-    "prereq": [
-      "kr_generic_cruiser_effort"
-    ],
-    "statEffects": [
-      "research.boost_dock1 add 12"
-    ]
-  },
-  {
-    "id": "kr_generic_industrial_effort",
-    "name": "工业建设",
-    "turns": 12,
-    "col": 9,
-    "row": 0,
-    "image": "focuses/ind_1.png",
-    "statEffects": [
-      "research.boost_industry1 add 12"
-    ],
-    "statConditions": [
-      "factories.civilian >= 4"
-    ]
-  },
-  {
-    "id": "kr_generic_construction_effort",
-    "name": "民用工业建设",
-    "turns": 12,
-    "col": 8,
-    "row": 1,
-    "image": "focuses/ind_1.png",
-    "prereq": [
-      "kr_generic_industrial_effort"
-    ],
-    "effects": {
-      "civilFactories": 1
-    }
-  },
-  {
-    "id": "kr_generic_production_effort",
-    "name": "军工生产建设",
-    "turns": 12,
-    "col": 10,
-    "row": 1,
-    "image": "focuses/ind_1.png",
-    "prereq": [
-      "kr_generic_industrial_effort"
-    ],
-    "effects": {
-      "militaryFactories": 1
-    }
-  },
-  {
-    "id": "kr_generic_construction_effort_2",
-    "name": "民用工业建设Ⅱ",
-    "turns": 12,
-    "col": 8,
-    "row": 2,
-    "image": "focuses/ind_1.png",
-    "prereq": [
-      "kr_generic_construction_effort"
-    ],
-    "effects": {
-      "civilFactories": 1
-    }
-  },
-  {
-    "id": "kr_generic_production_effort_2",
-    "name": "军工生产建设Ⅱ",
-    "turns": 12,
-    "col": 10,
-    "row": 2,
-    "image": "focuses/ind_1.png",
-    "prereq": [
-      "kr_generic_production_effort"
-    ],
-    "effects": {
-      "militaryFactories": 1
-    }
-  },
-  {
-    "id": "kr_generic_infrastructure_effort",
-    "name": "基础设施建设",
-    "turns": 12,
-    "col": 8,
-    "row": 3,
-    "image": "focuses/ind_1.png",
-    "prereq": [
-      "kr_generic_construction_effort_2"
-    ],
-    "statEffects": [
-      "stock.trucks add 45"
-    ]
-  },
-  {
-    "id": "kr_generic_production_effort_3",
-    "name": "军工生产建设Ⅲ",
-    "turns": 12,
-    "col": 10,
-    "row": 3,
-    "image": "focuses/ind_1.png",
-    "prereq": [
-      "kr_generic_production_effort_2"
-    ],
-    "effects": {
-      "militaryFactories": 1
-    }
-  },
-  {
-    "id": "kr_generic_infrastructure_effort_2",
-    "name": "基础设施建设Ⅱ",
-    "turns": 12,
-    "col": 8,
-    "row": 4,
-    "image": "focuses/ind_1.png",
-    "prereq": [
-      "kr_generic_infrastructure_effort"
-    ],
-    "statEffects": [
-      "stock.trucks add 45"
-    ]
-  },
-  {
-    "id": "kr_generic_construction_effort_3",
-    "name": "民用工业建设Ⅲ",
-    "turns": 12,
-    "col": 10,
-    "row": 4,
-    "image": "focuses/ind_1.png",
-    "prereq": [
-      "kr_generic_infrastructure_effort"
-    ],
-    "effects": {
-      "civilFactories": 2
-    }
-  },
-  {
-    "id": "kr_generic_extra_tech_slot",
-    "name": "扩充科研机构",
-    "turns": 12,
-    "col": 8,
-    "row": 5,
-    "image": "focuses/ind_1.png",
-    "prereq": [
-      "kr_generic_infrastructure_effort_2"
-    ],
-    "statEffects": [
-      "research.slots add 1"
-    ]
-  },
-  {
-    "id": "kr_generic_extra_tech_slot_2",
-    "name": "扩充科研机构Ⅱ",
-    "turns": 12,
-    "col": 8,
-    "row": 6,
-    "image": "focuses/ind_1.png",
-    "prereq": [
-      "kr_generic_extra_tech_slot"
-    ],
-    "statEffects": [
-      "research.slots add 1"
-    ],
-    "statConditions": [
-      "factories.civilian >= 4"
-    ]
-  },
-  {
-    "id": "kr_generic_political_effort",
-    "name": "政治建设",
-    "turns": 12,
-    "col": 13,
-    "row": 0,
-    "image": "focuses/pol_1.png",
-    "effects": {
-      "pp": 200.0
-    }
-  },
-  {
-    "id": "kr_generic_collectivist_ethos_kr",
-    "name": "集体主义精神",
-    "turns": 12,
-    "col": 12,
-    "row": 1,
-    "image": "focuses/pol_1.png",
-    "prereq": [
-      "kr_generic_political_effort"
-    ],
-    "mutuallyExclusive": [
-      "kr_generic_liberty_ethos_kr"
-    ],
-    "effects": {
-      "happiness": 5
-    }
-  },
-  {
-    "id": "kr_generic_liberty_ethos_kr",
-    "name": "自由主义精神",
-    "turns": 12,
-    "col": 14,
-    "row": 1,
-    "image": "focuses/pol_1.png",
-    "prereq": [
-      "kr_generic_political_effort"
-    ],
-    "mutuallyExclusive": [
-      "kr_generic_collectivist_ethos_kr"
-    ],
-    "statEffects": [
-      "rate.research add 5"
-    ]
-  },
-  {
-    "id": "kr_generic_militarism",
-    "name": "军国主义",
-    "turns": 12,
-    "col": 12,
-    "row": 2,
-    "image": "focuses/pol_1.png",
-    "prereq": [
-      "kr_generic_collectivist_ethos_kr"
-    ],
-    "statEffects": [
-      "rate.breakthrough add 5"
-    ]
-  },
-  {
-    "id": "kr_generic_military_youth",
-    "name": "军事青年组织",
-    "turns": 12,
-    "col": 12,
-    "row": 3,
-    "image": "focuses/pol_1.png",
-    "prereq": [
-      "kr_generic_militarism"
-    ],
-    "effects": {
-      "manpowerPct": 0.01
-    }
-  },
-  {
-    "id": "kr_generic_ideological_fanaticism",
-    "name": "意识形态狂热",
-    "turns": 12,
-    "col": 12,
-    "row": 4,
-    "image": "focuses/pol_1.png",
-    "prereq": [
-      "kr_generic_military_youth"
-    ],
-    "statEffects": [
-      "rate.breakthrough add 5"
-    ]
-  },
-  {
-    "id": "kr_generic_rights_of_man",
-    "name": "人权保障",
-    "turns": 12,
-    "col": 14,
-    "row": 2,
-    "image": "focuses/pol_1.png",
-    "prereq": [
-      "kr_generic_liberty_ethos_kr"
-    ],
-    "effects": {
-      "pp": 200.0
-    }
-  },
-  {
-    "id": "kr_generic_liberty_research",
-    "name": "自由科研",
-    "turns": 12,
-    "col": 14,
-    "row": 3,
-    "image": "focuses/pol_1.png",
-    "prereq": [
-      "kr_generic_rights_of_man"
-    ],
-    "statEffects": [
-      "research.boost add 6"
-    ]
-  },
-  {
-    "id": "kr_generic_welfare",
-    "name": "社会福利",
-    "turns": 12,
-    "col": 14,
-    "row": 4,
-    "image": "focuses/pol_1.png",
-    "prereq": [
-      "kr_generic_liberty_research"
-    ],
-    "statEffects": [
-      "rate.recovery add 5"
-    ]
-  },
-  {
-    "id": "kr_generic_national_identity",
-    "name": "国家认同",
-    "turns": 12,
-    "col": 13,
-    "row": 5,
-    "image": "focuses/pol_1.png",
-    "prereqAny": [
-      [
-        "kr_generic_welfare",
-        "kr_generic_ideological_fanaticism"
-      ]
-    ],
-    "effects": {
-      "happiness": 5
-    }
-  },
-  {
-    "id": "kr_generic_technology_sharing",
-    "name": "技术共享",
-    "turns": 12,
-    "col": 13,
-    "row": 6,
-    "image": "focuses/pol_1.png",
-    "prereq": [
-      "kr_generic_national_identity"
-    ],
-    "statEffects": [
-      "research.boost add 6"
-    ]
-  }
-],
-    // 旧版通用国策树，供有相应进度的旧存档使用。
-    "__v146_generic": [
-      // 「凝聚国家共识」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
-        "id": "pol_1",
-        // 游戏界面显示的名字。
-        "name": "凝聚国家共识",
-        // 完成国策所需的基础回合数。
-        "turns": 8,
-        // 树形界面横向列号，从 0 开始。
-        "col": 0,
-        // 树形界面纵向行号，从 0 开始。
+        "id": "kr_generic_army_effort",
+        "name": "陆军建设",
+        "turns": 12,
+        "col": 1,
         "row": 0,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_1.png",
-        // 完成国策时发放的基础奖励。
-        "effects": {
-          // 增加的政治点数（PP）。
-          "pp": 120,
-          // 增加的战争支持度，按百分点填写。例如 5 表示增加 5 个百分点。
-          "warSupport": 5
-        }
+        "image": "focus392/atlas27.png#28",
+        "statEffects": [
+          "research.boost_plan1 add 6"
+        ]
       },
-      // 「确立政治路线」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
-        "id": "pol_2",
-        // 游戏界面显示的名字。
-        "name": "确立政治路线",
-        // 完成国策所需的基础回合数。
+        "id": "kr_generic_equipment_effort",
+        "name": "步兵装备改进",
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 0,
-        // 树形界面纵向行号，从 0 开始。
         "row": 1,
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas27.png#29",
         "prereq": [
-          // 前置项「凝聚国家共识」。
-          "pol_1"
+          "kr_generic_army_effort"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_2.png",
-        // 完成国策时发放的基础奖励。
-        "effects": {
-          // 增加的政治点数（PP）。
-          "pp": 50,
-          // 增加的民众幸福度，按百分点填写。
-          "happiness": 3
-        }
+        "statEffects": [
+          "research.boost_rifle1 add 12",
+          "research.boost_support1 add 12"
+        ]
       },
-      // 「集权统制体制」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
-        "id": "pol_order",
-        // 游戏界面显示的名字。
-        "name": "集权统制体制",
-        // 完成国策所需的基础回合数。
+        "id": "kr_generic_motorization_effort",
+        "name": "摩托化建设",
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
-        "col": 0,
-        // 树形界面纵向行号，从 0 开始。
+        "col": 2,
+        "row": 1,
+        "image": "focus392/atlas27.png#30",
+        "prereq": [
+          "kr_generic_army_effort"
+        ],
+        "statEffects": [
+          "research.boost_motor1 add 12"
+        ]
+      },
+      {
+        "id": "kr_generic_doctrine_effort",
+        "name": "陆军学说研究",
+        "turns": 12,
+        "col": 1,
         "row": 2,
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas27.png#31",
         "prereq": [
-          // 前置项「确立政治路线」。
-          "pol_2"
+          "kr_generic_army_effort"
         ],
-        // 互斥国策编号。选了其中一条路线就不能再选本项。
-        "mutuallyExclusive": [
-          // 互斥项「宪政民生统筹」。
-          "pol_liberty"
-        ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_order.png",
-        // 完成国策时发放的基础奖励。
-        "effects": {
-          // 增加的政治点数（PP）。
-          "pp": 40,
-          // 增加的军用工厂数量。
-          "militaryFactories": 1,
-          // 增加的战争支持度，按百分点填写。例如 5 表示增加 5 个百分点。
-          "warSupport": 8,
-          // 增加的世界紧张度，按百分点填写。
-          "tension": 2.0
-        }
+        "statEffects": [
+          "research.boost_plan1 add 12"
+        ]
       },
-      // 「宪政民生统筹」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
-        "id": "pol_liberty",
-        // 游戏界面显示的名字。
-        "name": "宪政民生统筹",
-        // 完成国策所需的基础回合数。
+        "id": "kr_generic_equipment_effort_2",
+        "name": "步兵装备改进Ⅱ",
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
-        "col": 1,
-        // 树形界面纵向行号，从 0 开始。
-        "row": 2,
-        // 前置国策编号。每项前置都须满足。
-        "prereq": [
-          // 前置项「确立政治路线」。
-          "pol_2"
-        ],
-        // 互斥国策编号。选了其中一条路线就不能再选本项。
-        "mutuallyExclusive": [
-          // 互斥项「集权统制体制」。
-          "pol_order"
-        ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_liberty.png",
-        // 完成国策时发放的基础奖励。
-        "effects": {
-          // 增加的政治点数（PP）。
-          "pp": 80,
-          // 增加的民用工厂数量。
-          "civilFactories": 1,
-          // 增加的民众幸福度，按百分点填写。
-          "happiness": 8
-        }
-      },
-      // 「青年军训组织」的配置。
-      {
-        // 唯一编号。存档和其他配置会按这个编号查找。
-        "id": "pol_youth",
-        // 游戏界面显示的名字。
-        "name": "青年军训组织",
-        // 完成国策所需的基础回合数。
-        "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 0,
-        // 树形界面纵向行号，从 0 开始。
         "row": 3,
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas27.png#32",
         "prereq": [
-          // 前置项「集权统制体制」。
-          "pol_order"
+          "kr_generic_equipment_effort"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_youth.png",
-        // 完成国策时发放的基础奖励。
-        "effects": {
-          // 按核心人口比例补充预备人力。例如 0.006 表示 0.6%。
-          "manpowerPct": 0.01,
-          // 增加的战争支持度，按百分点填写。例如 5 表示增加 5 个百分点。
-          "warSupport": 6
-        }
+        "statEffects": [
+          "research.boost_rifle1 add 12",
+          "research.boost_support1 add 12"
+        ]
       },
-      // 「国家福利法案」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
-        "id": "pol_welfare",
-        // 游戏界面显示的名字。
-        "name": "国家福利法案",
-        // 完成国策所需的基础回合数。
+        "id": "kr_generic_mechanization_effort",
+        "name": "机械化建设",
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
-        "col": 1,
-        // 树形界面纵向行号，从 0 开始。
+        "col": 2,
         "row": 3,
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas27.png#33",
         "prereq": [
-          // 前置项「宪政民生统筹」。
-          "pol_liberty"
+          "kr_generic_motorization_effort"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_welfare.png",
-        // 完成国策时发放的基础奖励。
-        "effects": {
-          // 增加的政治点数（PP）。
-          "pp": 40,
-          // 增加的民众幸福度，按百分点填写。
-          "happiness": 6
-
-        }
+        "statEffects": [
+          "research.boost_motor1 add 12"
+        ]
       },
-      // 「全面备战动员」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
-        "id": "pol_rearm",
-        // 游戏界面显示的名字。
-        "name": "全面备战动员",
-        // 完成国策所需的基础回合数。
-        "turns": 16,
-        // 树形界面横向列号，从 0 开始。
-        "col": 0,
-        // 树形界面纵向行号，从 0 开始。
-        "row": 4,
-        // 前置国策编号。每项前置都须满足。
-        "prereq": [
-          // 前置项「青年军训组织」。
-          "pol_youth",
-          // 前置项「陆军整备法案」。
-          "mil_1"
-        ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_rearm.png",
-        // 完成国策时发放的基础奖励。
-        "effects": {
-          // 按核心人口比例补充预备人力。例如 0.006 表示 0.6%。
-          "manpowerPct": 0.015,
-          // 增加的战争支持度，按百分点填写。例如 5 表示增加 5 个百分点。
-          "warSupport": 10,
-          // 增加的世界紧张度，按百分点填写。
-          "tension": 3.0
-        }
-      },
-      // 「和平建设红利」的配置。
-      {
-        // 唯一编号。存档和其他配置会按这个编号查找。
-        "id": "pol_prosper",
-        // 游戏界面显示的名字。
-        "name": "和平建设红利",
-        // 完成国策所需的基础回合数。
-        "turns": 16,
-        // 树形界面横向列号，从 0 开始。
+        "id": "kr_generic_doctrine_effort_2",
+        "name": "陆军学说研究Ⅱ",
+        "turns": 12,
         "col": 1,
-        // 树形界面纵向行号，从 0 开始。
         "row": 4,
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas27.png#34",
         "prereq": [
-          // 前置项「国家福利法案」。
-          "pol_welfare",
-          // 前置项「五年建设计划」。
-          "ind_1"
+          "kr_generic_doctrine_effort"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_prosper.png",
-        // 完成国策时发放的基础奖励。
-        "effects": {
-          // 增加的政治点数（PP）。
-          "pp": 60,
-          // 增加的民用工厂数量。
-          "civilFactories": 1
-
-        }
+        "statEffects": [
+          "research.boost_plan1 add 12"
+        ]
       },
-      // 「铁血强军宣言」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
-        "id": "pol_hegemon",
-        // 游戏界面显示的名字。
-        "name": "铁血强军宣言",
-        // 完成国策所需的基础回合数。
-        "turns": 16,
-        // 树形界面横向列号，从 0 开始。
+        "id": "kr_generic_equipment_effort_3",
+        "name": "步兵装备改进Ⅲ",
+        "turns": 12,
         "col": 0,
-        // 树形界面纵向行号，从 0 开始。
         "row": 5,
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas27.png#35",
         "prereq": [
-          // 前置项「全面备战动员」。
-          "pol_rearm"
+          "kr_generic_equipment_effort_2"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_hegemon.png",
-        // 完成国策时发放的基础奖励。
-        "effects": {
-          // 增加的军用工厂数量。
-          "militaryFactories": 1,
-          // 增加的战争支持度，按百分点填写。例如 5 表示增加 5 个百分点。
-          "warSupport": 8,
-          // 增加的军需库存。
-          "supply": 200,
-          // 增加的世界紧张度，按百分点填写。
-          "tension": 4.0
-        }
+        "statEffects": [
+          "research.boost_rifle1 add 12",
+          "research.boost_support1 add 12"
+        ]
       },
-      // 「五年建设计划」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
-        "id": "ind_1",
-        // 游戏界面显示的名字。
-        "name": "五年建设计划",
-        // 完成国策所需的基础回合数。
-        "turns": 8,
-        // 树形界面横向列号，从 0 开始。
+        "id": "kr_generic_armor_effort",
+        "name": "装甲部队建设",
+        "turns": 12,
         "col": 2,
-        // 树形界面纵向行号，从 0 开始。
+        "row": 5,
+        "image": "focus392/atlas27.png#36",
+        "prereq": [
+          "kr_generic_mechanization_effort"
+        ],
+        "statEffects": [
+          "research.boost_armor1 add 24"
+        ]
+      },
+      {
+        "id": "kr_generic_special_forces",
+        "name": "特种部队建设",
+        "turns": 12,
+        "col": 1,
+        "row": 6,
+        "image": "focus392/atlas27.png#37",
+        "prereq": [
+          "kr_generic_equipment_effort_3",
+          "kr_generic_doctrine_effort_2",
+          "kr_generic_armor_effort"
+        ],
+        "statEffects": [
+          "research.boost_support1 add 12"
+        ]
+      },
+      {
+        "id": "kr_generic_naval_effort",
+        "name": "海军建设",
+        "turns": 12,
+        "col": 5,
         "row": 0,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_1.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas27.png#38",
         "effects": {
-          // 增加的政治点数（PP）。
-          "pp": 25,
-          // 增加的民用工厂数量。
+          "dockyards": 1
+        },
+        "statConditions": [
+          "navy.portAccess >= 1"
+        ]
+      },
+      {
+        "id": "kr_generic_flexible_navy",
+        "name": "灵活舰队",
+        "turns": 12,
+        "col": 4,
+        "row": 1,
+        "image": "focus392/atlas27.png#39",
+        "prereq": [
+          "kr_generic_naval_effort"
+        ],
+        "mutuallyExclusive": [
+          "kr_generic_large_navy"
+        ],
+        "statEffects": [
+          "rate.sailing add 5"
+        ]
+      },
+      {
+        "id": "kr_generic_large_navy",
+        "name": "大舰队",
+        "turns": 12,
+        "col": 6,
+        "row": 1,
+        "image": "focus392/atlas27.png#40",
+        "prereq": [
+          "kr_generic_naval_effort"
+        ],
+        "mutuallyExclusive": [
+          "kr_generic_flexible_navy"
+        ],
+        "statEffects": [
+          "rate.navalOutput add 5"
+        ]
+      },
+      {
+        "id": "kr_generic_submarine_effort",
+        "name": "潜艇发展",
+        "turns": 12,
+        "col": 4,
+        "row": 2,
+        "image": "focus392/atlas27.png#41",
+        "prereqAny": [
+          [
+            "kr_generic_flexible_navy",
+            "kr_generic_large_navy"
+          ]
+        ],
+        "statEffects": [
+          "research.boost_dock1 add 12"
+        ]
+      },
+      {
+        "id": "kr_generic_cruiser_effort",
+        "name": "巡洋舰发展",
+        "turns": 12,
+        "col": 6,
+        "row": 2,
+        "image": "focus392/atlas27.png#42",
+        "prereqAny": [
+          [
+            "kr_generic_large_navy",
+            "kr_generic_flexible_navy"
+          ]
+        ],
+        "statEffects": [
+          "research.boost_dock1 add 12"
+        ]
+      },
+      {
+        "id": "kr_generic_destroyer_effort",
+        "name": "驱逐舰发展",
+        "turns": 12,
+        "col": 4,
+        "row": 3,
+        "image": "focus392/atlas27.png#43",
+        "prereq": [
+          "kr_generic_submarine_effort"
+        ],
+        "statEffects": [
+          "research.boost_dock1 add 12"
+        ]
+      },
+      {
+        "id": "kr_generic_capital_ships_effort",
+        "name": "主力舰发展",
+        "turns": 12,
+        "col": 6,
+        "row": 3,
+        "image": "focus392/atlas27.png#44",
+        "prereq": [
+          "kr_generic_cruiser_effort"
+        ],
+        "statEffects": [
+          "research.boost_dock1 add 12"
+        ]
+      },
+      {
+        "id": "kr_generic_industrial_effort",
+        "name": "工业建设",
+        "turns": 12,
+        "col": 9,
+        "row": 0,
+        "image": "focus392/atlas27.png#45",
+        "statEffects": [
+          "research.boost_industry1 add 12"
+        ],
+        "statConditions": [
+          "factories.civilian >= 4"
+        ]
+      },
+      {
+        "id": "kr_generic_construction_effort",
+        "name": "民用工业建设",
+        "turns": 12,
+        "col": 8,
+        "row": 1,
+        "image": "focus392/atlas27.png#46",
+        "prereq": [
+          "kr_generic_industrial_effort"
+        ],
+        "effects": {
           "civilFactories": 1
         }
       },
-      // 「重工业基地扩张」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
-        "id": "ind_2",
-        // 游戏界面显示的名字。
-        "name": "重工业基地扩张",
-        // 完成国策所需的基础回合数。
+        "id": "kr_generic_production_effort",
+        "name": "军工生产建设",
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
-        "col": 2,
-        // 树形界面纵向行号，从 0 开始。
+        "col": 10,
         "row": 1,
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas27.png#47",
         "prereq": [
-          // 前置项「五年建设计划」。
-          "ind_1"
+          "kr_generic_industrial_effort"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_2.png",
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的民用工厂数量。
-          "civilFactories": 1,
-          // 增加的军用工厂数量。
           "militaryFactories": 1
         }
       },
-      // 「战时量产体制」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
-        "id": "ind_mass",
-        // 游戏界面显示的名字。
-        "name": "战时量产体制",
-        // 完成国策所需的基础回合数。
+        "id": "kr_generic_construction_effort_2",
+        "name": "民用工业建设Ⅱ",
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
-        "col": 2,
-        // 树形界面纵向行号，从 0 开始。
+        "col": 8,
         "row": 2,
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas27.png#48",
         "prereq": [
-          // 前置项「重工业基地扩张」。
+          "kr_generic_construction_effort"
+        ],
+        "effects": {
+          "civilFactories": 1
+        }
+      },
+      {
+        "id": "kr_generic_production_effort_2",
+        "name": "军工生产建设Ⅱ",
+        "turns": 12,
+        "col": 10,
+        "row": 2,
+        "image": "focus392/atlas27.png#49",
+        "prereq": [
+          "kr_generic_production_effort"
+        ],
+        "effects": {
+          "militaryFactories": 1
+        }
+      },
+      {
+        "id": "kr_generic_infrastructure_effort",
+        "name": "基础设施建设",
+        "turns": 12,
+        "col": 8,
+        "row": 3,
+        "image": "focus392/atlas27.png#50",
+        "prereq": [
+          "kr_generic_construction_effort_2"
+        ],
+        "statEffects": [
+          "stock.trucks add 45"
+        ]
+      },
+      {
+        "id": "kr_generic_production_effort_3",
+        "name": "军工生产建设Ⅲ",
+        "turns": 12,
+        "col": 10,
+        "row": 3,
+        "image": "focus392/atlas27.png#51",
+        "prereq": [
+          "kr_generic_production_effort_2"
+        ],
+        "effects": {
+          "militaryFactories": 1
+        }
+      },
+      {
+        "id": "kr_generic_infrastructure_effort_2",
+        "name": "基础设施建设Ⅱ",
+        "turns": 12,
+        "col": 8,
+        "row": 4,
+        "image": "focus392/atlas27.png#52",
+        "prereq": [
+          "kr_generic_infrastructure_effort"
+        ],
+        "statEffects": [
+          "stock.trucks add 45"
+        ]
+      },
+      {
+        "id": "kr_generic_construction_effort_3",
+        "name": "民用工业建设Ⅲ",
+        "turns": 12,
+        "col": 10,
+        "row": 4,
+        "image": "focus392/atlas27.png#53",
+        "prereq": [
+          "kr_generic_infrastructure_effort"
+        ],
+        "effects": {
+          "civilFactories": 2
+        }
+      },
+      {
+        "id": "kr_generic_extra_tech_slot",
+        "name": "扩充科研机构",
+        "turns": 12,
+        "col": 8,
+        "row": 5,
+        "image": "focus392/atlas27.png#54",
+        "prereq": [
+          "kr_generic_infrastructure_effort_2"
+        ],
+        "statEffects": [
+          "research.slots add 1"
+        ]
+      },
+      {
+        "id": "kr_generic_extra_tech_slot_2",
+        "name": "扩充科研机构Ⅱ",
+        "turns": 12,
+        "col": 8,
+        "row": 6,
+        "image": "focus392/atlas27.png#55",
+        "prereq": [
+          "kr_generic_extra_tech_slot"
+        ],
+        "statEffects": [
+          "research.slots add 1"
+        ],
+        "statConditions": [
+          "factories.civilian >= 4"
+        ]
+      },
+      {
+        "id": "kr_generic_political_effort",
+        "name": "政治建设",
+        "turns": 12,
+        "col": 13,
+        "row": 0,
+        "image": "focus392/atlas27.png#56",
+        "effects": {
+          "pp": 200.0
+        }
+      },
+      {
+        "id": "kr_generic_collectivist_ethos_kr",
+        "name": "集体主义精神",
+        "turns": 12,
+        "col": 12,
+        "row": 1,
+        "image": "focus392/atlas27.png#57",
+        "prereq": [
+          "kr_generic_political_effort"
+        ],
+        "mutuallyExclusive": [
+          "kr_generic_liberty_ethos_kr"
+        ],
+        "effects": {
+          "happiness": 5
+        }
+      },
+      {
+        "id": "kr_generic_liberty_ethos_kr",
+        "name": "自由主义精神",
+        "turns": 12,
+        "col": 14,
+        "row": 1,
+        "image": "focus392/atlas27.png#58",
+        "prereq": [
+          "kr_generic_political_effort"
+        ],
+        "mutuallyExclusive": [
+          "kr_generic_collectivist_ethos_kr"
+        ],
+        "statEffects": [
+          "rate.research add 5"
+        ]
+      },
+      {
+        "id": "kr_generic_militarism",
+        "name": "军国主义",
+        "turns": 12,
+        "col": 12,
+        "row": 2,
+        "image": "focus392/atlas27.png#59",
+        "prereq": [
+          "kr_generic_collectivist_ethos_kr"
+        ],
+        "statEffects": [
+          "rate.breakthrough add 5"
+        ]
+      },
+      {
+        "id": "kr_generic_military_youth",
+        "name": "军事青年组织",
+        "turns": 12,
+        "col": 12,
+        "row": 3,
+        "image": "focus392/atlas27.png#60",
+        "prereq": [
+          "kr_generic_militarism"
+        ],
+        "effects": {
+          "manpowerPct": 0.01
+        }
+      },
+      {
+        "id": "kr_generic_ideological_fanaticism",
+        "name": "意识形态狂热",
+        "turns": 12,
+        "col": 12,
+        "row": 4,
+        "image": "focus392/atlas27.png#61",
+        "prereq": [
+          "kr_generic_military_youth"
+        ],
+        "statEffects": [
+          "rate.breakthrough add 5"
+        ]
+      },
+      {
+        "id": "kr_generic_rights_of_man",
+        "name": "人权保障",
+        "turns": 12,
+        "col": 14,
+        "row": 2,
+        "image": "focus392/atlas27.png#62",
+        "prereq": [
+          "kr_generic_liberty_ethos_kr"
+        ],
+        "effects": {
+          "pp": 200.0
+        }
+      },
+      {
+        "id": "kr_generic_liberty_research",
+        "name": "自由科研",
+        "turns": 12,
+        "col": 14,
+        "row": 3,
+        "image": "focus392/atlas27.png#63",
+        "prereq": [
+          "kr_generic_rights_of_man"
+        ],
+        "statEffects": [
+          "research.boost add 6"
+        ]
+      },
+      {
+        "id": "kr_generic_welfare",
+        "name": "社会福利",
+        "turns": 12,
+        "col": 14,
+        "row": 4,
+        "image": "focus392/atlas28.png#0",
+        "prereq": [
+          "kr_generic_liberty_research"
+        ],
+        "statEffects": [
+          "rate.recovery add 5"
+        ]
+      },
+      {
+        "id": "kr_generic_national_identity",
+        "name": "国家认同",
+        "turns": 12,
+        "col": 13,
+        "row": 5,
+        "image": "focus392/atlas28.png#1",
+        "prereqAny": [
+          [
+            "kr_generic_welfare",
+            "kr_generic_ideological_fanaticism"
+          ]
+        ],
+        "effects": {
+          "happiness": 5
+        }
+      },
+      {
+        "id": "kr_generic_technology_sharing",
+        "name": "技术共享",
+        "turns": 12,
+        "col": 13,
+        "row": 6,
+        "image": "focus392/atlas28.png#2",
+        "prereq": [
+          "kr_generic_national_identity"
+        ],
+        "statEffects": [
+          "research.boost add 6"
+        ]
+      }
+    ],
+    "__v146_generic": [
+      {
+        "id": "pol_1",
+        "name": "凝聚国家共识",
+        "turns": 8,
+        "col": 0,
+        "row": 0,
+        "image": "focus392/atlas28.png#3",
+        "effects": {
+          "pp": 120,
+          "warSupport": 5
+        }
+      },
+      {
+        "id": "pol_2",
+        "name": "确立政治路线",
+        "turns": 12,
+        "col": 0,
+        "row": 1,
+        "prereq": [
+          "pol_1"
+        ],
+        "image": "focus392/atlas28.png#4",
+        "effects": {
+          "pp": 50,
+          "happiness": 3
+        }
+      },
+      {
+        "id": "pol_order",
+        "name": "集权统制体制",
+        "turns": 12,
+        "col": 0,
+        "row": 2,
+        "prereq": [
+          "pol_2"
+        ],
+        "mutuallyExclusive": [
+          "pol_liberty"
+        ],
+        "image": "focus392/atlas28.png#5",
+        "effects": {
+          "pp": 40,
+          "militaryFactories": 1,
+          "warSupport": 8,
+          "tension": 2.0
+        }
+      },
+      {
+        "id": "pol_liberty",
+        "name": "宪政民生统筹",
+        "turns": 12,
+        "col": 1,
+        "row": 2,
+        "prereq": [
+          "pol_2"
+        ],
+        "mutuallyExclusive": [
+          "pol_order"
+        ],
+        "image": "focus392/atlas28.png#6",
+        "effects": {
+          "pp": 80,
+          "civilFactories": 1,
+          "happiness": 8
+        }
+      },
+      {
+        "id": "pol_youth",
+        "name": "青年军训组织",
+        "turns": 12,
+        "col": 0,
+        "row": 3,
+        "prereq": [
+          "pol_order"
+        ],
+        "image": "focus392/atlas28.png#7",
+        "effects": {
+          "manpowerPct": 0.01,
+          "warSupport": 6
+        }
+      },
+      {
+        "id": "pol_welfare",
+        "name": "国家福利法案",
+        "turns": 12,
+        "col": 1,
+        "row": 3,
+        "prereq": [
+          "pol_liberty"
+        ],
+        "image": "focus392/atlas28.png#8",
+        "effects": {
+          "pp": 40,
+          "happiness": 6
+        }
+      },
+      {
+        "id": "pol_rearm",
+        "name": "全面备战动员",
+        "turns": 16,
+        "col": 0,
+        "row": 4,
+        "prereq": [
+          "pol_youth",
+          "mil_1"
+        ],
+        "image": "focus392/atlas28.png#9",
+        "effects": {
+          "manpowerPct": 0.015,
+          "warSupport": 10,
+          "tension": 3.0
+        }
+      },
+      {
+        "id": "pol_prosper",
+        "name": "和平建设红利",
+        "turns": 16,
+        "col": 1,
+        "row": 4,
+        "prereq": [
+          "pol_welfare",
+          "ind_1"
+        ],
+        "image": "focus392/atlas28.png#10",
+        "effects": {
+          "pp": 60,
+          "civilFactories": 1
+        }
+      },
+      {
+        "id": "pol_hegemon",
+        "name": "铁血强军宣言",
+        "turns": 16,
+        "col": 0,
+        "row": 5,
+        "prereq": [
+          "pol_rearm"
+        ],
+        "image": "focus392/atlas28.png#11",
+        "effects": {
+          "militaryFactories": 1,
+          "warSupport": 8,
+          "supply": 200,
+          "tension": 4.0
+        }
+      },
+      {
+        "id": "ind_1",
+        "name": "五年建设计划",
+        "turns": 8,
+        "col": 2,
+        "row": 0,
+        "image": "focus392/atlas28.png#12",
+        "effects": {
+          "pp": 25,
+          "civilFactories": 1
+        }
+      },
+      {
+        "id": "ind_2",
+        "name": "重工业基地扩张",
+        "turns": 12,
+        "col": 2,
+        "row": 1,
+        "prereq": [
+          "ind_1"
+        ],
+        "image": "focus392/atlas28.png#13",
+        "effects": {
+          "civilFactories": 1,
+          "militaryFactories": 1
+        }
+      },
+      {
+        "id": "ind_mass",
+        "name": "战时量产体制",
+        "turns": 12,
+        "col": 2,
+        "row": 2,
+        "prereq": [
           "ind_2"
         ],
-        // 互斥国策编号。选了其中一条路线就不能再选本项。
         "mutuallyExclusive": [
-          // 互斥项「精锐装甲优先」。
           "ind_elite"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_mass.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas28.png#14",
         "effects": {
-          // 增加的军用工厂数量。
           "militaryFactories": 2,
-          // 增加的步兵装备数量。
           "infantryGear": 250,
-          // 增加的军需库存。
           "supply": 150
         }
       },
-      // 「精锐装甲优先」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "ind_elite",
-        // 游戏界面显示的名字。
         "name": "精锐装甲优先",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 3,
-        // 树形界面纵向行号，从 0 开始。
         "row": 2,
-        // 前置国策编号。每项前置都须满足。
         "prereq": [
-          // 前置项「重工业基地扩张」。
           "ind_2"
         ],
-        // 互斥国策编号。选了其中一条路线就不能再选本项。
         "mutuallyExclusive": [
-          // 互斥项「战时量产体制」。
           "ind_mass"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_elite.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas28.png#15",
         "effects": {
-          // 增加的军用工厂数量。
           "militaryFactories": 1,
-          // 增加的装甲装备数量。
           "armorGear": 140,
-          // 增加的火炮装备数量。
           "artilleryGear": 100
         }
       },
-      // 「国防交通干线」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "ind_infra",
-        // 游戏界面显示的名字。
         "name": "国防交通干线",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 2,
-        // 树形界面纵向行号，从 0 开始。
         "row": 3,
-        // 前置国策编号。每项前置都须满足。
         "prereq": [
-          // 前置项「重工业基地扩张」。
           "ind_2"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_infra.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas28.png#16",
         "effects": {
-          // 增加的民用工厂数量。
           "civilFactories": 1,
-          // 增加的军需库存。
           "supply": 300
-
         }
       },
-      // 「国立科研院所」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "ind_tech",
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 科研槽数量增加 1。
           "research.slots add 1"
         ],
-        // 游戏界面显示的名字。
         "name": "国立科研院所",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 3,
-        // 树形界面纵向行号，从 0 开始。
         "row": 3,
-        // 前置国策编号。每项前置都须满足。
         "prereq": [
-          // 前置项「重工业基地扩张」。
           "ind_2"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_tech.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas28.png#17",
         "effects": {
-          // 增加的政治点数（PP）。
           "pp": 50,
-          // 增加的民用工厂数量。
           "civilFactories": 1,
-          // 增加的民众幸福度，按百分点填写。
           "happiness": 3
         },
-        // 开始国策时检查的额外条件，格式为 属性 运算符 数值。
         "statConditions": [
-          // 民用工厂数至少为 1。
           "factories.civilian >= 1"
         ]
       },
-      // 「地下兵工储备」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "ind_arsenal",
-        // 游戏界面显示的名字。
         "name": "地下兵工储备",
-        // 完成国策所需的基础回合数。
         "turns": 16,
-        // 树形界面横向列号，从 0 开始。
         "col": 2,
-        // 树形界面纵向行号，从 0 开始。
         "row": 4,
-        // 前置国策编号。每项前置都须满足。
         "prereq": [
-          // 前置项「国防交通干线」。
           "ind_infra"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_arsenal.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas28.png#18",
         "effects": {
-          // 增加的军用工厂数量。
           "militaryFactories": 2,
-          // 增加的军需库存。
           "supply": 300,
-          // 增加的步兵装备数量。
           "infantryGear": 200
         }
       },
-      // 「国家总力战工业」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "ind_total",
-        // 游戏界面显示的名字。
         "name": "国家总力战工业",
-        // 完成国策所需的基础回合数。
         "turns": 16,
-        // 树形界面横向列号，从 0 开始。
         "col": 2,
-        // 树形界面纵向行号，从 0 开始。
         "row": 5,
-        // 前置国策编号。每项前置都须满足。
         "prereq": [
-          // 前置项「地下兵工储备」。
           "ind_arsenal",
-          // 前置项「炮兵协同革新」。
           "mil_2"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_total.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas28.png#19",
         "effects": {
-          // 增加的军用工厂数量。
           "militaryFactories": 2,
-          // 增加的民用工厂数量。
           "civilFactories": 1,
-          // 增加的火炮装备数量。
           "artilleryGear": 150,
-          // 增加的装甲装备数量。
           "armorGear": 100
         },
-        // 开始国策时检查的额外条件，格式为 属性 运算符 数值。
         "statConditions": [
-          // 军用工厂数至少为 2。
           "factories.military >= 2"
         ]
       },
-      // 「陆军整备法案」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "mil_1",
-        // 游戏界面显示的名字。
         "name": "陆军整备法案",
-        // 完成国策所需的基础回合数。
         "turns": 8,
-        // 树形界面横向列号，从 0 开始。
         "col": 4,
-        // 树形界面纵向行号，从 0 开始。
         "row": 0,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/mil_1.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas28.png#20",
         "effects": {
-          // 增加的步兵装备数量。
           "infantryGear": 150,
-          // 增加的军需库存。
           "supply": 150
         }
       },
-      // 「炮兵协同革新」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "mil_2",
-        // 游戏界面显示的名字。
         "name": "炮兵协同革新",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 4,
-        // 树形界面纵向行号，从 0 开始。
         "row": 1,
-        // 前置国策编号。每项前置都须满足。
         "prereq": [
-          // 前置项「陆军整备法案」。
           "mil_1"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/mil_2.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas28.png#21",
         "effects": {
-          // 增加的火炮装备数量。
           "artilleryGear": 120,
-          // 增加的步兵装备数量。
           "infantryGear": 120
         }
       },
-      // 「轻步兵山地特化」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "mil_cavalry",
-        // 游戏界面显示的名字。
         "name": "轻步兵山地特化",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 4,
-        // 树形界面纵向行号，从 0 开始。
         "row": 2,
-        // 前置国策编号。每项前置都须满足。
         "prereq": [
-          // 前置项「炮兵协同革新」。
           "mil_2"
         ],
-        // 互斥国策编号。选了其中一条路线就不能再选本项。
         "mutuallyExclusive": [
-          // 互斥项「摩托化后勤纵队」。
           "mil_motor"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/mil_cavalry.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas28.png#22",
         "effects": {
-          // 增加的步兵装备数量。
           "infantryGear": 300,
-          // 按核心人口比例补充预备人力。例如 0.006 表示 0.6%。
           "manpowerPct": 0.008,
-          // 增加的军需库存。
           "supply": 150
         }
       },
-      // 「摩托化后勤纵队」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "mil_motor",
-        // 游戏界面显示的名字。
         "name": "摩托化后勤纵队",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 5,
-        // 树形界面纵向行号，从 0 开始。
         "row": 2,
-        // 前置国策编号。每项前置都须满足。
         "prereq": [
-          // 前置项「炮兵协同革新」。
           "mil_2"
         ],
-        // 互斥国策编号。选了其中一条路线就不能再选本项。
         "mutuallyExclusive": [
-          // 互斥项「轻步兵山地特化」。
           "mil_cavalry"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/mil_motor.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas28.png#23",
         "effects": {
-          // 增加的军需库存。
           "supply": 250,
-          // 增加的装甲装备数量。
           "armorGear": 80,
-          // 增加的步兵装备数量。
           "infantryGear": 100
         }
       },
-      // 「参谋本部学说」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "mil_doctrine",
-        // 游戏界面显示的名字。
         "name": "参谋本部学说",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 4,
-        // 树形界面纵向行号，从 0 开始。
         "row": 3,
-        // 前置国策编号。每项前置都须满足。
         "prereq": [
-          // 前置项「炮兵协同革新」。
           "mil_2"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/mil_doctrine.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas28.png#24",
         "effects": {
-          // 增加的政治点数（PP）。
           "pp": 40,
-          // 增加的战争支持度，按百分点填写。例如 5 表示增加 5 个百分点。
           "warSupport": 5,
-          // 增加的火炮装备数量。
           "artilleryGear": 100
         }
       },
-      // 「装甲集群突击」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "mil_armor",
-        // 游戏界面显示的名字。
         "name": "装甲集群突击",
-        // 完成国策所需的基础回合数。
         "turns": 16,
-        // 树形界面横向列号，从 0 开始。
         "col": 5,
-        // 树形界面纵向行号，从 0 开始。
         "row": 4,
-        // 前置国策编号。每项前置都须满足。
         "prereq": [
-          // 前置项「摩托化后勤纵队」。
           "mil_motor",
-          // 前置项「重工业基地扩张」。
           "ind_2"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/mil_armor.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas28.png#25",
         "effects": {
-          // 增加的装甲装备数量。
           "armorGear": 180,
-          // 增加的军需库存。
           "supply": 200
         },
-        // 开始国策时检查的额外条件，格式为 属性 运算符 数值。
         "statConditions": [
-          // 军用工厂数至少为 1。
           "factories.military >= 1"
         ]
       },
-      // 「总参作战纲领」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "mil_final",
-        // 游戏界面显示的名字。
         "name": "总参作战纲领",
-        // 完成国策所需的基础回合数。
         "turns": 16,
-        // 树形界面横向列号，从 0 开始。
         "col": 4,
-        // 树形界面纵向行号，从 0 开始。
         "row": 5,
-        // 前置国策编号。每项前置都须满足。
         "prereq": [
-          // 前置项「参谋本部学说」。
           "mil_doctrine",
-          // 前置项「国防交通干线」。
           "ind_infra"
         ],
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/mil_final.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas28.png#26",
         "effects": {
-          // 增加的战争支持度，按百分点填写。例如 5 表示增加 5 个百分点。
           "warSupport": 8,
-          // 按核心人口比例补充预备人力。例如 0.006 表示 0.6%。
           "manpowerPct": 0.012,
-          // 增加的军需库存。
           "supply": 400,
-          // 增加的步兵装备数量。
           "infantryGear": 250
         }
       }
     ],
-    // 另一版旧通用国策树，供有相应进度的旧存档使用。
     "__v147_generic": [
-      // 「国家施政会议」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_council",
-        // 游戏界面显示的名字。
         "name": "国家施政会议",
-        // 完成国策所需的基础回合数。
         "turns": 6,
-        // 树形界面横向列号，从 0 开始。
         "col": 1,
-        // 树形界面纵向行号，从 0 开始。
         "row": 0,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_1.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas28.png#27",
         "effects": {
-          // 增加的政治点数（PP）。
           "pp": 60
         }
       },
-      // 「重整地方行政」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_governance",
-        // 游戏界面显示的名字。
         "name": "重整地方行政",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 1,
-        // 树形界面纵向行号，从 0 开始。
         "row": 1,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_2.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#28",
         "prereq": [
-          // 前置项「国家施政会议」。
           "gen_council"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的政治点数（PP）。
           "pp": 35,
-          // 增加的民众幸福度，按百分点填写。
           "happiness": 3
         }
       },
-      // 「对外安全合作」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_security",
-        // 游戏界面显示的名字。
         "name": "对外安全合作",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 0,
-        // 树形界面纵向行号，从 0 开始。
         "row": 2,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_liberty.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#29",
         "prereq": [
-          // 前置项「重整地方行政」。
           "gen_governance"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的民众幸福度，按百分点填写。
           "happiness": 4,
-          // 增加的政治点数（PP）。
           "pp": 35
         },
-        // 互斥国策编号。选了其中一条路线就不能再选本项。
         "mutuallyExclusive": [
-          // 互斥项「独立动员纲领」。
           "gen_mobilize"
         ]
       },
-      // 「独立动员纲领」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_mobilize",
-        // 游戏界面显示的名字。
         "name": "独立动员纲领",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 2,
-        // 树形界面纵向行号，从 0 开始。
         "row": 2,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_order.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#30",
         "prereq": [
-          // 前置项「重整地方行政」。
           "gen_governance"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的战争支持度，按百分点填写。例如 5 表示增加 5 个百分点。
           "warSupport": 5,
-          // 增加的政治点数（PP）。
           "pp": 30
         },
-        // 互斥国策编号。选了其中一条路线就不能再选本项。
         "mutuallyExclusive": [
-          // 互斥项「对外安全合作」。
           "gen_security"
         ]
       },
-      // 「平民救济预算」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_welfare",
-        // 游戏界面显示的名字。
         "name": "平民救济预算",
-        // 完成国策所需的基础回合数。
         "turns": 6,
-        // 树形界面横向列号，从 0 开始。
         "col": 0,
-        // 树形界面纵向行号，从 0 开始。
         "row": 3,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_welfare.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#31",
         "prereq": [
-          // 前置项「对外安全合作」。
           "gen_security"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的民众幸福度，按百分点填写。
           "happiness": 5
-
         }
       },
-      // 「联合防务标准」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_coordination",
-        // 游戏界面显示的名字。
         "name": "联合防务标准",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 1,
-        // 树形界面纵向行号，从 0 开始。
         "row": 3,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_liberty.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#32",
         "prereq": [
-          // 前置项「对外安全合作」。
           "gen_security"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的战争支持度，按百分点填写。例如 5 表示增加 5 个百分点。
           "warSupport": 4,
-          // 增加的军需库存。
           "supply": 120
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 组织度恢复加成（百分点）增加 5。
           "rate.recovery add 5"
         ]
       },
-      // 「整编国民预备队」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_reserves",
-        // 游戏界面显示的名字。
         "name": "整编国民预备队",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 2,
-        // 树形界面纵向行号，从 0 开始。
         "row": 3,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_youth.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#33",
         "prereq": [
-          // 前置项「独立动员纲领」。
           "gen_mobilize"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 按核心人口比例补充预备人力。例如 0.006 表示 0.6%。
           "manpowerPct": 0.006,
-          // 增加的战争支持度，按百分点填写。例如 5 表示增加 5 个百分点。
           "warSupport": 4
         }
       },
-      // 「民生复苏契约」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_recovery",
-        // 游戏界面显示的名字。
         "name": "民生复苏契约",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 0,
-        // 树形界面纵向行号，从 0 开始。
         "row": 4,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_prosper.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#34",
         "prereq": [
-          // 前置项「平民救济预算」。
           "gen_welfare",
-          // 前置项「编制工业发展计划」。
           "gen_industry_survey"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的民用工厂数量。
           "civilFactories": 1,
-          // 增加的民众幸福度，按百分点填写。
           "happiness": 4
         }
       },
-      // 「民防与物资储备」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_civil_defense",
-        // 游戏界面显示的名字。
         "name": "民防与物资储备",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 1,
-        // 树形界面纵向行号，从 0 开始。
         "row": 4,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_prosper.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#35",
         "prereq": [
-          // 前置项「联合防务标准」。
           "gen_coordination"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的军需库存。
           "supply": 240,
-          // 增加的政治点数（PP）。
           "pp": 30
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 支援装备库存增加 60。
           "stock.support add 60"
         ]
       },
-      // 「战备总动员法」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_mobilization_charter",
-        // 游戏界面显示的名字。
         "name": "战备总动员法",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 2,
-        // 树形界面纵向行号，从 0 开始。
         "row": 4,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_rearm.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#36",
         "prereq": [
-          // 前置项「整编国民预备队」。
           "gen_reserves",
-          // 前置项「陆军整备评估」。
           "gen_army_review"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 按核心人口比例补充预备人力。例如 0.006 表示 0.6%。
           "manpowerPct": 0.008,
-          // 增加的战争支持度，按百分点填写。例如 5 表示增加 5 个百分点。
           "warSupport": 7,
-          // 增加的世界紧张度，按百分点填写。
           "tension": 1
         },
-        // 开始国策时检查的额外条件，格式为 属性 运算符 数值。
         "statConditions": [
-          // 世界紧张度（百分点）至少为 25。
           "world.tension >= 25"
         ]
       },
-      // 「共同防御预案」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_joint_security",
-        // 游戏界面显示的名字。
         "name": "共同防御预案",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 1,
-        // 树形界面纵向行号，从 0 开始。
         "row": 5,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_liberty.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#37",
         "prereq": [
-          // 前置项「民防与物资储备」。
           "gen_civil_defense",
-          // 前置项「建立参谋训练班」。
           "gen_army_staff"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的政治点数（PP）。
           "pp": 40,
-          // 增加的战争支持度，按百分点填写。例如 5 表示增加 5 个百分点。
           "warSupport": 6
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 部队稳固度恢复速度（百分点）增加 5。
           "rate.recovery add 5"
         ]
       },
-      // 「紧急军备预算」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_defense_budget",
-        // 游戏界面显示的名字。
         "name": "紧急军备预算",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 2,
-        // 树形界面纵向行号，从 0 开始。
         "row": 5,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/pol_hegemon.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#38",
         "prereq": [
-          // 前置项「战备总动员法」。
           "gen_mobilization_charter",
-          // 前置项「扩建国家兵工厂」。
           "gen_industry_arsenal"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的军用工厂数量。
           "militaryFactories": 1,
-          // 增加的步兵装备数量。
           "infantryGear": 120,
-          // 增加的世界紧张度，按百分点填写。
           "tension": 1.5
         }
       },
-      // 「编制工业发展计划」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_industry_survey",
-        // 游戏界面显示的名字。
         "name": "编制工业发展计划",
-        // 完成国策所需的基础回合数。
         "turns": 6,
-        // 树形界面横向列号，从 0 开始。
         "col": 4,
-        // 树形界面纵向行号，从 0 开始。
         "row": 0,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_1.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas28.png#39",
         "effects": {
-          // 增加的政治点数（PP）。
           "pp": 20
-
         }
       },
-      // 「基础建设拨款」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_industry_works",
-        // 游戏界面显示的名字。
         "name": "基础建设拨款",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 3,
-        // 树形界面纵向行号，从 0 开始。
         "row": 1,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_infra.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#40",
         "prereq": [
-          // 前置项「编制工业发展计划」。
           "gen_industry_survey"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的民用工厂数量。
           "civilFactories": 1,
-          // 增加的军需库存。
           "supply": 90
         }
       },
-      // 「统一机床标准」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_industry_tools",
-        // 游戏界面显示的名字。
         "name": "统一机床标准",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 4,
-        // 树形界面纵向行号，从 0 开始。
         "row": 1,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_2.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#41",
         "prereq": [
-          // 前置项「编制工业发展计划」。
           "gen_industry_survey"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的民用工厂数量。
           "civilFactories": 1
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 工业与工程分支的科研加速额度增加 6。
           "research.boost_industry1 add 6"
         ]
       },
-      // 「扩建国家兵工厂」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_industry_arsenal",
-        // 游戏界面显示的名字。
         "name": "扩建国家兵工厂",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 5,
-        // 树形界面纵向行号，从 0 开始。
         "row": 1,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_arsenal.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#42",
         "prereq": [
-          // 前置项「编制工业发展计划」。
           "gen_industry_survey"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的军用工厂数量。
           "militaryFactories": 1
         }
       },
-      // 「扶持地方工坊」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_industry_regions",
-        // 游戏界面显示的名字。
         "name": "扶持地方工坊",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 3,
-        // 树形界面纵向行号，从 0 开始。
         "row": 2,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_1.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#43",
         "prereq": [
-          // 前置项「基础建设拨款」。
           "gen_industry_works"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的民用工厂数量。
           "civilFactories": 1
-
         }
       },
-      // 「修整干线运输」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_industry_rails",
-        // 游戏界面显示的名字。
         "name": "修整干线运输",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 4,
-        // 树形界面纵向行号，从 0 开始。
         "row": 2,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_infra.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#44",
         "prereq": [
-          // 前置项「基础建设拨款」。
           "gen_industry_works",
-          // 前置项「统一机床标准」。
           "gen_industry_tools"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的军需库存。
           "supply": 200
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 运输装备库存增加 75。
           "stock.trucks add 75"
         ]
       },
-      // 「推广标准化量产」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_industry_mass",
-        // 游戏界面显示的名字。
         "name": "推广标准化量产",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 5,
-        // 树形界面纵向行号，从 0 开始。
         "row": 2,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_mass.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#45",
         "prereq": [
-          // 前置项「扩建国家兵工厂」。
           "gen_industry_arsenal",
-          // 前置项「统一机床标准」。
           "gen_industry_tools"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的军用工厂数量。
           "militaryFactories": 1,
-          // 增加的步兵装备数量。
           "infantryGear": 120
         }
       },
-      // 「建设分散式兵工网」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_industry_disperse",
-        // 游戏界面显示的名字。
         "name": "建设分散式兵工网",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 5,
-        // 树形界面纵向行号，从 0 开始。
         "row": 3,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_total.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#46",
         "prereq": [
-          // 前置项「推广标准化量产」。
           "gen_industry_mass",
-          // 前置项「修整干线运输」。
           "gen_industry_rails"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的军用工厂数量。
           "militaryFactories": 1,
-          // 增加的军需库存。
           "supply": 150
         },
-        // 开始国策时检查的额外条件，格式为 属性 运算符 数值。
         "statConditions": [
-          // 军用工厂数至少为 2。
           "factories.military >= 2"
         ]
       },
-      // 「建设战略备件仓」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_industry_spares",
-        // 游戏界面显示的名字。
         "name": "建设战略备件仓",
-        // 完成国策所需的基础回合数。
         "turns": 6,
-        // 树形界面横向列号，从 0 开始。
         "col": 4,
-        // 树形界面纵向行号，从 0 开始。
         "row": 3,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_arsenal.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#47",
         "prereq": [
-          // 前置项「修整干线运输」。
           "gen_industry_rails"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的军需库存。
           "supply": 160
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 支援装备库存增加 60。
           "stock.support add 60",
-          // 运输装备库存增加 45。
           "stock.trucks add 45"
         ]
       },
-      // 「国家科研拨款」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_science_fund",
-        // 游戏界面显示的名字。
         "name": "国家科研拨款",
-        // 完成国策所需的基础回合数。
         "turns": 6,
-        // 树形界面横向列号，从 0 开始。
         "col": 7,
-        // 树形界面纵向行号，从 0 开始。
         "row": 0,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_tech.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas28.png#48",
         "effects": {
-          // 增加的政治点数（PP）。
           "pp": 15
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 通用科研加速额度增加 6。
           "research.boost add 6"
         ]
       },
-      // 「整合工科院校」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_science_schools",
-        // 游戏界面显示的名字。
         "name": "整合工科院校",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 7,
-        // 树形界面纵向行号，从 0 开始。
         "row": 1,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_tech.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#49",
         "prereq": [
-          // 前置项「国家科研拨款」。
           "gen_science_fund"
         ],
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 科研速度加成（百分点）增加 5。
           "rate.research add 5"
         ]
       },
-      // 「设立联合研究院」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_science_chair",
-        // 游戏界面显示的名字。
         "name": "设立联合研究院",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 7,
-        // 树形界面纵向行号，从 0 开始。
         "row": 2,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_tech.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#50",
         "prereq": [
-          // 前置项「整合工科院校」。
           "gen_science_schools",
-          // 前置项「统一机床标准」。
           "gen_industry_tools"
         ],
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 科研槽数量增加 1。
           "research.slots add 1",
-          // 通用科研加速额度增加 4。
           "research.boost add 4"
         ],
-        // 开始国策时检查的额外条件，格式为 属性 运算符 数值。
         "statConditions": [
-          // 民用工厂数至少为 2。
           "factories.civilian >= 2"
         ]
       },
-      // 「组织工业试验组」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_science_industry",
-        // 游戏界面显示的名字。
         "name": "组织工业试验组",
-        // 完成国策所需的基础回合数。
         "turns": 6,
-        // 树形界面横向列号，从 0 开始。
         "col": 6,
-        // 树形界面纵向行号，从 0 开始。
         "row": 3,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_elite.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#51",
         "prereq": [
-          // 前置项「设立联合研究院」。
           "gen_science_chair"
         ],
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 工业与工程分支的科研加速额度增加 9。
           "research.boost_industry1 add 9"
         ]
       },
-      // 「组织军事试验组」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_science_army",
-        // 游戏界面显示的名字。
         "name": "组织军事试验组",
-        // 完成国策所需的基础回合数。
         "turns": 6,
-        // 树形界面横向列号，从 0 开始。
         "col": 8,
-        // 树形界面纵向行号，从 0 开始。
         "row": 3,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/mil_armor.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#52",
         "prereq": [
-          // 前置项「设立联合研究院」。
           "gen_science_chair"
         ],
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 步兵与支援分支的科研加速额度增加 7。
           "research.boost_rifle1 add 7",
-          // 装甲与机动分支的科研加速额度增加 5。
           "research.boost_armor1 add 5"
         ]
       },
-      // 「建立国家实验室网」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_science_network",
-        // 游戏界面显示的名字。
         "name": "建立国家实验室网",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 7,
-        // 树形界面纵向行号，从 0 开始。
         "row": 4,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_tech.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#53",
         "prereq": [
-          // 前置项「组织工业试验组」。
           "gen_science_industry",
-          // 前置项「组织军事试验组」。
           "gen_science_army",
-          // 前置项「扶持地方工坊」。
           "gen_industry_regions"
         ],
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 科研槽数量增加 1。
           "research.slots add 1",
-          // 通用科研加速额度增加 6。
           "research.boost add 6"
         ],
-        // 开始国策时检查的额外条件，格式为 属性 运算符 数值。
         "statConditions": [
-          // 民用工厂数至少为 4。
           "factories.civilian >= 4"
         ]
       },
-      // 「陆军整备评估」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_army_review",
-        // 游戏界面显示的名字。
         "name": "陆军整备评估",
-        // 完成国策所需的基础回合数。
         "turns": 6,
-        // 树形界面横向列号，从 0 开始。
         "col": 10,
-        // 树形界面纵向行号，从 0 开始。
         "row": 0,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/mil_1.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas28.png#54",
         "effects": {
-          // 增加的步兵装备数量。
           "infantryGear": 120,
-          // 增加的军需库存。
           "supply": 90
         }
       },
-      // 「统一步兵装备」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_army_equipment",
-        // 游戏界面显示的名字。
         "name": "统一步兵装备",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 9,
-        // 树形界面纵向行号，从 0 开始。
         "row": 1,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/mil_1.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#55",
         "prereq": [
-          // 前置项「陆军整备评估」。
           "gen_army_review"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的步兵装备数量。
           "infantryGear": 180
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 步兵与支援分支的科研加速额度增加 8。
           "research.boost_rifle1 add 8"
         ]
       },
-      // 「建立参谋训练班」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_army_staff",
-        // 游戏界面显示的名字。
         "name": "建立参谋训练班",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 10,
-        // 树形界面纵向行号，从 0 开始。
         "row": 1,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/mil_doctrine.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#56",
         "prereq": [
-          // 前置项「陆军整备评估」。
           "gen_army_review"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的政治点数（PP）。
           "pp": 20
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 陆军学说分支的科研加速额度增加 7。
           "research.boost_plan1 add 7"
         ]
       },
-      // 「整编陆军运输队」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_army_logistics",
-        // 游戏界面显示的名字。
         "name": "整编陆军运输队",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 11,
-        // 树形界面纵向行号，从 0 开始。
         "row": 1,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/mil_motor.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#57",
         "prereq": [
-          // 前置项「陆军整备评估」。
           "gen_army_review"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的军需库存。
           "supply": 160
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 运输装备库存增加 80。
           "stock.trucks add 80"
         ]
       },
-      // 「下放炮兵观察组」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_army_guns",
-        // 游戏界面显示的名字。
         "name": "下放炮兵观察组",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 9,
-        // 树形界面纵向行号，从 0 开始。
         "row": 2,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/mil_2.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#58",
         "prereq": [
-          // 前置项「统一步兵装备」。
           "gen_army_equipment"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的火炮装备数量。
           "artilleryGear": 110
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 支援装备库存增加 40。
           "stock.support add 40"
         ]
       },
-      // 「纵深防御学说」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_army_defense",
-        // 游戏界面显示的名字。
         "name": "纵深防御学说",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 10,
-        // 树形界面纵向行号，从 0 开始。
         "row": 2,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/mil_cavalry.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#59",
         "prereq": [
-          // 前置项「建立参谋训练班」。
           "gen_army_staff"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的步兵装备数量。
           "infantryGear": 100
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 组织度恢复加成（百分点）增加 12。
           "rate.recovery add 12"
         ],
-        // 互斥国策编号。选了其中一条路线就不能再选本项。
         "mutuallyExclusive": [
-          // 互斥项「协同机动学说」。
           "gen_army_maneuver"
         ]
       },
-      // 「协同机动学说」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_army_maneuver",
-        // 游戏界面显示的名字。
         "name": "协同机动学说",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 11,
-        // 树形界面纵向行号，从 0 开始。
         "row": 2,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/mil_motor.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#60",
         "prereq": [
-          // 前置项「建立参谋训练班」。
           "gen_army_staff"
         ],
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 部队稳固度恢复速度（百分点）增加 10。
           "rate.recovery add 10"
         ],
-        // 互斥国策编号。选了其中一条路线就不能再选本项。
         "mutuallyExclusive": [
-          // 互斥项「纵深防御学说」。
           "gen_army_defense"
         ]
       },
-      // 「梯次预备防线」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_army_defense_end",
-        // 游戏界面显示的名字。
         "name": "梯次预备防线",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 10,
-        // 树形界面纵向行号，从 0 开始。
         "row": 3,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/mil_final.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#61",
         "prereq": [
-          // 前置项「纵深防御学说」。
           "gen_army_defense",
-          // 前置项「下放炮兵观察组」。
           "gen_army_guns"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的军需库存。
           "supply": 200,
-          // 增加的战争支持度，按百分点填写。例如 5 表示增加 5 个百分点。
           "warSupport": 4
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 组织度恢复加成（百分点）增加 5。
           "rate.recovery add 5"
         ]
       },
-      // 「组建装甲协同队」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_army_armor",
-        // 游戏界面显示的名字。
         "name": "组建装甲协同队",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 11,
-        // 树形界面纵向行号，从 0 开始。
         "row": 3,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/mil_armor.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#62",
         "prereq": [
-          // 前置项「协同机动学说」。
           "gen_army_maneuver",
-          // 前置项「整编陆军运输队」。
           "gen_army_logistics"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的装甲装备数量。
           "armorGear": 125
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 装甲与机动分支的科研加速额度增加 8。
           "research.boost_armor1 add 8",
-          // 部队突破加成（百分点）增加 10。
           "rate.breakthrough add 10"
         ],
-        // 开始国策时检查的额外条件，格式为 属性 运算符 数值。
         "statConditions": [
-          // 军用工厂数至少为 1。
           "factories.military >= 1"
         ]
       },
-      // 「野战补给储备」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_army_supply",
-        // 游戏界面显示的名字。
         "name": "野战补给储备",
-        // 完成国策所需的基础回合数。
         "turns": 6,
-        // 树形界面横向列号，从 0 开始。
         "col": 12,
-        // 树形界面纵向行号，从 0 开始。
         "row": 2,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/ind_arsenal.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas28.png#63",
         "prereq": [
-          // 前置项「整编陆军运输队」。
           "gen_army_logistics"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的军需库存。
           "supply": 230
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 运输装备库存增加 45。
           "stock.trucks add 45"
         ]
       },
-      // 「沿海防务考察」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_navy_review",
-        // 游戏界面显示的名字。
         "name": "沿海防务考察",
-        // 完成国策所需的基础回合数。
         "turns": 6,
-        // 树形界面横向列号，从 0 开始。
         "col": 14,
-        // 树形界面纵向行号，从 0 开始。
         "row": 0,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/gen_navy.png",
-        // 完成国策时发放的基础奖励。
+        "image": "focus392/atlas29.png#0",
         "effects": {
-          // 增加的政治点数（PP）。
           "pp": 20
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 海军分支的科研加速额度增加 5。
           "research.boost_dock1 add 5"
         ],
-        // 开始国策时检查的额外条件，格式为 属性 运算符 数值。
         "statConditions": [
-          // 港口通行条件，有可用港口时为 1至少为 1。
           "navy.portAccess >= 1"
         ]
       },
-      // 「扩充沿海修造坞」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_navy_yards",
-        // 游戏界面显示的名字。
         "name": "扩充沿海修造坞",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 14,
-        // 树形界面纵向行号，从 0 开始。
         "row": 1,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/gen_navy.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas29.png#1",
         "prereq": [
-          // 前置项「沿海防务考察」。
           "gen_navy_review"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的船坞数量。
           "dockyards": 1
         },
-        // 开始国策时检查的额外条件，格式为 属性 运算符 数值。
         "statConditions": [
-          // 港口通行条件，有可用港口时为 1至少为 1。
           "navy.portAccess >= 1"
         ]
       },
-      // 「海军参谋训练」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_navy_officers",
-        // 游戏界面显示的名字。
         "name": "海军参谋训练",
-        // 完成国策所需的基础回合数。
         "turns": 6,
-        // 树形界面横向列号，从 0 开始。
         "col": 15,
-        // 树形界面纵向行号，从 0 开始。
         "row": 1,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/gen_navy.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas29.png#2",
         "prereq": [
-          // 前置项「沿海防务考察」。
           "gen_navy_review"
         ],
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 海军分支的科研加速额度增加 6。
           "research.boost_dock1 add 6"
         ],
-        // 开始国策时检查的额外条件，格式为 属性 运算符 数值。
         "statConditions": [
-          // 港口通行条件，有可用港口时为 1至少为 1。
           "navy.portAccess >= 1"
         ]
       },
-      // 「远洋护航纲领」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_navy_escort",
-        // 游戏界面显示的名字。
         "name": "远洋护航纲领",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 13,
-        // 树形界面纵向行号，从 0 开始。
         "row": 2,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/gen_navy.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas29.png#3",
         "prereq": [
-          // 前置项「扩充沿海修造坞」。
           "gen_navy_yards"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的驱逐舰数量。
           "destroyers": 1
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 航行效率加成（百分点）增加 5。
           "rate.sailing add 5"
         ],
-        // 开始国策时检查的额外条件，格式为 属性 运算符 数值。
         "statConditions": [
-          // 港口通行条件，有可用港口时为 1至少为 1。
           "navy.portAccess >= 1",
-          // 船坞数至少为 1。
           "navy.dockyards >= 1"
         ],
-        // 互斥国策编号。选了其中一条路线就不能再选本项。
         "mutuallyExclusive": [
-          // 互斥项「近海拒止纲领」。
           "gen_navy_denial"
         ]
       },
-      // 「近海拒止纲领」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_navy_denial",
-        // 游戏界面显示的名字。
         "name": "近海拒止纲领",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 14,
-        // 树形界面纵向行号，从 0 开始。
         "row": 2,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/gen_navy.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas29.png#4",
         "prereq": [
-          // 前置项「扩充沿海修造坞」。
           "gen_navy_yards"
         ],
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 预备舰队的潜艇数量增加 1。
           "reserve.submarine add 1",
-          // 海军分支的科研加速额度增加 6。
           "research.boost_dock1 add 6"
         ],
-        // 开始国策时检查的额外条件，格式为 属性 运算符 数值。
         "statConditions": [
-          // 港口通行条件，有可用港口时为 1至少为 1。
           "navy.portAccess >= 1",
-          // 船坞数至少为 1。
           "navy.dockyards >= 1"
         ],
-        // 互斥国策编号。选了其中一条路线就不能再选本项。
         "mutuallyExclusive": [
-          // 互斥项「远洋护航纲领」。
           "gen_navy_escort"
         ]
       },
-      // 「船坞维修标准化」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_navy_refit",
-        // 游戏界面显示的名字。
         "name": "船坞维修标准化",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 15,
-        // 树形界面纵向行号，从 0 开始。
         "row": 2,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/gen_navy.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas29.png#5",
         "prereq": [
-          // 前置项「扩充沿海修造坞」。
           "gen_navy_yards",
-          // 前置项「海军参谋训练」。
           "gen_navy_officers"
         ],
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 造舰产出加成（百分点）增加 8。
           "rate.navalOutput add 8"
         ],
-        // 开始国策时检查的额外条件，格式为 属性 运算符 数值。
         "statConditions": [
-          // 港口通行条件，有可用港口时为 1至少为 1。
           "navy.portAccess >= 1",
-          // 船坞数至少为 1。
           "navy.dockyards >= 1"
         ]
       },
-      // 「常备护航舰队」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_navy_escort_end",
-        // 游戏界面显示的名字。
         "name": "常备护航舰队",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 13,
-        // 树形界面纵向行号，从 0 开始。
         "row": 3,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/gen_navy.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas29.png#6",
         "prereq": [
-          // 前置项「远洋护航纲领」。
           "gen_navy_escort",
-          // 前置项「海军参谋训练」。
           "gen_navy_officers"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的驱逐舰数量。
           "destroyers": 2
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 航行效率加成（百分点）增加 5。
           "rate.sailing add 5"
         ],
-        // 开始国策时检查的额外条件，格式为 属性 运算符 数值。
         "statConditions": [
-          // 港口通行条件，有可用港口时为 1至少为 1。
           "navy.portAccess >= 1",
-          // 船坞数至少为 1。
           "navy.dockyards >= 1"
         ]
       },
-      // 「常备近海潜艇队」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_navy_denial_end",
-        // 游戏界面显示的名字。
         "name": "常备近海潜艇队",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 14,
-        // 树形界面纵向行号，从 0 开始。
         "row": 3,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/gen_navy.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas29.png#7",
         "prereq": [
-          // 前置项「近海拒止纲领」。
           "gen_navy_denial",
-          // 前置项「海军参谋训练」。
           "gen_navy_officers"
         ],
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 预备舰队的潜艇数量增加 2。
           "reserve.submarine add 2"
         ],
-        // 开始国策时检查的额外条件，格式为 属性 运算符 数值。
         "statConditions": [
-          // 港口通行条件，有可用港口时为 1至少为 1。
           "navy.portAccess >= 1",
-          // 船坞数至少为 1。
           "navy.dockyards >= 1"
         ]
       },
-      // 「国营造舰扩建计划」的配置。
       {
-        // 唯一编号。存档和其他配置会按这个编号查找。
         "id": "gen_navy_expansion",
-        // 游戏界面显示的名字。
         "name": "国营造舰扩建计划",
-        // 完成国策所需的基础回合数。
         "turns": 12,
-        // 树形界面横向列号，从 0 开始。
         "col": 15,
-        // 树形界面纵向行号，从 0 开始。
         "row": 3,
-        // 图标路径，相对于 assets/frontline/。
-        "image": "focuses/gen_navy.png",
-        // 前置国策编号。每项前置都须满足。
+        "image": "focus392/atlas29.png#8",
         "prereq": [
-          // 前置项「船坞维修标准化」。
           "gen_navy_refit",
-          // 前置项「统一机床标准」。
           "gen_industry_tools"
         ],
-        // 完成国策时发放的基础奖励。
         "effects": {
-          // 增加的船坞数量。
           "dockyards": 1
         },
-        // 完成国策时执行的额外效果。add 表示增加，set 表示设为指定值。
         "statEffects": [
-          // 造舰产出加成（百分点）增加 5。
           "rate.navalOutput add 5"
         ],
-        // 开始国策时检查的额外条件，格式为 属性 运算符 数值。
         "statConditions": [
-          // 港口通行条件，有可用港口时为 1至少为 1。
           "navy.portAccess >= 1",
-          // 船坞数至少为 1。
           "navy.dockyards >= 1"
         ]
       }
     ]
-  }
+  },
+  "legacyFocuses": [
+    {
+      "id": "gen_council",
+      "name": "国家施政会议",
+      "image": "focuses/pol_1.png",
+      "turns": 6,
+      "col": 1,
+      "row": 0,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": "会议通过了本届施政纲要。各部门将按共同的优先顺序推进工作。",
+      "effects": {
+        "pp": 60,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_governance",
+      "name": "重整地方行政",
+      "image": "focuses/pol_2.png",
+      "turns": 12,
+      "col": 1,
+      "row": 1,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_council"
+      ],
+      "effects": {
+        "pp": 35,
+        "happiness": 3.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_security",
+      "name": "设立对外联络处",
+      "image": "focuses/pol_liberty.png",
+      "turns": 12,
+      "col": 0,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_governance"
+      ],
+      "mutuallyExclusive": [
+        "gen_mobilize"
+      ],
+      "statEffects": "politics.neighborRelations add 5",
+      "effects": {
+        "pp": 35,
+        "happiness": 4.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_mobilize",
+      "name": "独立动员纲领",
+      "image": "focuses/pol_order.png",
+      "turns": 12,
+      "col": 2,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_governance"
+      ],
+      "mutuallyExclusive": [
+        "gen_security"
+      ],
+      "effects": {
+        "pp": 30,
+        "warSupport": 5.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_welfare",
+      "name": "平民救济预算",
+      "image": "focuses/pol_welfare.png",
+      "turns": 6,
+      "col": 0,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_security"
+      ],
+      "effects": {
+        "happiness": 5.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_coordination",
+      "name": "联合防务标准",
+      "image": "focuses/pol_liberty.png",
+      "turns": 12,
+      "col": 1,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_security"
+      ],
+      "statEffects": "rate.recovery add 5",
+      "effects": {
+        "supply": 120.0,
+        "warSupport": 4.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_reserves",
+      "name": "整编国民预备队",
+      "image": "focuses/pol_youth.png",
+      "turns": 12,
+      "col": 2,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_mobilize"
+      ],
+      "effects": {
+        "manpowerPct": 0.006,
+        "warSupport": 4.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_recovery",
+      "name": "民生复苏契约",
+      "image": "focuses/pol_prosper.png",
+      "turns": 12,
+      "col": 0,
+      "row": 4,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_welfare",
+        "gen_industry_survey"
+      ],
+      "effects": {
+        "civilFactories": 1,
+        "happiness": 4.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_civil_defense",
+      "name": "民防与物资储备",
+      "image": "focuses/pol_prosper.png",
+      "turns": 12,
+      "col": 1,
+      "row": 4,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_coordination"
+      ],
+      "statEffects": "stock.support add 60",
+      "effects": {
+        "pp": 30,
+        "supply": 240.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_mobilization_charter",
+      "name": "战备总动员法",
+      "image": "focuses/pol_rearm.png",
+      "turns": 12,
+      "col": 2,
+      "row": 4,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_reserves",
+        "gen_army_review"
+      ],
+      "statConditions": "country.mobilizationReadiness >= 25",
+      "effects": {
+        "manpowerPct": 0.008,
+        "tension": 1.0,
+        "warSupport": 7.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_joint_security",
+      "name": "共同防御预案",
+      "image": "focuses/pol_liberty.png",
+      "turns": 12,
+      "col": 1,
+      "row": 5,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_civil_defense",
+        "gen_army_staff"
+      ],
+      "statEffects": "rate.recovery add 5",
+      "effects": {
+        "pp": 40,
+        "warSupport": 6.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_defense_budget",
+      "name": "紧急军备预算",
+      "image": "focuses/pol_hegemon.png",
+      "turns": 12,
+      "col": 2,
+      "row": 5,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_mobilization_charter",
+        "gen_industry_arsenal"
+      ],
+      "effects": {
+        "militaryFactories": 1,
+        "infantryGear": 120.0,
+        "tension": 1.5,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_survey",
+      "name": "编制工业发展计划",
+      "image": "focuses/ind_1.png",
+      "turns": 6,
+      "col": 4,
+      "row": 0,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "effects": {
+        "pp": 20,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_works",
+      "name": "基础建设拨款",
+      "image": "focuses/ind_infra.png",
+      "turns": 12,
+      "col": 3,
+      "row": 1,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_industry_survey"
+      ],
+      "effects": {
+        "civilFactories": 1,
+        "supply": 90.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_tools",
+      "name": "统一机床标准",
+      "image": "focuses/ind_2.png",
+      "turns": 12,
+      "col": 4,
+      "row": 1,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_industry_survey"
+      ],
+      "statEffects": "research.boost_industry1 add 6",
+      "effects": {
+        "civilFactories": 1,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_arsenal",
+      "name": "扩建国家兵工厂",
+      "image": "focuses/ind_arsenal.png",
+      "turns": 12,
+      "col": 5,
+      "row": 1,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_industry_survey"
+      ],
+      "effects": {
+        "militaryFactories": 1,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_regions",
+      "name": "扶持地方工坊",
+      "image": "focuses/ind_1.png",
+      "turns": 12,
+      "col": 3,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_industry_works"
+      ],
+      "effects": {
+        "civilFactories": 1,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_rails",
+      "name": "修整干线运输",
+      "image": "focuses/ind_infra.png",
+      "turns": 12,
+      "col": 4,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_industry_works",
+        "gen_industry_tools"
+      ],
+      "statEffects": "stock.trucks add 75",
+      "effects": {
+        "supply": 200.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_mass",
+      "name": "推广标准化量产",
+      "image": "focuses/ind_mass.png",
+      "turns": 12,
+      "col": 5,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_industry_arsenal",
+        "gen_industry_tools"
+      ],
+      "effects": {
+        "militaryFactories": 1,
+        "infantryGear": 120.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_disperse",
+      "name": "建设分散式兵工网",
+      "image": "focuses/ind_total.png",
+      "turns": 12,
+      "col": 5,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_industry_mass",
+        "gen_industry_rails"
+      ],
+      "statConditions": "factories.military >= 2",
+      "effects": {
+        "militaryFactories": 1,
+        "supply": 150.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_industry_spares",
+      "name": "建设战略备件仓",
+      "image": "focuses/ind_arsenal.png",
+      "turns": 6,
+      "col": 4,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_industry_rails"
+      ],
+      "statEffects": "stock.support add 60;stock.trucks add 45",
+      "effects": {
+        "supply": 160.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_science_fund",
+      "name": "国家科研拨款",
+      "image": "focuses/ind_tech.png",
+      "turns": 6,
+      "col": 7,
+      "row": 0,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "statEffects": "research.boost add 6",
+      "effects": {
+        "pp": 15,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_science_schools",
+      "name": "整合工科院校",
+      "image": "focuses/ind_tech.png",
+      "turns": 12,
+      "col": 7,
+      "row": 1,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_science_fund"
+      ],
+      "statEffects": "rate.research add 5",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_science_chair",
+      "name": "设立联合研究院",
+      "image": "focuses/ind_tech.png",
+      "turns": 12,
+      "col": 7,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_science_schools",
+        "gen_industry_tools"
+      ],
+      "statConditions": "factories.civilian >= 2;research.slots < 4",
+      "statEffects": "research.slots add 1;research.boost add 4",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_science_industry",
+      "name": "组织工业试验组",
+      "image": "focuses/ind_elite.png",
+      "turns": 6,
+      "col": 6,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_science_schools"
+      ],
+      "statEffects": "research.boost_industry1 add 9",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_science_army",
+      "name": "组织军事试验组",
+      "image": "focuses/mil_armor.png",
+      "turns": 6,
+      "col": 8,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_science_schools"
+      ],
+      "statEffects": "research.boost_rifle1 add 7;research.boost_armor1 add 5",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_science_network",
+      "name": "建立国家实验室网",
+      "image": "focuses/ind_tech.png",
+      "turns": 12,
+      "col": 7,
+      "row": 4,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_science_industry",
+        "gen_science_army",
+        "gen_industry_regions"
+      ],
+      "statConditions": "factories.civilian >= 4;research.slots < 4",
+      "statEffects": "research.slots add 1;research.boost add 6",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_review",
+      "name": "陆军整备评估",
+      "image": "focuses/mil_1.png",
+      "turns": 6,
+      "col": 10,
+      "row": 0,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "effects": {
+        "infantryGear": 120.0,
+        "supply": 90.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_equipment",
+      "name": "统一步兵装备",
+      "image": "focuses/mil_1.png",
+      "turns": 12,
+      "col": 9,
+      "row": 1,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_review"
+      ],
+      "statEffects": "research.boost_rifle1 add 8",
+      "effects": {
+        "infantryGear": 180.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_staff",
+      "name": "建立参谋训练班",
+      "image": "focuses/mil_doctrine.png",
+      "turns": 12,
+      "col": 10,
+      "row": 1,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_review"
+      ],
+      "statEffects": "research.boost_plan1 add 7",
+      "effects": {
+        "pp": 20,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_logistics",
+      "name": "整编陆军运输队",
+      "image": "focuses/mil_motor.png",
+      "turns": 12,
+      "col": 11,
+      "row": 1,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_review"
+      ],
+      "statEffects": "stock.trucks add 80",
+      "effects": {
+        "supply": 160.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_guns",
+      "name": "下放炮兵观察组",
+      "image": "focuses/mil_2.png",
+      "turns": 12,
+      "col": 9,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_equipment"
+      ],
+      "statEffects": "stock.support add 40",
+      "effects": {
+        "artilleryGear": 110.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_defense",
+      "name": "纵深防御学说",
+      "image": "focuses/mil_cavalry.png",
+      "turns": 12,
+      "col": 10,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_staff"
+      ],
+      "mutuallyExclusive": [
+        "gen_army_maneuver"
+      ],
+      "statEffects": "rate.recovery add 12",
+      "effects": {
+        "infantryGear": 100.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_maneuver",
+      "name": "协同机动学说",
+      "image": "focuses/mil_motor.png",
+      "turns": 12,
+      "col": 11,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_staff"
+      ],
+      "mutuallyExclusive": [
+        "gen_army_defense"
+      ],
+      "statEffects": "rate.recovery add 10",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_defense_end",
+      "name": "梯次预备防线",
+      "image": "focuses/mil_final.png",
+      "turns": 12,
+      "col": 10,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_defense",
+        "gen_army_guns"
+      ],
+      "statEffects": "rate.recovery add 5",
+      "effects": {
+        "supply": 200.0,
+        "warSupport": 4.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_armor",
+      "name": "组建装甲协同队",
+      "image": "focuses/mil_armor.png",
+      "turns": 12,
+      "col": 11,
+      "row": 3,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_maneuver",
+        "gen_army_logistics"
+      ],
+      "statConditions": "factories.military >= 1",
+      "statEffects": "research.boost_armor1 add 8;rate.breakthrough add 10",
+      "effects": {
+        "armorGear": 125.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_army_supply",
+      "name": "野战补给储备",
+      "image": "focuses/ind_arsenal.png",
+      "turns": 6,
+      "col": 12,
+      "row": 2,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_army_logistics"
+      ],
+      "statEffects": "stock.trucks add 45",
+      "effects": {
+        "supply": 230.0,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_review",
+      "name": "沿海防务考察",
+      "image": "focuses/gen_navy.png",
+      "turns": 6,
+      "col": 1,
+      "row": 7,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "statConditions": "navy.portAccess >= 1",
+      "statEffects": "research.boost_dock1 add 5",
+      "effects": {
+        "pp": 20,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_yards",
+      "name": "扩充沿海修造坞",
+      "image": "focuses/gen_navy.png",
+      "turns": 12,
+      "col": 1,
+      "row": 8,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_navy_review"
+      ],
+      "statConditions": "navy.portAccess >= 1;navy.freeDockSites >= 1",
+      "effects": {
+        "dockyards": 1,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_officers",
+      "name": "海军参谋训练",
+      "image": "focuses/gen_navy.png",
+      "turns": 6,
+      "col": 2,
+      "row": 8,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_navy_review"
+      ],
+      "statConditions": "navy.portAccess >= 1",
+      "statEffects": "research.boost_dock1 add 6;rate.navalWidth add 10",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_escort",
+      "name": "远洋护航纲领",
+      "image": "focuses/gen_navy.png",
+      "turns": 12,
+      "col": 0,
+      "row": 9,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_navy_yards"
+      ],
+      "mutuallyExclusive": [
+        "gen_navy_denial"
+      ],
+      "statConditions": "navy.portAccess >= 1;navy.operationalDocks >= 1",
+      "statEffects": "rate.sailing add 5",
+      "effects": {
+        "destroyers": 1,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_denial",
+      "name": "近海拒止纲领",
+      "image": "focuses/gen_navy.png",
+      "turns": 12,
+      "col": 1,
+      "row": 9,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_navy_yards"
+      ],
+      "mutuallyExclusive": [
+        "gen_navy_escort"
+      ],
+      "statConditions": "navy.portAccess >= 1;navy.operationalDocks >= 1",
+      "statEffects": "reserve.submarine add 1;research.boost_dock1 add 6",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_refit",
+      "name": "标准化船坞生产流程",
+      "image": "focuses/gen_navy.png",
+      "turns": 12,
+      "col": 2,
+      "row": 9,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_navy_yards",
+        "gen_navy_officers"
+      ],
+      "statConditions": "navy.portAccess >= 1;navy.operationalDocks >= 1",
+      "statEffects": "rate.navalOutput add 8",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_escort_end",
+      "name": "预备护航驱逐舰",
+      "image": "focuses/gen_navy.png",
+      "turns": 12,
+      "col": 0,
+      "row": 10,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_navy_escort",
+        "gen_navy_officers"
+      ],
+      "statConditions": "navy.portAccess >= 1;navy.operationalDocks >= 1",
+      "statEffects": "rate.sailing add 5;navy.commandSpirit set 1",
+      "effects": {
+        "destroyers": 2,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_denial_end",
+      "name": "常备近海潜艇队",
+      "image": "focuses/gen_navy.png",
+      "turns": 12,
+      "col": 1,
+      "row": 10,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_navy_denial",
+        "gen_navy_officers"
+      ],
+      "statConditions": "navy.portAccess >= 1;navy.operationalDocks >= 1",
+      "statEffects": "reserve.submarine add 2;navy.commandSpirit set 1",
+      "effects": {
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_navy_expansion",
+      "name": "国营造舰扩建计划",
+      "image": "focuses/gen_navy.png",
+      "turns": 12,
+      "col": 2,
+      "row": 10,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_navy_refit",
+        "gen_industry_tools"
+      ],
+      "statConditions": "navy.portAccess >= 1;navy.operationalDocks >= 1;navy.freeDockSites >= 1",
+      "statEffects": "rate.navalOutput add 5",
+      "effects": {
+        "dockyards": 1,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_rule_democratic",
+      "name": "施政纲领：议会协商",
+      "image": "focuses/pol_liberty.png",
+      "turns": 8,
+      "col": 0,
+      "row": 6,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_governance"
+      ],
+      "mutuallyExclusive": [
+        "gen_rule_communist",
+        "gen_rule_fascist",
+        "gen_rule_nonaligned"
+      ],
+      "statEffects": "party.drift.current_incumbent add 0.04;rate.research add 4",
+      "effects": {
+        "pp": 35,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_rule_communist",
+      "name": "施政纲领：劳工协商",
+      "image": "focuses/pol_welfare.png",
+      "turns": 9,
+      "col": 1,
+      "row": 6,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_governance"
+      ],
+      "mutuallyExclusive": [
+        "gen_rule_democratic",
+        "gen_rule_fascist",
+        "gen_rule_nonaligned"
+      ],
+      "statEffects": "party.drift.current_incumbent add 0.04",
+      "effects": {
+        "pp": 15,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_rule_fascist",
+      "name": "施政纲领：集中动员",
+      "image": "focuses/pol_order.png",
+      "turns": 10,
+      "col": 2,
+      "row": 6,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_governance"
+      ],
+      "mutuallyExclusive": [
+        "gen_rule_democratic",
+        "gen_rule_communist",
+        "gen_rule_nonaligned"
+      ],
+      "statEffects": "party.drift.current_incumbent add 0.04",
+      "effects": {
+        "pp": 12,
+        "claimTag": ""
+      }
+    },
+    {
+      "id": "gen_rule_nonaligned",
+      "name": "施政纲领：行政整合",
+      "image": "focuses/pol_prosper.png",
+      "turns": 7,
+      "col": 3,
+      "row": 6,
+      "autoCol": 0,
+      "autoRow": 0,
+      "resultText": null,
+      "prereq": [
+        "gen_governance"
+      ],
+      "mutuallyExclusive": [
+        "gen_rule_democratic",
+        "gen_rule_communist",
+        "gen_rule_fascist"
+      ],
+      "statEffects": "party.drift.current_incumbent add 0.04",
+      "effects": {
+        "pp": 25,
+        "claimTag": ""
+      }
+    }
+  ]
 }

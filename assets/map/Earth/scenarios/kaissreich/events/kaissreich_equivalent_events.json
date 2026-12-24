@@ -1,0 +1,245 @@
+{
+  "provenance": {
+    "kind": "AoC2 equivalent",
+    "basis": "世界大战的遗产开局书签、现有 KR 1.7.1 国策和作者上传的 Earth 6596 / game 数据",
+    "archive": "kaissreich_KR_event_archive.json",
+    "map": "Earth 6596",
+    "notes": "作者上传的事件分片为空，源提交 d9e1ad1 的历史发行包同样缺少事件根。作者补件留在档案中。本表实现八国开局、美国第二次内战、德国民主联盟谈判及俄罗斯土地改革到期的两条结局。俄国结局沿用补件中的原文、条件和可直接核验的奖励。档案中的后续事件链仍留在作者原档。"
+  },
+  "dormantCountries": ["CSA_工", "CSACW"],
+  "provinceGroups": {
+    "greatLakes": [844, 2178, 2179, 2182, 2186, 2330, 2432, 2433, 2434, 3074, 3312, 3313, 3314, 3315, 3883, 3884, 3885, 3886, 3887, 3888, 3908, 3910, 6348, 6413, 6424, 6426, 6480, 6507, 6514, 6515, 6518, 6526, 6563, 6564, 6566, 6584],
+    "southernStates": [821, 822, 846, 1581, 1582, 1592, 1593, 2177, 2180, 2187, 2435, 2540, 2541, 2561, 3303, 3451, 3531, 3532, 3536, 3538, 3539, 3540, 3897, 3899, 3901, 6339, 6344, 6372, 6392, 6397, 6427, 6488, 6510, 6512, 6528, 6529, 6552, 6560, 6579, 6590]
+  },
+  "events": [
+    {
+      "id": "kr_ger_opening",
+      "country": "GER_保",
+      "since": 19360101,
+      "name": "柏林的信用预警",
+      "text": "柏林银行要求政府准备应急资金。可拨出步枪维护库存，给工业贷款让路，或优先储备军需。",
+      "choices": [
+        {"title": "挪出维修预算，支持工业信贷", "ai": 80, "effects": [["stat", "move.points", 80], ["stat", "stock.infantry", -80]]},
+        {"title": "保住军需库存", "ai": 20, "effects": [["stat", "stock.infantry", 160]]}
+      ]
+    },
+    {
+      "id": "kr_fra_opening",
+      "country": "FRA_工",
+      "since": 19360101,
+      "name": "第三国际后勤会议",
+      "text": "各地工团已集结志愿人员。公社可动员补给列车，或抽调这批人员补充陆军。",
+      "choices": [
+        {"title": "组织铁路补给队", "ai": 70, "effects": [["stat", "stock.supply", 180]]},
+        {"title": "登记后备兵员", "ai": 30, "effects": [["stat", "manpower.available", 14000]]}
+      ]
+    },
+    {
+      "id": "kr_eng_opening",
+      "country": "ENG_工",
+      "since": 19360101,
+      "name": "共和国海军的配额",
+      "text": "伦敦工会须先分配本季燃油。优先舰队可建立航行储备，发放民用配额可以缓和供应紧张。",
+      "choices": [
+        {"title": "优先保障舰队用油", "ai": 75, "effects": [["stat", "stock.fuel", 220]]},
+        {"title": "增加民用配额", "ai": 25, "effects": [["stat", "happiness", 2]]}
+      ]
+    },
+    {
+      "id": "kr_can_opening",
+      "country": "CANGV_贸",
+      "since": 19360101,
+      "name": "渥太华拨款",
+      "text": "王室内阁需要在帝国协调与魁北克安抚之间分配预算。",
+      "choices": [
+        {"title": "资助帝国协调代表团", "ai": 60, "effects": [["stat", "diplomacy.points", 6]]},
+        {"title": "向魁北克提供民政补助", "ai": 40, "effects": [["stat", "happiness", 2]]}
+      ]
+    },
+    {
+      "id": "kr_aus_opening",
+      "country": "AUS_保",
+      "since": 19360101,
+      "name": "多瑙河预算会谈",
+      "text": "维也纳可用一笔新预算筹办各邦谈判，或直接资助一座民用工厂。",
+      "choices": [
+        {"title": "筹办各邦谈判", "ai": 70, "effects": [["stat", "move.points", 100]]},
+        {"title": "资助建设一座民用工厂", "ai": 30, "effects": [["stat", "factories.civilian", 1]]}
+      ]
+    },
+    {
+      "id": "kr_rus_opening",
+      "country": "RUS1_国",
+      "since": 19360101,
+      "name": "俄罗斯边防整顿",
+      "text": "总参谋部拟从地方军械库抽调装备。安全委员会也在要求扩大军方动员。",
+      "choices": [
+        {"title": "集中地方火炮存货", "ai": 75, "effects": [["stat", "stock.artillery", 110]]},
+        {"title": "扩大边防动员宣传", "ai": 25, "effects": [["stat", "support.base", 2]]}
+      ]
+    },
+    {
+      "id": "kr_usa_opening",
+      "country": "USA_自",
+      "since": 19360101,
+      "name": "华盛顿的紧急拨款",
+      "text": "经济危机正在加剧劳资冲突。选举前的联邦拨款可以先发给地方救济机构，也可用于筹集国民警卫队的装备。",
+      "choices": [
+        {"title": "扩大地方救济", "ai": 60, "effects": [["stat", "happiness", 3]]},
+        {"title": "充实国民警卫队装备", "ai": 40, "effects": [["stat", "stock.infantry", 180]]}
+      ]
+    },
+    {
+      "id": "kr_jap_opening",
+      "country": "JAP_保",
+      "since": 19360101,
+      "name": "东京军备调拨",
+      "text": "内阁可把本季配额调往陆军装甲训练场，也可用它补充海运燃料。",
+      "choices": [
+        {"title": "拨给陆军装甲训练场", "ai": 40, "effects": [["stat", "stock.armor", 70]]},
+        {"title": "补充海运燃料", "ai": 60, "effects": [["stat", "stock.fuel", 200]]}
+      ]
+    },
+    {
+      "id": "kr_usa_inauguration",
+      "country": "USA_自",
+      "name": "总统就职",
+      "text": "选举结果已经确认。五大湖地区的工团组织与南方的反对派正各自动员，联邦政府须准备应对割据。",
+      "choices": [
+        {"title": "通知各州维持联邦指挥", "ai": 100, "effects": [["stat", "stock.supply", 80]]}
+      ]
+    },
+    {
+      "id": "kr_usa_civil_war",
+      "country": "USA_自",
+      "since": 19370301,
+      "name": "第二次美国内战",
+      "text": "美利坚工人国会在芝加哥宣布另组政权，美利坚联盟国在新奥尔良起事。两方将夺取各自地盘、调集驻军，并与联邦交战。收复两支割据政权的全部起事省份并结束战事，方可着手重建。",
+      "all": [
+        ["decision", "USA_自", "kr_usa_inauguration_0"],
+        ["controls", "USA_自", "greatLakes"],
+        ["controls", "USA_自", "southernStates"]
+      ],
+      "none": [["exists", "CSA_工"], ["exists", "CSACW"]],
+      "choices": [
+        {"title": "调集联邦军，保卫合众国", "ai": 100, "effects": [
+          ["transfer", "USA_自", "CSA_工", "greatLakes"],
+          ["transfer", "USA_自", "CSACW", "southernStates"],
+          ["capital", "CSA_工", 2186],
+          ["capital", "CSACW", 821],
+          ["army", "CSA_工", 3600, [2186, 2330, 2432, 3910]],
+          ["army", "CSACW", 3600, [821, 1593, 2187, 3538]],
+          ["stat", "manpower.available", 32000, "CSA_工"],
+          ["stat", "manpower.available", 32000, "CSACW"],
+          ["stat", "stock.infantry", 400, "CSA_工"],
+          ["stat", "stock.infantry", 400, "CSACW"],
+          ["war", "CSA_工", "USA_自", "第二次美国内战：五大湖战线"],
+          ["war", "CSACW", "USA_自", "第二次美国内战：南方战线"],
+          ["army", "USA_自", 4800, [1420]],
+          ["stat", "support.base", 6]
+        ]}
+      ]
+    },
+    {
+      "id": "kr_usa_civil_war_confirmed",
+      "country": "USA_自",
+      "since": 19370301,
+      "name": "内战战线报告",
+      "text": "两支割据政权已经与联邦正式交战。作战报告将存入联邦档案。",
+      "all": [
+        ["decision", "USA_自", "kr_usa_civil_war_0"],
+        ["war", "USA_自", "CSA_工"],
+        ["war", "USA_自", "CSACW"]
+      ],
+      "choices": [
+        {"title": "归档两条战线的作战报告", "ai": 100, "effects": []}
+      ]
+    },
+    {
+      "id": "kr_usa_victory",
+      "country": "USA_自",
+      "since": 19370301,
+      "name": "联邦赢得内战",
+      "text": "芝加哥与新奥尔良的割据政权已覆灭。联邦已收复起事地区，回归和平。国会现可审议内战后的重建议程。",
+      "all": [
+        ["decision", "USA_自", "kr_usa_civil_war_confirmed_0"],
+        ["controls", "USA_自", "greatLakes"],
+        ["controls", "USA_自", "southernStates"]
+      ],
+      "none": [["exists", "CSA_工"], ["exists", "CSACW"], ["anyWar", "USA_自"]],
+      "choices": [
+        {"title": "公布胜利并提请国会重建", "ai": 100, "effects": []}
+      ]
+    },
+    {
+      "id": "kr_ger_committee_opening",
+      "country": "GER_保",
+      "name": "跨党团委员会开幕",
+      "text": "委员会已召集自由人民党代表。秘书处将为谈判安排议会支持。",
+      "choices": [
+        {"title": "授权秘书处开始准备", "ai": 100, "effects": [["stat", "move.points", 40]]}
+      ]
+    },
+    {
+      "id": "kr_ger_lvp_negotiation",
+      "country": "GER_保",
+      "name": "自由人民党的最后答复",
+      "text": "自由人民党要求联盟接受其全部议会诉求。让步可以维系执政联盟，拒绝则意味着自由人民党退出。",
+      "choices": [
+        {"title": "接受全部诉求，维持联盟", "ai": 70, "effects": [["stat", "happiness", 2]]},
+        {"title": "拒绝诉求，自由人民党退出联盟", "ai": 30, "effects": [["stat", "support.base", -2]]}
+      ]
+    },
+    {
+      "id": "kr_rus_land_reform_result_0",
+      "country": "RUS1_国",
+      "source": "russia_events.256",
+      "name": "土地改革的成果",
+      "text": "俄国的舆论分歧, 导致土地本身往往不那么强烈。农民们对政府的策略很满意国家没有强制要求遵守规定,这意味着农村的许多边界仍未被清除。农民大会根本无法强迫其成员巩固土地或搬走,这场运动的不平衡导致害怕动乱的人们感到松动。\n\n另一方面,农业部和财政部的情绪很不稳定。笑话开始传开,有些工作人员睡过头,完全错过了这场运动。令人痛苦的情绪开始进入送去政府审查的失落者;改革未能创造俄罗斯农业真正革命所需的条件。",
+      "choices": [
+        {"title": "一定得这么做", "ai": 100, "effects": [["stat", "happiness", 5.0], ["stat", "politics.pp", 40]]}
+      ]
+    },
+    {
+      "id": "kr_rus_land_reform_result_1",
+      "country": "RUS1_国",
+      "source": "russia_events.256",
+      "name": "土地改革的成果",
+      "text": "俄国的舆论分歧, 导致土地本身往往不那么强烈。农民们对政府的策略很满意国家没有强制要求遵守规定,这意味着农村的许多边界仍未被清除。农民大会根本无法强迫其成员巩固土地或搬走,这场运动的不平衡导致害怕动乱的人们感到松动。\n\n另一方面,农业部和财政部的情绪很不稳定。笑话开始传开,有些工作人员睡过头,完全错过了这场运动。令人痛苦的情绪开始进入送去政府审查的失落者;改革未能创造俄罗斯农业真正革命所需的条件。",
+      "choices": [
+        {"title": "至少经济会恢复", "ai": 100, "effects": [["stat", "happiness", 7.5], ["stat", "politics.pp", 80]]}
+      ]
+    },
+    {
+      "id": "kr_rus_land_reform_result_2",
+      "country": "RUS1_国",
+      "source": "russia_events.256",
+      "name": "土地改革的成果",
+      "text": "俄国的舆论分歧, 导致土地本身往往不那么强烈。农民们对政府的策略很满意国家没有强制要求遵守规定,这意味着农村的许多边界仍未被清除。农民大会根本无法强迫其成员巩固土地或搬走,这场运动的不平衡导致害怕动乱的人们感到松动。\n\n另一方面,农业部和财政部的情绪很不稳定。笑话开始传开,有些工作人员睡过头,完全错过了这场运动。令人痛苦的情绪开始进入送去政府审查的失落者;改革未能创造俄罗斯农业真正革命所需的条件。",
+      "choices": [
+        {"title": "做得好!", "ai": 100, "effects": [["stat", "happiness", 10.0], ["stat", "politics.pp", 120]]}
+      ]
+    },
+    {
+      "id": "kr_rus_land_reform_result_3",
+      "country": "RUS1_国",
+      "source": "russia_events.256",
+      "name": "土地改革的成果",
+      "text": "俄国的舆论分歧, 导致土地本身往往不那么强烈。农民们对政府的策略很满意国家没有强制要求遵守规定,这意味着农村的许多边界仍未被清除。农民大会根本无法强迫其成员巩固土地或搬走,这场运动的不平衡导致害怕动乱的人们感到松动。\n\n另一方面,农业部和财政部的情绪很不稳定。笑话开始传开,有些工作人员睡过头,完全错过了这场运动。令人痛苦的情绪开始进入送去政府审查的失落者;改革未能创造俄罗斯农业真正革命所需的条件。",
+      "choices": [
+        {"title": "英勇的努力!", "ai": 100, "effects": [["stat", "happiness", 12.5], ["stat", "politics.pp", 160]]}
+      ]
+    },
+    {
+      "id": "kr_rus_land_reform_democratic",
+      "country": "RUS1_国",
+      "source": "russia_democratic_events.21",
+      "name": "新一轮土地改革",
+      "text": "随着SZRS土地改革的取消,讨论已转向应取代它的制度。社会党和老保守派之间争论不休, 他们认为SZRS改革没有大错。\n\n我们可以鼓励合作和努力达成妥协, 尽管结果可能不那么明显, 或者我们可以偏袒一方, 不仅冒险激怒另一方,",
+      "choices": [
+        {"title": "农民是俄罗斯的骨干", "ai": 10, "effects": [["stat", "happiness", 5.0], ["stat", "politics.pp", 50]]},
+        {"title": "必须考虑到农业的效率。", "ai": 10, "effects": [["stat", "politics.pp", 100]]}
+      ]
+    }
+  ]
+}

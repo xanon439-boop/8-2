@@ -1,0 +1,57 @@
+{
+  "ui_scale": 1.0,
+  "main_menu": {
+    "title": "KAISERREICH 1.7",
+    "subtitle": "世界大战的遗产",
+    "version_stamp": "KR 1.7 Crossroads of Civilization | HOI4 UI",
+    "default_music": "帝国军乐广播",
+    "no_save_text": "暂无可用存档",
+    "buttons": {
+      "continue": "继续游戏",
+      "single_player": "单人游戏",
+      "load_save": "载入存档",
+      "editor": "剧本编辑器",
+      "tutorial": "教学演习",
+      "settings": "游戏设置",
+      "achievements": "成就图鉴",
+      "exit": "退出游戏"
+    }
+  },
+  "scenario": {
+    "header_title": "选择剧本",
+    "header_subtitle": "KAISERREICH 1.7 · 战史档案",
+    "library_title": "全部剧本",
+    "library_subtitle": "切换历史时代剧本",
+    "sandbox_title": "自定义沙盒",
+    "sandbox_subtitle": "切换地图 · 自由开局",
+    "blocs_title": "世界阵营格局",
+    "back_button": "< 返回主菜单",
+    "load_button": "载入存档",
+    "choose_button": "选择国家 >",
+    "factions": [
+      { "tag": "ger", "name": "帝国公约", "note": "旧世界霸主 · 黑色星期一危机" },
+      { "tag": "fra", "name": "第三国际", "note": "工团革命 · 复仇之火" },
+      { "tag": "can", "name": "协约国", "note": "流亡旧臣 · 光复本土" },
+      { "tag": "rus", "name": "莫斯科协约", "note": "东方巨熊 · 蓄势待发" }
+    ]
+  },
+  "lobby": {
+    "back_button": "< 切换剧本",
+    "rules_button": "游戏规则",
+    "start_button": "开始游戏",
+    "difficulty_prefix": "难度: ",
+    "difficulty_labels": ["平民", "常规", "老兵", "精英"],
+    "fog_labels": ["迷雾: 关", "迷雾: 经典", "迷雾: 探索"],
+    "tabs": ["概况", "政党", "军事", "介绍"],
+    "modes": ["主要列强", "特色国家", "自由选国"],
+    "spirits_title": "民族精神",
+    "focuses_title": "核心开局国策",
+    "spirit_hints": [
+      "关注部队战力与动员",
+      "关注政局与稳定度",
+      "关注工业产能与建设",
+      "关注危机对稳定度的影响",
+      "关注海空作战与投送"
+    ]
+  }
+}

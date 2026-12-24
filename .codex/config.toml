@@ -1,0 +1,23 @@
+[agents.read_only_analyst_sol]
+description = "分析施工单、现有入口、依赖及冲突。"
+config_file = "roles/read_only_analyst_sol.toml"
+
+[agents.dex_review_sol]
+description = "审查 Android DEX、smali 和存档兼容。"
+config_file = "roles/dex_review_sol.toml"
+
+[agents.gameplay_review_sol]
+description = "审查游戏规则、数值和结算。"
+config_file = "roles/gameplay_review_sol.toml"
+
+[agents.ui_map_review_sol]
+description = "审查触控、布局、地图、图标和中文。"
+config_file = "roles/ui_map_review_sol.toml"
+
+[agents.release_check_sol]
+description = "独立核验回归、安装路径和发布产物。"
+config_file = "roles/release_check_sol.toml"
+
+[agents.code_executor_sol]
+description = "按用户需求和 Claude 施工单修改指定文件。"
+config_file = "roles/code_executor_sol.toml"

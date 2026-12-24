@@ -1,0 +1,26 @@
+{
+  "fBuildCostModifier": 0,
+  "fDefensiveModifier": 0,
+  "fEconomyGrowthModifier": 0,
+  "fMilitaryUpkeepModifier": 0,
+  "fMovementCost": 0.2,
+  "fPopulationGrowthModifier": 0,
+  "iBaseProvinceValue": 2,
+  "oColor": {
+    "fR": 0.91819715,
+    "fG": 0,
+    "fB": 1
+  },
+  "sIconName": "city",
+  "sName": "城市",
+  "frontlineCombatWidth": 80,
+  "frontlineAttrition": 0,
+  "frontlineAttack": -0.3,
+  "frontlineEnemyAir": -0.5,
+  "frontlineFortLimit": 5,
+  "frontlineSickness": 0,
+  "frontlineSupplyPenalty": -0.2,
+  "frontlineTruckAttrition": 0,
+  "frontlineTemperature": 3,
+  "fBaseDevelopmentLevel": 0
+}

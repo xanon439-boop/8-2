@@ -1,0 +1,519 @@
+package age.of.civilizations2.jakowski.lukasz;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import static age.of.civilizations2.jakowski.lukasz.HudLayout399s43.*;
+
+import static age.of.civilizations2.jakowski.lukasz.HudSkin399s43.*;
+public final class HudRoot399s43 {
+    private HudRoot399s43() {}
+    private static final String[] MODES = {"政治", "外交", "补给", "地形", "铁路"};
+    private static final Color hudColor = new Color(1f, 1f, 1f, 1f);
+    private static final int TACTICAL = Integer.MIN_VALUE;
+    private static final int COMBAT_CARD = Integer.MIN_VALUE + 1;
+    static boolean drawingTactical;
+    private static int pressed;
+
+    private static void hideCombatCard() {
+        Hoi4MobileCmd517.clearCombatCardBounds();
+        if (pressed == COMBAT_CARD) pressed = 0;
+    }
+
+    private static boolean isCombatDetailOpen() {
+        MenuManager manager = CFG.menuManager;
+        if (manager == null || !HudPlacement.visibleHere(CombatPanel397q.active)) return false;
+        // A combat detail may remain mounted behind another drawer.
+        return !HudPlacement.visibleHere((SliderMenu) IndustryUi.PANELS.get(manager))
+                && !HudPlacement.visibleHere((SliderMenu) DecisionsUi.PANELS.get(manager))
+                && !HudPlacement.visibleHere((SliderMenu) FocusTrees.PANELS.get(manager))
+                && !HudPlacement.visibleHere((SliderMenu) Advisors.PANELS.get(manager))
+                && !HudPlacement.visibleHere((SliderMenu) NavalUi.PANELS.get(manager))
+                && !HudPlacement.visibleHere((SliderMenu) WorldTension.PANELS.get(manager))
+                && !HudPlacement.visibleHere((SliderMenu) DivisionUi.PANELS.get(manager))
+                && !HudPlacement.visibleHere((SliderMenu) BattleReportLog.DRAWERS.get(manager))
+                && !TechView.visible() && !DivisionUi.picking && BattlePlans.picking == 0;
+    }
+
+    private static boolean combatCardVisible() {
+        return Clock399s43.hudVisible() && combatCardPanelsClear();
+    }
+
+    private static boolean combatCardPanelsClear() {
+        return mapPanelsClear()
+                && (!Hoi4Hud.panelBlocking() || isCombatDetailOpen())
+                && !Hoi4TacticalHud517.hit(-1, -1);
+    }
+    private static boolean gestureSuppressed, primaryConsumed;
+    private static final MenuElement[] hiddenDate = new MenuElement[5];
+    private static final boolean[] dateVisible = new boolean[5];
+
+    public static void syncLegacyDate(MenuElement element, int index, boolean suppress) {
+        // Keep the native date slots 10..12 separate from InGame[8] and ProvinceInfo[0].
+        if (element == null || (index != 0 && index != 8 && (index < 10 || index > 12))) return;
+        int slot = index == 8 ? 3 : index == 0 ? 4 : index - 10;
+        if (suppress) {
+            if (hiddenDate[slot] != element) {
+                dateVisible[slot] = element.getVisible();
+                hiddenDate[slot] = element;
+            }
+            element.setVisible(false);
+        } else if (hiddenDate[slot] == element) {
+            element.setVisible(dateVisible[slot]);
+            hiddenDate[slot] = null;
+        }
+    }
+
+    public static boolean suppressLegacyResourceBox() {
+        return suppressLegacyTurnButton();
+    }
+
+    public static boolean suppressLegacyTensionGlobe() {
+        return Clock399s43.hudVisible();
+    }
+
+    public static boolean suppressLegacyTurnButton() {
+        return Clock399s43.hudVisible();
+    }
+
+    public static void draw(SpriteBatch oSB) {
+        final boolean visible = Clock399s43.hudVisible();
+        if (visible) Clock399s43.pumpBackgroundTurn();
+        cancelMultiTouch();
+        if (!visible) {
+            hideCombatCard();
+            Hoi4TacticalHud517.hide();
+            pressed = 0;
+            return;
+        }
+        if (oSB == null) { hideCombatCard(); return; }
+        update(MODES.length, -1);
+        hudColor.set(oSB.getColor());
+        try {
+            oSB.setColor(Color.WHITE);
+            drawHud(oSB);
+        } finally {
+            oSB.setColor(hudColor);
+        }
+    }
+
+    private static final Color gold = new Color(1f, .84f, .52f, 1f);
+    private static final Color silver = new Color(.84f, .87f, .89f, 1f);
+    private static final Color frameColor = new Color(1f, 1f, 1f, 1f);
+
+    private static void highlight(SpriteBatch sb, int x, int y, int w, int h) {
+        Image pixel = ImageManager.getImage(Images.pix255_255_255);
+        if (pixel == null) return;
+        frameColor.set(sb.getColor());
+        try {
+            sb.setColor(gold);
+            pixel.draw(sb, x, y, w, 1);
+            pixel.draw(sb, x, y + h - 1, w, 1);
+            pixel.draw(sb, x, y + 1, 1, h - 2);
+            pixel.draw(sb, x + w - 1, y + 1, 1, h - 2);
+        } finally {
+            sb.setColor(frameColor);
+        }
+    }
+
+    private static int panelX, panelY, cellSize = -1, cellHeight, textHeight;
+    private static final int[] buttonX = new int[MODES.length];
+    private static int buttonY, buttonW, buttonH, captionY, captionH, iconPad, iconRoom;
+    private static float labelScale;
+
+    // Each normal/selected pair can have different source dimensions.
+    private static final int[] sourceW = new int[2 * MODES.length], sourceH = new int[2 * MODES.length];
+    private static final int[] iconX = new int[2 * MODES.length], iconY = new int[2 * MODES.length];
+    private static final int[] iconW = new int[2 * MODES.length], iconH = new int[2 * MODES.length];
+
+    private static void updateModeGeometry() {
+        if (panelX == modesX && panelY == modesY && cellSize == modeSize
+                && cellHeight == modeHeight && textHeight == CFG.TEXT_HEIGHT) return;
+        panelX = modesX;
+        panelY = modesY;
+        cellSize = modeSize;
+        cellHeight = modeHeight;
+        textHeight = CFG.TEXT_HEIGHT;
+        buttonW = modeW();
+        buttonH = modeH();
+        buttonY = modeY(0);
+        for (int i = 0; i < MODES.length; i++) buttonX[i] = modeX(i);
+        labelScale = Math.max(.55f, Math.min(.85f, .55f + (modeHeight - 60) * .30f / 60f));
+        captionH = Math.min(buttonH / 2, Math.max(12, Math.round(textHeight * labelScale) + 4));
+        captionY = buttonY + buttonH - captionH - 1;
+        iconPad = Math.max(2, Math.min(buttonW, buttonH) / 26);
+        iconRoom = buttonH - captionH - iconPad - 1;
+        java.util.Arrays.fill(sourceW, 0);
+    }
+
+    private static boolean drawModeIcon(SpriteBatch sb, int slot, Texture icon, int x) {
+        if (icon == null || iconRoom <= 0 || buttonW <= 2 * iconPad) return false;
+        int tw = icon.getWidth(), th = icon.getHeight();
+        if (tw <= 0 || th <= 0) return false;
+        int k = slot - MM_POL_OFF;
+        if (sourceW[k] != tw || sourceH[k] != th) {
+            sourceW[k] = tw;
+            sourceH[k] = th;
+            float scale = Math.min((buttonW - 2f * iconPad) / tw, (float)iconRoom / th);
+            iconW[k] = Math.max(1, Math.round(tw * scale));
+            iconH[k] = Math.max(1, Math.round(th * scale));
+            iconX[k] = x + (buttonW - iconW[k]) / 2;
+            iconY[k] = buttonY + iconPad + (iconRoom - iconH[k]) / 2;
+        }
+        return HudSkin399s43.draw(sb, slot, iconX[k], iconY[k], iconW[k], iconH[k]);
+    }
+
+    private static boolean nativeMapMenuClosed() {
+        return !CFG.menuManager.getVisible_InGame_MapModes();
+    }
+
+    // Both callers already checked Clock399s43.hudVisible(), including ModalGuard and dialogs.
+    private static boolean mapPanelsClear() {
+        return nativeMapMenuClosed()
+                && (OrderMenu.active == null || !OrderMenu.active.open)
+                && ArmyDesk.panel == null && !Hoi4Hud.sideExpanded
+                && !Board400.open && !ArmyDesk400.open && !TradeDesk400.open
+                && !DipDesk400.open && !LawDesk400.open
+                && !CFG.menuManager.getVisible_InGame_FlagAction()
+                && !CFG.menuManager.getVisible_InGame_FlagAction_Console()
+                && !CommanderLedger399s15.isLedgerOpen();
+    }
+
+    private static boolean tacticalVisible() {
+        return mapPanelsClear() && !Hoi4Hud.panelBlocking() && Hoi4MobileCmd517.canShowTacticalHud();
+    }
+
+    private static void drawHud(SpriteBatch sb) {
+        if (nativeMapMenuClosed()) {
+            HudClock399s43.draw(sb);
+            drawModes(sb);
+        } else {
+            pressed = 0; // Keep primaryConsumed until release.
+        }
+        if (tacticalVisible()) {
+            // Suppress the nested legacy card call. The root draws it once below.
+            drawingTactical = true;
+            try { Hoi4TacticalHud517.draw(sb); }
+            finally { drawingTactical = false; }
+        } else {
+            if (pressed == TACTICAL) pressed = 0;
+            Hoi4TacticalHud517.hide();
+        }
+        if (combatCardPanelsClear()) Hoi4MobileCmd517.drawCombatModifierCard(sb);
+        else hideCombatCard();
+    }
+
+    private static final Color labelInk = new Color(1f, 1f, 1f, 1f), labelBatch = new Color(1f, 1f, 1f, 1f);
+    private static final GlyphLayout[] modeLabels = new GlyphLayout[2 * MODES.length];
+    private static final float[] baseW = new float[MODES.length], baseH = new float[MODES.length];
+    private static final float[] modeScales = new float[MODES.length];
+    private static final int[] labelHeights = new int[MODES.length];
+    private static BitmapFont labelFont;
+    private static int labelWidth;
+    private static float labelLimit;
+    static {
+        for (int i = 0; i < modeLabels.length; i++) modeLabels[i] = new GlyphLayout();
+    }
+
+    private static void drawModeLabel(SpriteBatch sb, int i, int x, int y, int w, int h, boolean active) {
+        BitmapFont font = CFG.fontMain;
+        if (font == null || w <= 4 || h <= 4) return;
+        if (labelFont != font || labelWidth != w || labelLimit != labelScale) {
+            if (labelFont != font || labelWidth != w) java.util.Arrays.fill(baseW, -1f);
+            java.util.Arrays.fill(labelHeights, 0);
+            labelFont = font;
+            labelWidth = w;
+            labelLimit = labelScale;
+        }
+        float sx = font.getScaleX(), sy = font.getScaleY();
+        labelInk.set(font.getColor());
+        labelBatch.set(sb.getColor());
+        try {
+            // GlyphLayout retains the run color, so keep both button states.
+            GlyphLayout normal = modeLabels[2 * i], selected = modeLabels[2 * i + 1];
+            if (labelHeights[i] != h) {
+                labelHeights[i] = 0;
+                if (baseW[i] < 0f) {
+                    font.getData().setScale(1f);
+                    normal.setText(font, MODES[i]);
+                    baseW[i] = normal.width;
+                    baseH[i] = normal.height;
+                }
+                modeScales[i] = Math.min(labelScale, Math.min((w - 4) / Math.max(1f, baseW[i]),
+                                                             (h - 4) / Math.max(1f, baseH[i])));
+                font.getData().setScale(modeScales[i]);
+                font.setColor(silver);
+                normal.setText(font, MODES[i]);
+                font.setColor(gold);
+                selected.setText(font, MODES[i]);
+                labelHeights[i] = h;
+            } else {
+                font.getData().setScale(modeScales[i]);
+            }
+            font.setColor(active ? gold : silver);
+            GlyphLayout layout = active ? selected : normal;
+            font.draw(sb, layout, x + (int)((w - layout.width) / 2),
+                      -y - (int)((h - layout.height) / 2));
+        } finally {
+            font.getData().setScale(sx, sy);
+            font.setColor(labelInk);
+            sb.setColor(labelBatch);
+        }
+    }
+
+    private static void drawModes(SpriteBatch sb) {
+        updateModeGeometry();
+        int w = buttonW, h = buttonH;
+        if (w <= 4 || h <= 4) return;
+        HudSkin399s43.draw(sb, PANEL_MAPMODE_BG, modesX, modesY, modesW, modesH);
+        int selected = selectedMode();
+        for (int i = 0; i < MODES.length; i++) {
+            int x = buttonX[i], y = buttonY;
+            boolean active = selected == i || pressed == -1-i;
+            HudSkin399s43.draw(sb, active ? ACTION_SELECTED : ACTION_NORMAL, x, y, w, h);
+            int slot = MM_POL_OFF + 2*i + (active ? 1 : 0);
+            Texture icon = tex(slot);
+            if (icon == null) {
+                slot ^= 1;
+                icon = tex(slot);
+            }
+            boolean hasIcon = drawModeIcon(sb, slot, icon, x);
+            drawModeLabel(sb, i, x, hasIcon ? captionY : y, w, hasIcon ? captionH : h - 1, active);
+            if (active) highlight(sb, x, y, w, h);
+        }
+    }
+
+    private static int target(int x, int y, boolean down) {
+        // Clock availability includes ModalGuard for every HUD target.
+        if (!suppressLegacyTurnButton() || !nativeMapMenuClosed()) {
+            hideCombatCard();
+            Hoi4TacticalHud517.hide();
+            return 0;
+        }
+        update(MODES.length, -1);
+        if (!combatCardVisible()) hideCombatCard();
+        else if (down && Hoi4MobileCmd517.handleCombatCardTouch(x, y, true)) return COMBAT_CARD;
+        if (tacticalVisible()) {
+            if (down ? Hoi4TacticalHud517.touchDown(x, y) : Hoi4TacticalHud517.hit(x, y))
+                return TACTICAL;
+        } else Hoi4TacticalHud517.hide();
+        int w = modeW(), h = modeH();
+        if (w > 4 && h > 4) {
+            for (int i = 0; i < MODES.length; i++) {
+                int left = modeX(i), top = modeY(i);
+                if (x >= left && x < left + w && y >= top && y < top + h) return -1 - i;
+            }
+        }
+        return HudClock399s43.hit(x, y);
+    }
+
+    public static void cancelGesture() {
+        Hoi4MobileCmd517.cancelGesture();
+        Hoi4TacticalHud517.cancelGesture();
+        hideCombatCard();
+        pressed = 0;
+        gestureSuppressed = true;
+    }
+
+    private static boolean cancelMultiTouch() {
+        com.badlogic.gdx.Input input = com.badlogic.gdx.Gdx.input;
+        if (input == null) return gestureSuppressed;
+        if (!input.isTouched()) {
+            gestureSuppressed = false;
+            return false;
+        }
+        if (!gestureSuppressed) {
+            for (int i = 1, n = input.getMaxPointers(); i < n; i++) {
+                if (input.isTouched(i)) {
+                    cancelGesture();
+                    break;
+                }
+            }
+        }
+        return gestureSuppressed;
+    }
+
+    public static boolean touchDown(int x, int y) {
+        if (cancelMultiTouch()) return false;
+        pressed = target(x, y, true);
+        primaryConsumed = pressed != 0;
+        return primaryConsumed;
+    }
+
+    public static boolean touchUp(int x, int y) {
+        // Cancellation clears the action, but the HUD still owns this release.
+        boolean consumed = primaryConsumed;
+        primaryConsumed = false;
+        if (cancelMultiTouch()) return consumed;
+        int id = pressed;
+        pressed = 0;
+        if (!combatCardVisible()) {
+            hideCombatCard();
+            if (id == COMBAT_CARD) return consumed;
+        }
+        if (id == COMBAT_CARD) {
+            Hoi4MobileCmd517.handleCombatCardTouch(x, y, false);
+            return true;
+        }
+        if (id == 0) return consumed;
+        if (id == TACTICAL) {
+            // The popup may already have closed on down. Never retarget this release.
+            if (suppressLegacyTurnButton() && tacticalVisible()) {
+                update(MODES.length, -1);
+                Hoi4TacticalHud517.touchUp(x, y);
+            } else Hoi4TacticalHud517.hide();
+            return true;
+        }
+        if (target(x, y, false) != id) return true;
+        switch (id) {
+            case HudClock399s43.GLOBE:
+                if (Clock399s43.hudVisible()) WorldTension.open();
+                break;
+            case -1: case -2: case -3: case -4: case -5:
+                selectMode(-1-id);
+                break;
+            default: HudClock399s43.activate(id);
+        }
+        return true;
+    }
+
+    private static boolean isIgnoredTopBarSlot(int idx, MenuElement e) {
+        if (idx == 1 || (idx >= 4 && idx <= 6) || (idx >= 8 && idx <= 12)) return true;
+        if (idx < 13 || idx > 15) return false;
+        return isBlankOrZero(e.getText());
+    }
+
+    private static boolean isBlankOrZero(String s) {
+        if (s == null) return true;
+        int i = 0, n = s.length();
+        while (i < n && s.charAt(i) <= ' ') i++;
+        if (i == n) return true;
+        if (s.charAt(i) != '0') return false;
+        i++;
+        while (i < n && s.charAt(i) <= ' ') i++;
+        return i == n;
+    }
+
+    // Slot 20 is the map legend. Only resource stats can extend the fuel edge.
+    private static final int[] TOP_STATS = {19, 2, 3, 16, 17, 18, 21};
+
+    private static int topStatRight(SliderMenu menu) {
+        int rowH = AdaptiveUi.rowHeight > 0 ? AdaptiveUi.rowHeight : Math.max(40, CFG.TEXT_HEIGHT * 2);
+        int maxRight = 0;
+        int n = menu.getMenuElementsSize();
+        for (int i : TOP_STATS) {
+            if (i >= n) continue;
+            MenuElement e = menu.getMenuElement(i);
+            if (e == null || !e.getVisible() || e.getWidth() <= 0 || e.getPosY() >= rowH) continue;
+            maxRight = Math.max(maxRight, e.getPosX() + e.getWidth());
+        }
+        return maxRight;
+    }
+
+    public static int trimLegacyTopLeftWidth(SliderMenu menu, int origW) {
+        if (!Clock399s43.hudVisible() || menu == null || origW <= 0) return origW;
+        int maxRight = topStatRight(menu);
+        return Math.min(maxRight > 0 ? maxRight : origW, CFG.GAME_WIDTH);
+    }
+
+    public static int trimTopBarWidth(SliderMenu menu, int screenStartX, int origW) {
+        if (!Clock399s43.hudVisible() || menu == null || origW <= 0) return origW;
+        int maxRight = topStatRight(menu);
+        int width = menu.getPosX() + maxRight - screenStartX;
+        if (maxRight <= 0 || width <= 0) return Math.min(origW, CFG.GAME_WIDTH);
+        return Math.min(origW, width);
+    }
+
+    public static int trimOverflowBarWidth(SliderMenu menu, int screenStartX, int screenStartY, int origW) {
+        if (!Clock399s43.hudVisible() || menu == null || origW <= 0) return origW;
+        int baseX = menu.getPosX();
+        int baseY = menu.getPosY();
+        int bottomLimit = AdaptiveUi.bottom > 0 ? baseY + AdaptiveUi.bottom + 4
+                : screenStartY + Math.max(48, CFG.TEXT_HEIGHT * 3);
+        int limitRight = screenStartX + origW + 4;
+        int maxRight = screenStartX;
+        for (int i = 0, n = menu.getMenuElementsSize(); i < n; i++) {
+            MenuElement e = menu.getMenuElement(i);
+            if (e == null || !e.getVisible() || e.getWidth() <= 0 || e.getHeight() <= 0) continue;
+            if (isIgnoredTopBarSlot(i, e)) continue;
+            int top = baseY + e.getPosY();
+            int left = baseX + e.getPosX();
+            int right = left + e.getWidth();
+            if (top >= screenStartY - 2 && top < bottomLimit && left >= screenStartX - 4 && right <= limitRight) {
+                maxRight = Math.max(maxRight, right);
+            }
+        }
+        if (maxRight <= screenStartX) return 0;
+        int pad = Math.max(8, CFG.PADDING * 2);
+        return Math.min(origW, (maxRight - screenStartX) + pad);
+    }
+
+    private static int selectedMode() {
+        if (CFG.viewsManager == null) return -1;
+        if (RailConstruction399s38.drawing()) return 4;
+        int view = CFG.viewsManager.getActiveViewID();
+        if (view < 0) return 0;
+        if (view == ViewsManager.VIEW_DIPLOMACY_MODE) return 1;
+        if (view == ViewsManager.VIEW_SUPPLIES_MODE) return 2;
+        return view == ViewsManager.VIEW_TERRAIN_TYPE_MODE ? 3 : -1;
+    }
+
+    private static void selectMode(int mode) {
+        if (!Clock399s43.hudVisible()) return;
+        if (CFG.viewsManager == null || CFG.game == null || OrderMenu.active != null) return;
+        if (mode == 4 && (CFG.SPECTATOR_MODE || SeaMap.specialPicking())) return;
+        if (RailConstruction399s38.drawing()) {
+            SupplyMap399s36.reset();
+            CFG.setRender_3(true);
+            if (mode == 4) return;
+        }
+        int prevView = CFG.viewsManager.getActiveViewID();
+        if (mode == 1) {
+            SliderMenu inGame = CFG.menuManager.getInGame();
+            if (inGame != null) {
+                inGame.actionElement(8);
+            }
+            CFG.setRender_3(true);
+            return;
+        }
+        int next = mode == 0 ? -1 : mode == 3 ? ViewsManager.VIEW_TERRAIN_TYPE_MODE
+                : ViewsManager.VIEW_SUPPLIES_MODE;
+        if (prevView != next && (mode == 0 || next >= 0)) {
+            CFG.viewsManager.setActiveViewID(mode == 0 ? prevView : next, false);
+            CFG.setRender_3(true);
+        }
+        if (prevView == ViewsManager.VIEW_DIPLOMACY_MODE
+                && CFG.viewsManager.getActiveViewID() != ViewsManager.VIEW_DIPLOMACY_MODE) {
+            CFG.menuManager.setVisible_InGame_CivInfo(false);
+        }
+        if (mode != 4 || !HubSupply.mode() || !RailDesk399s37.ready()) return;
+        int country = SupplyMap399s36.builder;
+        int[] job = IndustryRules.country(country).railJob36;
+        if (job != null) {
+            RailDesk399s37.confirmJob(job, true);
+            return;
+        }
+        int[] origin = RailWorks399s36.extend(country, null, CFG.game.getActiveProvinceID(),
+                Game_Calendar.TURN_ID);
+        if (origin == null) {
+            SupplyMap399s36.note("请先选择己方陆地");
+            return;
+        }
+        CampaignFix.selectHub(-1);
+        SupplyMap399s36.draft = origin;
+        SupplyMap399s36.editing = true;
+        CFG.setRender_3(true);
+    }
+
+    public static void reset() {
+        Hoi4MobileCmd517.resetAll();
+        for (int i = 0; i < hiddenDate.length; i++)
+            syncLegacyDate(hiddenDate[i], i == 3 ? 8 : i == 4 ? 0 : i + 10, false);
+        pressed = 0;
+        Hoi4TacticalHud517.hide();
+        Hoi4ArmyQuick517.clearFeedback();
+        HudClock399s43.reset();
+    }
+}

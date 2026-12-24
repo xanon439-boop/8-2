@@ -1,0 +1,72 @@
+@spirit kr_GER_march_to_april
+#D9B55A/三月通往四月%stop
+#7A6A3E/--------------------------%stop
+#E0574A/移动 -15.0%%stop
+#E0574A/稳定度 -10.0 个百分点%stop
+@spirit kr_FNG_Investment_Dearth
+#D9B55A/投资匮乏%stop
+#7A6A3E/--------------------------%stop
+#E0574A/消费品系数 +2.0 个百分点%stop
+#E0574A/工厂建造 / 改造 -5.0%%stop
+@spirit kr_LEP_eight_provinces_allied_armies
+#D9B55A/八省联军%stop
+#7A6A3E/--------------------------%stop
+#6FCF5F/部队补给消耗 -6.0%%stop
+#E0574A/训练 / 征兵速度 -4.0%%stop
+@spirit kr_ALB_mass_illiteracy
+#D9B55A/大规模文盲%stop
+#7A6A3E/--------------------------%stop
+#E0574A/科研 -8.0%%stop
+@spirit kr_CHL_home_of_south_american_syndicalism
+#D9B55A/南美工团主义的故乡%stop
+#7A6A3E/--------------------------%stop
+#6FCF5F/进攻 +6.0%%stop
+#6FCF5F/防御 +6.0%%stop
+@spirit kr_AFG_loy_afghanistan
+#D9B55A/大阿富汗%stop
+#7A6A3E/--------------------------%stop
+#E0574A/训练 / 征兵速度 -8.0%%stop
+#6FCF5F/战争支持度 +2.0 个百分点%stop
+@spirit kr_COS_influence_of_the_UFC_idea
+#D9B55A/联合果品公司的影响%stop
+#7A6A3E/--------------------------%stop
+#6FCF5F/资源出口上限 +5.0 个百分点%stop
+@spirit kr_CHI_insurgent_army_idea_1
+#D9B55A/国民革命军的游击化%stop
+#7A6A3E/--------------------------%stop
+#6FCF5F/投降界限 +11.0 个百分点%stop
+@spirit kr_AFG_lands_of_villages_tribes_and_faiths_1
+#D9B55A/村落、部落与信仰之地%stop
+#7A6A3E/--------------------------%stop
+#E0574A/移动 -10.0%%stop
+#6FCF5F/稳定度 +2.0 个百分点%stop
+@spirit syn_upkeep_good
+#D9B55A/[合成] 军队改革%stop
+#7A6A3E/--------------------------%stop
+#6FCF5F/维护 -8.0%%stop
+#6FCF5F/进攻 +5.0%%stop
+@spirit syn_upkeep_bad
+#D9B55A/[合成] 战争疲劳%stop
+#BFBFBF/长期战争拖垮了后方。%stop
+#BFBFBF/第二行说明。%stop
+#7A6A3E/--------------------------%stop
+#E0574A/维护 +12.0%%stop
+#E0574A/训练 / 征兵速度 -15.0%%stop
+#E0574A/战争支持度 -12.0 个百分点%stop
+#E0574A/稳定度 -5.0 个百分点%stop
+#7A6A3E/--------------------------%stop
+#BFBFBF/来源：事件：总动员%stop
+#BFBFBF/剩余：12 回合%stop
+#BFBFBF/截止年份：1942%stop
+@spirit syn_inactive
+#D9B55A/[合成] 未生效精神%stop
+#7A6A3E/--------------------------%stop
+#6FCF5F/科研 +10.0%%stop
+#E0574A/消费品系数 +6.0 个百分点%stop
+#E0574A/军工装备产出 -8.0%%stop
+#7A6A3E/--------------------------%stop
+#BFBFBF/剩余：3 回合%stop
+#F0A030/暂未生效%stop
+@spirit syn_plain
+#D9B55A/[合成] 无修饰精神%stop
+#BFBFBF/只有说明文字。%stop
