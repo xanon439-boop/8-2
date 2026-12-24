@@ -1,2 +1,43 @@
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Java / Android / Build artifacts
+*.class
+*.jar
+*.war
+*.ear
+*.apk
+*.aab
+*.ap_
+*.tmp
+*.bak
+*.log
+build/
+out/
+dist/
+work/
+tmp/
+
+# Avoid accidentally committing new release archives or split volumes
+# (Required baseline DEX & latest release tracked files are unaffected)
+release/**/*.zip
+release/**/*.zip.[0-9][0-9][0-9]
+release/**/*.apk
+release/**/分卷/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+*.iml

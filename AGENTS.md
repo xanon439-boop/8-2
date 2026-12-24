@@ -7,31 +7,31 @@
 ## 一、启动自举协议（收到接手指令后自动执行）
 
 1. **自动阅读项目记忆与核心文件**（只读，极简摘要，不把大段源码灌入回复）：
-   - 必读：`AGENTS.md`、`HANDOFF_CODEX_v399s17.md`、`release/v399s15/验证记录.txt`、`release/v399s15/SHA256SUMS.txt`；
-   - v399s18 增量交接见 `HANDOFF_CODEX_v399s18.md`、`release/v399s18/验证记录.txt` 和 `release/v399s18/SHA256SUMS.txt`。新增入口为 `src/v399s18-visual/`、`assets/UI/v399s18_visual/`、`scripts/v399s18_*.py`、`scripts/package_v399s18.py` 与 `tests/test_v399s18.py`。
-   - v399s19 增量交接见 `HANDOFF_CODEX_v399s19.md`、`release/v399s19/验证记录.txt`、`release/v399s19/DEX审计.md` 和 `release/v399s19/SHA256SUMS.txt`。新增入口为 `src/v399s19-gameplay/`、`scripts/build_v399s19.py`、`scripts/v399s19_*.py`、`scripts/audit_v399s19.py`、`scripts/package_v399s19.py`、`tests/test_v399s19_*.py` 与 `tests/v399s19/`。
-   - v399s20 增量交接见 `HANDOFF_CODEX_v399s20.md`、`release/v399s20/模拟对照.md`、`release/v399s20/验证记录.txt` 和 `release/v399s20/SHA256SUMS.txt`。新增入口包括 `src/v399s20-gameplay/`、`scripts/build_v399s20.py`、`scripts/v399s20_*.py`、`scripts/package_v399s20.py`、`tests/test_v399s20_*.py`、`tests/run_v399s20_sim.py` 与 `tests/v399s20/`。
-   - v399s21 增量交接见 `HANDOFF_CODEX_v399s21.md`、`release/v399s21/验证记录.txt` 和 `release/v399s21/SHA256SUMS.txt`。入口为 `src/v399s21-gameplay/`、`scripts/build_v399s21.py`、`scripts/v399s21_spectator.py`、`scripts/package_v399s21.py`、`tests/test_v399s21_*.py` 和 `tests/v399s21/`。
-   - v399s22 增量交接见 `HANDOFF_CODEX_v399s22.md`、`release/v399s22/验证记录.txt` 和 `release/v399s22/SHA256SUMS.txt`。入口为 `src/v399s22-visual/`、`scripts/build_v399s22.py`、`scripts/package_v399s22.py`、`tests/test_v399s22_*.py` 和 `tests/v399s22/`。
-   - v399s23 增量交接见 `HANDOFF_CODEX_v399s23.md`、`release/v399s23/验证记录.txt`、`release/v399s23/手机核对.md`、`release/v399s23/模拟对照.md` 和 `release/v399s23/SHA256SUMS.txt`。入口为 `src/v399s23-gameplay/`、`scripts/build_v399s23.py`、`scripts/v399s23_*.py`、`scripts/package_v399s23.py`、`scripts/audit_v399s23_apk.py`、`tests/*v399s23*.py` 与 `tests/v399s23/`。
-   - v399s24 的过回合与大兵团优化见 `HANDOFF_CODEX_v399s24.md`、`release/v399s24/验证记录.txt` 和 `release/v399s24/SHA256SUMS.txt`。入口为 `src/v399s24-gameplay/`、`scripts/*v399s24*.py`、`tests/*v399s24*.py` 与 `tests/v399s24/`。
-   - v399s25 的组织度、主攻与牵制、指挥栏和空白点按见 `HANDOFF_CODEX_v399s25.md`、`release/v399s25/验证记录.txt` 和 `release/v399s25/SHA256SUMS.txt`。入口为 `src/v399s25-gameplay/`、`scripts/*v399s25*.py`、`tests/*v399s25*.py` 与 `tests/v399s25/`。
-   - v399s26 的三日陆战、可编辑师编制和看海战斗气泡见 `HANDOFF_CODEX_v399s26.md`、`release/v399s26/验证记录.txt` 和 `release/v399s26/SHA256SUMS.txt`。入口为 `src/v399s26-gameplay/`、`scripts/*v399s26*.py`、`tests/*v399s26*.py` 与 `tests/v399s26/`。
-   - v399s27 的 AI 主攻、牵制、受挫重整和看海复用原生战斗窗口见 `HANDOFF_CODEX_v399s27.md`、`release/v399s27/验证记录.txt` 和 `release/v399s27/SHA256SUMS.txt`。入口为 `src/v399s27-gameplay/`、`scripts/*v399s27*.py`、`tests/*v399s27*.py` 与 `tests/v399s27/`。
-   - v399s28 的占地、填线、组织度、工业科研与 1936 年灯光见 `HANDOFF_CODEX_v399s28.md`、`release/v399s28/验证记录.txt` 与 `release/v399s28/SHA256SUMS.txt`。入口为 `src/v399s28-gameplay/`、`scripts/*v399s28*.py`、`tests/*v399s28*.py`、`tests/v399s28/` 与 `assets/UI/v399s28/`。
-   - v399s29 的 AI 补线、休整和战中气泡见 `HANDOFF_CODEX_v399s29.md`、`release/v399s29/验证记录.txt`、`release/v399s29/SHA256SUMS.txt`。入口为 `src/v399s29-gameplay/`、`scripts/*v399s29*.py`、`tests/*v399s29*.py` 与 `tests/v399s29/`。
-   - v399s30 取消了战时高抵抗自动归还地块。见 `HANDOFF_CODEX_v399s30.md`、`release/v399s30/验证记录.txt` 和 `release/v399s30/SHA256SUMS.txt`。入口为 `scripts/*v399s30*.py`、`tests/*v399s30*.py` 和 `tests/v399s30/`。
-   - v399s31 调整陆战胜负结算、玩家画线连续推进、侧翼留守和 AI 突破补线。见 `HANDOFF_CODEX_v399s31.md`、`release/v399s31/验证记录.txt` 和 `release/v399s31/SHA256SUMS.txt`。入口为 `src/v399s31-gameplay/`、`scripts/*v399s31*.py`、`tests/*v399s31*.py` 和 `tests/v399s31/`。
-   - v399s32 的败退、接应掩护、拦截与整队见 `HANDOFF_CODEX_v399s32.md`、`release/v399s32/验证记录.txt`、`release/v399s32/SHA256SUMS.txt`。
-   - v399s33 的逐地形行军、战宽减半、败退整队、连续进占与气泡图层见 `HANDOFF_CODEX_v399s33.md`、`release/v399s33/验证记录.txt` 和 `release/v399s33/SHA256SUMS.txt`。
-   - v399s34 的 10,596 格地球、地形属性、1936 开局迁移和安装说明见 `HANDOFF_CODEX_v399s34.md`、`release/v399s34/验证记录.txt` 和 `release/v399s34/SHA256SUMS.txt`。
-   - v399s35 的补给半径、选中省份黄边与安装说明见 `HANDOFF_CODEX_v399s35.md`、`release/v399s35/验证记录.txt` 和 `release/v399s35/SHA256SUMS.txt`。
-   - v399s36 的逐格铺轨、民厂施工、十格补给、占领维修与安装说明见 `HANDOFF_CODEX_v399s36.md`、`release/v399s36/验证记录.txt` 和 `release/v399s36/SHA256SUMS.txt`。
-   - v399s37 的铺轨双入口与多界面施工时间修复见 `HANDOFF_CODEX_v399s37.md`、`release/v399s37/验证记录.txt` 和 `release/v399s37/SHA256SUMS.txt`。
-   - v399s38 的省份建造栏铺轨入口和普通、补给双视图操作见 `HANDOFF_CODEX_v399s38.md`、`release/v399s38/验证记录.txt` 和 `release/v399s38/SHA256SUMS.txt`。
-   - v399s39 的铺轨触摸优先级、可选邻省标记与输入测试见 `HANDOFF_CODEX_v399s39.md`、`release/v399s39/验证记录.txt` 和 `release/v399s39/SHA256SUMS.txt`。
-   - v399s40 的施工线贴地、补给视图与地图模式清单见 `HANDOFF_CODEX_v399s40.md`、`release/v399s40/验证记录.txt` 和 `release/v399s40/SHA256SUMS.txt`。
-   - v399s41 的地图菜单精简、历史需求复核见 `HANDOFF_CODEX_v399s41.md`、`release/v399s41/验证记录.txt` 和 `release/v399s41/SHA256SUMS.txt`。
+   - 必读：`AGENTS.md`、`docs/handoffs/HANDOFF_CODEX_v399s17.md`、`release/v399s15/验证记录.txt`、`release/v399s15/SHA256SUMS.txt`；
+   - v399s18 增量交接见 `docs/handoffs/HANDOFF_CODEX_v399s18.md`、`release/v399s18/验证记录.txt` 和 `release/v399s18/SHA256SUMS.txt`。新增入口为 `src/v399s18-visual/`、`assets/UI/v399s18_visual/`、`scripts/v399s18_*.py`、`scripts/package_v399s18.py` 与 `tests/test_v399s18.py`。
+   - v399s19 增量交接见 `docs/handoffs/HANDOFF_CODEX_v399s19.md`、`release/v399s19/验证记录.txt`、`release/v399s19/DEX审计.md` 和 `release/v399s19/SHA256SUMS.txt`。新增入口为 `src/v399s19-gameplay/`、`scripts/build_v399s19.py`、`scripts/v399s19_*.py`、`scripts/audit_v399s19.py`、`scripts/package_v399s19.py`、`tests/test_v399s19_*.py` 与 `tests/v399s19/`。
+   - v399s20 增量交接见 `docs/handoffs/HANDOFF_CODEX_v399s20.md`、`release/v399s20/模拟对照.md`、`release/v399s20/验证记录.txt` 和 `release/v399s20/SHA256SUMS.txt`。新增入口包括 `src/v399s20-gameplay/`、`scripts/build_v399s20.py`、`scripts/v399s20_*.py`、`scripts/package_v399s20.py`、`tests/test_v399s20_*.py`、`tests/run_v399s20_sim.py` 与 `tests/v399s20/`。
+   - v399s21 增量交接见 `docs/handoffs/HANDOFF_CODEX_v399s21.md`、`release/v399s21/验证记录.txt` 和 `release/v399s21/SHA256SUMS.txt`。入口为 `src/v399s21-gameplay/`、`scripts/build_v399s21.py`、`scripts/v399s21_spectator.py`、`scripts/package_v399s21.py`、`tests/test_v399s21_*.py` 和 `tests/v399s21/`。
+   - v399s22 增量交接见 `docs/handoffs/HANDOFF_CODEX_v399s22.md`、`release/v399s22/验证记录.txt` 和 `release/v399s22/SHA256SUMS.txt`。入口为 `src/v399s22-visual/`、`scripts/build_v399s22.py`、`scripts/package_v399s22.py`、`tests/test_v399s22_*.py` 和 `tests/v399s22/`。
+   - v399s23 增量交接见 `docs/handoffs/HANDOFF_CODEX_v399s23.md`、`release/v399s23/验证记录.txt`、`release/v399s23/手机核对.md`、`release/v399s23/模拟对照.md` 和 `release/v399s23/SHA256SUMS.txt`。入口为 `src/v399s23-gameplay/`、`scripts/build_v399s23.py`、`scripts/v399s23_*.py`、`scripts/package_v399s23.py`、`scripts/audit_v399s23_apk.py`、`tests/*v399s23*.py` 与 `tests/v399s23/`。
+   - v399s24 的过回合与大兵团优化见 `docs/handoffs/HANDOFF_CODEX_v399s24.md`、`release/v399s24/验证记录.txt` 和 `release/v399s24/SHA256SUMS.txt`。入口为 `src/v399s24-gameplay/`、`scripts/*v399s24*.py`、`tests/*v399s24*.py` 与 `tests/v399s24/`。
+   - v399s25 的组织度、主攻与牵制、指挥栏和空白点按见 `docs/handoffs/HANDOFF_CODEX_v399s25.md`、`release/v399s25/验证记录.txt` 和 `release/v399s25/SHA256SUMS.txt`。入口为 `src/v399s25-gameplay/`、`scripts/*v399s25*.py`、`tests/*v399s25*.py` 与 `tests/v399s25/`。
+   - v399s26 的三日陆战、可编辑师编制和看海战斗气泡见 `docs/handoffs/HANDOFF_CODEX_v399s26.md`、`release/v399s26/验证记录.txt` 和 `release/v399s26/SHA256SUMS.txt`。入口为 `src/v399s26-gameplay/`、`scripts/*v399s26*.py`、`tests/*v399s26*.py` 与 `tests/v399s26/`。
+   - v399s27 的 AI 主攻、牵制、受挫重整和看海复用原生战斗窗口见 `docs/handoffs/HANDOFF_CODEX_v399s27.md`、`release/v399s27/验证记录.txt` 和 `release/v399s27/SHA256SUMS.txt`。入口为 `src/v399s27-gameplay/`、`scripts/*v399s27*.py`、`tests/*v399s27*.py` 与 `tests/v399s27/`。
+   - v399s28 的占地、填线、组织度、工业科研与 1936 年灯光见 `docs/handoffs/HANDOFF_CODEX_v399s28.md`、`release/v399s28/验证记录.txt` 与 `release/v399s28/SHA256SUMS.txt`。入口为 `src/v399s28-gameplay/`、`scripts/*v399s28*.py`、`tests/*v399s28*.py`、`tests/v399s28/` 与 `assets/UI/v399s28/`。
+   - v399s29 的 AI 补线、休整和战中气泡见 `docs/handoffs/HANDOFF_CODEX_v399s29.md`、`release/v399s29/验证记录.txt`、`release/v399s29/SHA256SUMS.txt`。入口为 `src/v399s29-gameplay/`、`scripts/*v399s29*.py`、`tests/*v399s29*.py` 与 `tests/v399s29/`。
+   - v399s30 取消了战时高抵抗自动归还地块。见 `docs/handoffs/HANDOFF_CODEX_v399s30.md`、`release/v399s30/验证记录.txt` 和 `release/v399s30/SHA256SUMS.txt`。入口为 `scripts/*v399s30*.py`、`tests/*v399s30*.py` 和 `tests/v399s30/`。
+   - v399s31 调整陆战胜负结算、玩家画线连续推进、侧翼留守和 AI 突破补线。见 `docs/handoffs/HANDOFF_CODEX_v399s31.md`、`release/v399s31/验证记录.txt` 和 `release/v399s31/SHA256SUMS.txt`。入口为 `src/v399s31-gameplay/`、`scripts/*v399s31*.py`、`tests/*v399s31*.py` 和 `tests/v399s31/`。
+   - v399s32 的败退、接应掩护、拦截与整队见 `docs/handoffs/HANDOFF_CODEX_v399s32.md`、`release/v399s32/验证记录.txt`、`release/v399s32/SHA256SUMS.txt`。
+   - v399s33 的逐地形行军、战宽减半、败退整队、连续进占与气泡图层见 `docs/handoffs/HANDOFF_CODEX_v399s33.md`、`release/v399s33/验证记录.txt` 和 `release/v399s33/SHA256SUMS.txt`。
+   - v399s34 的 10,596 格地球、地形属性、1936 开局迁移和安装说明见 `docs/handoffs/HANDOFF_CODEX_v399s34.md`、`release/v399s34/验证记录.txt` 和 `release/v399s34/SHA256SUMS.txt`。
+   - v399s35 的补给半径、选中省份黄边与安装说明见 `docs/handoffs/HANDOFF_CODEX_v399s35.md`、`release/v399s35/验证记录.txt` 和 `release/v399s35/SHA256SUMS.txt`。
+   - v399s36 的逐格铺轨、民厂施工、十格补给、占领维修与安装说明见 `docs/handoffs/HANDOFF_CODEX_v399s36.md`、`release/v399s36/验证记录.txt` 和 `release/v399s36/SHA256SUMS.txt`。
+   - v399s37 的铺轨双入口与多界面施工时间修复见 `docs/handoffs/HANDOFF_CODEX_v399s37.md`、`release/v399s37/验证记录.txt` 和 `release/v399s37/SHA256SUMS.txt`。
+   - v399s38 的省份建造栏铺轨入口和普通、补给双视图操作见 `docs/handoffs/HANDOFF_CODEX_v399s38.md`、`release/v399s38/验证记录.txt` 和 `release/v399s38/SHA256SUMS.txt`。
+   - v399s39 的铺轨触摸优先级、可选邻省标记与输入测试见 `docs/handoffs/HANDOFF_CODEX_v399s39.md`、`release/v399s39/验证记录.txt` 和 `release/v399s39/SHA256SUMS.txt`。
+   - v399s40 的施工线贴地、补给视图与地图模式清单见 `docs/handoffs/HANDOFF_CODEX_v399s40.md`、`release/v399s40/验证记录.txt` 和 `release/v399s40/SHA256SUMS.txt`。
+   - v399s41 的地图菜单精简、历史需求复核见 `docs/handoffs/HANDOFF_CODEX_v399s41.md`、`release/v399s41/验证记录.txt` 和 `release/v399s41/SHA256SUMS.txt`。
    - 必查结构：`scripts/build_v399s15.py`、`src/v399s16-visual/`、`src/v399s17-mapstyle/`、`scripts/v399s16_visual.py`、`scripts/v399s17_mapstyle.py`、`assets/UI/v399s16_visual/visual_overhaul_config.json`、`assets/UI/v399s17_mapstyle/map_style_config.json`。
 2. **自动配置多代理角色分工**（原封不动继承主控调度模式）：
    - **主会话（Orchestrator / 协调秘书）**：负责理解用户意图、提炼体验方向、拆批调度子代理、把控文件边界、执行最终编译打包与对外推送、用极简人话汇报结论；不在主上下文里堆大段源码或盲目单干。
@@ -39,7 +39,7 @@
    - **Implementer 子代理（小批隔离实现）**：按互斥 `allowed_paths` 每次聚焦 1～3 个文件精准改码（含程序化/脚本生成高精 UI 贴图切片）与自检；**严禁越权改范围外文件，严禁多代理并发写同一文件**。
    - **Verifier 子代理（独立严审与复验）**：以完全独立上下文审查 Diff、Android 17 ART 字节码类型安全、GLSL ES 2.0 兼容性、渲染状态恢复与零逻辑篡改，按 `Blocker / Major / Minor` 分级打分；**严禁直接改业务代码**。
    - *环境适配*：若当前 Codex 支持创建/调用子代理（`spawn_agent` / subagents），自动按上述角色委派并在需要返工时复用对应子代理上下文；若当前会话不支持多子代理，则严格按同一四阶段边界分步独立自审，绝不跳步。
-3. **自动环境自检**：检查 `release/v399s9/classes.dex` 基座哈希、构建脚本与工具链可用性，并在 10 行以内向用户简洁汇报：**“已完成记忆加载与多代理模式就绪，当前最新进度为 v399s33（Commit/SHA），请发下一步实机截图或指令。”**
+3. **自动环境自检**：检查 `release/v399s9/classes.dex` 基座哈希、构建脚本与工具链可用性，并在 10 行以内向用户简洁汇报：**“已完成记忆加载与多代理模式就绪，当前最新进度为 v530（Commit/SHA，交接文档已归档至 `docs/handoffs/`，旧脚本与审计包位于 `archive/`），请发下一步实机截图或指令。”**
 
 ---
 
