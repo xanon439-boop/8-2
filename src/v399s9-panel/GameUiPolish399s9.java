@@ -194,6 +194,12 @@ public final class GameUiPolish399s9 {
             e.setPosY(y);
             y += e.getHeight() + CFG.PADDING;
         }
+        for (MenuElement e : elems) {
+            if (e != null && !e.getVisible()) {
+                e.setPosY(minTopY);
+                e.setHeight(0);
+            }
+        }
     }
 
     public static void reorderBuildMenuElements(java.util.List<MenuElement> elems) {
@@ -201,7 +207,7 @@ public final class GameUiPolish399s9 {
         int minTopY = Integer.MAX_VALUE;
         boolean hasTransfer = false;
         for (MenuElement e : elems) {
-            if (!e.getVisible()) continue;
+            if (e == null || !e.getVisible()) continue;
             if (e.getHeight() > 0) minTopY = Math.min(minTopY, e.getPosY());
             if (e.getClass().getName().endsWith("Menu_InGame_Build$27")) hasTransfer = true;
         }
@@ -209,6 +215,7 @@ public final class GameUiPolish399s9 {
         java.util.TreeMap<Long, java.util.List<MenuElement>> rows =
                 new java.util.TreeMap<Long, java.util.List<MenuElement>>();
         for (MenuElement e : elems) {
+            if (e == null) continue;
             String name = e.getClass().getName();
             boolean header = name.endsWith("Menu_InGame_Build$22");
             if (hideBuildEntry(name) || (header && !hasTransfer)) {
@@ -252,6 +259,12 @@ public final class GameUiPolish399s9 {
                 row.height = Math.max(row.height, e.getHeight());
             }
             y += row.height + CFG.PADDING;
+        }
+        for (MenuElement e : elems) {
+            if (e != null && !e.getVisible()) {
+                e.setPosY(minTopY);
+                e.setHeight(0);
+            }
         }
     }
 

@@ -64,6 +64,7 @@ public final class HudRoot399s43 {
                 || viewId == ViewsManager.VIEW_DEVELOPMENT_MODE
                 || viewId == ViewsManager.VIEW_PROVINCE_STABILITY_MODE
                 || viewId == ViewsManager.VIEW_DISEASES_MODE
+                || viewId == ViewsManager.VIEW_BUILDINGS_MODE
                 || viewId == ViewsManager.VIEW_DISTANCE_MODE
                 || viewId == ViewsManager.VIEW_GROWTH_RATE_MODE
                 || viewId == ViewsManager.VIEW_HAPPINESS_MODE
@@ -566,19 +567,45 @@ public final class HudRoot399s43 {
     }
 
     public static boolean isLegacyProvinceStatIndex(int idx) {
-        return (idx >= 7 && idx <= 13) || idx == 15 || idx == 21;
+        return (idx >= 7 && idx <= 13) || (idx >= 15 && idx <= 18) || idx == 21 || idx == 22;
     }
 
     public static void hideLegacyProvinceStats(SliderMenu menu) {
         if (menu == null) return;
         int size = menu.getMenuElementsSize();
-        for (int idx = 7; idx <= 21 && idx < size; idx++) {
+        for (int idx = 7; idx <= 22 && idx < size; idx++) {
             if (!isLegacyProvinceStatIndex(idx)) continue;
             MenuElement el = menu.getMenuElement(idx);
             if (el == null) continue;
             // Keep the geometry of slot 9 for the province card gradient.
             el.setVisible(false);
             el.setClickable(false);
+        }
+    }
+
+    public static void cleanFlagActionBar(SliderMenu menu) {
+        if (menu == null) return;
+        int size = menu.getMenuElementsSize();
+        if (size > 1) {
+            MenuElement chat = menu.getMenuElement(1);
+            if (chat != null) {
+                chat.setVisible(false);
+                chat.setClickable(false);
+            }
+        }
+        if (size > 3) {
+            MenuElement save = menu.getMenuElement(3);
+            if (save != null) {
+                save.setVisible(false);
+                save.setClickable(false);
+            }
+        }
+        if (size > 4) {
+            MenuElement opts = menu.getMenuElement(2);
+            MenuElement stats = menu.getMenuElement(4);
+            if (opts != null && stats != null && opts.getVisible() && stats.getVisible()) {
+                stats.setPosX(opts.getPosX() - stats.getWidth() - CFG.PADDING);
+            }
         }
     }
 
