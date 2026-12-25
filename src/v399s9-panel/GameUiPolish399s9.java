@@ -155,15 +155,88 @@ public final class GameUiPolish399s9 {
 
     public static void reorderBuildMenuElements(java.util.List<MenuElement> elems) {
         if (elems == null || elems.isEmpty()) return;
-        reorderRows(elems, null, -1);
+        int minTopY = Integer.MAX_VALUE;
+        boolean hasTransfer = false;
+        for (MenuElement e : elems) {
+            if (!e.getVisible()) continue;
+            if (e.getHeight() > 0) minTopY = Math.min(minTopY, e.getPosY());
+            if (e.getClass().getName().endsWith("Menu_InGame_Build$27")) hasTransfer = true;
+        }
+
+        java.util.TreeMap<Long, java.util.List<MenuElement>> rows =
+                new java.util.TreeMap<Long, java.util.List<MenuElement>>();
+        for (MenuElement e : elems) {
+            String name = e.getClass().getName();
+            boolean header = name.endsWith("Menu_InGame_Build$22");
+            if (hideBuildEntry(name) || (header && !hasTransfer)) {
+                e.setVisible(false);
+                e.setClickable(false);
+                continue;
+            }
+            if (header && !e.getVisible()) e.setVisible(true);
+            if (!e.getVisible() || e.getHeight() <= 0) continue;
+            // Within tier 6 the header precedes the action even for reversed or equal Y.
+            // ProductionDesk.appendDockReturn uses the generic editor row class.
+            Runnable action = e instanceof EventEditorUi$Row ? ((EventEditorUi$Row) e).action : null;
+            boolean dockReturn = action != null && action.getClass().getName().contains("ProductionDesk$");
+            int tier = dockReturn ? 7 : buildingTier(name);
+            int order = tier * 2 + (header ? 0 : 1);
+            long key = ((long) order << 32) + e.getPosY();
+            java.util.List<MenuElement> row = rows.get(key);
+            if (row == null) {
+                row = new java.util.ArrayList<MenuElement>();
+                rows.put(key, row);
+            }
+            row.add(e);
+        }
+        if (minTopY == Integer.MAX_VALUE) return;
+
+        int y = minTopY;
+        for (java.util.List<MenuElement> group : rows.values()) {
+            LayoutRow row = new LayoutRow();
+            for (MenuElement e : group) {
+                // Keep side-by-side controls together, but stack colliding injected buttons.
+                for (MenuElement other : row.members) {
+                    if (e.getPosX() < other.getPosX() + other.getWidth()
+                            && other.getPosX() < e.getPosX() + e.getWidth()) {
+                        y += row.height + CFG.PADDING;
+                        row = new LayoutRow();
+                        break;
+                    }
+                }
+                e.setPosY(y);
+                row.members.add(e);
+                row.height = Math.max(row.height, e.getHeight());
+            }
+            y += row.height + CFG.PADDING;
+        }
+    }
+
+    private static boolean hideBuildEntry(String name) {
+        String prefix = "Menu_InGame_Build$";
+        int start = name.lastIndexOf(prefix);
+        if (start < 0) return false;
+        switch (name.substring(start + prefix.length())) {
+            case "1": case "4": case "5": case "8": case "9":
+            case "10": case "11": case "12": case "13": case "14": case "15":
+            case "23": case "24": case "25": case "26":
+            case "28": case "29": case "30": case "31": case "32": case "33":
+                return true;
+            default:
+                return false;
+        }
     }
 
     private static int buildingTier(String name) {
-        if (name.endsWith("Menu_InGame_Build$2") || name.endsWith("Menu_InGame_Build$3")) return 0;
-        if (name.endsWith("Menu_InGame_Build$8") || name.endsWith("Menu_InGame_Build$9")) return 1;
-        if (name.endsWith("Menu_InGame_Build$10") || name.endsWith("Menu_InGame_Build$11")) return 2;
-        if (name.endsWith("Menu_InGame_Build$14") || name.endsWith("Menu_InGame_Build$15")) return 3;
-        return name.contains("FactoryConstruction") ? 4 : 5;
+        if (name.contains("FactoryConstruction") || name.contains("IndustryUi")
+                || name.contains("DockyardConstruction") || name.contains("RailConstruction")) return 0;
+        if (name.endsWith("Menu_InGame_Build$16") || name.endsWith("Menu_InGame_Build$17")) return 1;
+        if (name.endsWith("Menu_InGame_Build$2") || name.endsWith("Menu_InGame_Build$3")
+                || name.endsWith("Menu_InGame_Build$20") || name.endsWith("Menu_InGame_Build$21")) return 2;
+        if (name.endsWith("Menu_InGame_Build$6") || name.endsWith("Menu_InGame_Build$7")) return 3;
+        if (name.endsWith("Menu_InGame_Build$18") || name.endsWith("Menu_InGame_Build$19")) return 4;
+        if (name.endsWith("Menu_InGame_Build$22") || name.endsWith("Menu_InGame_Build$27")) return 6;
+        return name.contains("ProductionDesk") ? 7 : 5;
     }
 
     private static void reorderRows(java.util.List<MenuElement> elems, int[] priorities, int background) {

@@ -507,6 +507,73 @@ public final class HudRoot399s43 {
         CFG.setRender_3(true);
     }
 
+    public static boolean isLegacyProvinceStatIndex(int idx) {
+        return (idx >= 7 && idx <= 13) || idx == 15 || idx == 21;
+    }
+
+    public static void hideLegacyProvinceStats(SliderMenu menu) {
+        if (menu == null) return;
+        int size = menu.getMenuElementsSize();
+        for (int idx = 7; idx <= 21 && idx < size; idx++) {
+            if (!isLegacyProvinceStatIndex(idx)) continue;
+            MenuElement el = menu.getMenuElement(idx);
+            if (el == null) continue;
+            // Keep the geometry of slot 9 for the province card gradient.
+            el.setVisible(false);
+            el.setClickable(false);
+        }
+    }
+
+    public static void recompactProvinceActionBar(SliderMenu menu) {
+        if (menu == null) return;
+        int size = menu.getMenuElementsSize();
+        for (int i = 1; i <= 6 && i < size; i++) {
+            if (i == 2) continue;
+            MenuElement el = menu.getMenuElement(i);
+            if (el == null) continue;
+            el.setVisible(false);
+            el.setClickable(false);
+        }
+        int x = CFG.PADDING;
+        for (int i = 0; i < size; i++) {
+            MenuElement el = menu.getMenuElement(i);
+            if (el != null && el.getVisible()) {
+                el.setPosX(x);
+                x += el.getWidth() + CFG.PADDING;
+            }
+        }
+    }
+
+    public static boolean shouldBlockBuildClick(MenuElement el) {
+        return el == null || !el.getVisible() || isLegacyBuildElement(el);
+    }
+
+    public static boolean isLegacyBuildElement(MenuElement el) {
+        if (el == null) return false;
+        String name = el.getClass().getName();
+        return name.endsWith("Menu_InGame_Build$1")
+                || name.endsWith("Menu_InGame_Build$4")
+                || name.endsWith("Menu_InGame_Build$5")
+                || name.endsWith("Menu_InGame_Build$8")
+                || name.endsWith("Menu_InGame_Build$9")
+                || name.endsWith("Menu_InGame_Build$10")
+                || name.endsWith("Menu_InGame_Build$11")
+                || name.endsWith("Menu_InGame_Build$12")
+                || name.endsWith("Menu_InGame_Build$13")
+                || name.endsWith("Menu_InGame_Build$14")
+                || name.endsWith("Menu_InGame_Build$15")
+                || name.endsWith("Menu_InGame_Build$23")
+                || name.endsWith("Menu_InGame_Build$24")
+                || name.endsWith("Menu_InGame_Build$25")
+                || name.endsWith("Menu_InGame_Build$26")
+                || name.endsWith("Menu_InGame_Build$28")
+                || name.endsWith("Menu_InGame_Build$29")
+                || name.endsWith("Menu_InGame_Build$30")
+                || name.endsWith("Menu_InGame_Build$31")
+                || name.endsWith("Menu_InGame_Build$32")
+                || name.endsWith("Menu_InGame_Build$33");
+    }
+
     public static void reset() {
         Hoi4MobileCmd517.resetAll();
         for (int i = 0; i < hiddenDate.length; i++)
