@@ -22,7 +22,6 @@ final class Board400 {
     private static final long REFRESH_MS = 1000L;
     /** 移动超过这个距离（dp）算拖动滚动，不再算点按。 */
 
-    private static final Color SHADOW = new Color(0f, 0f, 0f, 0.24f);
     private static final BoardLayout400.Params screen = new BoardLayout400.Params();
     private static final int[] bounds = new int[4];
     private static String statsSource, statsLabel;
@@ -591,15 +590,10 @@ final class Board400 {
             BoardLayout400.Layout l = layout();
             int w = l.x1 - l.x0;
             int h = l.y1 - l.y0;
-            rect(b, l.x1, l.y0, BoardLayout400.dp(CFG.DENSITY, 4), h, SHADOW);
             Hoi4Drawer500.drawDrawerShell(b, l.x0, l.y0, w, h);
             drawHeader(b, l);
             drawCards(b, l);
             drawFooter(b, l);
-            rect(b, l.x0, l.y0, 1, h, Hoi4Theme500.BORDER_BRASS);
-            rect(b, l.x1 - 1, l.y0, 1, h, Hoi4Theme500.BORDER_BRASS);
-            rect(b, l.x0, l.y0, w, 1, Hoi4Theme500.BORDER_BRASS);
-            rect(b, l.x0, l.y1 - 1, w, 1, Hoi4Theme500.BORDER_BRASS);
         } finally {
             b.setPackedColor(saved);
         }
@@ -660,10 +654,7 @@ final class Board400 {
                     Color prev = b.getColor();
                     float cr = prev.r, cg = prev.g, cb = prev.b, ca = prev.a;
                     try {
-                        rect(b, h.x + 1, h.y + 1, h.w - 2, 2, GOLD);
-                        rect(b, h.x + 1, h.y + h.h - 3, h.w - 2, 2, GOLD);
-                        rect(b, h.x + 1, h.y + 3, 2, h.h - 6, GOLD);
-                        rect(b, h.x + h.w - 3, h.y + 3, 2, h.h - 6, GOLD);
+                        rect(b, h.x, h.y + h.h - 1, h.w, 1, GOLD);
                     } finally {
                         b.setColor(cr, cg, cb, ca);
                     }
@@ -809,20 +800,18 @@ final class Board400 {
     }
 
     private static void drawFooter(SpriteBatch b, BoardLayout400.Layout l) {
-        frame(b, l.x0, l.footY, l.x1 - l.x0, l.footH, RIM, RECESS);
-        rect(b, l.x0, l.footY, l.x1 - l.x0, 1, BRASS);
-
         String s = notice;
-        if (s != null && System.currentTimeMillis() - noticeAt > NOTICE_MS) {
+        if (s == null) return;
+        if (System.currentTimeMillis() - noticeAt > NOTICE_MS) {
             notice = null;
-            s = null;
+            return;
         }
-        if (s == null) s = "上下拖动查看全部卡片；点卡片右上角或带“›”的行打开详细界面。";
         int textW = l.noticeW - l.pad * 4;
         int gap = l.pad / 2;
         int step = l.th + gap;
         int maxLines = (l.footH - 1 + gap) / step;
         if (textW <= 0 || maxLines <= 0) return;
+        frame(b, l.x0, l.footY, l.x1 - l.x0, l.footH, BRASS, RECESS);
         // 折行结果只随文字和可用空间、字体变化，滚动卡片时复用。
         Object font = CFG.fontMain;
         if (footerFont != font || !s.equals(footerText) || textW != footerWidth || maxLines != footerMaxLines
@@ -840,7 +829,7 @@ final class Board400 {
         int textH = footerLines.size() * step - gap;
         int y = l.footY + 1 + (l.footH - 1 - textH) / 2;
         for (int i = 0; i < footerLines.size(); i++) {
-            text(b, footerLines.get(i), l.noticeX + l.pad * 2, y, textW, notice != null ? GOLD : DIM, false);
+            text(b, footerLines.get(i), l.noticeX + l.pad * 2, y, textW, GOLD, false);
             y += step;
         }
     }

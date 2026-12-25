@@ -328,7 +328,8 @@ public final class Hoi4MobileCmd517 {
     }
     // One-based chains preserve distinct counters in a single province.
     private static int[] firstCounter=new int[16384], nextCounter=new int[2048];
-    private static int[] provinceCount=new int[16384], provinceFlags=new int[16384];
+    private static int[] provinceFlags=new int[16384];
+    private static byte[] frameAlertLevel=new byte[16384];
     private static int[] visibleCounters=new int[2048], counterFlags=new int[2048];
     private static double[] screenBounds=new double[2048*4];
     private static int visibleCount;
@@ -336,7 +337,7 @@ public final class Hoi4MobileCmd517 {
         int provinces=CFG.game.getProvincesSize();
         if (provinces>firstCounter.length) {
             firstCounter=new int[provinces];
-            provinceCount=new int[provinces];
+            frameAlertLevel=new byte[provinces];
             provinceFlags=new int[provinces];
         } else Arrays.fill(firstCounter,0);
         if (size/6>nextCounter.length) {
@@ -944,7 +945,8 @@ public final class Hoi4MobileCmd517 {
             if (boxes[i+5]!=civ || prov<=0 || prov>=firstCounter.length || !project(i,CFG.GAME_WIDTH*.5)
                     || right<=0 || bottom<=0 || left>=CFG.GAME_WIDTH || top>=CFG.GAME_HEIGHT) continue;
             indexCounter(i,prov);
-            provinceCount[prov]=provinceFlags[prov]=counterFlags[i/6]=0;
+            frameAlertLevel[prov]=0;
+            provinceFlags[prov]=counterFlags[i/6]=0;
             int p=visibleCount*4;
             screenBounds[p]=left; screenBounds[p+1]=top;
             screenBounds[p+2]=right; screenBounds[p+3]=bottom;
@@ -956,7 +958,6 @@ public final class Hoi4MobileCmd517 {
             if (d==null || d.men<=0 || d.province<=0 || d.province>=firstCounter.length) continue;
             int prov=d.province, head=firstCounter[prov]-1;
             if (head<0) continue;
-            provinceCount[prov]++;
             Long key=unitKey(d.id);
             int flags=(selected && FieldTouch.units.contains(key) ? 1 : 0)
                     | (inArmy(state,key,slot) ? 2 : 0)
@@ -978,7 +979,7 @@ public final class Hoi4MobileCmd517 {
             int i=visibleCounters[n], prov=boxes[i+4], p4=n*4;
             boolean held=unitPending && pressBoxIdx>=0 && boxes[i+4]==dragStartProv;
             boolean pressed=held && pressedUnits.isEmpty() && pressBoxIdx==i/6;
-            if (!pressed && (provinceCount[prov]==0 || provinceFlags[prov]==0)) continue;
+            if (!pressed && provinceFlags[prov]==0) continue;
             int flags=counterFlags[i/6];
             boolean gold=(flags&1)!=0,army=(flags&2)!=0;
             pressed|=held && (flags&4)!=0;
@@ -1094,10 +1095,9 @@ public final class Hoi4MobileCmd517 {
         return level;
     }
 
-    private static void drawSupplyAlerts(SpriteBatch b) {
+    private static void drawSupplyAlerts(SpriteBatch b,int civ) {
         int[] boxes=FrontRoster.unitBoxes;
         if (boxes==null || FrontRoster.unitCount<6) return;
-        int civ=Hoi4ArmyQuick517.currentCiv();
         if (civ<=0) return;
         int turn=Game_Calendar.TURN_ID, hour=Clock399s43.hour();
         int session=HourlyWarfare399s60.currentSessionId();
@@ -1119,7 +1119,14 @@ public final class Hoi4MobileCmd517 {
         for (int n=0;n<visibleCount;n++) {
             int i=visibleCounters[n];
             right=screenBounds[n*4+2]; top=screenBounds[n*4+1];
-            int lvl=supplyAlert(boxes[i+4],civ);
+            int prov=boxes[i+4];
+            if (prov<=0 || prov>=size || prov>=frameAlertLevel.length) continue;
+            // One civ per pass. prepareCounters clears visible entries, zero means uncached.
+            int lvl=frameAlertLevel[prov]-1;
+            if (lvl<0) {
+                lvl=supplyAlert(prov,civ);
+                frameAlertLevel[prov]=(byte)(lvl+1);
+            }
             if (lvl==0) continue;
             int l=Math.max(minX,Math.min((int)right-9,maxX));
             int t=Math.max(topPad,Math.min((int)top-3,maxY));
@@ -1149,12 +1156,12 @@ public final class Hoi4MobileCmd517 {
         if (batch==null || CFG.game==null || CFG.map==null || !ready()) return;
         saved.set(batch.getColor());
         try {
+            int civ=Hoi4ArmyQuick517.currentCiv();
             if (idle) {
-                prepareCounters(Hoi4ArmyQuick517.currentCiv(),null,0,false);
-                drawSupplyAlerts(batch);
+                prepareCounters(civ,null,0,false);
+                drawSupplyAlerts(batch,civ);
                 return;
             }
-            int civ=Hoi4ArmyQuick517.currentCiv();
             DivisionModel$State state=FrontlineRules.valid(civ) ? CFG.game.getCiv(civ).civGameData.divisionState : null;
             frontLayer(batch,ms,slot,state);
             if (mode==MODE_QUICK_ATTACK && used>=2) {
@@ -1176,7 +1183,7 @@ public final class Hoi4MobileCmd517 {
             }
             prepareCounters(civ,counters ? state : null,slot,selected);
             if (counters && civ>0) halos(batch);
-            drawSupplyAlerts(batch);
+            drawSupplyAlerts(batch,civ);
             if (mode==MODE_LONG_BOX) {
                 int l=Math.min(x,sx), r=Math.max(x,sx), t=Math.min(y,sy), b=Math.max(y,sy);
                 batch.setColor(.15f,.9f,.5f,.17f);

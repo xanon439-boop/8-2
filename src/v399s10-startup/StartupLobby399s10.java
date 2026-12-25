@@ -7,8 +7,8 @@ import java.util.List;
 public final class StartupLobby399s10 {
     private static int topH, aH, bH, rowH, cabinetH, trayH, trayTabH, cardW, cardH, gap;
     private static final int NONE = -1, PANEL = 0, START = 1, TOP_BAR = 2, INFO = 6;
-    private static final int SPIRIT = 10, TRAY = 14, BODY = 17, INTEREST = 18, RANDOM = 19, MENU = 20, LOAD = 21, FLAG = 22;
-    private static final Color SAVED = new Color();
+    private static final int SPIRIT = 10, TRAY = 14, BODY = 17, INTEREST = 18, RANDOM = 19, MENU = 20, FLAG = 21;
+    private static final Color SAVED = new Color(1f, 1f, 1f, 1f);
     private static final Color INK = new Color(0x38281BFF);
     private static final int[][] bounds = new int[FLAG + Math.max(
             StartupLobbyData399s10.majorCivs.length, StartupLobbyData399s10.regionalCivs.length)][4];
@@ -44,6 +44,11 @@ public final class StartupLobby399s10 {
         StartupLobbyData399s10.ensure(CFG.getActiveCivInfo());
     }
 
+    private static boolean canChangeScenario() {
+        Game_Scenarios rows = CFG.game == null ? null : CFG.game.getGameScenarios();
+        return rows != null && rows.lScenarios_TagsList != null && rows.lScenarios_TagsList.size() > 1;
+    }
+
     private static void layout() {
         width = CFG.GAME_WIDTH;
         height = CFG.GAME_HEIGHT;
@@ -68,8 +73,7 @@ public final class StartupLobby399s10 {
         box(TOP_BAR + 1, startX, bottom - startH - topH, topButtonW, buttonH);
         box(TOP_BAR + 2, startX + topButtonW + gap, bottom - startH - topH, topButtonW, buttonH);
         box(MENU, pad, bottom - buttonH, leftW, buttonH);
-        box(LOAD, pad, bottom - buttonH - topH, topButtonW, buttonH);
-        box(TOP_BAR + 3, pad + topButtonW + gap, bottom - buttonH - topH, topButtonW, buttonH);
+        box(TOP_BAR + 3, pad, bottom - buttonH - topH, leftW, buttonH);
         aH = Math.round(leftH * .22f);
         bH = Math.round(leftH * .26f);
         tabY = leftY + aH + bH;
@@ -79,7 +83,7 @@ public final class StartupLobby399s10 {
         rowH = Math.max(Math.round(CFG.TEXT_HEIGHT * 1.45f), Math.round(bodyH * .11f));
         int x = startX + pad, w = leftW - 2 * pad;
         box(BODY, x, bodyY, w, bodyH);
-        cabinetH = Math.round(bodyH * .56f);
+        cabinetH = StartupLobbyData399s10.focusCount > 0 ? Math.round(bodyH * .56f) : bodyH;
         int titleH = cabinetH / 5;
         for (int i = 0; i < 4; i++) {
             box(INFO + i, x + w * i / 4, tabY, w / 4 - gap / 2, tabH);
@@ -129,11 +133,10 @@ public final class StartupLobby399s10 {
             StartupAssets399s10.drawMenuPanel(oSB, centerX, pad, width - 2 * centerX, topH - gap);
             text(oSB, StartupLobbyData399s10.scenarioHeader, centerX + pad, pad,
                     width - 2 * centerX - 2 * pad, topH - gap, GOLD, true);
-            steel(oSB, "更改剧本", TOP_BAR);
+            if (canChangeScenario()) steel(oSB, "更改剧本", TOP_BAR);
             steel(oSB, "主要国家", INTEREST);
             steel(oSB, "随机国家", RANDOM);
             steel(oSB, "返回主菜单", MENU);
-            steel(oSB, "载入游戏", LOAD);
             steel(oSB, StartupLobbyData399s10.getDifficultyLabel(), TOP_BAR + 1);
             steel(oSB, StartupLobbyData399s10.getFogLabel(), TOP_BAR + 2);
             steel(oSB, "游戏选项", TOP_BAR + 3);
@@ -209,29 +212,34 @@ public final class StartupLobby399s10 {
         int titleH = cabinetH / 5;
         StartupAssets399s10.drawMenuPanel(sb, x, bodyY, w, cabinetH);
         text(sb, StartupConfig399s10.spiritsTitle, x + gap, bodyY, w - 2 * gap, titleH, GOLD);
-        for (int i = 0; i < 4; i++) {
-            int[] r = bounds[SPIRIT + i];
-            hud(sb, SPIRIT + i, spirit == i);
-            if (i >= StartupLobbyData399s10.spiritCount) continue;
-            int nameH = (r[3] - 4) / 3, emblemH = r[3] - 4 - nameH;
-            int radius = Math.max(1, (Math.min(r[2] - 4, emblemH) - gap) / 2);
-            StartupLobbyData399s10.drawSpiritCategoryEmblem(sb, r[0] + r[2] / 2,
-                    r[1] + 2 + emblemH / 2, radius, StartupLobbyData399s10.spiritCategories[i]);
-            text(sb, StartupLobbyData399s10.spiritNames[i], r[0] + gap + 2, r[1] + 2 + emblemH,
-                    r[2] - 2 * gap - 4, nameH, PALE, true);
+        if (StartupLobbyData399s10.spiritCount == 0) {
+            text(sb, "当前无特殊民族精神", x + pad, bodyY + titleH,
+                    w - 2 * pad, cabinetH - titleH, PALE, true);
+        } else {
+            for (int i = 0; i < 4; i++) {
+                int[] r = bounds[SPIRIT + i];
+                hud(sb, SPIRIT + i, spirit == i);
+                if (i >= StartupLobbyData399s10.spiritCount) continue;
+                int nameH = (r[3] - 4) / 3, emblemH = r[3] - 4 - nameH;
+                int radius = Math.max(1, (Math.min(r[2] - 4, emblemH) - gap) / 2);
+                StartupLobbyData399s10.drawSpiritCategoryEmblem(sb, r[0] + r[2] / 2,
+                        r[1] + 2 + emblemH / 2, radius, StartupLobbyData399s10.spiritCategories[i]);
+                text(sb, StartupLobbyData399s10.spiritNames[i], r[0] + gap + 2, r[1] + 2 + emblemH,
+                        r[2] - 2 * gap - 4, nameH, PALE, true);
+            }
+            String hint = spirit >= 0 && spirit < StartupLobbyData399s10.spiritCount
+                    ? StartupLobbyData399s10.spiritHint[spirit] : "点击民族精神查看详情";
+            int hintY = bodyY + cabinetH - titleH;
+            fill(sb, x + gap, hintY, w - 2 * gap, titleH, NAVY);
+            text(sb, hint, x + pad, hintY, w - 2 * pad, titleH, GOLD, true);
         }
-        String hint = spirit >= 0 && spirit < StartupLobbyData399s10.spiritCount
-                ? StartupLobbyData399s10.spiritHint[spirit] : "点击民族精神查看详情";
-        int hintY = bodyY + cabinetH - titleH;
-        fill(sb, x + gap, hintY, w - 2 * gap, titleH, NAVY);
-        text(sb, hint, x + pad, hintY, w - 2 * pad, titleH, GOLD, true);
 
+        int count = Math.min(3, StartupLobbyData399s10.focusCount);
+        if (count <= 0) return;
         int focusH = Math.round(bodyH * .42f), ruleY = bodyY + bodyH - focusH;
         CountryPanelChrome399s9.drawSpiritRule(sb, x, ruleY, w);
         text(sb, StartupConfig399s10.focusesTitle, x + gap, ruleY, w - 2 * gap, focusH / 4, GOLD);
         int fy = ruleY + focusH / 4, fh = bodyY + bodyH - fy - gap;
-        int count = Math.min(3, StartupLobbyData399s10.focusCount);
-        if (count <= 0) return;
         int fw = (w - (count - 1) * gap) / count;
         if (count > 1) fill(sb, x + fw / 2, fy + fh / 2, (count - 1) * (fw + gap), Math.max(1, gap / 2), GOLD);
         for (int i = 0; i < count; i++) {
@@ -334,12 +342,13 @@ public final class StartupLobby399s10 {
     }
 
     private static int control(int x, int y) {
-        for (int id = START; id < SPIRIT; id++) if (hit(id, x, y)) return id;
+        for (int id = START; id < SPIRIT; id++)
+            if (hit(id, x, y) && (id != TOP_BAR || canChangeScenario())) return id;
         if (Kr373.tab == 0) {
             for (int i = 0; i < Math.min(4, StartupLobbyData399s10.spiritCount); i++)
                 if (hit(SPIRIT + i, x, y)) return SPIRIT + i;
         } else if (hit(BODY, x, y)) return BODY;
-        for (int i = INTEREST; i <= LOAD; i++) if (hit(i, x, y)) return i;
+        for (int i = INTEREST; i <= MENU; i++) if (hit(i, x, y)) return i;
         if (mode != 2) for (int i = 0; i < StartupConfig399s10.lobbyModes.length; i++) if (hit(TRAY + i, x, y)) return TRAY + i;
         for (int i = trayScroll; i < flagEnd(); i++) if (hit(FLAG + i, x, y)) return FLAG + i;
         if (inside(x, y, pad * 2 + leftW, pad, width - 4 * pad - 2 * leftW, topH - gap)
@@ -414,11 +423,7 @@ public final class StartupLobby399s10 {
             mode = mode == 2 ? 0 : 2;
             trayScroll = 0;
         } else if (target == MENU) Kr373.act(Kr373.A_MENU, 0);
-        else if (target == LOAD) {
-            StartupSave399s10.pendingNewGameDispatch = false;
-            CFG.menuManager.setViewID(Menu.eLOADGAME);
-            CFG.menuManager.setOrderOfMenu_LoadGame();
-        } else if (target == RANDOM) {
+        else if (target == RANDOM) {
             int chosen = 0, count = 0;
             if (CFG.game != null) for (int id = 1; id < CFG.game.getCivsSize(); id++) {
                 Civilization c = CFG.game.getCiv(id);

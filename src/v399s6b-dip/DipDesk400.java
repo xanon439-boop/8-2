@@ -423,6 +423,30 @@ final class DipDesk400 {
         return p;
     }
 
+    // 绘制和触控共用连续的可见按钮序号，保留原始行动表。
+    static boolean buttonVisible(DipData400.Btn btn) {
+        return btn.code != DipData400.ACT_EQ_ALL;
+    }
+
+    static int visibleButtonCount(DipData400.Item item) {
+        int count = 0;
+        for (int i = 0; i < item.buttons.size(); i++) {
+            if (buttonVisible(item.buttons.get(i))) count++;
+        }
+        return count;
+    }
+
+    static DipData400.Btn visibleButton(DipData400.Item item, int slot) {
+        if (slot < 0 || slot >= item.buttons.size()) return null;
+        for (int i = 0; i < item.buttons.size(); i++) {
+            DipData400.Btn b = item.buttons.get(i);
+            if (!buttonVisible(b)) continue;
+            if (slot == 0) return b;
+            slot--;
+        }
+        return null;
+    }
+
     /** 绘制、命中和滚动共用的布局，参数不变时复用；行动表按钮的命中区在这里一并生成。 */
     static DipLayout400.Layout layout() {
         DipLayout400.Params p = params();
@@ -431,9 +455,9 @@ final class DipDesk400 {
             int shown = Math.min(l.visibleRows, rows.size() - l.rowFirst);
             for (int k = 0; k < shown; k++) {
                 DipData400.Item item = rows.get(l.rowFirst + k);
-                int[] widths = new int[item.buttons.size()];
+                int[] widths = new int[visibleButtonCount(item)];
                 for (int i = 0; i < widths.length; i++) {
-                    widths[i] = DipLayout400.dp(p.density, item.buttons.get(i).widthDp());
+                    widths[i] = DipLayout400.dp(p.density, visibleButton(item, i).widthDp());
                 }
                 int textRight = l.buttons(k, l.rowFirst + k, widths);
                 l.rowText.add(new int[] {l.rowFirst + k, textRight});
@@ -520,8 +544,9 @@ final class DipDesk400 {
 
     private static boolean isConfirmButton(DipLayout400.Hot h) {
         DipData400.Item item = h.arg >= 0 && h.arg < rows.size() ? rows.get(h.arg) : null;
-        if (item == null || h.arg2 >= item.buttons.size()) return false;
-        return confirmKey != null && confirmKey.equals(confirmId(item.key, item.buttons.get(h.arg2)));
+        if (item == null || confirmKey == null) return false;
+        DipData400.Btn b = visibleButton(item, h.arg2);
+        return b != null && confirmKey.equals(confirmId(item.key, b));
     }
 
     static boolean move(int x, int y, int pointer) {
@@ -716,8 +741,8 @@ final class DipDesk400 {
     static void press(int row, int button) {
         if (row < 0 || row >= rows.size()) return;
         DipData400.Item item = rows.get(row);
-        if (button < 0 || button >= item.buttons.size()) return;
-        DipData400.Btn b = item.buttons.get(button);
+        DipData400.Btn b = visibleButton(item, button);
+        if (b == null) return;
         if (!b.enabled) {
             clearConfirmation();
             notice(b.reason != null ? b.reason : "现在不能执行");
@@ -855,10 +880,6 @@ final class DipDesk400 {
                 changed = false;
                 break;
             }
-            case DipData400.ACT_EQ_ALL:
-                qty[b.param] = Dip400.stock(me, b.param);
-                changed = false;
-                break;
             case DipData400.ACT_LEND_CLEAR:
                 java.util.Arrays.fill(qty, 0);
                 changed = false;

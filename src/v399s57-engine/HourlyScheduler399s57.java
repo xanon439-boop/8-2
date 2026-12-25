@@ -87,12 +87,11 @@ public final class HourlyScheduler399s57 {
         try {
             Arrays.fill(constructionDoneTurn, -1);
             reset();
-            HourlyRecovery399s57.resetSession();
             Hoi4Engine500.resetSession();
             sessionGame = CFG.game;
             sessionAction = CFG.gameAction;
             lastSessionGen = Clock399s43.sessionGeneration();
-            HourlyWarfare399s60.resetSession();
+            HourlyWarfare399s60.resetSession(); // Also resets hourly recovery.
             LightCache399s61.reset();
         } finally {
             resettingSession = false;
@@ -100,6 +99,8 @@ public final class HourlyScheduler399s57 {
     }
 
     public static void freezeClosingTurn(int turn) {
+        ensureSession(turn);
+        if (sealed && closingTurn == turn) return;
         HourlyRecovery399s57.freezeClosingTurn(turn);
         closingTurn = turn;
         sealed = true;

@@ -352,6 +352,11 @@ final class LawDesk400 {
     private static void rebuild() {
         cats = LawData400.categories(me);
         rows = LawData400.rows(category, me, turn);
+        if (category == Law400.TRADE) {
+            for (int i = rows.size() - 1; i >= 0; i--) {
+                if ("tradeDesk".equals(rows.get(i).key)) rows.remove(i);
+            }
+        }
         info = LawData400.info(category, me, turn);
         hint = LawData400.hint(category, me);
         cached = null;
@@ -859,9 +864,6 @@ final class LawDesk400 {
                 return;
             case LawData400.ACT_EARLY:
                 handOff((LawData400.PartyAct) b.data, true);
-                return;
-            case LawData400.ACT_OPEN_TRADE:
-                openTrade();
                 return;
             default:
                 break;

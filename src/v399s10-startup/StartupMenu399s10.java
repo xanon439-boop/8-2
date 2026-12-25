@@ -6,15 +6,11 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 public final class StartupMenu399s10 {
     private StartupMenu399s10() {}
 
-    private static final int MAIN = 0, SINGLE = 1;
-    private static final int PLAY = 10, CREDITS = 11, BACK = 12, PANEL = 13, MUSIC = 14, VERSION = 15;
-    private static final int[][] RECTS = new int[16][4];
-    private static final int[] PRIMARY = {PLAY, 5, CREDITS, 7};
-    private static final int[] TOOLS = {3, 4, 6};
-    private static final String[] LABELS = {"继续游戏", "开始游戏", "载入游戏", "编辑器", "教程",
-            "游戏选项", "成就", "离开游戏", "<", ">", "单人游戏", "制作名单", "返回"};
-    private static int page;
-    private static boolean credits;
+    private static final int OPTIONS = 3, EXIT = 4, MUSIC = 5, PREV = 6, NEXT = 7, PANEL = 8, VERSION = 9;
+    private static final int[][] RECTS = new int[VERSION + 1][4];
+    private static final String[] LABELS = {"继续游戏", "开始游戏", "载入游戏", "游戏选项", "离开游戏",
+            "♪ 音乐", "<", ">"};
+    private static boolean musicExpanded;
     private static final Color IVORY = new Color(0xFFF0C6FF);
     private static final Color GOLD = new Color(0xE8C582FF);
     private static final Color MUTED = new Color(0x938E81FF);
@@ -25,7 +21,8 @@ public final class StartupMenu399s10 {
 
     public static void onEnter() {
         StartupConfig399s10.ensureLoaded();
-        changePage(MAIN, false);
+        musicExpanded = false;
+        invalidateLayout();
         StartupSave399s10.pendingNewGameDispatch = false;
         StartupSave399s10.refresh(true);
     }
@@ -48,9 +45,7 @@ public final class StartupMenu399s10 {
         r[3] = h;
     }
 
-    private static void changePage(int next, boolean showCredits) {
-        page = next;
-        credits = showCredits;
+    private static void invalidateLayout() {
         cancelTouch();
         width = 0;
         for (int i = 0; i < PANEL; i++) rect(i, 0, 0, 0, 0);
@@ -70,40 +65,23 @@ public final class StartupMenu399s10 {
         int x = left + pad, span = panelW - 2 * pad, y = top + pad;
         int inner = panelH - 2 * pad;
         rect(PANEL, left, top, panelW, panelH);
-        if (page == MAIN) {
-            int row = (inner - 5 * gap) * 5 / 23;
-            for (int id : PRIMARY) {
-                rect(id, x, y, span, row);
-                y += row + gap;
-            }
-            y += gap;
-            int col = (span + gap) / 3;
-            for (int i = 0; i < TOOLS.length; i++) {
-                rect(TOOLS[i], x + i * col, y, i == 2 ? span - 2 * col : col - gap, top + panelH - pad - y);
-            }
-        } else {
-            int row = (inner - 3 * gap) * 2 / 9;
-            int card = inner - 3 * (row + gap);
-            rect(0, x, y, span, card);
-            y += card + gap;
-            rect(1, x, y, span, row);
-            rect(2, x, y + row + gap, span, row);
-            rect(BACK, x, y + 2 * (row + gap), span, row);
+        int row = (inner - 4 * gap) * 2 / 11;
+        int card = inner - 4 * (row + gap);
+        rect(0, x, y, span, card);
+        y += card + gap;
+        for (int id = 1; id <= EXIT; id++) {
+            rect(id, x, y, span, row);
+            y += row + gap;
         }
 
-        int bar = Math.round(Math.max(38f, Math.min(66f, h * .068f)));
-        int barW = Math.round(Math.max(240f, Math.min(560f, w * .28f)));
+        int bar = Math.round(Math.max(38f, Math.min(56f, h * .06f)));
         int barY = Math.max(12, Math.round(h * .025f));
-        int button = bar * 4 / 5, inset = (bar - button) / 2;
-        int musicRight = w - Math.min(pad / 2, w / 8);
-        int minBarW = Math.min(musicRight, 2 * button + 3 * inset);
-        int musicX = Math.min(musicRight - minBarW, Math.max(left + panelW + pad, musicRight - barW));
-        inset = Math.min(inset, minBarW / 5);
-        button = Math.min(button, (minBarW - 3 * inset) / 2);
-        int buttonY = barY + (bar - button) / 2;
-        rect(MUSIC, musicX, barY, musicRight - musicX, bar);
-        rect(9, musicRight - inset - button, buttonY, button, button);
-        rect(8, musicRight - 2 * (inset + button), buttonY, button, button);
+        int right = w - left;
+        int musicW = Math.min(right - left - panelW - gap, bar * (musicExpanded ? 7 : 3));
+        int arrow = musicExpanded ? Math.min(bar, musicW / 4) : 0;
+        rect(PREV, right - musicW, barY, arrow, bar);
+        rect(MUSIC, right - musicW + arrow, barY, musicW - 2 * arrow, bar);
+        rect(NEXT, right - arrow, barY, arrow, bar);
         rect(VERSION, left, barY, panelW, bar);
     }
 
@@ -114,42 +92,24 @@ public final class StartupMenu399s10 {
         StartupAssets399s10.drawVignette(oSB, w, h, .55f);
         int[] r = RECTS[PANEL];
         StartupAssets399s10.drawMenuPanel(oSB, r[0], r[1], r[2], r[3]);
-        if (page == MAIN) {
-            for (int id : PRIMARY) drawButton(oSB, id);
-            for (int id : TOOLS) drawButton(oSB, id);
-        } else {
-            drawContinue(oSB, save);
-            drawButton(oSB, 1);
-            drawButton(oSB, 2);
-            drawButton(oSB, BACK);
-        }
+        drawContinue(oSB, save);
+        for (int id = 1; id <= EXIT; id++) drawButton(oSB, id);
 
-        String title = StartupMusic399s10.getCurrentTitle();
-        if (!title.equals(track)) {
-            track = title;
-            musicLabel = "♪ " + title;
+        if (musicExpanded) {
+            String title = StartupMusic399s10.getCurrentTitle();
+            if (!title.equals(track)) {
+                track = title;
+                musicLabel = "♪ " + title;
+            }
+            drawButton(oSB, PREV);
+            drawButton(oSB, NEXT);
         }
-        r = RECTS[MUSIC];
-        StartupAssets399s10.drawMenuPanel(oSB, r[0], r[1], r[2], r[3]);
-        int pad = r[3] / 4;
-        int titleW = Math.max(0, RECTS[8][0] - r[0] - 2 * pad);
-        if (titleW > 0) StartupAssets399s10.drawFittedText(oSB, musicLabel, r[0] + pad, r[1],
-                titleW, r[3], .82f, GOLD, false);
-        drawButton(oSB, 8);
-        drawButton(oSB, 9);
+        drawButton(oSB, MUSIC);
         r = RECTS[VERSION];
+        int pad = r[3] / 4;
         StartupAssets399s10.drawMenuPanel(oSB, r[0], r[1], r[2], r[3]);
         StartupAssets399s10.drawFittedText(oSB, StartupConfig399s10.versionStamp,
                 r[0] + pad, r[1], r[2] - 2 * pad, r[3], 1.1f, STAMP, true);
-        if (credits) {
-            StartupAssets399s10.drawVignette(oSB, w, h, .85f);
-            int x = w / 3, y = h / 3, line = h / 15;
-            StartupAssets399s10.drawMenuPanel(oSB, x, y, x, 5 * line);
-            int tx = x + pad, tw = x - 2 * pad;
-            StartupAssets399s10.drawFittedText(oSB, "制作名单", tx, y + line / 2, tw, line, 1.2f, GOLD, true);
-            StartupAssets399s10.drawFittedText(oSB, "原作  Łukasz Jakowski", tx, y + 2 * line, tw, line, 1f, IVORY, true);
-            StartupAssets399s10.drawFittedText(oSB, "点击任意位置返回", tx, y + 7 * line / 2, tw, line, .8f, GOLD, true);
-        }
     }
 
     private static void drawContinue(SpriteBatch b, StartupSave399s10.SavePreview save) {
@@ -186,12 +146,12 @@ public final class StartupMenu399s10 {
     private static void drawButton(SpriteBatch b, int id) {
         int[] r = RECTS[id];
         int x = r[0], y = r[1], w = r[2], h = r[3];
-        boolean down = !credits && pressedId == id;
+        boolean down = pressedId == id;
         if (!StartupAssets399s10.drawHudButton(b, x, y, w, h, id == 1, down))
             StartupAssets399s10.drawMenuPanel(b, x, y, w, h);
-        String label = LABELS[id];
+        String label = id == MUSIC && musicExpanded ? musicLabel : LABELS[id];
         StartupAssets399s10.drawFittedText(b, label, x + w / 12, y + h / 5 + (down ? 1 : 0),
-                w - 2 * (w / 12), h - 2 * (h / 5), id == 1 ? 1.3f : 1f, id >= 8 ? GOLD : IVORY, true);
+                w - 2 * (w / 12), h - 2 * (h / 5), id == 1 ? 1.3f : 1f, id >= MUSIC ? GOLD : IVORY, true);
     }
 
     private static boolean blocked() {
@@ -204,7 +164,6 @@ public final class StartupMenu399s10 {
 
     // Touch forwards top-origin coordinates to MenuManager.actionDown/actionUp.
     private static int hit(int x, int y) {
-        if (credits) return CREDITS;
         for (int id = available && StartupSave399s10.CURRENT.available ? 0 : 1; id < PANEL; id++) {
             int[] r = RECTS[id];
             if (x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]) return id;
@@ -238,15 +197,6 @@ public final class StartupMenu399s10 {
         if (dragCancelled || id < 0 || hit(screenX, screenY) != id) return true;
         StartupMusic399s10.playClick();
         switch (id) {
-            case PLAY:
-                changePage(SINGLE, false);
-                break;
-            case BACK:
-                changePage(MAIN, false);
-                break;
-            case CREDITS:
-                changePage(MAIN, !credits);
-                break;
             case 0:
                 StartupSave399s10.continueLatest();
                 break;
@@ -259,27 +209,21 @@ public final class StartupMenu399s10 {
                 CFG.menuManager.setViewID(Menu.eLOADGAME);
                 CFG.menuManager.setOrderOfMenu_LoadGame();
                 break;
-            case 3:
-                SaveManager.gameCanBeContinued = false;
-                CFG.menuManager.setViewID(Menu.eEDITOR);
-                break;
-            case 4:
-                CFG.setDialogType(Dialog.START_TUTORIAL);
-                break;
-            case 5:
+            case OPTIONS:
                 CFG.goToMenu2 = Menu.eMAINMENU;
                 CFG.menuManager.setViewID(Menu.eSETTINGS);
                 break;
-            case 6:
-                CFG.menuManager.setViewID(Menu.eACHIEVEMENTS);
-                break;
-            case 7:
+            case EXIT:
                 CFG.setDialogType(Dialog.EXIT_GAME);
                 break;
-            case 8:
+            case MUSIC:
+                musicExpanded = !musicExpanded;
+                invalidateLayout();
+                break;
+            case PREV:
                 StartupMusic399s10.prevTrack();
                 break;
-            case 9:
+            case NEXT:
                 StartupMusic399s10.nextTrack();
                 break;
         }

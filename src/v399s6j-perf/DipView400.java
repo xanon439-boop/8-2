@@ -259,7 +259,8 @@ final class DipView400 {
             DipData400.Item item = rows.get(i);
             int width = 0;
             for (int k = 0; k < item.buttons.size(); k++) {
-                width += DipLayout400.dp(density, item.buttons.get(k).widthDp()) + l.dp8;
+                DipData400.Btn btn = item.buttons.get(k);
+                if (DipDesk400.buttonVisible(btn)) width += DipLayout400.dp(density, btn.widthDp()) + l.dp8;
             }
             reserve = Math.max(reserve, width);
         }
@@ -323,8 +324,8 @@ final class DipView400 {
         for (DipLayout400.Hot h : l.hots) {
             if (h.id != DipLayout400.HOT_BUTTON || h.arg >= rows.size()) continue;
             DipData400.Item it = rows.get(h.arg);
-            if (h.arg2 >= it.buttons.size()) continue;
-            drawButton(b, l, h, it, it.buttons.get(h.arg2));
+            DipData400.Btn btn = DipDesk400.visibleButton(it, h.arg2);
+            if (btn != null) drawButton(b, l, h, it, btn);
         }
     }
 
@@ -369,7 +370,7 @@ final class DipView400 {
         if (!DipDesk400.confirmLive()) return null;
         for (DipData400.Item it : DipDesk400.rows) {
             for (DipData400.Btn btn : it.buttons) {
-                if (DipDesk400.confirming(it.key, btn)) {
+                if (DipDesk400.buttonVisible(btn) && DipDesk400.confirming(it.key, btn)) {
                     return confirmSentence(btn);
                 }
             }

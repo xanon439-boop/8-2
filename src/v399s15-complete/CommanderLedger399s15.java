@@ -26,7 +26,9 @@ public final class CommanderLedger399s15 {
     private static boolean open, dirty;
     private static int activeTab, page, leadA, leadB;
     private static final int[] pressed = new int[16];
-    private static final String[] tabs = {"战局总览","陆战伤亡","海战沉损","将领特质"};
+    private static final String[] tabs = {"战局总览","战损详情","将领特质"};
+    private static final String[] filters = {"陆战","海战"};
+    private static int lossFilter;
     private static final String[] labels = {"陆军阵亡人力","装甲/火炮损毁","海军沉舰总数","海军舰体损伤","重创脱离数"};
     private static final boolean[] capturedPointers = new boolean[16];
     private static final boolean[] closeOnRelease = new boolean[capturedPointers.length];
@@ -285,9 +287,11 @@ public final class CommanderLedger399s15 {
         if (!isCaptured(pointer)) return visible;
         int action = pressed[pointer];
         if (visible && action >= 0 && action == hit(x, y)) {
-            if (action < 4) {
+            if (action < tabs.length) {
                 activeTab = action;
                 page = 0;
+            } else if (action < tabs.length + filters.length) {
+                lossFilter = action - tabs.length;
             } else page = (page + 1) % ((cards.size() + 4) / 5);
         }
         boolean close = visible && closeOnRelease[pointer] && isCloseArea(x, y);
@@ -391,7 +395,7 @@ public final class CommanderLedger399s15 {
 
     private static void resetView() {
         dirty = true;
-        activeTab = page = 0;
+        activeTab = page = lossFilter = 0;
         Arrays.fill(pressed, -1);
     }
 
@@ -400,8 +404,30 @@ public final class CommanderLedger399s15 {
         int w = width(), s = rowHeight(), u = x - (CFG.GAME_WIDTH - w) / 2 - 8;
         int v = y - (CFG.GAME_HEIGHT - 15 * s) / 2;
         if (u < 0 || u >= w - 16) return -1;
-        if (v >= s + 8 && v < 2 * s + 8) return ((u + 1) * 4 - 1) / (w - 16);
-        return activeTab == 3 && cards.size() > 5 && v >= 13 * s && v < 14 * s ? 4 : -1;
+        if (v >= s + 8 && v < 2 * s + 8) return segment(u, w - 16, tabs.length);
+        if (activeTab == 1 && v >= 2 * s + 8 && v < 3 * s + 8) {
+            int index = segment(u, w - 16, filters.length);
+            return index < 0 ? -1 : tabs.length + index;
+        }
+        return activeTab == 2 && cards.size() > 5 && v >= 13 * s && v < 14 * s
+                ? tabs.length + filters.length : -1;
+    }
+
+    private static int segment(int u, int width, int count) {
+        int index = ((u + 1) * count - 1) / width;
+        return u < width * (index + 1) / count - 2 ? index : -1;
+    }
+
+    private static void drawChoices(SpriteBatch b, String[] choices, int selected,
+                                    int left, int top, int width, int s) {
+        for (int i = 0; i < choices.length; i++) {
+            int offset = width * i / choices.length;
+            int x = left + offset, size = width * (i + 1) / choices.length - offset - 2;
+            rect(b,x,top,size,s,i == selected ? GOLD : BRASS);
+            if (i != selected) rect(b,x+1,top+1,size-2,s-2,STEEL);
+            text(b,choices[i],x+(size-choices[i].length()*CFG.TEXT_HEIGHT)/2,
+                    top+s/4,i == selected ? STEEL : BRASS);
+        }
     }
 
     private static void rect(SpriteBatch batch, int x, int y, int w, int h, Color color) {
@@ -426,7 +452,6 @@ public final class CommanderLedger399s15 {
 
     private static final String[][] cachedSummary = new String[2][6];
     private static final Image[] flags = new Image[2];
-    private static final double[][] weight = new double[2][3];
     private static final String[][] recent = new String[3][9];
     private static final ArrayList<String> cards = new ArrayList<String>();
     private static final ArrayList<Integer> scores = new ArrayList<Integer>();
@@ -454,9 +479,6 @@ public final class CommanderLedger399s15 {
         a[3] = Long.toString(row.sunk);
         a[4] = amount(row.hull);
         a[5] = Long.toString(row.detached);
-        weight[n][1] = row.men + row.equipment;
-        weight[n][2] = row.sunk + row.hull + row.detached;
-        weight[n][0] = weight[n][1] + weight[n][2];
     }
 
     private static void refresh() {
@@ -498,42 +520,30 @@ public final class CommanderLedger399s15 {
         Color c = b.getColor();
         float r = c.r, g = c.g, blue = c.b, a = c.a;
         boolean enhanced = CompleteConfig399s15.ledgerEnhancedUi;
-        int w = width(), s = rowHeight(), h = 15*s, t = enhanced ? activeTab : 0;
+        int w = width(), s = rowHeight(), h = 15*s;
+        boolean details = enhanced && activeTab == 1;
+        boolean traits = enhanced && activeTab == 2;
+        int t = details ? lossFilter + 1 : 0;
         int x = (CFG.GAME_WIDTH-w)/2, y = (CFG.GAME_HEIGHT-h)/2;
         int l = x+8, d = w-16, pad = s/4;
         try {
-            for (int i = 0; i <= (enhanced ? 3 : 0); i += 3) {
-                rect(b,x+i,y+i,w-2*i,h-2*i,BRASS);
-                rect(b,x+i+1,y+i+1,w-2*i-2,h-2*i-2,i == 0 ? STEEL : BAND);
-            }
+            rect(b,x,y,w,h,enhanced ? BAND : STEEL);
             rect(b,l,y+6,d,s,STEEL);
-            if (enhanced) for (int i = 0; i < 4; i++)
-                rect(b,(i&1)==0 ? x+5 : x+w-7,i<2 ? y+5 : y+h-7,2,2,GOLD);
             text(b,"最高统帅部 · 陆海战损总账",l+pad,y+6+pad,GOLD);
             rect(b,l+d-s,y+6,s,s,BRASS);
             rect(b,l+d-s+1,y+7,s-2,s-2,STEEL);
             text(b,"×",l+d-s+s/3,y+6+pad,GOLD);
-            if (enhanced) for (int i = 0; i < 4; i++) {
-                int u = l+d*i/4, v = y+s+8, size = d*(i+1)/4-d*i/4-2;
-                rect(b,u,v,size,s,i == t ? GOLD : BRASS);
-                if (i != t) rect(b,u+1,v+1,size-2,s-2,STEEL);
-                text(b,tabs[i],u+size/2-2*CFG.TEXT_HEIGHT,v+pad,i == t ? STEEL : BRASS);
-            }
-            if (t < 3) {
-                int v = y+3*s;
+            if (enhanced) drawChoices(b,tabs,activeTab,l,y+s+8,d,s);
+            if (details) drawChoices(b,filters,lossFilter,l,y+2*s+8,d,s);
+            if (!traits) {
+                int line = details ? 4 : 3;
+                int v = y+line++*s;
                 for (int i = 0; i < 2; i++) {
                     int u = l+i*d*7/10;
                     b.setColor(Color.WHITE);
                     if (flags[i] != null) flags[i].draw(b,u,v,s,s*2/3);
                     text(b,cachedSummary[i][0],u+s+6,v,INK);
                 }
-                if (enhanced) {
-                    double total = weight[0][t]+weight[1][t];
-                    int len = d/3, split = total > 0 ? (int)(len*weight[0][t]/total) : len/2;
-                    rect(b,l+d/3,v+pad,len,pad,CompleteConfig399s15.alertRed);
-                    if (split > 0) rect(b,l+d/3,v+pad,split,pad,CompleteConfig399s15.victoryGreen);
-                }
-                int line = 4;
                 for (int i = t == 2 ? 2 : 0; i < (t == 1 ? 2 : 5); i++) {
                     v = y+line*s;
                     rect(b,l,v,d,s,(line++&1)==0 ? STEEL : BAND);
@@ -542,13 +552,13 @@ public final class CommanderLedger399s15 {
                     text(b,cachedSummary[1][i+1],l+d*7/10,v+pad,INK);
                 }
                 text(b,"近期关键战役",l+pad,y+line++*s+pad,GOLD);
-                for (int i = 0; line < (t == 0 ? 11 : 14) && recent[t][i] != null; i++)
+                for (int i = 0; line < (enhanced ? 15 : 11) && recent[t][i] != null; i++)
                     text(b,recent[t][i],l+pad,y+line++*s+pad,INK);
             }
-            if (t == 0 || t == 3) {
-                int start = t == 0 ? 0 : page*5, v = y+(t == 0 ? 11 : 3)*s;
+            if (!enhanced || traits) {
+                int start = traits ? page*5 : 0, v = y+(traits ? 3 : 11)*s;
                 if (cards.isEmpty()) text(b,"暂无将领记录",l+pad,v,INK);
-                for (int i = start; i < cards.size() && i < start+(t == 0 ? 2 : 5); i++, v += 2*s) {
+                for (int i = start; i < cards.size() && i < start+(traits ? 5 : 2); i++, v += 2*s) {
                     rect(b,l,v,d,2*s-pad,STEEL);
                     text(b,cards.get(i),l+pad,v+pad,INK);
                     int len = d-2*pad;
@@ -556,7 +566,7 @@ public final class CommanderLedger399s15 {
                     int fill = (int)(len*Math.min(1.0,scores.get(i)/(double)Math.max(1,CompleteConfig399s15.traitUnlockBattles)));
                     if (fill > 0) rect(b,l+pad,v+s+pad,fill,pad,BRASS);
                 }
-                if (t == 3 && cards.size() > 5) text(b,"下一页 ›",l+pad,y+13*s+pad,GOLD);
+                if (traits && cards.size() > 5) text(b,"下一页 ›",l+pad,y+13*s+pad,GOLD);
             }
         } finally {
             b.setColor(r,g,blue,a);

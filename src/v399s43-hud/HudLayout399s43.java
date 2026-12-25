@@ -88,9 +88,9 @@ public final class HudLayout399s43 {
 
         int inset=pad;
         int modeRoom=Math.max(0,h-inset-Math.max(clockY+clockH,railY+railH)-gap);
-        // The army span below reserves the full dock width on both sides.
-        int limit=Math.max(0,contentW*34/100-inset-gap-2*MODE_PAD);
-        int preferred=Math.max(54,Math.min(76,Math.min(contentW/15,h/8)));
+        // Cap the dock including its padding. The army span reserves the outer gaps below.
+        int limit=Math.max(0,contentW*28/100-2*MODE_PAD);
+        int preferred=Math.max(54,Math.min(68,Math.min(contentW/15,h/8)));
         modeSize=modes==0?0:Math.min(preferred,limit/modes);
         modeHeight=Math.min(Math.max(0,modeRoom-2*MODE_PAD),Math.max(56,Math.min(80,modeSize*11/10)));
         modesW=modes*modeSize+2*MODE_PAD;

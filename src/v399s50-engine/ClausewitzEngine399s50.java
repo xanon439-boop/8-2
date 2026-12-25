@@ -8,10 +8,10 @@ import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 
 public final class ClausewitzEngine399s50 {
-    private static int[] lastMinimapOwners = new int[0];
-    private static int[] lastStabilityOwners = new int[0];
-    private static int minimapSize = -1;
-    private static int stabilitySize = -1;
+    private static int[] ownerSnapshot;
+    private static long ownerRevision;
+    private static long lastStabilityRevision = -1;
+    private static long lastMinimapRevision = -1;
     private static int stabilityRevision;
     private static int minimapRevision;
     private static boolean minimapDirty = true;
@@ -410,18 +410,20 @@ public final class ClausewitzEngine399s50 {
         return lastGameRef == null ? 0 : lastGameRef.getProvincesSize();
     }
 
-    private static boolean hasOwnersChanged(int[] snapshot) {
-        boolean changed = false;
+    // Ownership can change between the two hooks even within one turn.
+    private static void refreshOwnerRevision() {
         int size = ownerCount();
+        boolean changed = ownerSnapshot == null || ownerSnapshot.length != size;
+        if (changed) ownerSnapshot = new int[size];
         for (int i = 0; i < size; i++) {
             Province prov = lastGameRef.getProvince(i);
             int owner = prov == null ? Integer.MIN_VALUE : prov.getCivID();
-            if (owner != snapshot[i]) {
-                snapshot[i] = owner;
+            if (owner != ownerSnapshot[i]) {
+                ownerSnapshot[i] = owner;
                 changed = true;
             }
         }
-        return changed;
+        if (changed) ownerRevision++;
     }
 
     private static boolean regularMacroTick() {
@@ -437,12 +439,10 @@ public final class ClausewitzEngine399s50 {
 
     public static synchronized boolean shouldRunStabilityTick() {
         checkSession(Game_Calendar.TURN_ID);
-        int size = ownerCount();
-        if (lastStabilityOwners.length < size) lastStabilityOwners = new int[size];
-        boolean changed = hasOwnersChanged(lastStabilityOwners);
+        refreshOwnerRevision();
         int revision = RailWorks399s36.stateRevision();
-        boolean run = changed || stabilitySize != size || stabilityRevision != revision || regularMacroTick();
-        stabilitySize = size;
+        boolean run = lastStabilityRevision != ownerRevision || stabilityRevision != revision || regularMacroTick();
+        lastStabilityRevision = ownerRevision;
         stabilityRevision = revision;
         return run;
     }
@@ -457,17 +457,15 @@ public final class ClausewitzEngine399s50 {
         checkSession(turn);
         ViewsManager views = CFG.viewsManager;
         int view = views == null ? -1 : views.getActiveViewID();
-        int size = ownerCount();
-        if (lastMinimapOwners.length < size) lastMinimapOwners = new int[size];
-        boolean changed = hasOwnersChanged(lastMinimapOwners);
+        refreshOwnerRevision();
         int revision = RailWorks399s36.stateRevision();
         if (!minimapDirty && turn > 2 && turn - lastMinimapTurn < 15
-                && view == minimapView && !changed && minimapSize == size
+                && view == minimapView && lastMinimapRevision == ownerRevision
                 && revision == minimapRevision) return false;
         minimapDirty = false;
         lastMinimapTurn = turn;
         minimapView = view;
-        minimapSize = size;
+        lastMinimapRevision = ownerRevision;
         minimapRevision = revision;
         return true;
     }
@@ -486,8 +484,10 @@ public final class ClausewitzEngine399s50 {
         synchronized (AI_LOCK) {
             resetAiCache(CFG.game);
         }
-        stabilitySize = -1;
-        minimapSize = -1;
+        ownerSnapshot = null;
+        ownerRevision = 0;
+        lastStabilityRevision = lastMinimapRevision = -1;
+        stabilityRevision = minimapRevision = 0;
         minimapDirty = true;
         minimapView = -1;
         lastMinimapTurn = -1;

@@ -337,22 +337,18 @@ public final class Clock399s43 {
         if (System.nanoTime() - start >= FRAME_NS) return false;
         dispatchFrame = frameId;
         HourlyScheduler399s57.freezeClosingTurn(turn);
-        HourlyRecovery399s57.freezeClosingTurn(turn);
         return true;
     }
 
     public static boolean tickBackgroundFromRts() {
         if (!inGame() || !RTS.isEnabled()) return false;
-        if (calendarBlocked() || ClausewitzEngine399s50.hasUrgentMessage()) return true;
         Game_Action$TurnStates state = CFG.gameAction.getActiveTurnState();
-        if (paused() && !RTS.PAUSED_BY_NEXT_TURN) {
-            boolean finishing = state == Game_Action$TurnStates.LOADING_NEXT_TURN
-                    && Game_Calendar.TURN_ID > turn;
-            boolean anchoring = state == Game_Action$TurnStates.INPUT_ORDERS
-                    && (nativeTurn || (pending && changed()));
-            if (!finishing && !anchoring) return true;
-        }
         if (state != Game_Action$TurnStates.INPUT_ORDERS) return false;
+        if (calendarBlocked() || ClausewitzEngine399s50.hasUrgentMessage()) return true;
+        if (paused() && !RTS.PAUSED_BY_NEXT_TURN) {
+            boolean anchoring = nativeTurn || (pending && changed());
+            if (!anchoring) return true;
+        }
         pumpBackgroundTurn();
         return true;
     }

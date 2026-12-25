@@ -10,7 +10,7 @@ import static age.of.civilizations2.jakowski.lukasz.HudLayout399s43.*;
 import static age.of.civilizations2.jakowski.lukasz.HudSkin399s43.*;
 public final class HudRoot399s43 {
     private HudRoot399s43() {}
-    private static final String[] MODES = {"政治", "外交", "补给", "地形", "铁路"};
+    private static final String[] MODES = {"政治", "外交", "补给", "地形", "铺轨"};
     private static final Color hudColor = new Color(1f, 1f, 1f, 1f);
     private static final int TACTICAL = Integer.MIN_VALUE;
     private static final int COMBAT_CARD = Integer.MIN_VALUE + 1;

@@ -73,6 +73,7 @@ public final class Hoi4MapStyle514 {
     private static ShaderProgram shader;
     private static int cursor, lastSize, lastTurn, lastFactor, frames;
     private static float lastWidth, lastHeight, lastRealWidth;
+    private static float minBorderX, maxBorderX;
     private static int[] owners = new int[0], colors = new int[0];
 
     private static void flush() {
@@ -86,6 +87,8 @@ public final class Hoi4MapStyle514 {
     }
 
     private static void vertex(float x, float y, float r, float g, float b, float a) {
+        minBorderX = Math.min(minBorderX, x);
+        maxBorderX = Math.max(maxBorderX, x);
         vertices[cursor++] = x;
         vertices[cursor++] = y;
         vertices[cursor++] = r;
@@ -227,6 +230,8 @@ public final class Hoi4MapStyle514 {
             for (int i = 0; i < meshes.size(); i++) meshes.get(i).dispose();
         }
         meshes.clear();
+        minBorderX = Float.MAX_VALUE;
+        maxBorderX = -Float.MAX_VALUE;
         cursor = 0;
         lastGame = lastMap = null;
     }
@@ -248,6 +253,9 @@ public final class Hoi4MapStyle514 {
         boolean changed = CFG.game != lastGame || CFG.map != lastMap || size != lastSize
                 || factor != lastFactor || worldW != lastWidth || height != lastHeight
                 || realWidth != lastRealWidth || colors.length != civCount;
+        if (!changed && turn == lastTurn && ++frames < 12) return;
+        frames = 0;
+        lastTurn = turn;
         if (colors.length != civCount) colors = new int[civCount];
         for (int i = 0; i < civCount; i++) {
             Civilization c = CFG.game.getCiv(i);
@@ -255,9 +263,6 @@ public final class Hoi4MapStyle514 {
             if (colors[i] != rgb) changed = true;
             colors[i] = rgb;
         }
-        if (!changed && turn == lastTurn && ++frames < 12) return;
-        frames = 0;
-        lastTurn = turn;
         if (owners.length != size) owners = new int[size];
         for (int i = 0; i < size; i++) {
             Province p = CFG.game.getProvince(i);
@@ -338,9 +343,11 @@ public final class Hoi4MapStyle514 {
             double w = width;
             double normOx = ox - Math.floor((double) ox / w) * w;
             float baseOffset = (float) (normOx - 2.0 * w);
-            float maxOffset = CFG.GAME_WIDTH / scale + 64f;
+            // Unwrapped seam vertices and glow may extend past either world edge.
+            float viewRight = CFG.GAME_WIDTH / scale;
+            float maxOffset = viewRight - Math.min(0f, minBorderX);
             for (float offset = baseOffset; offset <= maxOffset; offset += width) {
-                if (offset + width < -64f) continue;
+                if (offset + maxBorderX < 0f || offset + minBorderX > viewRight) continue;
                 shader.setUniformf("u_mapOffset", offset, oy);
                 for (int i = 0; i < meshes.size(); i++) {
                     meshes.get(i).render(shader, GL20.GL_TRIANGLES);

@@ -202,7 +202,17 @@ final class LawView400 {
         }
         int cap = Math.max(1, (l.rowsH - l.rowH) / Math.max(1, l.th + l.pad));
         for (int k = 0; k < texts.size(); k++) {
-            for (String line : DipView400.wrap(texts.get(k), dw, 99)) {
+            String value = texts.get(k);
+            // 短冷却或效果能完整放下时共用上一行，状态提示保留独立颜色。
+            int prev = d.lines.size() - 1;
+            if (prev >= 0 && kinds.get(k) == KIND_DIM && d.kinds.get(prev) != KIND_STATUS) {
+                String joined = d.lines.get(prev) + " · " + value;
+                if (CFG.frontTextWidth(joined) <= dw) {
+                    d.lines.set(prev, joined);
+                    continue;
+                }
+            }
+            for (String line : DipView400.wrap(value, dw, 99)) {
                 d.lines.add(line);
                 d.kinds.add(kinds.get(k));
             }
