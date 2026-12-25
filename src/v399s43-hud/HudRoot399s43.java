@@ -17,6 +17,64 @@ public final class HudRoot399s43 {
     static boolean drawingTactical;
     private static int pressed;
 
+    public static boolean isLegacyMessageType(Message_Type type) {
+        if (type == null) return false;
+        String n = type.name();
+        return "BULIT_FARM".equals(n)
+                || "BULIT_LIBRARY".equals(n)
+                || "BULIT_TOWER".equals(n)
+                || "BUILT_WORKSHOP".equals(n)
+                || "BUILT_ARMOURY".equals(n)
+                || "BUDGET".equals(n)
+                || "GOODS_LOW".equals(n)
+                || "HIGH_INFLATION".equals(n)
+                || "INVESTMENTS_LOW".equals(n)
+                || "INVEST_IS_OVER".equals(n)
+                || "INVEST_IS_OVER_DEVELOPMENT".equals(n)
+                || "LOAN_REPAID".equals(n)
+                || "WAR_REPARATIONS_REPAID".equals(n)
+                || "DISEASE".equals(n)
+                || "FESTIVAL_IS_OVER".equals(n)
+                || "ASSMILIATION_IS_OVER".equals(n)
+                || "LOW_HAPPINESS".equals(n)
+                || "LOW_STABILITY".equals(n)
+                || "PLUNDER_REPROT".equals(n)
+                || "PLUNDER_REPROT_PLUNDRED".equals(n)
+                || "TECHNOLOGY_POINTS".equals(n)
+                || "TECHNOLOGY_RESEARCHED".equals(n)
+                || "NEW_AGE".equals(n)
+                || "GOLDEN_AGE".equals(n)
+                || "GOLDEN_AGE_MILITARY".equals(n)
+                || "GOLDEN_AGE_SCIENCE".equals(n)
+                || "HRE_ELECTIONS_IN_NEXT_TURN".equals(n)
+                || "HRE_NEW_EMPEROR".equals(n)
+                || "UNCIVILIZED".equals(n)
+                || "REBELS_SUPPORTED".equals(n)
+                || "GIFT".equals(n)
+                || "GIFT_ACCEPTED".equals(n)
+                || "GIFT_REFUSED".equals(n)
+                || "RELATIONS_INSULT".equals(n);
+    }
+
+    public static boolean isLegacyMapModeView(int viewId) {
+        if (viewId < 0) return false;
+        return viewId == ViewsManager.VIEW_INCOME_MODE
+                || viewId == ViewsManager.VIEW_TECHNOLOGY_MODE
+                || viewId == ViewsManager.VIEW_ECONOMY_MODE
+                || viewId == ViewsManager.VIEW_DEVELOPMENT_MODE
+                || viewId == ViewsManager.VIEW_PROVINCE_STABILITY_MODE
+                || viewId == ViewsManager.VIEW_DISEASES_MODE
+                || viewId == ViewsManager.VIEW_DISTANCE_MODE
+                || viewId == ViewsManager.VIEW_GROWTH_RATE_MODE
+                || viewId == ViewsManager.VIEW_HAPPINESS_MODE
+                || viewId == ViewsManager.VIEW_REVOLUTION_MODE
+                || viewId == ViewsManager.VIEW_IMPERIAL_MODE
+                || viewId == ViewsManager.VIEW_PROVINCE_VALUE_MODE
+                || viewId == ViewsManager.VIEW_LEVEL_OF_WATCH_TOWER_MODE
+                || viewId == ViewsManager.VIEW_CONTINENT_MODE
+                || viewId == ViewsManager.VIEW_BALANCE_MODE;
+    }
+
     private static void hideCombatCard() {
         Hoi4MobileCmd517.clearCombatCardBounds();
         if (pressed == COMBAT_CARD) pressed = 0;

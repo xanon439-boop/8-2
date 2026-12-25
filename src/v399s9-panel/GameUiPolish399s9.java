@@ -135,9 +135,31 @@ public final class GameUiPolish399s9 {
     }
 
     public static void reorderMapModesElements(java.util.List<MenuElement> elems) {
-        if (elems == null || elems.size() < 23) return;
-        int landMode = 10;
+        if (elems == null || elems.isEmpty()) return;
+        int minTopY = Integer.MAX_VALUE;
+        boolean canPrioritize = elems.size() >= 23;
+        for (MenuElement e : elems) {
+            if (e == null) canPrioritize = false;
+            else if (e.getVisible() && e.getHeight() > 0) minTopY = Math.min(minTopY, e.getPosY());
+        }
+
         for (int i = 0; i < elems.size(); i++) {
+            MenuElement e = elems.get(i);
+            // ResourceMap reuses a native row class at physical index 1.
+            if (i == 1 || e == null || !e.getVisible()) continue;
+            String name = e.getClass().getName();
+            if (name.contains("Desk348") || name.contains("Stance354") || name.contains("ResourceMap")) continue;
+            String type = name.substring(name.lastIndexOf('.') + 1);
+            if ((type.startsWith("Menu_InGame_MapModes$") || type.startsWith("Button_Menu_"))
+                    && HudRoot399s43.isLegacyMapModeView(e.getCurrent())) {
+                e.setVisible(false);
+                e.setClickable(false);
+            }
+        }
+        if (minTopY == Integer.MAX_VALUE) return;
+
+        int landMode = 10;
+        for (int i = 0; canPrioritize && i < elems.size(); i++) {
             MenuElement e = elems.get(i);
             if (!e.getVisible() || e.getHeight() <= 0
                     || !e.getClass().getName().endsWith("Desk348$Mode")) continue;
@@ -150,7 +172,28 @@ public final class GameUiPolish399s9 {
                 break; // Keep Buildings as the fallback.
             }
         }
-        reorderRows(elems, new int[] {0, 22, 15, landMode, 13}, -1);
+        int[] priorities = canPrioritize ? new int[] {0, 22, 15, landMode, 13} : new int[0];
+        // Each priority names one physical element. Only unranked entries need a Y/index sort.
+        MenuElement[] ranked = new MenuElement[priorities.length];
+        java.util.TreeMap<Long, MenuElement> remaining = new java.util.TreeMap<Long, MenuElement>();
+        for (int i = 0; i < elems.size(); i++) {
+            MenuElement e = elems.get(i);
+            if (e == null || !e.getVisible() || e.getHeight() <= 0) continue;
+            int tier = 0;
+            while (tier < priorities.length && priorities[tier] != i) tier++;
+            if (tier < priorities.length) ranked[tier] = e;
+            else remaining.put(((long) e.getPosY() << 32) | i, e);
+        }
+        int y = minTopY;
+        for (MenuElement e : ranked) {
+            if (e == null) continue;
+            e.setPosY(y);
+            y += e.getHeight() + CFG.PADDING;
+        }
+        for (MenuElement e : remaining.values()) {
+            e.setPosY(y);
+            y += e.getHeight() + CFG.PADDING;
+        }
     }
 
     public static void reorderBuildMenuElements(java.util.List<MenuElement> elems) {
