@@ -5,6 +5,21 @@ public final class Hoi4CombatSnapshot520 {
     private Hoi4CombatSnapshot520() {}
 
     private static final int CAP = 64;
+    public static final int EXT_INT_LEN = 48;
+    public static final int EXT_NAME_LEN = 6;
+    public static final int EXT_MASK_PROGRESS = 1;
+    public static final int EXT_MASK_WIDTH = 2;
+    public static final int EXT_MASK_TACTICS = 4;
+    public static final int EXT_MASK_SHIELD = 8;
+    public static final int EXT_MASK_MODS = 16;
+    public static final int EXT_MASK_DIVS = 32;
+    private static final boolean[] extValid = new boolean[CAP];
+    private static final int MAX_SLOTS = CAP;
+    private static final int[] extSeq = new int[MAX_SLOTS];
+    // Survives clear() so a delayed writer cannot reuse a token after a session restart.
+    private static int extClock;
+    private static final int[] extData = new int[CAP * EXT_INT_LEN];
+    private static final String[] extNames = new String[CAP * EXT_NAME_LEN];
     private static final int[] provId = new int[CAP];
     private static final int[] atkCiv = new int[CAP];
     private static final int[] defCiv = new int[CAP];
@@ -39,8 +54,26 @@ public final class Hoi4CombatSnapshot520 {
         clear();
     }
 
+    private static void advanceExtended(int slot) {
+        extValid[slot] = false;
+        if (++extClock == 0) ++extClock;
+        extSeq[slot] = extClock;
+    }
+
+    private static void clearExtended(int slot) {
+        advanceExtended(slot);
+        int base = slot * EXT_INT_LEN;
+        int first = slot * EXT_NAME_LEN;
+        java.util.Arrays.fill(extData, base, base + EXT_INT_LEN, 0);
+        java.util.Arrays.fill(extNames, first, first + EXT_NAME_LEN, null);
+    }
+
     public static synchronized void clear() {
         java.util.Arrays.fill(provId, -1);
+        java.util.Arrays.fill(extValid, false);
+        java.util.Arrays.fill(extSeq, 0);
+        java.util.Arrays.fill(extData, 0);
+        java.util.Arrays.fill(extNames, null);
         sequence = 0;
         lastTurn = lastSession = -1;
         lastAbsHour = -1;
@@ -122,6 +155,7 @@ public final class Hoi4CombatSnapshot520 {
         for (int i = 0; i < CAP; i++) {
             if (provId[i] != id) continue;
             if (stale(i, id, now, generation, step)) return;
+            clearExtended(i);
             if (!matches(i, attacker, defender, now, generation, step)
                     || !(forAttacker ? hasDefProvince[i] : hasAtkProvince[i])) {
                 // Keep the newest step as a tombstone for late writes to this province.
@@ -157,6 +191,7 @@ public final class Hoi4CombatSnapshot520 {
             if (provId[slot] >= 0 && (provId[i] < 0 || seq[i] < seq[slot])) slot = i;
         }
         if (provId[slot] >= 0 && stale(slot, id, now, generation, step)) return -1;
+        clearExtended(slot);
         provId[slot] = -1;
         absHour[slot] = now;
         dayStep[slot] = step;
@@ -215,6 +250,7 @@ public final class Hoi4CombatSnapshot520 {
             defProvMult[i] = provMult;
         }
         seq[i] = ++sequence;
+        advanceExtended(i);
         provId[i] = id;
     }
 
@@ -232,6 +268,7 @@ public final class Hoi4CombatSnapshot520 {
         if (i < 0 || !matches(i, attacker, defender, now, generation, step)) return;
         if (forAttacker ? !hasAtkProvince[i] || hasAtkFinal[i] : !hasDefProvince[i] || hasDefFinal[i]) return;
         seq[i] = ++sequence;
+        advanceExtended(i);
         if (forAttacker) {
             atkFinalMult[i] = finalMult;
             hasAtkFinal[i] = true;
@@ -318,6 +355,76 @@ public final class Hoi4CombatSnapshot520 {
         outDbl[6] = atkFinalMult[i];
         outDbl[7] = defFinalMult[i];
         return true;
+    }
+
+    private static int matchingSlot538(int id, int attacker, int defender, int t, int h, int generation) {
+        if (!validKey(id, attacker, defender, t, h) || lateMidnight(t, h, generation)) return -1;
+        int i = findSlotRaw(id, t, h, generation);
+        return i >= 0 && atkCiv[i] == attacker && defCiv[i] == defender
+                && absHour[i] == resolveAbsHour(t, h, generation) ? i : -1;
+    }
+
+    public static synchronized long currentSeq538(int id, int attacker, int defender, int turn,
+            int hour, int generation) {
+        int i = matchingSlot538(id, attacker, defender, turn, hour, generation);
+        // The full-key caller requires a positive long even when the sign bit is set.
+        return i < 0 ? 0L : (extSeq[i] & 0xffffffffL);
+    }
+
+    private static int provinceSlot538(int id) {
+        for (int i = 0; i < CAP; i++) {
+            if (provId[i] == id && valid(i)) return i;
+        }
+        return -1;
+    }
+
+    public static synchronized int currentSeq538(int provId) {
+        int i = provinceSlot538(provId);
+        return i < 0 ? 0 : extSeq[i];
+    }
+
+    public static synchronized boolean recordExtended538(int provId, int expectedSeq,
+            int[] ints48, String[] names6) {
+        return storeExtended538(provinceSlot538(provId), expectedSeq, ints48, names6);
+    }
+
+    /**
+     * 0..2 progress and source, 3..11 widths, counts and reinforcement,
+     * 12..17 tactics and shields, 18..26 signed modifiers, 27..29 row counts and mask.
+     * 30..47 are organization, HP and armor triples in name order (attack 0..2, defense 3..5).
+     */
+    public static synchronized boolean recordExtended538(int id, int attacker, int defender, int turn,
+            int hour, int generation, long expectedSeq, int[] data, String[] names) {
+        if (expectedSeq <= 0L || expectedSeq > 0xffffffffL) return false;
+        int i = matchingSlot538(id, attacker, defender, turn, hour, generation);
+        return storeExtended538(i, (int) expectedSeq, data, names);
+    }
+
+    private static boolean storeExtended538(int i, int expectedSeq, int[] data, String[] names) {
+        if (!valid(i) || expectedSeq == 0 || expectedSeq != extSeq[i]
+                || data == null || data.length < EXT_INT_LEN
+                || names == null || names.length < EXT_NAME_LEN) return false;
+        System.arraycopy(data, 0, extData, i * EXT_INT_LEN, EXT_INT_LEN);
+        System.arraycopy(names, 0, extNames, i * EXT_NAME_LEN, EXT_NAME_LEN);
+        extValid[i] = true;
+        return true;
+    }
+
+    public static synchronized boolean readBattle538(int id, int turn, int hour, int generation,
+            int[] legacyInts, double[] legacyMults, int[] extendedInts, String[] names) {
+        boolean found = readSlot(id, turn, hour, generation, legacyInts, legacyMults);
+        int i = found ? provinceSlot538(id) : -1;
+        boolean copy = i >= 0 && extValid[i]
+                && extendedInts != null && extendedInts.length >= EXT_INT_LEN
+                && names != null && names.length >= EXT_NAME_LEN;
+        if (copy) {
+            System.arraycopy(extNames, i * EXT_NAME_LEN, names, 0, EXT_NAME_LEN);
+            System.arraycopy(extData, i * EXT_INT_LEN, extendedInts, 0, EXT_INT_LEN);
+        } else {
+            if (extendedInts != null) java.util.Arrays.fill(extendedInts, 0);
+            if (names != null) java.util.Arrays.fill(names, null);
+        }
+        return found;
     }
 
     public static synchronized int getProvId(int i) { return valid(i) ? provId[i] : -1; }

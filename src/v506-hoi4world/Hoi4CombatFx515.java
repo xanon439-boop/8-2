@@ -19,6 +19,15 @@ public final class Hoi4CombatFx515 {
 
     private static final int MAX_BATTLES = 256;
     private static final int[] provIds = new int[MAX_BATTLES];
+    private static final int[] attackers = new int[MAX_BATTLES], defenders = new int[MAX_BATTLES];
+    private static final int[] srcProv = new int[MAX_BATTLES];
+    private static final boolean[] armored = new boolean[MAX_BATTLES], surrounded = new boolean[MAX_BATTLES];
+    private static final int MAX_WIPES = 32;
+    private static final long WIPE_MS = 900L;
+    private static final int[] wipeProv = new int[MAX_WIPES], wipeSeed = new int[MAX_WIPES];
+    private static final long[] wipeStartMs = new long[MAX_WIPES];
+    private static int wipeCount;
+    private static final Color LABEL = new Color(), SAVED_FONT = new Color();
     private static final double[] prog = new double[MAX_BATTLES];
     private static final int[] turnStamp = new int[MAX_BATTLES];
     private static final long[] lastMs = new long[MAX_BATTLES];
@@ -32,8 +41,17 @@ public final class Hoi4CombatFx515 {
     private static final Color SAVED_COLOR = new Color();
     private static Texture ring, smoke, flash;
 
-    public static void resetSession() {
+    public static synchronized void resetSession() {
+        java.util.Arrays.fill(srcProv, -1);
+        java.util.Arrays.fill(armored, false);
+        java.util.Arrays.fill(surrounded, false);
+        java.util.Arrays.fill(wipeProv, -1);
+        java.util.Arrays.fill(wipeStartMs, 0L);
+        java.util.Arrays.fill(wipeSeed, 0);
+        wipeCount = 0;
         java.util.Arrays.fill(provIds, 0);
+        java.util.Arrays.fill(attackers, 0);
+        java.util.Arrays.fill(defenders, 0);
         java.util.Arrays.fill(prog, 0.0);
         java.util.Arrays.fill(turnStamp, 0);
         java.util.Arrays.fill(lastMs, 0L);
@@ -59,37 +77,101 @@ public final class Hoi4CombatFx515 {
         return (paused ? pausedAtMs : wallMs) - pausedTotalMs;
     }
 
-    public static void onCombatRecorded(int provinceId, int attackerCiv, int defenderCiv, double progress) {
+    public static synchronized void onCombatRecorded(int provinceId, int attackerCiv, int defenderCiv, double progress) {
+        upsert(provinceId, attackerCiv, defenderCiv, progress);
+    }
+
+    public static synchronized void noteDirectionalBattle(int defProv, int atkProv, int atkCiv, int defCiv,
+                                                           double progress, boolean encircled, boolean isArmored) {
+        int i = upsert(defProv, atkCiv, defCiv, progress);
+        if (i < 0) return;
+        srcProv[i] = atkProv;
+        armored[i] = isArmored;
+        surrounded[i] = encircled;
+    }
+
+    private static int upsert(int provinceId, int attackerCiv, int defenderCiv, double progress) {
         if (sessionGame != CFG.game) resetSession();
         if (sessionGame == null || provinceId < 0 || provinceId >= CFG.game.getProvincesSize()
-                || Double.isNaN(progress) || Double.isInfinite(progress)) return;
+                || Double.isNaN(progress) || Double.isInfinite(progress)) return -1;
         int oldest = count == MAX_BATTLES ? evictCursor : 0, i = 0;
         while (i < count && provIds[i] != provinceId) {
             if (turnStamp[i] < turnStamp[oldest]) oldest = i;
             i++;
         }
-        if (i == MAX_BATTLES) {
-            i = oldest;
-            evictCursor = (evictCursor + 1) % MAX_BATTLES;
-        } else if (i == count) count++;
+        int turn = Game_Calendar.TURN_ID;
+        long nowMs = updateClock();
+        boolean sameBattle = i < count && isLive(i, turn, nowMs)
+                && attackers[i] == attackerCiv && defenders[i] == defenderCiv;
+        if (i == count) {
+            if (count == MAX_BATTLES) {
+                i = oldest;
+                evictCursor = (evictCursor + 1) % MAX_BATTLES;
+            } else count++;
+        }
+        if (!sameBattle) {
+            srcProv[i] = -1;
+            armored[i] = surrounded[i] = false;
+        }
         provIds[i] = provinceId;
+        attackers[i] = attackerCiv;
+        defenders[i] = defenderCiv;
         prog[i] = Math.max(1.0, Math.min(99.0, progress));
-        turnStamp[i] = Game_Calendar.TURN_ID;
-        lastMs[i] = updateClock();
+        turnStamp[i] = turn;
+        lastMs[i] = nowMs;
         seed[i] = provinceId * 73856093 ^ attackerCiv * 19349663 ^ defenderCiv * 83492791;
+        return i;
+    }
+
+    public static synchronized void notePocketWipe(int provId) {
+        if (sessionGame != CFG.game) resetSession();
+        if (sessionGame == null || provId < 0 || provId >= CFG.game.getProvincesSize()) return;
+        long now = updateClock();
+        expireWipes(now);
+        int oldest = 0;
+        for (int i = 0; i < wipeCount; i++) {
+            if (wipeProv[i] == provId) return;
+            if (wipeStartMs[i] < wipeStartMs[oldest]) oldest = i;
+        }
+        int slot = wipeCount < MAX_WIPES ? wipeCount++ : oldest;
+        wipeProv[slot] = provId;
+        wipeStartMs[slot] = now;
+        wipeSeed[slot] = provId * 73856093 ^ (int)now;
+    }
+
+    private static void expireWipes(long now) {
+        for (int i = wipeCount - 1; i >= 0; i--) {
+            if (now - wipeStartMs[i] < WIPE_MS) continue;
+            --wipeCount;
+            wipeProv[i] = wipeProv[wipeCount];
+            wipeStartMs[i] = wipeStartMs[wipeCount];
+            wipeSeed[i] = wipeSeed[wipeCount];
+        }
+    }
+
+    private static boolean isLive(int i, int turn, long nowMs) {
+        int age = turn - turnStamp[i];
+        return age >= 0 && age <= 1 && nowMs - lastMs[i] < LIFE_MS;
     }
 
     private static void expire(int turn, long nowMs) {
         for (int i = count - 1; i >= 0; i--) {
-            int age = turn - turnStamp[i];
-            if (age >= 0 && age <= 1 && nowMs - lastMs[i] < LIFE_MS) continue;
+            if (isLive(i, turn, nowMs)) continue;
             // The tail has already been checked this frame.
             --count;
             provIds[i] = provIds[count];
+            attackers[i] = attackers[count];
+            defenders[i] = defenders[count];
             prog[i] = prog[count];
             turnStamp[i] = turnStamp[count];
             lastMs[i] = lastMs[count];
             seed[i] = seed[count];
+            srcProv[i] = srcProv[count];
+            armored[i] = armored[count];
+            surrounded[i] = surrounded[count];
+            srcProv[count] = -1;
+            attackers[count] = defenders[count] = 0;
+            armored[count] = surrounded[count] = false;
         }
     }
 
@@ -150,7 +232,7 @@ public final class Hoi4CombatFx515 {
         app = gl = null;
     }
 
-    public static void draw(SpriteBatch batch) {
+    public static synchronized void draw(SpriteBatch batch) {
         if (sessionGame != CFG.game) resetSession();
         if (app != Gdx.app || gl != Gdx.gl) {
             releaseTextures();
@@ -158,12 +240,12 @@ public final class Hoi4CombatFx515 {
             gl = Gdx.gl;
         }
         long nowMs = updateClock();
-        if (count == 0) return;
+        expireWipes(nowMs);
         if (!frozen) expire(Game_Calendar.TURN_ID, nowMs);
         if (pauseAlpha <= 0f) return;
-        if (count == 0 || batch == null || app == null || gl == null || CFG.map == null) return;
+        if ((count == 0 && wipeCount == 0) || batch == null || app == null || gl == null || CFG.map == null) return;
         float scale = CFG.map.getMapScale().getCurrentScale();
-        if (!(scale >= 0.14f)) return;
+        if (!(scale >= 0.14f) || Float.isInfinite(scale)) return;
         float minSize = Math.min(44f, 6f / scale);
         if (ring != null && !Gdx.gl.glIsTexture(ring.getTextureObjectHandle())) ring = null;
         if (smoke != null && !Gdx.gl.glIsTexture(smoke.getTextureObjectHandle())) smoke = null;
@@ -174,7 +256,8 @@ public final class Hoi4CombatFx515 {
         if (width <= 0 || height <= 0 || realWidth <= 0) return;
         double ox = CFG.map.getMapCoordinates().getPosX();
         double oy = CFG.map.getMapCoordinates().getPosY();
-        double margin = Math.max(20.0, minSize + 12.0);
+        boolean medium = scale >= 0.35f, full = scale >= 0.75f;
+        double margin = Math.max(26.0, minSize * 1.5 + 12.0);
         double right = CFG.GAME_WIDTH / (double) scale + margin;
         double bottom = CFG.GAME_HEIGHT / (double) scale + margin;
         double time = nowMs * 0.001;
@@ -186,30 +269,155 @@ public final class Hoi4CombatFx515 {
                 Province p = CFG.game.getProvince(provIds[i]);
                 if (p == null) continue;
                 double cy = p.getCenterY(), y = cy + oy;
-                if (y < -margin || y > bottom) continue;
                 double cx = p.getCenterX(), x = cx + ox;
-                x -= Math.floor((x + margin) / width) * width;
-                if (x > right) continue;
+                double dx = 0, sy = y, distance = 0;
+                if (medium && srcProv[i] >= 0 && srcProv[i] != provIds[i] && srcProv[i] < CFG.game.getProvincesSize()) {
+                    Province source = CFG.game.getProvince(srcProv[i]);
+                    if (source != null) {
+                        dx = cx - source.getCenterX();
+                        dx -= Math.floor(dx / width + 0.5) * width;
+                        sy = source.getCenterY() + oy;
+                        distance = Math.sqrt(dx * dx + (y - sy) * (y - sy));
+                        if (distance < 6 || distance > 450) {
+                            dx = distance = 0;
+                            sy = y;
+                        }
+                    }
+                }
+                float arcH = full ? (float)Math.min(62, distance * 0.26) : 0f;
+                if (Math.max(y, sy) < -margin || Math.min(y, sy) - arcH > bottom) continue;
+                // Cull wrapped defender copies against the full source-to-target interval.
+                double left = -margin + Math.min(0, dx), limit = right + Math.max(0, dx);
+                x -= Math.floor((x - left) / width) * width;
+                if (x > limit) continue;
                 if (ring == null) ring = texture(RING);
-                if (smoke == null) smoke = texture(SMOKE);
-                if (flash == null) flash = texture(FLASH);
+                if (medium && smoke == null) smoke = texture(SMOKE);
+                if (medium && flash == null) flash = texture(FLASH);
                 double lat = Math.max(-1.35, Math.min(1.35, (0.5 - cy / height) * 2.4));
                 double sun = Math.sin(lat) * sinDec + Math.cos(lat) * cosDec
                         * Light397.hourCos(cx * realWidth / width);
                 float night = (float)Math.max(0.0, Math.min(1.0, (0.025 - sun) / 0.115));
                 float fade = pauseAlpha * Math.min(1f, (LIFE_MS - (nowMs - lastMs[i])) / (float)FADE_MS);
                 if (fade <= 0f) continue;
-                for (; x <= right; x += width) {
-                    drawBattle(batch, i, (float)x, (float)-y, time, night, minSize, fade);
+                for (; x <= limit; x += width) {
+                    drawBattle(batch, i, (float)x, (float)-y, time, night, minSize, fade, medium, full);
+                    if (distance > 0) drawFire(batch, i, (float)(x - dx), (float)sy, (float)x, (float)y,
+                            (float)distance, arcH, time, minSize, fade);
                 }
             }
+            if (wipeCount > 0) drawWipes(batch, nowMs, scale, ox, oy, width);
         } finally {
             batch.setColor(SAVED_COLOR);
         }
     }
 
+    // Trajectories use map coordinates (positive Y down). Negate only at the batch boundary.
+    private static void streak(SpriteBatch batch, float ax, float ay, float bx, float by, float thickness) {
+        float dx = bx - ax, dy = ay - by;
+        float length = (float)Math.sqrt(dx * dx + dy * dy);
+        if (length < 0.01f) return;
+        batch.draw(flash, ax, -ay - thickness / 2, 0f, thickness / 2, length, thickness,
+                1f, 1f, (float)Math.toDegrees(Math.atan2(dy, dx)), 0, 0, 32, 32, false, false);
+    }
+
+    private static void burst(SpriteBatch batch, float x, float y, float size, float alpha) {
+        batch.setColor(1f, 1f, 1f, alpha);
+        batch.draw(flash, x - size / 2, -y - size / 2, size, size);
+    }
+
+    private static float cycle(double phase) {
+        return (float)(phase - Math.floor(phase));
+    }
+
+    private static void drawFire(SpriteBatch batch, int i, float sx, float sy, float ex, float ey,
+                                 float distance, float arcH, double time, float minSize, float fade) {
+        double t = time + (seed[i] & 65535) / 4096.0;
+        float dx = ex - sx, dy = ey - sy;
+        float thickness = Math.max(2.4f, minSize * 0.55f);
+        float span = Math.min(0.38f, Math.max(14f, minSize * 2f) / distance);
+        for (int k = 0; k < 2; k++) {
+            float u = cycle(t / 0.86 + k * 0.5);
+            float v = Math.max(0f, u - span);
+            float jitter = (k == 0 ? 1f : -1f) * (1f + ((seed[i] >>> (k * 4)) & 15) * 0.1f) / distance;
+            float head = jitter * 4f * u * (1f - u), tail = jitter * 4f * v * (1f - v);
+            batch.setColor(1f, k == 0 ? 1f : 0.79f, k == 0 ? 0.91f : 0.42f, fade);
+            streak(batch, sx + dx * v - dy * tail, sy + dy * v + dx * tail,
+                    sx + dx * u - dy * head, sy + dy * u + dx * head, thickness);
+            if (u < 0.2f) {
+                float power = armored[i] ? 1.5f : 1f;
+                burst(batch, sx, sy, Math.max(11f, minSize) * power, fade * 0.66f * power * (1f - 5f * u));
+            }
+        }
+        if (arcH <= 0f) return;
+        for (int k = 0; k < (armored[i] ? 2 : 1); k++) {
+            float phase = cycle(t / 2.1 + k * 0.5);
+            float u = Math.min(1f, phase / 0.88f);
+            float h = k == 0 ? arcH : arcH * 0.72f;
+            float x = sx + dx * u, y = sy + dy * u - 4f * h * u * (1f - u);
+            if (u >= 1f) {
+                burst(batch, ex, ey, 17f, fade * (1f - phase) / 0.12f);
+                continue;
+            }
+            burst(batch, x, y, Math.max(6f, minSize), fade);
+            for (int j = 0; j < 3 && u > 0f; j++) {
+                u = Math.max(0f, u - 0.04f);
+                float tx = sx + dx * u, ty = sy + dy * u - 4f * h * u * (1f - u);
+                batch.setColor(1f, 0.86f, 0.52f, fade * (0.9f - j * 0.3f));
+                streak(batch, tx, ty, x, y, thickness);
+                x = tx;
+                y = ty;
+            }
+        }
+    }
+
+    private static void drawWipes(SpriteBatch batch, long now, float scale, double ox, double oy, double width) {
+        float unit = Math.max(1f, 0.5f / scale);
+        double pad = 72.0 * unit;
+        double right = CFG.GAME_WIDTH / (double)scale + pad;
+        double bottom = CFG.GAME_HEIGHT / (double)scale + pad;
+        for (int i = 0; i < wipeCount; i++) {
+            if (wipeProv[i] >= CFG.game.getProvincesSize()) continue;
+            Province p = CFG.game.getProvince(wipeProv[i]);
+            if (p == null) continue;
+            float y = (float)(p.getCenterY() + oy);
+            if (y < -pad || y > bottom) continue;
+            double x = p.getCenterX() + ox;
+            x -= Math.floor((x + pad) / width) * width;
+            if (x > right) continue;
+            if (ring == null) ring = texture(RING);
+            float t = (now - wipeStartMs[i]) / (float)WIPE_MS;
+            float remaining = 1f - t;
+            float alpha = pauseAlpha * remaining * (float)Math.sqrt(remaining);
+            float radius = unit * (6f + (34f + (wipeSeed[i] & 7)) * (1f - remaining * remaining));
+            for (; x <= right; x += width) {
+                float cx = (float)x;
+                batch.setColor(1f, 0.84f - 0.68f * t, 0.09f, alpha);
+                batch.draw(ring, cx - radius, -y - radius, radius * 2, radius * 2);
+                if (scale >= 0.35f && t < 0.24f) {
+                    if (flash == null) flash = texture(FLASH);
+                    burst(batch, cx, y, 35f * unit, pauseAlpha * (1f - t / 0.24f));
+                }
+                if (scale >= 0.50f && CFG.fontMain != null) drawLabel(batch, cx, y, scale, t, alpha);
+            }
+        }
+    }
+
+    private static void drawLabel(SpriteBatch batch, float x, float y, float scale, float t, float alpha) {
+        float oldX = CFG.fontMain.getData().scaleX, oldY = CFG.fontMain.getData().scaleY;
+        SAVED_FONT.set(CFG.fontMain.getColor());
+        try {
+            CFG.fontMain.getData().setScale(0.85f / scale, 0.85f / scale);
+            LABEL.set(1f, 0.86f, 0.38f, alpha);
+            CFG.drawTextWithShadow(batch, "歼灭!", Math.round(x - 18f / scale),
+                    Math.round(y - (22f + 15f * t) / scale), LABEL);
+        } finally {
+            CFG.fontMain.getData().setScale(oldX, oldY);
+            CFG.fontMain.setColor(SAVED_FONT);
+        }
+    }
+
     private static void drawBattle(SpriteBatch batch, int i, float x, float y, double time, float night,
-                                   float minSize, float fade) {
+                                   float minSize, float fade, boolean medium, boolean full) {
         double t = time + (seed[i] & 65535) / 4096.0;
         float pulse = (float)Math.sin(t * 3.0);
         float size = Math.max(13f + 2f * pulse, minSize * 1.65f);
@@ -218,8 +426,15 @@ public final class Hoi4CombatFx515 {
         else if (prog[i] >= 40) batch.setColor(1f, 0.73f, 0.12f, alpha);
         else batch.setColor(1f, 0.19f, 0.12f, alpha);
         batch.draw(ring, x - size / 2, y - size / 2, size, size);
+        if (surrounded[i]) {
+            float warning = (float)Math.sin(t * 5.5);
+            float outer = size * (1.55f + 0.08f * warning);
+            batch.setColor(0.95f, 0.14f, 0.12f, fade * (0.72f + 0.26f * warning));
+            batch.draw(ring, x - outer / 2, y - outer / 2, outer, outer);
+        }
+        if (!medium) return;
 
-        for (int k = 0; k < 2; k++) {
+        for (int k = 0; k < (full ? 2 : 1); k++) {
             double phase = t / 3.8 + k * 0.5;
             float age = (float)(phase - Math.floor(phase));
             size = Math.max(5f + 8f * age, minSize * (1f + 0.6f * age));

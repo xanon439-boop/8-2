@@ -268,6 +268,8 @@ public final class HourlyWarfare399s60 {
             try {
                 Hoi4CombatSnapshot520.recordFinalEval(battleProv, atkCiv, defCiv,
                         Game_Calendar.TURN_ID, hour, currentSessionId(), combined, forAttacker, dayStep);
+                Hoi4LandBattle500.publishExtendedBattle538(battleProv, atkCiv, defCiv,
+                        Game_Calendar.TURN_ID, hour, currentSessionId(), dayStep);
             } catch (RuntimeException | LinkageError ignored) {}
             double out = base * combined;
             if (Double.isNaN(out) || out <= 0.0) return 0.0;

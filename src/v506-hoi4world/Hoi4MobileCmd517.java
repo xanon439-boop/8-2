@@ -130,6 +130,7 @@ public final class Hoi4MobileCmd517 {
         modeSlot=0;
     }
     public static void cancelGesture() {
+        cardPressed=closePressed=false;
         FieldTouch.tracking=false;
         gestureCancelled=suppressUntilUp=waitAllPointersUp=true;
         if (mode==MODE_QUICK_FRONT && ArmyDesk.mode!=3) clearPress();
@@ -142,6 +143,7 @@ public final class Hoi4MobileCmd517 {
         gestureCancelled=suppressUntilUp=waitAllPointersUp=true;
         unlockIfReleased();
         resetCombatCard();
+        cardPressed=false;
         pulseTime=confirmTime=0L;
         pulseProv=confirmFromProv=confirmToProv=px=py=0;
         confirmFriendly=false;
@@ -1226,14 +1228,15 @@ public final class Hoi4MobileCmd517 {
     private static boolean cardHidden, cardPressed, closePressed;
 
     public static void clearCombatCardBounds() {
-        cardW=0;
-        cardPressed=closePressed=false;
+        cardW=cardH=0;
+        // Invalidate dismissal, but keep ownership of the matching UP.
+        closePressed=false;
     }
 
     private static void resetCombatCard() {
         cardProv=-1;
-        cardW=0;
-        cardHidden=cardPressed=closePressed=false;
+        clearCombatCardBounds();
+        cardHidden=false;
     }
 
     private static void cardFactor(double value) {
@@ -1255,14 +1258,34 @@ public final class Hoi4MobileCmd517 {
 
     private static final int[] cardInts=new int[10];
     private static final double[] cardMults=new double[10];
+    private static int cardH;
+    private static final int[] cardExtI=new int[48];
+    private static final String[] cardExtNames=new String[6];
+    private static final StringBuilder battleLine=new StringBuilder(512);
+    private static final com.badlogic.gdx.graphics.Color battleGreen=new com.badlogic.gdx.graphics.Color(.22f,.85f,.42f,1f);
+    private static final com.badlogic.gdx.graphics.Color battleAmber=new com.badlogic.gdx.graphics.Color(.92f,.72f,.22f,1f);
+    private static final com.badlogic.gdx.graphics.Color battleRed=new com.badlogic.gdx.graphics.Color(1f,.39f,.24f,1f);
+    private static final com.badlogic.gdx.graphics.Color battleCrimson=new com.badlogic.gdx.graphics.Color(.77f,.12f,.21f,1f);
+    private static final com.badlogic.gdx.graphics.Color battleSteel=new com.badlogic.gdx.graphics.Color(.39f,.46f,.51f,1f);
+    private static final com.badlogic.gdx.graphics.Color battleTrack=new com.badlogic.gdx.graphics.Color(.045f,.06f,.07f,1f);
+
+    private static int battleBottom(int left,int text,int pad) {
+        int bottom=HudLayout399s43.modesY-pad;
+        if (left>=HudLayout399s43.modesX) return bottom;
+        int armyDockClearance=HudLayout399s43.armyY-Math.max(42,Math.round(CFG.BUTTON_HEIGHT*.68f))
+                -Math.max(text+2*pad,CFG.BUTTON_HEIGHT*3/5)-3*pad;
+        return Math.min(bottom,armyDockClearance);
+    }
 
     public static void drawCombatModifierCard(SpriteBatch batch) {
         if (HudRoot399s43.drawingTactical) return;
-        cardW=0;
+        cardW=cardH=0;
         int prov=CFG.game==null ? -1 : CFG.game.getActiveProvinceID();
         int session=HourlyWarfare399s60.currentSessionId();
-        boolean found=prov>=0 && Hoi4CombatSnapshot520.readSlot(prov,Game_Calendar.TURN_ID,
-                Clock399s43.hour(),session,cardInts,cardMults);
+        int oldAttack=cardInts[0], oldDefense=cardInts[1];
+        boolean found=prov>=0 && Hoi4CombatSnapshot520.readBattle538(prov,Game_Calendar.TURN_ID,
+                Clock399s43.hour(),session,cardInts,cardMults,cardExtI,cardExtNames);
+        if (oldAttack!=cardInts[0] || oldDefense!=cardInts[1]) closePressed=false;
         if (!found || prov!=cardProv || session!=cardSession) {
             resetCombatCard();
             if (!found) return;
@@ -1272,23 +1295,37 @@ public final class Hoi4MobileCmd517 {
         if (cardHidden || batch==null || !ready()) { clearCombatCardBounds(); return; }
         int pad=Math.max(4,CFG.PADDING), text=Math.max(12,CFG.TEXT_HEIGHT);
         int right=CFG.GAME_WIDTH-Math.max(0,AoCGame.RIGHT)-pad;
-        cardY=Math.max(Math.max(HudLayout399s43.clockY+HudLayout399s43.clockH,
-                HudLayout399s43.alertsY+HudLayout399s43.alertsH),AdaptiveUi.bottom)+2*pad+Math.max(48,text+2*pad);
-        int bottom=HudLayout399s43.modesY-pad;
-        int width=Math.min(Math.max(210,text*14),(right-Math.max(0,AoCGame.LEFT))/2);
-        if (right-width<HudLayout399s43.modesX) {
-            bottom=Math.min(bottom,HudLayout399s43.armyY-Math.max(42,Math.round(CFG.BUTTON_HEIGHT*.68f))
-                    -Math.max(text+2*pad,CFG.BUTTON_HEIGHT*3/5)-3*pad);
-        }
+        int safeTop=Math.max(safeTopY(),Math.max(Math.max(HudLayout399s43.clockY+HudLayout399s43.clockH,
+                HudLayout399s43.alertsY+HudLayout399s43.alertsH),AdaptiveUi.bottom)+2*pad+Math.max(48,text+2*pad));
+        cardY=safeTop;
+        int availW=right-Math.max(0,AoCGame.LEFT)-pad;
+        int width=Math.min(availW,Math.max(320,text*26));
+        int safeBottom=battleBottom(right-width,text,pad);
         cardClose=Math.max(32,text+10);
-        cardRow=Math.min(text+9,(bottom-cardY-cardClose)/5);
-        if (cardRow<14 || width<144) { clearCombatCardBounds(); return; }
+        int mask=cardExtI[29];
+        int bodyH=safeBottom-safeTop-cardClose;
+        int fixed=(mask&4)!=0 ? 5 : 4;
+        int compactRow=text+Math.max(9,2+(text+2)/6);
+        int candidate=Math.min(compactRow,bodyH/(fixed+1));
+        int barH=Math.max(2,candidate/7);
+        int rows=0;
+        // The header bar sits below its label. Paired division bars sit beside theirs.
+        if (mask!=0 && availW>=260 && candidate>=text+2+barH && candidate>=2*barH+2) {
+            cardRow=candidate;
+            rows=Math.min(3,bodyH/cardRow-fixed);
+            cardH=cardClose+(fixed+rows)*cardRow;
+        } else {
+            width=Math.min(Math.max(210,text*14),(right-Math.max(0,AoCGame.LEFT))/2);
+            cardRow=Math.min(text+9,(battleBottom(right-width,text,pad)-safeTop-cardClose)/5);
+            if (cardRow<Math.max(14,text) || width<144) { clearCombatCardBounds(); return; }
+            cardH=cardClose+5*cardRow;
+        }
         cardW=width;
         cardX=right-width;
         cardTint.set(batch.getColor());
         try {
             cardPanel(batch,HudSkin399s43.DRAWER_HEADER,cardX,cardY,width,cardClose);
-            HudClock399s43.label(batch,"战斗修正",cardX,cardY,width-cardClose,cardClose,brass,1f);
+            HudClock399s43.label(batch,rows>0 ? "战役详情" : "战斗修正",cardX,cardY,width-cardClose,cardClose,brass,1f);
             cardPanel(batch,HudSkin399s43.DRAWER_CLOSE,right-cardClose,cardY,cardClose,cardClose);
             if (closePressed) {
                 batch.setColor(1f,.58f,.12f,.82f);
@@ -1297,7 +1334,11 @@ public final class Hoi4MobileCmd517 {
             }
             HudClock399s43.label(batch,"×",right-cardClose,cardY,cardClose,cardClose);
             int top=cardY+cardClose;
-            cardPanel(batch,HudSkin399s43.DRAWER_CARD,cardX,top,width,5*cardRow);
+            cardPanel(batch,HudSkin399s43.DRAWER_CARD,cardX,top,width,cardH-cardClose);
+            if (rows>0) {
+                drawBattleColumns(batch,top,pad,text,mask,rows);
+                return;
+            }
             int flags=cardInts[7];
             boolean attack=(flags&16)!=0, defense=(flags&32)!=0;
             for (int row=0;row<5;row++) {
@@ -1338,10 +1379,148 @@ public final class Hoi4MobileCmd517 {
         } finally { batch.setColor(cardTint); }
     }
 
+    private static int battlePct(int n) {
+        return Math.max(0,Math.min(100,n));
+    }
+
+    private static void battleRect(SpriteBatch batch,int x,int y,int w,int h,com.badlogic.gdx.graphics.Color color) {
+        if (w<=0 || h<=0) return;
+        batch.setColor(color);
+        batch.draw(white,x,-y-h,w,h);
+        batch.setColor(1f,1f,1f,1f);
+    }
+
+    private static void battleBar(SpriteBatch batch,int x,int y,int w,int h,int pct,com.badlogic.gdx.graphics.Color color) {
+        battleRect(batch,x,y,w,h,battleTrack);
+        battleRect(batch,x,y,(battlePct(pct)*w+50)/100,h,color);
+    }
+
+    private static void battleName(String name,int limit) {
+        if (name==null || name.length()==0) { battleLine.append('—'); return; }
+        limit=Math.max(1,Math.min(64,limit));
+        for (int i=0;i<name.length();) {
+            int cp=name.codePointAt(i);
+            i+=Character.charCount(cp);
+            if (--limit==0 && i<name.length()) { battleLine.append('…'); break; }
+            battleLine.appendCodePoint(cp);
+        }
+    }
+
+    private static void battleLabel(SpriteBatch batch,int x,int y,int w,int h) {
+        if (w>0 && battleLine.length()>0) HudClock399s43.label(batch,battleLine,x,y,w,h);
+        battleLine.setLength(0);
+    }
+
+    private static void drawBattleColumns(SpriteBatch batch,int top,int pad,int text,int mask,int rows) {
+        int mid=cardX+cardW/2, col=cardW/2-2*pad;
+        int inner=cardW-2*pad, barH=Math.max(2,cardRow/7);
+        boolean tactics=(mask&4)!=0, progress=(mask&1)!=0;
+        int body=top+(tactics ? 2 : 1)*cardRow;
+        int end=body+(rows+2)*cardRow;
+        int split=progress ? (inner*battlePct(cardExtI[0])+50)/100 : 0;
+        battleRect(batch,cardX+pad,top+cardRow-barH,split,barH,battleGreen);
+        battleRect(batch,cardX+pad+split,top+cardRow-barH,inner-split,barH,progress ? battleCrimson : battleTrack);
+        battleRect(batch,mid,body,1,end-body,battleSteel);
+        battleLine.setLength(0);
+        for (int side=0;side<2;side++) {
+            int x=side==0 ? cardX+pad : mid+pad;
+            int civ=cardInts[side];
+            Civilization country=civ>0 && civ<CFG.game.getCivsSize() ? CFG.game.getCiv(civ) : null;
+            String name=country!=null ? country.getCivName() : null;
+            if (side==0) {
+                battleName(name,col/text-3);
+                battleLine.append(' ');
+            }
+            if (progress) battleLine.append(battlePct(cardExtI[side])).append('%');
+            else battleLine.append('—');
+            if (side==1) {
+                battleLine.append(' ');
+                battleName(name,col/text-3);
+            }
+            battleLabel(batch,x,top,col,cardRow-barH-2);
+            if (tactics) {
+                boolean countered=cardExtI[14]==side+1;
+                int tag=countered ? Math.min(col/2,4*text) : 0;
+                battleLine.append(side==0 ? "攻: " : "防: ");
+                battleName(Hoi4CombatMath400.tacticName538(cardExtI[12+side]),Math.max(3,(col-tag)/text-2));
+                if (side==0) battleLine.append(" (").append(cardExtI[15]).append("h)");
+                battleLabel(batch,x,top+cardRow,col-tag,cardRow);
+                if (countered) HudClock399s43.label(batch,"已反制!",x+col-tag,top+cardRow,tag,cardRow,battleRed,1f);
+            }
+            int shield=(mask&8)!=0 ? cardExtI[16+side] : 0;
+            int badge=shield==0 ? 0 : Math.min(col/3,3*text);
+            battleLine.append("战宽 ");
+            if ((mask&2)!=0) battleLine.append(cardExtI[3+side]).append('/').append(cardExtI[5]);
+            else battleLine.append('—');
+            battleLabel(batch,x,body,col-badge,cardRow);
+            if (badge>0) HudClock399s43.label(batch,shield==1 ? "金盾" : "破盾",x+col-badge,body,
+                    badge,cardRow,shield==1 ? battleAmber : battleRed,1f);
+            int count=(mask&32)!=0 ? Math.min(rows,cardExtI[27+side]) : 0;
+            int meter=col/3, gap=Math.max(2,pad/2);
+            for (int r=0;r<count;r++) {
+                int index=3*side+r, base=30+3*index;
+                int y=body+(r+1)*cardRow, by=y+(cardRow-2*barH-2)/2;
+                battleName(cardExtNames[index],(col-meter-gap)/text);
+                battleLabel(batch,x,y,col-meter-gap,cardRow);
+                battleBar(batch,x+col-meter,by,meter,barH,cardExtI[base],battleGreen);
+                battleBar(batch,x+col-meter,by+barH+2,meter,barH,cardExtI[base+1],battleAmber);
+            }
+            if ((mask&2)!=0) battleLine.append("预备 ").append(cardExtI[7+2*side])
+                    .append("师 · 增援 ").append(cardExtI[10+side]).append('%');
+            else battleLine.append("预备 — · 增援 —");
+            battleLabel(batch,x,end-cardRow,col,cardRow);
+        }
+        battleModifiers(batch,cardX+pad,end,inner,text,mask);
+    }
+
+    private static void battleTag(String title,int pct,int limit) {
+        if (pct==0 || battleLine.length()>=limit) return;
+        int start=battleLine.length();
+        if (start>0) battleLine.append("  ");
+        battleLine.append(title).append(' ');
+        if (pct>0) battleLine.append('+');
+        battleLine.append(pct).append('%');
+        if (battleLine.length()>limit) battleLine.setLength(start);
+    }
+
+    private static void battleModifiers(SpriteBatch batch,int x,int y,int w,int text,int mask) {
+        int flags=cardInts[7];
+        boolean mods=(mask&16)!=0;
+        int finals=((flags&4)!=0 ? 1 : 0)+((flags&8)!=0 ? 1 : 0);
+        int tail=Math.min(w/2,finals*5*text);
+        int limit=(w-tail)*2/text;
+        if (mods) battleTag("渡河",cardExtI[18],limit);
+        if ((flags&16)!=0) {
+            battleTag("要塞",(int)Math.round((cardMults[2]-1)*100),limit);
+            if ((flags&1)!=0) battleTag("夜战",(int)Math.round((cardMults[3]-1)*100),limit);
+        }
+        if (mods) {
+            battleTag("堑壕",cardExtI[23],limit);
+            battleTag("计划",cardExtI[24],limit);
+            battleTag("攻补给",cardExtI[19],limit);
+            battleTag("防补给",cardExtI[20],limit);
+            battleTag("攻燃油",cardExtI[21],limit);
+            battleTag("防燃油",cardExtI[22],limit);
+        }
+        if ((flags&2)!=0) battleTag("包围",30,limit);
+        if (mods) {
+            battleTag("攻超宽",cardExtI[25],limit);
+            battleTag("防超宽",cardExtI[26],limit);
+        }
+        battleLabel(batch,x,y,w-tail,cardRow);
+        if ((flags&4)!=0) battleLine.append("攻×").append(Math.round(cardMults[6]*100)).append('%');
+        if ((flags&8)!=0) {
+            if (battleLine.length()>0) battleLine.append(' ');
+            battleLine.append("防×").append(Math.round(cardMults[7]*100)).append('%');
+        }
+        battleLabel(batch,x+w-tail,y,tail,cardRow);
+    }
+
     public static boolean handleCombatCardTouch(int x,int y,boolean down) {
-        boolean inside=cardW>0 && x>=cardX && x<cardX+cardW && y>=cardY && y<cardY+cardClose+5*cardRow;
+        boolean inside=cardW>0 && x>=cardX && x<cardX+cardW && y>=cardY && y<cardY+cardH;
         boolean close=inside && x>=cardX+cardW-cardClose && y<cardY+cardClose;
         if (down) {
+            if (cardPressed) return true;
             closePressed=close;
             return cardPressed=inside;
         }

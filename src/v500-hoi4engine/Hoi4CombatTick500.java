@@ -26,9 +26,6 @@ public final class Hoi4CombatTick500 {
     private static final long[] lastAbsHour = new long[MAX_BATTLES];
     // Three native day records per province, separate from exchange slots and damage.
     private static long[] nativeDays = new long[0];
-    static {
-        java.util.Arrays.fill(lastAbsHour, -1L);
-    }
     private static int activeCount;
     private static boolean hasDailyClock;
 
@@ -44,11 +41,16 @@ public final class Hoi4CombatTick500 {
         if (slot >= 0) return slot;
         if (activeCount == MAX_BATTLES) return -1;
         provIds[activeCount] = provinceId;
+        lastAbsHour[activeCount] = -1L;
         return activeCount++;
     }
 
     // A removal invalidates the old index of the last battle.
-    public static void clearBattle(int provinceId) {
+    public static synchronized void clearBattle(int provinceId) {
+        for (int i = 0; i < TACTIC_SLOTS; i++) {
+            if (tProv[i] == provinceId) clearTactic538(i);
+            if (wipeProv538[i] == provinceId) clearWipe538(i);
+        }
         if (provinceId >= 0 && provinceId < nativeDays.length / 3) {
             java.util.Arrays.fill(nativeDays, provinceId * 3, provinceId * 3 + 3, 0L);
         }
@@ -73,7 +75,7 @@ public final class Hoi4CombatTick500 {
 
     private static void clearSlot(int i) {
         provIds[i] = battleHours[i] = 0;
-        lastAbsHour[i] = -1L;
+        lastAbsHour[i] = 0L;
         atkHpRem[i] = defHpRem[i] = atkOrgRem[i] = defOrgRem[i] = 0.0f;
         atkOrgCorrection[i] = defOrgCorrection[i] = 0.0;
         atkCorrection[i] = defCorrection[i] = 0.0;
@@ -82,7 +84,9 @@ public final class Hoi4CombatTick500 {
     public static void resetSession() {
         hasDailyClock = false;
         java.util.Arrays.fill(nativeDays, 0L);
-        while (activeCount > 0) clearSlot(--activeCount);
+        activeCount = 0;
+        for (int i = 0; i < MAX_BATTLES; i++) clearSlot(i);
+        resetTactics538();
     }
 
     public static int stepHourlyIntegerLoss(int slot, boolean isDefender, float dailyLoss) {
@@ -274,5 +278,295 @@ public final class Hoi4CombatTick500 {
         if (hour < 0 || hour >= 24) return;
         if (turnId >= 0) hasDailyClock = true;
         for (int i = 0; i < activeCount; i++) battleHours[i]++;
+    }
+
+    // Independent of the compacting legacy battle table. Zero hours marks an unused slot.
+    private static final int TACTIC_SLOTS = MAX_BATTLES;
+    private static final int[] tProv = new int[TACTIC_SLOTS];
+    private static final int[] tAtkCiv = new int[TACTIC_SLOTS];
+    private static final int[] tDefCiv = new int[TACTIC_SLOTS];
+    private static final long[] tStartAbsHour = new long[TACTIC_SLOTS];
+    private static final long[] tLastCycle = new long[TACTIC_SLOTS];
+    private static final int[] tAtkTactic = new int[TACTIC_SLOTS];
+    private static final int[] tDefTactic = new int[TACTIC_SLOTS];
+    private static final int[] tCounteredSide = new int[TACTIC_SLOTS];
+    private static final int[] tHoursLeft = new int[TACTIC_SLOTS];
+    private static final long[] tLastTouchHour = new long[TACTIC_SLOTS];
+
+    private static final long[] tTouchSeq = new long[TACTIC_SLOTS];
+    private static long touchClock;
+    // Each binding to a province and combatant pair gets a new opaque handle.
+    // Handles are valid only within the issuing session.
+    private static int nextHandle;
+    private static final int[] tHandle = new int[TACTIC_SLOTS];
+
+    private static final boolean[] fReinfInit = new boolean[TACTIC_SLOTS];
+    private static final double[] fMaxWidth = new double[TACTIC_SLOTS];
+    private static final double[] fAtkUsedW = new double[TACTIC_SLOTS];
+    private static final double[] fDefUsedW = new double[TACTIC_SLOTS];
+    private static final int[] fAtkFront = new int[TACTIC_SLOTS];
+    private static final int[] fAtkRes = new int[TACTIC_SLOTS];
+    private static final int[] fDefFront = new int[TACTIC_SLOTS];
+    private static final int[] fDefRes = new int[TACTIC_SLOTS];
+    private static final int[] fAtkReinfPct = new int[TACTIC_SLOTS];
+    private static final int[] fDefReinfPct = new int[TACTIC_SLOTS];
+    private static final long[] fLastReinfHour = new long[TACTIC_SLOTS];
+    private static final boolean[] fAtkExtra = new boolean[TACTIC_SLOTS];
+    private static final boolean[] fDefExtra = new boolean[TACTIC_SLOTS];
+
+    // Battle cooldowns survive tactical LRU eviction.
+    private static long maxWipeHour;
+    private static boolean wipeHourInit;
+    private static final boolean[] wipeActive538 = new boolean[TACTIC_SLOTS];
+    private static final int[] wipeAtk538 = new int[TACTIC_SLOTS];
+    private static final int[] wipeDef538 = new int[TACTIC_SLOTS];
+    private static final int[] wipeProv538 = new int[TACTIC_SLOTS];
+    private static final long[] wipeLastHour538 = new long[TACTIC_SLOTS];
+
+    private static void clearFrontline538(int i) {
+        fMaxWidth[i] = fAtkUsedW[i] = fDefUsedW[i] = 0.0;
+        fAtkFront[i] = fAtkRes[i] = fDefFront[i] = fDefRes[i] = 0;
+        fAtkReinfPct[i] = fDefReinfPct[i] = 0;
+        fAtkExtra[i] = fDefExtra[i] = false;
+        fReinfInit[i] = false;
+        fLastReinfHour[i] = 0L;
+    }
+
+    private static void clearTactic538(int i) {
+        tProv[i] = tAtkCiv[i] = tDefCiv[i] = tHandle[i] = 0;
+        tStartAbsHour[i] = tLastCycle[i] = tLastTouchHour[i] = tTouchSeq[i] = 0L;
+        tAtkTactic[i] = tDefTactic[i] = tCounteredSide[i] = tHoursLeft[i] = 0;
+        clearFrontline538(i);
+    }
+
+    private static void clearWipe538(int i) {
+        wipeActive538[i] = false;
+        wipeProv538[i] = wipeAtk538[i] = wipeDef538[i] = 0;
+        wipeLastHour538[i] = 0L;
+    }
+
+    private static synchronized void resetTactics538() {
+        touchClock = 0L;
+        nextHandle = 0;
+        maxWipeHour = 0L;
+        wipeHourInit = false;
+        for (int i = 0; i < TACTIC_SLOTS; i++) {
+            clearTactic538(i);
+            clearWipe538(i);
+        }
+    }
+
+    private static int resolve538(int handle) {
+        if (handle < 0) return -1;
+        for (int i = 0; i < TACTIC_SLOTS; i++) {
+            if (tHoursLeft[i] > 0 && tHandle[i] == handle) return i;
+        }
+        return -1;
+    }
+
+    private static int find538(int provId, int atkCiv, int defCiv) {
+        for (int i = 0; i < TACTIC_SLOTS; i++) {
+            if (tHoursLeft[i] > 0 && tProv[i] == provId
+                    && tAtkCiv[i] == atkCiv && tDefCiv[i] == defCiv) return i;
+        }
+        return -1;
+    }
+
+    private static long battleSeed538(int i, long time) {
+        return tProv[i] * 0x9E3779B97F4A7C15L ^ tAtkCiv[i] * 0xBF58476D1CE4E5B9L
+                ^ tDefCiv[i] * 0x94D049BB133111EBL ^ time * 0xD1342543DE82EF95L;
+    }
+
+    public static synchronized int ensureTactics538(int provId, int atkCiv, int defCiv,
+            long absHour, boolean atkHasArmor, int directions, boolean defHasFortOrEntrench) {
+        if (provId < 0 || absHour < 0L) return -1;
+        int slot = find538(provId, atkCiv, defCiv);
+        boolean fresh = slot < 0;
+        if (fresh) {
+            slot = 0;
+            for (int i = 0; i < TACTIC_SLOTS; i++) {
+                if (tHoursLeft[i] == 0) {
+                    slot = i;
+                    break;
+                }
+                if (tTouchSeq[i] < tTouchSeq[slot]) slot = i;
+            }
+        } else {
+            long last = tLastTouchHour[slot];
+            if (absHour < last || absHour < tStartAbsHour[slot]) return -1;
+            if (absHour == last) {
+                tTouchSeq[slot] = ++touchClock;
+                return tHandle[slot];
+            }
+            fresh = absHour >= last && absHour - last > 24L;
+        }
+        if (fresh) {
+            if (nextHandle < 0) return -1;
+            tHandle[slot] = nextHandle++;
+            tProv[slot] = provId;
+            tAtkCiv[slot] = atkCiv;
+            tDefCiv[slot] = defCiv;
+            tStartAbsHour[slot] = absHour;
+            clearFrontline538(slot);
+        }
+        long elapsed = absHour - tStartAbsHour[slot];
+        long cycle = elapsed / 12L;
+        if (fresh || cycle != tLastCycle[slot]) {
+            long seed = battleSeed538(slot, cycle);
+            int atk = Hoi4CombatMath400.pickAttackerTactic538(seed, atkHasArmor, directions);
+            int def = Hoi4CombatMath400.pickDefenderTactic538(~seed, defHasFortOrEntrench);
+            int c = Hoi4CombatMath400.tacticCounter538(atk, def);
+            tAtkTactic[slot] = atk;
+            tDefTactic[slot] = def;
+            tCounteredSide[slot] = c < 0 ? 1 : (c > 0 ? 2 : 0);
+            tLastCycle[slot] = cycle;
+        }
+        tHoursLeft[slot] = 12 - (int) (elapsed % 12L);
+        tLastTouchHour[slot] = absHour;
+        tTouchSeq[slot] = ++touchClock;
+        return tHandle[slot];
+    }
+
+    public static synchronized double tacticMultiplier538(int slot, boolean forAttacker) {
+        slot = resolve538(slot);
+        return slot >= 0 ? Hoi4CombatMath400.tacticCombinedMultiplier538(
+                tAtkTactic[slot], tDefTactic[slot], forAttacker) : 1.0;
+    }
+
+    public static synchronized double tacticWidthFactor538(int slot) {
+        slot = resolve538(slot);
+        return slot >= 0 ? Hoi4CombatMath400.tacticWidth538(
+                tAtkTactic[slot], tDefTactic[slot]) : 1.0;
+    }
+
+    public static synchronized int getAtkTactic538(int slot) {
+        slot = resolve538(slot);
+        return slot >= 0 ? tAtkTactic[slot] : -1;
+    }
+
+    public static synchronized int getDefTactic538(int slot) {
+        slot = resolve538(slot);
+        return slot >= 0 ? tDefTactic[slot] : -1;
+    }
+
+    public static synchronized int getCounteredSide538(int slot) {
+        slot = resolve538(slot);
+        return slot >= 0 ? tCounteredSide[slot] : 0;
+    }
+
+    public static synchronized int getTacticHoursLeft538(int slot) {
+        slot = resolve538(slot);
+        return slot >= 0 ? tHoursLeft[slot] : 0;
+    }
+
+    public static synchronized void updateFrontlineReserves538(int slot, long absHour,
+            double maxWidth, double atkTotalWidth, int atkDivCount, double atkSupply,
+            double defTotalWidth, int defDivCount, double defSupply) {
+        slot = resolve538(slot);
+        if (slot < 0 || absHour < 0L || absHour != tLastTouchHour[slot]
+                || (fReinfInit[slot] && absHour <= fLastReinfHour[slot])) return;
+        tTouchSeq[slot] = ++touchClock;
+        fMaxWidth[slot] = positive(maxWidth);
+        long seed = battleSeed538(slot, absHour);
+        updateSide538(slot, atkTotalWidth, atkDivCount, atkSupply, seed,
+                fAtkFront, fAtkRes, fAtkUsedW, fAtkReinfPct, fAtkExtra);
+        updateSide538(slot, defTotalWidth, defDivCount, defSupply, ~seed,
+                fDefFront, fDefRes, fDefUsedW, fDefReinfPct, fDefExtra);
+        fReinfInit[slot] = true;
+        fLastReinfHour[slot] = absHour;
+    }
+
+    private static void updateSide538(int i, double totalWidth, int count, double supply,
+            long seed, int[] front, int[] reserves, double[] used,
+            int[] pct, boolean[] extra) {
+        count = Math.max(0, count);
+        double avg = count == 0 ? 4.0 : Math.max(4.0, positive(totalWidth) / count);
+        double width = fMaxWidth[i];
+        int cap = Math.max(1, (int) Math.floor((width + 0.001) / avg));
+        int filled = Math.min(count, cap);
+        double chance = Hoi4CombatMath400.hourlyReinforceChance(0.04, 0.02, Math.max(0.25, supply));
+        pct[i] = Math.max(1, Math.min(50, rounded538(chance * 100.0)));
+        // Keep a promoted division until it no longer fits or the normal line absorbs it.
+        boolean fits = filled < count && filled * avg < width && (filled + 1) * avg <= width * 1.15;
+        extra[i] = fits && ((extra[i] && front[i] > filled) || rollHourlyReinforce(seed, chance));
+        if (extra[i]) filled++;
+        front[i] = filled;
+        reserves[i] = count - filled;
+        used[i] = Math.min(Double.MAX_VALUE, filled * avg);
+    }
+
+    private static int rounded538(double value) {
+        return (int) Math.min(Integer.MAX_VALUE, Math.round(positive(value)));
+    }
+
+    public static synchronized void readFrontlineState538(int handle, int[] out9) {
+        readFrontline538(resolve538(handle), out9);
+    }
+
+    public static synchronized void readFrontlineState538(int provId, int atkCiv, int defCiv, int[] out9) {
+        readFrontline538(find538(provId, atkCiv, defCiv), out9);
+    }
+
+    private static void readFrontline538(int slot, int[] out9) {
+        if (out9 == null || out9.length < 9) return;
+        if (slot < 0) {
+            java.util.Arrays.fill(out9, 0, 9, 0);
+            return;
+        }
+        out9[0] = rounded538(fMaxWidth[slot]);
+        out9[1] = rounded538(fAtkUsedW[slot]);
+        out9[2] = rounded538(fDefUsedW[slot]);
+        out9[3] = fAtkFront[slot];
+        out9[4] = fAtkRes[slot];
+        out9[5] = fDefFront[slot];
+        out9[6] = fDefRes[slot];
+        out9[7] = fAtkReinfPct[slot];
+        out9[8] = fDefReinfPct[slot];
+    }
+
+    public static synchronized boolean claimPocketWipe538(int provId, long absHour) {
+        // Legacy callers supply no sides. Only infer them for an unambiguous battle.
+        int match = -1;
+        for (int i = 0; i < TACTIC_SLOTS; i++) {
+            if (tHoursLeft[i] > 0 && tProv[i] == provId && tLastTouchHour[i] == absHour) {
+                if (match >= 0) return false;
+                match = i;
+            }
+        }
+        return match >= 0 && claimPocketWipe538(provId, tAtkCiv[match], tDefCiv[match], absHour);
+    }
+
+    public static synchronized boolean claimPocketWipe538(int provId, int atkCiv, int defCiv, long absHour) {
+        if (provId < 0 || absHour < 0L || (wipeHourInit && absHour < maxWipeHour)) return false;
+        int battle = find538(provId, atkCiv, defCiv);
+        if (battle >= 0 && absHour < tLastTouchHour[battle]) return false;
+        int slot = -1;
+        int oldestExpired = -1;
+        for (int i = 0; i < TACTIC_SLOTS; i++) {
+            if (!wipeActive538[i]) {
+                if (slot < 0) slot = i;
+                continue;
+            }
+            long last = wipeLastHour538[i];
+            boolean expired = absHour >= last && absHour - last >= 12L;
+            if (wipeProv538[i] == provId && wipeAtk538[i] == atkCiv && wipeDef538[i] == defCiv) {
+                if (!expired) return false;
+                slot = i;
+                break;
+            }
+            if (expired && (oldestExpired < 0 || last < wipeLastHour538[oldestExpired])) {
+                oldestExpired = i;
+            }
+        }
+        if (slot < 0) slot = oldestExpired;
+        if (slot < 0) return false;
+        wipeActive538[slot] = true;
+        wipeProv538[slot] = provId;
+        wipeAtk538[slot] = atkCiv;
+        wipeDef538[slot] = defCiv;
+        wipeLastHour538[slot] = absHour;
+        maxWipeHour = absHour;
+        wipeHourInit = true;
+        return true;
     }
 }

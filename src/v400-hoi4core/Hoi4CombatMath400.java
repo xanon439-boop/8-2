@@ -192,4 +192,113 @@ public final class Hoi4CombatMath400 {
         return Math.min(finiteNonNeg(rawLoss), Math.min(finiteNonNeg(currentOrg),
                 finiteNonNeg(orgCap) * MAX_HOURLY_ORG_LOSS_RATIO));
     }
+
+    public static final int TACTIC_ATK_ASSAULT = 0;
+    public static final int TACTIC_ATK_BLITZ = 1;
+    public static final int TACTIC_ATK_ENVELOP = 2;
+    public static final int TACTIC_ATK_PROBE = 3;
+    public static final int TACTIC_DEF_ELASTIC = 4;
+    public static final int TACTIC_DEF_COUNTER = 5;
+    public static final int TACTIC_DEF_AMBUSH = 6;
+    public static final int TACTIC_DEF_HOLD = 7;
+
+    public static int tacticCounter538(int atkTactic, int defTactic) {
+        switch (atkTactic) {
+            case TACTIC_ATK_ASSAULT:
+                return defTactic == TACTIC_DEF_HOLD ? 1 : defTactic == TACTIC_DEF_COUNTER ? -1 : 0;
+            case TACTIC_ATK_BLITZ:
+                return defTactic == TACTIC_DEF_COUNTER ? 1 : defTactic == TACTIC_DEF_ELASTIC ? -1 : 0;
+            case TACTIC_ATK_ENVELOP:
+                return defTactic == TACTIC_DEF_ELASTIC ? 1 : defTactic == TACTIC_DEF_AMBUSH ? -1 : 0;
+            case TACTIC_ATK_PROBE:
+                return defTactic == TACTIC_DEF_AMBUSH ? 1 : defTactic == TACTIC_DEF_HOLD ? -1 : 0;
+            default: return 0;
+        }
+    }
+
+    public static double tacticFire538(int tactic, boolean countered) {
+        if (countered) return 1.0;
+        switch (tactic) {
+            case TACTIC_ATK_ASSAULT:
+            case TACTIC_DEF_COUNTER: return 1.20;
+            case TACTIC_ATK_BLITZ: return 1.25;
+            case TACTIC_ATK_ENVELOP: return 1.12;
+            case TACTIC_ATK_PROBE:
+            case TACTIC_DEF_ELASTIC:
+            case TACTIC_DEF_HOLD: return 0.95;
+            case TACTIC_DEF_AMBUSH: return 1.15;
+            default: return 1.0;
+        }
+    }
+
+    public static double tacticProtection538(int tactic, boolean countered) {
+        if (countered) return 1.0;
+        switch (tactic) {
+            case TACTIC_ATK_ASSAULT: return 0.90;
+            case TACTIC_ATK_BLITZ:
+            case TACTIC_DEF_AMBUSH: return 1.10;
+            case TACTIC_ATK_ENVELOP: return 1.00;
+            case TACTIC_ATK_PROBE: return 1.15;
+            case TACTIC_DEF_ELASTIC: return 1.20;
+            case TACTIC_DEF_COUNTER: return 0.95;
+            case TACTIC_DEF_HOLD: return 1.25;
+            default: return 1.0;
+        }
+    }
+
+    public static double tacticWidth538(int atkTactic, int defTactic) {
+        int c = tacticCounter538(atkTactic, defTactic);
+        double atkWidth = 1.0;
+        if (c >= 0) {
+            if (atkTactic == TACTIC_ATK_ENVELOP) atkWidth = 1.20;
+            if (atkTactic == TACTIC_ATK_PROBE) atkWidth = 0.90;
+        }
+        double defWidth = c <= 0 && defTactic == TACTIC_DEF_AMBUSH ? 0.90 : 1.0;
+        return finiteClamp(atkWidth * defWidth, 0.80, 1.25);
+    }
+
+    public static double tacticCombinedMultiplier538(int atkTactic, int defTactic, boolean forAttacker) {
+        int c = tacticCounter538(atkTactic, defTactic);
+        boolean atkC = c < 0;
+        boolean defC = c > 0;
+        double fire = forAttacker ? tacticFire538(atkTactic, atkC) : tacticFire538(defTactic, defC);
+        double protection = forAttacker ? tacticProtection538(defTactic, defC)
+                                        : tacticProtection538(atkTactic, atkC);
+        return finiteClamp(fire / Math.max(0.75, protection), 0.80, 1.25);
+    }
+
+    public static String tacticName538(int tactic) {
+        switch (tactic) {
+            case TACTIC_ATK_ASSAULT: return "强攻";
+            case TACTIC_ATK_BLITZ: return "装甲突击";
+            case TACTIC_ATK_ENVELOP: return "迂回包抄";
+            case TACTIC_ATK_PROBE: return "试探进攻";
+            case TACTIC_DEF_ELASTIC: return "弹性防御";
+            case TACTIC_DEF_COUNTER: return "反击";
+            case TACTIC_DEF_AMBUSH: return "伏击";
+            case TACTIC_DEF_HOLD: return "坚守防线";
+            default: return "常规作战";
+        }
+    }
+
+    // SplitMix64 finalizer. Each side offsets the seed to avoid correlated picks.
+    private static int tacticIndex538(long seed, int count) {
+        seed = (seed ^ (seed >>> 30)) * 0xbf58476d1ce4e5b9L;
+        seed = (seed ^ (seed >>> 27)) * 0x94d049bb133111ebL;
+        return (int) (((seed ^ (seed >>> 31)) >>> 1) % count);
+    }
+
+    public static int pickAttackerTactic538(long seed, boolean hasArmor, int directions) {
+        int count = 2 + (hasArmor ? 1 : 0) + (directions >= 2 ? 1 : 0);
+        int pick = tacticIndex538(seed + 0x9e3779b97f4a7c15L, count);
+        if (pick == 0) return TACTIC_ATK_ASSAULT;
+        if (pick == 1) return TACTIC_ATK_PROBE;
+        if (pick == 2 && hasArmor) return TACTIC_ATK_BLITZ;
+        return TACTIC_ATK_ENVELOP;
+    }
+
+    public static int pickDefenderTactic538(long seed, boolean hasFortOrEntrench) {
+        int pick = tacticIndex538(seed + 0x3c6ef372fe94f82aL, hasFortOrEntrench ? 4 : 3);
+        return TACTIC_DEF_ELASTIC + pick;
+    }
 }
