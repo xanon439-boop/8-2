@@ -126,7 +126,9 @@ public final class HudRoot399s43 {
     }
 
     public static boolean suppressLegacyResourceBox() {
-        return suppressLegacyTurnButton();
+        boolean visible = suppressLegacyTurnButton();
+        if (!visible) clearTopHudReport();
+        return visible;
     }
 
     public static boolean suppressLegacyTensionGlobe() {
@@ -142,6 +144,7 @@ public final class HudRoot399s43 {
         if (visible) Clock399s43.pumpBackgroundTurn();
         cancelMultiTouch();
         if (!visible) {
+            clearTopHudReport();
             hideCombatCard();
             Hoi4TacticalHud517.hide();
             pressed = 0;
@@ -659,7 +662,257 @@ public final class HudRoot399s43 {
                 || name.endsWith("Menu_InGame_Build$33");
     }
 
+    private static volatile int reportedTopHudBottom = 0;
+    private static volatile long reportedTopHudMs = 0L;
+
+    private static void clearTopHudReport() {
+        reportedTopHudBottom = 0;
+        reportedTopHudMs = 0L;
+    }
+
+    public static void reportTopHudBottom(SliderMenu messagesMenu, int railBottom) {
+        if (!suppressLegacyResourceBox()) return;
+        int b = Math.max(AdaptiveUi.bottom, railBottom);
+        if (messagesMenu != null && messagesMenu.getVisible()) {
+            int y = messagesMenu.getPosY();
+            for (int i = 0, n = messagesMenu.getMenuElementsSize(); i < n; i++) {
+                MenuElement e = messagesMenu.getMenuElement(i);
+                if (e != null && e.getVisible()) {
+                    b = Math.max(b, y + e.getPosY() + e.getHeight());
+                }
+            }
+        }
+        reportedTopHudBottom = Math.min(b, CFG.GAME_HEIGHT / 2);
+        reportedTopHudMs = System.currentTimeMillis();
+    }
+
+    public static int topHudSafeBottom() {
+        if (suppressLegacyResourceBox() && reportedTopHudBottom > 0
+                && System.currentTimeMillis() - reportedTopHudMs <= 400L) {
+            return Math.min(CFG.GAME_HEIGHT / 2, Math.max(AdaptiveUi.bottom, reportedTopHudBottom));
+        }
+        clearTopHudReport();
+        return Math.min(CFG.GAME_HEIGHT / 2, AdaptiveUi.bottom);
+    }
+
+    private static final Color ARMY_MEMBER_MINT = new Color(0.55f, 0.88f, 0.80f, 1f);
+    private static final Color CREATE_DISABLED_TEXT = new Color(0.62f, 0.66f, 0.70f, 0.92f);
+    private static final Color SILHOUETTE_LIGHT = new Color(0.58f, 0.63f, 0.68f, 0.72f);
+    private static final Color SILHOUETTE_CAP = new Color(0.42f, 0.47f, 0.52f, 0.88f);
+    private static final Color silhouetteBatch = new Color(1f, 1f, 1f, 1f);
+
+    public static Color armyTransferColor(boolean unauthorized, int incoming, Color hilite, Color full) {
+        if (unauthorized) return full;
+        if (incoming <= 0) return ARMY_MEMBER_MINT;
+        return hilite;
+    }
+
+    public static void drawVacantGeneralSilhouette(SpriteBatch sb, int x, int y, int w, int h) {
+        if (sb == null || w < 14 || h < 14) return;
+        Image pixel = ImageManager.getImage(Images.pix255_255_255);
+        if (pixel == null) return;
+        int size = Math.min(w, h) - 6;
+        int left = x + (w - size) / 2, top = y + (h - size) / 2;
+        int unit = size / 8;
+        int head = size / 3, neck = Math.max(2, size / 5);
+        int crown = size / 2, visor = crown + 2 * unit;
+        int chin = size / 2, shoulders = chin + unit;
+        silhouetteBatch.set(sb.getColor());
+        try {
+            sb.setColor(0.58f, 0.63f, 0.68f, 0.32f);
+            pixel.draw(sb, x + 1, y + 1, w - 2, 1);
+            pixel.draw(sb, x + 1, y + h - 2, w - 2, 1);
+            pixel.draw(sb, x + 1, y + 2, 1, h - 4);
+            pixel.draw(sb, x + w - 2, y + 2, 1, h - 4);
+            sb.setColor(SILHOUETTE_CAP);
+            pixel.draw(sb, left + (size - crown) / 2, top, crown, unit);
+            pixel.draw(sb, left + (size - visor) / 2, top + unit, visor, unit);
+            sb.setColor(SILHOUETTE_LIGHT);
+            pixel.draw(sb, left + (size - head) / 2, top + 2 * unit, head, chin - 2 * unit);
+            pixel.draw(sb, left + (size - neck) / 2, top + chin, neck, unit);
+            pixel.draw(sb, left + 2 * unit, top + shoulders, size - 4 * unit, unit);
+            pixel.draw(sb, left + unit, top + shoulders + unit, size - 2 * unit, unit);
+            pixel.draw(sb, left, top + shoulders + 2 * unit, size, size - shoulders - 2 * unit);
+            sb.setColor(Color.WHITE);
+        } finally {
+            sb.setColor(silhouetteBatch);
+        }
+    }
+
+    private static boolean isCreateBlockedSubtitle(String sub) {
+        return "已是完整集团军".equals(sub) || "计划已锁定".equals(sub) || "所选师已变化".equals(sub);
+    }
+
+    public static String createArmyTitle(String sub) {
+        return isCreateBlockedSubtitle(sub) ? "暂不能新建" : "+ 新建集团军";
+    }
+
+    public static String createArmySubtitle(String sub) {
+        return "已是完整集团军".equals(sub) ? "已选全军 · 选部分师可拆分" : (sub == null ? "" : sub);
+    }
+
+    public static Color createArmyTitleColor(String sub, Color hilite) {
+        return isCreateBlockedSubtitle(sub) ? CREATE_DISABLED_TEXT : hilite;
+    }
+
+    private static final Color pillInk = new Color(.96f, .95f, .90f, 1f);
+    private static final Color pillBatch = new Color();
+    private static final Color pillFont = new Color();
+    private static final Color telemetryBatch = new Color();
+    private static final Color telemetryFont = new Color();
+    private static final StringBuilder telemetryText = new StringBuilder(128);
+    private static final String[] ARMY_PREFIX_CACHE = new String[64];
+    static {
+        for (int n = 1; n < ARMY_PREFIX_CACHE.length; n++) {
+            ARMY_PREFIX_CACHE[n] = "第" + n + "集团军";
+        }
+    }
+
+    public static String battlePlanPrefix(BattlePlans$Plan plan) {
+        if (plan == null || CFG.game == null) return "作战计划";
+        try {
+            int civ = CFG.game.getPlayer(CFG.PLAYER_TURNID).getCivID();
+            DivisionModel$State state = DivisionRuntime.state(civ);
+            if (state != null && state.armyNumbers != null) {
+                Object num = state.armyNumbers.get(Long.valueOf(plan.armySlot));
+                if (num instanceof Number) {
+                    int number = ((Number) num).intValue();
+                    if (number > 0 && number < ARMY_PREFIX_CACHE.length) return ARMY_PREFIX_CACHE[number];
+                    if (number > 0) return "第" + number + "集团军";
+                }
+            }
+        } catch (RuntimeException unavailable) {
+            // The active player may be unavailable during a turn change.
+        }
+        return "作战计划";
+    }
+
+    public static void drawPlanPillLabel(SpriteBatch sb, String text, int x, int y,
+                                         float scale, Color accent) {
+        if (sb == null || text == null || text.isEmpty() || !(scale > 0f)
+                || Float.isInfinite(scale)) return;
+        BitmapFont font = CFG.fontMain;
+        GlyphLayout layout = CFG.glyphLayout;
+        Image pixel = ImageManager.getImage(Images.pix255_255_255);
+        if (font == null || layout == null || pixel == null) return;
+        float sx = font.getScaleX(), sy = font.getScaleY();
+        pillBatch.set(sb.getColor());
+        pillFont.set(font.getColor());
+        Color edge = accent == null ? gold : accent;
+        float r = edge.r, g = edge.g, b = edge.b;
+        try {
+            font.getData().setScale(scale);
+            String norm = GameUiPolish399s9.normalizeGlyphs(text);
+            layout.setText(font, norm);
+            int padX = Math.max(6, CFG.PADDING + 2);
+            int padY = Math.max(3, CFG.PADDING / 2 + 1);
+            int left = x - padX, top = y - padY;
+            int w = (int)Math.ceil(layout.width) + 2 * padX;
+            int h = (int)Math.ceil(layout.height) + 2 * padY;
+            sb.setColor(.05f, .08f, .11f, .86f);
+            pixel.draw(sb, left, top, w, h);
+            sb.setColor(r, g, b, .78f);
+            pixel.draw(sb, left, top, w, 1);
+            pixel.draw(sb, left, top + h - 1, w, 1);
+            pixel.draw(sb, left, top + 1, 1, h - 2);
+            pixel.draw(sb, left + w - 1, top + 1, 1, h - 2);
+            sb.setColor(r, g, b, 1f);
+            pixel.draw(sb, left + 1, top + 1, 3, h - 2);
+            sb.setColor(Color.WHITE);
+            CFG.drawTextWithShadow(sb, norm, x, y, pillInk);
+        } finally {
+            font.getData().setScale(sx, sy);
+            font.setColor(pillFont);
+            sb.setColor(pillBatch);
+        }
+    }
+
+    private static void drawTelemetryRow(SpriteBatch sb, BitmapFont font, GlyphLayout layout,
+                                         int x, int y, int w, int h) {
+        font.getData().setScale(1f);
+        layout.setText(font, telemetryText);
+        float fit = Math.min(w / Math.max(1f, layout.width), h / Math.max(1f, layout.height));
+        font.getData().setScale(Math.max(.48f, Math.min(.72f, fit)));
+        layout.setText(font, telemetryText);
+        if (layout.height > h || layout.width > w) return;
+        font.draw(sb, layout, x, -y - (int)((h - layout.height) / 2));
+    }
+
+    public static void drawProvinceTelemetry(SliderMenu menu, SpriteBatch sb, int iTranslateX,
+                                             int iTranslateY, int cardWidth) {
+        if (cardWidth <= 0 || menu == null || sb == null) return;
+        try {
+            if (!suppressLegacyResourceBox() || CFG.game == null) return;
+            int pid = CFG.game.getActiveProvinceID();
+            if (pid < 0 || pid >= CFG.game.getProvincesSize()) return;
+            Province p = CFG.game.getProvince(pid);
+            if (p == null || p.getSeaProvince()) return;
+            int x = menu.getPosX() + iTranslateX, y = menu.getPosY() + iTranslateY;
+            int h = menu.getHeight();
+            int w = Math.min(cardWidth, menu.getWidth());
+            if (x + w > CFG.GAME_WIDTH) w = CFG.GAME_WIDTH - x;
+            if (w < 120 || h < 44) return;
+            int divY = y + (h * 52) / 100;
+            int rowAreaY = divY + 3, rowAreaH = y + h - rowAreaY - 3;
+            if (divY < y + 20 || rowAreaH < 18) return;
+            int rowH = rowAreaH / 2;
+            BitmapFont font = CFG.fontMain;
+            GlyphLayout layout = CFG.glyphLayout;
+            Image pixel = ImageManager.getImage(Images.pix255_255_255);
+            if (font == null || layout == null || pixel == null) return;
+
+            int terrain = p.getTerrainTypeID();
+            String name = CFG.terrainTypesManager.getName(terrain);
+            float defense = CFG.terrainTypesManager.getDefense(terrain);
+            boolean supplied = SupplyRules.isSupplied(p);
+            int hub = p.getLevelOfSupply(), port = p.getLevelOfPort();
+            int forts = p.getLevelOfFort() + p.getLevelOfBunker();
+            int civilian = 0, military = 0;
+            IndustryRules$Site site = IndustryRules.site(pid);
+            if (site == null || site.factories == null) {
+                civilian = p.getLevelOfWorkshop();
+                military = p.getLevelOfArmoury();
+            } else {
+                for (int i = 0, n = site.factories.size(); i < n; i++) {
+                    Object item = site.factories.get(i);
+                    if (!(item instanceof IndustryRules$Factory)) continue;
+                    if (((IndustryRules$Factory)item).military) military++;
+                    else civilian++;
+                }
+            }
+
+            float sx = font.getScaleX(), sy = font.getScaleY();
+            telemetryBatch.set(sb.getColor());
+            telemetryFont.set(font.getColor());
+            try {
+                sb.setColor(.52f, .62f, .70f, .58f);
+                pixel.draw(sb, x + 7, divY, w - 14, 1);
+                sb.setColor(Color.WHITE);
+                font.setColor(silver);
+                telemetryText.setLength(0);
+                telemetryText.append("地形 ").append(name == null ? "—" : name);
+                if (defense > 0f) telemetryText.append(" 防+").append(Math.round(defense * 100f)).append('%');
+                telemetryText.append("  |  补给 ").append(supplied ? "充足" : "短缺");
+                if (hub > 0) telemetryText.append(" 枢纽Lv").append(hub);
+                drawTelemetryRow(sb, font, layout, x + 7, rowAreaY, w - 14, rowH);
+
+                telemetryText.setLength(0);
+                telemetryText.append("要塞 ").append(forts).append("  |  民工 ").append(civilian)
+                             .append("  军工 ").append(military);
+                if (port > 0) telemetryText.append(" 港口Lv").append(port);
+                drawTelemetryRow(sb, font, layout, x + 7, rowAreaY + rowH, w - 14, rowAreaH - rowH);
+            } finally {
+                font.getData().setScale(sx, sy);
+                font.setColor(telemetryFont);
+                sb.setColor(telemetryBatch);
+            }
+        } catch (RuntimeException ignored) {
+            // Incomplete province data must never interrupt the rest of the HUD.
+        }
+    }
+
     public static void reset() {
+        clearTopHudReport();
         Hoi4MobileCmd517.resetAll();
         for (int i = 0; i < hiddenDate.length; i++)
             syncLegacyDate(hiddenDate[i], i == 3 ? 8 : i == 4 ? 0 : i + 10, false);

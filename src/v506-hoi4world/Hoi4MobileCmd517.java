@@ -20,7 +20,7 @@ public final class Hoi4MobileCmd517 {
     private static boolean dragWarnNight, dragWarnEncircled;
     private static final StringBuilder dragLabelBuf=new StringBuilder(32);
     private static int pulseProv, confirmFromProv, confirmToProv, frontHintCount;
-    private static long confirmTime, selectAnimNs;
+    private static long confirmTime;
     private static int[] frontHintProvs=new int[256];
     private static final java.util.ArrayList<Object> pressedUnits=new java.util.ArrayList<Object>();
     private static final java.util.ArrayList<Object> savedUnits=new java.util.ArrayList<Object>();
@@ -142,7 +142,7 @@ public final class Hoi4MobileCmd517 {
         gestureCancelled=suppressUntilUp=waitAllPointersUp=true;
         unlockIfReleased();
         resetCombatCard();
-        pulseTime=confirmTime=selectAnimNs=0L;
+        pulseTime=confirmTime=0L;
         pulseProv=confirmFromProv=confirmToProv=px=py=0;
         confirmFriendly=false;
         friendly=false;
@@ -250,7 +250,6 @@ public final class Hoi4MobileCmd517 {
         }
         if (ArmyDesk.slot!=slot || ArmyDesk.panel!=null) return rejectArmyCard();
         if (!Hoi4ArmyQuick517.trySelectArmyUnits(slot)) return rejectArmyCard();
-        selectAnimNs=System.nanoTime();
         play(SoundsManager.SOUND_CLICK2,.90f);
         return true;
     }
@@ -621,7 +620,6 @@ public final class Hoi4MobileCmd517 {
         }
         bindPressed(pressCiv);
         FieldTouch.refreshSelection();
-        selectAnimNs=System.nanoTime();
         play(SoundsManager.SOUND_CLICK,.75f);
     }
     public static boolean onFieldUp(int a,int b) {
@@ -817,6 +815,10 @@ public final class Hoi4MobileCmd517 {
             }
         }
     }
+    private static int safeTopY() {
+        return Math.max(AdaptiveUi.bottom,HudRoot399s43.topHudSafeBottom())+Math.max(4,CFG.PADDING);
+    }
+
     private static void drawBadge(SpriteBatch batch,int rightEdge,int topEdge) {
         int count=getLongBoxCount();
         if (badgeCount!=count) {
@@ -826,7 +828,7 @@ public final class Hoi4MobileCmd517 {
         }
         int h=Math.max(24,CFG.TEXT_HEIGHT+10), w=h*4;
         int l=Math.max(0,Math.min(rightEdge-w,CFG.GAME_WIDTH-w));
-        int t=topEdge>=h+10 ? topEdge-h-10 : Math.min(topEdge+10,CFG.GAME_HEIGHT-h);
+        int t=Math.max(safeTopY(),topEdge>=h+10 ? topEdge-h-10 : Math.min(topEdge+10,CFG.GAME_HEIGHT-h));
         batch.setColor(.81f,.63f,.32f,.98f);
         batch.draw(white,l,-t-h,w,h);
         batch.setColor(.08f,.12f,.14f,.98f);
@@ -900,7 +902,7 @@ public final class Hoi4MobileCmd517 {
                 || state.battlePlans==null || isBoxSelectMode() || !hasFrontline(slot)) return;
         BattlePlans$Plan plan=Hoi4ArmyQuick517.findPrimaryPlan(state,slot);
         if (plan==null || plan.front==null || plan.front.isEmpty()) return;
-        int h=Math.max(24,CFG.TEXT_HEIGHT+10), w=3*h;
+        int h=Math.max(24,CFG.TEXT_HEIGHT+10), w=5*h;
         if (!center((Integer)plan.front.get(plan.front.size()/2),CFG.GAME_WIDTH*.5f)
                 || !visible(centerX,centerY,w)) return;
         // The legacy counters iterate and box IDs. Refresh only when their inputs change.
@@ -916,12 +918,12 @@ public final class Hoi4MobileCmd517 {
             int ready=countFrontlineReadyUnits(slot), total=getArmyUnitCount(slot);
             if (ready!=lastReady || total!=lastTotal) {
                 frontText.setLength(0);
-                frontText.append(ready).append('/').append(total);
+                frontText.append("就绪 ").append(ready).append('/').append(total);
                 lastReady=ready; lastTotal=total;
             }
             frontStamp=stamp;
         }
-        int pad=Math.max(4,CFG.PADDING), topPad=Math.max(pad,AdaptiveUi.bottom+pad);
+        int pad=Math.max(4,CFG.PADDING), topPad=safeTopY();
         int l=Math.max(pad,Math.min(Math.round(centerX)-w/2,CFG.GAME_WIDTH-w-pad));
         int t=Math.max(topPad,Math.min(Math.round(centerY)-h-16,CFG.GAME_HEIGHT-h-pad));
         frontL=l; frontT=t; frontR=l+w; frontB=t+h;
@@ -971,9 +973,7 @@ public final class Hoi4MobileCmd517 {
         }
     }
     private static void halos(SpriteBatch b) {
-        long age=System.nanoTime()-selectAnimNs;
-        float p=age>=0 && age<180000000L ? age/180000000f : 1;
-        float expand=5*(float)Math.sin(Math.PI*p)*(1-p);
+        int minY=safeTopY();
         int[] boxes=FrontRoster.unitBoxes;
         for (int n=0;n<visibleCount;n++) {
             int i=visibleCounters[n], prov=boxes[i+4], p4=n*4;
@@ -985,20 +985,24 @@ public final class Hoi4MobileCmd517 {
             pressed|=held && (flags&4)!=0;
             left=screenBounds[p4]; top=screenBounds[p4+1];
             right=screenBounds[p4+2]; bottom=screenBounds[p4+3];
+            // Include the outward padding and half the stroke in the HUD exclusion.
+            if (bottom<=minY || top-2<minY) continue;
             if (army) {
-                b.setColor(.18f,.87f,.87f,.9f);
-                frame(b,3,3);
-                line(b,(float)left,(float)bottom+4,(float)right,(float)bottom+4,5);
-            }
-            if (gold) {
-                b.setColor(1,.66f,.09f,.72f);
-                frame(b,7+expand,3);
-                b.setColor(1,.91f,.39f,1);
-                frame(b,1+expand,2);
+                b.setColor(.18f,.87f,.87f,.88f);
+                if (gold || pressed) {
+                    float underlineY=(float)bottom+(pressed ? 4f : 5f);
+                    line(b,(float)left,underlineY,(float)right,underlineY,2);
+                } else {
+                    frame(b,1,1);
+                    line(b,(float)left,(float)bottom+1.5f,(float)right,(float)bottom+1.5f,3);
+                }
             }
             if (pressed) {
-                b.setColor(1,1,.87f,1);
+                b.setColor(1,1,.87f,.96f);
                 frame(b,0,2);
+            } else if (gold) {
+                b.setColor(1,.86f,.34f,.96f);
+                frame(b,1,2);
             }
         }
     }
@@ -1025,7 +1029,7 @@ public final class Hoi4MobileCmd517 {
         int u=Math.round((ax+bx)*.5f),v=Math.round((ay+by)*.5f);
         if (!visible(u,v,w/2)) return;
         if (Math.abs(ax-bx)<w+28 && Math.abs(ay-by)<h+28) v+=v>h+20 ? -h-16 : h+16;
-        int pad=Math.max(4,CFG.PADDING), topPad=Math.max(pad,AdaptiveUi.bottom+pad);
+        int pad=Math.max(4,CFG.PADDING), topPad=safeTopY();
         int safeL=pad+Math.max(0,AoCGame.LEFT), safeR=CFG.GAME_WIDTH-pad-Math.max(0,AoCGame.RIGHT);
         w=Math.min(w,safeR-safeL);
         if (w<=4 || topPad+h>CFG.GAME_HEIGHT-pad) return;
@@ -1112,7 +1116,7 @@ public final class Hoi4MobileCmd517 {
             supplyCacheHour=hour;
             supplyCacheCiv=civ;
         }
-        int pad=Math.max(4,CFG.PADDING), topPad=Math.max(pad,AdaptiveUi.bottom+pad);
+        int pad=Math.max(4,CFG.PADDING), topPad=safeTopY();
         int minX=pad+Math.max(0,AoCGame.LEFT), maxX=CFG.GAME_WIDTH-pad-Math.max(0,AoCGame.RIGHT)-12;
         int maxY=CFG.GAME_HEIGHT-pad-12;
         if (maxX<minX || maxY<topPad) return;
@@ -1174,7 +1178,7 @@ public final class Hoi4MobileCmd517 {
                     if (endState==Hoi4ArmyQuick517.END_FALLBACK) {
                         int h=Math.max(24,CFG.TEXT_HEIGHT+10), w=6*h;
                         int l=Math.max(0,Math.min(x-w/2,CFG.GAME_WIDTH-w));
-                        int t=y>=2*h ? y-2*h : y+h;
+                        int t=Math.max(safeTopY(),y>=2*h ? y-2*h : y+h);
                         batch.setColor(.05f,.08f,.1f,.94f);
                         batch.draw(white,l,-t-h,w,h);
                         HudClock399s43.label(batch,"越界，取最后敌省",l,t,w,h,brass,.96f);
@@ -1186,15 +1190,20 @@ public final class Hoi4MobileCmd517 {
             drawSupplyAlerts(batch,civ);
             if (mode==MODE_LONG_BOX) {
                 int l=Math.min(x,sx), r=Math.max(x,sx), t=Math.min(y,sy), b=Math.max(y,sy);
-                batch.setColor(.15f,.9f,.5f,.17f);
-                batch.draw(white,l,-b,r-l,b-t);
-                batch.setColor(.2f,1,.6f,.95f);
-                line(batch,l,t,r,t,2); line(batch,l,b,r,b,2);
-                line(batch,l,t,l,b,2); line(batch,r,t,r,b,2);
-                batch.setColor(1,.84f,.35f,1);
-                for (int i=0;i<4;i++) {
-                    int u=(i&1)==0 ? l : r, v=i<2 ? t : b;
-                    line(batch,u-9,v,u+9,v,3); line(batch,u,v-9,u,v+9,3);
+                int minY=safeTopY(), dt=Math.max(t,minY), db=b;
+                if (db>dt) {
+                    batch.setColor(.15f,.9f,.5f,.17f);
+                    batch.draw(white,l,-db,r-l,db-dt);
+                    batch.setColor(.2f,1,.6f,.95f);
+                    if (t>=minY) batch.draw(white,l,-t-1,r-l,t==minY ? 1 : 2);
+                    line(batch,l,db,r,db,2);
+                    line(batch,l,dt,l,db,2); line(batch,r,dt,r,db,2);
+                    batch.setColor(1,.84f,.35f,1);
+                    for (int i=0;i<4;i++) {
+                        int u=(i&1)==0 ? l : r, v=i<2 ? t : b;
+                        if (v-9<minY) continue;
+                        line(batch,u-9,v,u+9,v,3); line(batch,u,v-9,u,v+9,3);
+                    }
                 }
                 drawBadge(batch,r,t);
             }

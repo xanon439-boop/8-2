@@ -139,6 +139,8 @@ public final class Hoi4TerrainProps506 {
     private static final byte BUNKER_KIND = BUNKER + 1;
     private static final byte FACTORY = 6;
     private static final byte FACTORY_KIND = FACTORY + 1;
+    private static final float FACTORY_Z_SCALE = 0.40f;
+    private static final float FACTORY_PROJECTION = FACTORY_Z_SCALE * (float)Math.hypot(0.28, 0.88);
     private static int buildingFrames;
     private static long buildingHash;
     private static int provincesSize, used;
@@ -234,6 +236,8 @@ public final class Hoi4TerrainProps506 {
                             // Packed models normalize the longest side, not the diagonal.
                             for (int j = 0; j < a.length; j += 8) {
                                 float radius = (float)Math.hypot(a[j], a[j+1]);
+                                // Bound the projected chimney for every possible instance rotation.
+                                if (i == FACTORY) radius += Math.abs(a[j+2]) * FACTORY_PROJECTION;
                                 footprint[i] = Math.max(footprint[i], radius);
                             }
                             char[] ix = indices[i] = new char[count];
@@ -260,7 +264,8 @@ public final class Hoi4TerrainProps506 {
         }
 
         void instance(float x, float y, byte kind, float scale) {
-            float zScale = (kind == CITY || kind == TOWN) ? 2.6f : (kind == PORT ? 1.8f : 2.2f);
+            float zScale = (kind == CITY || kind == TOWN) ? 2.6f
+                    : kind == PORT ? 1.8f : kind == FACTORY_KIND ? FACTORY_Z_SCALE : 2.2f;
             float[] a = vertices[kind-1];
             char[] ix = indices[kind-1];
             double angle = random.nextDouble() * 2 * Math.PI;
@@ -491,7 +496,7 @@ public final class Hoi4TerrainProps506 {
                                 : building ? 10f+4f*t : cityCore ? 16+8*t : city ? 10+7*t
                                 : town ? 9+6*t : port ? 11+7*t : 17+9*t;
                         float radius = textured ? Math.max(footprint[kind-1], 0.5f) : 0.5f;
-                        float maxFit = clear / radius;
+                        float maxFit = (factory ? clear - 0.5f : clear) / radius;
                         float s = Math.min(size, maxFit);
                         // Only the best interior point may host a sub-3 first bunker.
                         if (!(s > 0f) || (!fallback && s < (firstBunker ? 3f : bunker ? 9f : 4.5f))) continue;
@@ -551,9 +556,9 @@ public final class Hoi4TerrainProps506 {
             int id = p.getTerrainTypeID();
             byte kind = id >= 0 && id < kinds.length ? kinds[id] : NONE;
             int bunkerLvl = Math.max(0, p.getLevelOfBunker()) + Math.max(0, p.getLevelOfFort());
-            int indLvl = Math.max(0, p.getLevelOfWorkshop()) + Math.max(0, p.getLevelOfSupply());
+            long indLvl = Math.max(0L, p.getLevelOfWorkshop()) + Math.max(0, p.getLevelOfSupply());
             int bunkers = hasBunker && bunkerLvl > 0 ? Math.min(3, 1 + bunkerLvl / 2) : 0;
-            int factories = hasFactory ? Math.min(2, indLvl) : 0;
+            int factories = hasFactory ? (int)Math.min(2L, indLvl) : 0;
             int docks = kind != PORT && p.getLevelOfPort() > 0 ? 1 : 0;
             hash = hash * 1000003L + i;
             hash = hash * 1000003L + id;

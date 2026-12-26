@@ -63,11 +63,15 @@ public final class Hoi4HourlyMarch506 {
         final float[] segDx = new float[size], segDy = new float[size];
         final float[] segLen = new float[size], segAngleDeg = new float[size];
         final float[] segWidth = new float[size];
+        // Render keys are boxed once per snapshot, never during a frame.
+        final Long[] selectionKeys = new Long[size];
 
         Routes(int provinces) {
+            if (overlay.rows.length < size) overlay = new OverlayScratch(keys.length);
             head = new int[provinces];
             for (int i = size - 1; i >= 0; --i) {
                 long id = divIds[i];
+                selectionKeys[i] = Long.valueOf(id);
                 int bucket = hashBucket(keys, id);
                 keys[bucket] = id;
                 slots[bucket] = i;
@@ -582,6 +586,104 @@ public final class Hoi4HourlyMarch506 {
         lastGlideDy = (float) (routes.segDy[best] * t * 0.90f);
     }
 
+    public static boolean suppressesLegacyMoveArrow(int civ) {
+        if (civ <= 0) return false;
+        try {
+            return ArmyIntel.full(civ);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    // Grow before route publication. Only the render thread writes the arrays.
+    private static volatile OverlayScratch overlay = new OverlayScratch(INITIAL_CAPACITY);
+
+    private static final class OverlayScratch {
+        final int[] buckets, rows;
+        final float[] fractions;
+
+        OverlayScratch(int capacity) {
+            buckets = new int[hashCapacity(capacity)];
+            rows = new int[capacity];
+            fractions = new float[capacity];
+        }
+
+        int bucket(Routes routes, int civ, int from, int to) {
+            int mask = buckets.length - 1;
+            int b = ((civ * 31 + from) * 31 + to) & mask;
+            while (buckets[b] != 0) {
+                int i = rows[buckets[b] - 1];
+                if (routes.civ[i] == civ && routes.from[i] == from && routes.to[i] == to) break;
+                b = (b + 1) & mask;
+            }
+            return b;
+        }
+
+        void hide(Routes routes, int civ, int from, int to) {
+            int slot = buckets[bucket(routes, civ, from, to)] - 1;
+            if (slot >= 0) fractions[slot] = -1f;
+        }
+
+        // Cyan orders can also cover a second leg beyond the current march hop.
+        void hideOrders(Routes routes, int civ) {
+            Civilization country = CFG.game.getCiv(civ);
+            if (country == null || country.civGameData == null) return;
+            DivisionModel$State state = country.civGameData.divisionState;
+            if (state == null || state.orders == null) return;
+            for (int i = 0; i < state.orders.size(); i++) {
+                DivisionModel$Order order = (DivisionModel$Order) state.orders.get(i);
+                if (order == null || order.divisions == null) continue;
+                for (int j = 0; j < order.divisions.size(); j++) {
+                    if (!FieldTouch.units.contains(order.divisions.get(j))) continue;
+                    if (order.viaPlusOne > 0) {
+                        int via = order.viaPlusOne - 1;
+                        hide(routes, civ, order.from, via);
+                        hide(routes, civ, via, order.to);
+                    } else {
+                        hide(routes, civ, order.from, order.to);
+                    }
+                    break;
+                }
+            }
+        }
+
+        int collect(Routes routes, int total, double sub) {
+            Arrays.fill(buckets, 0);
+            int n = 0, lastCiv = 0;
+            boolean visible = false;
+            int selected = FieldTouch.units == null || FieldTouch.units.isEmpty() ? 0 : FieldTouch.civ;
+            boolean hasSelectedCiv = false;
+            for (int i = 0; i < routes.size; i++) {
+                int civ = routes.civ[i], from = routes.from[i], to = routes.to[i];
+                if (routes.ended[i] || routes.done[i] >= 1f || from < 0 || from >= total || to < 0 || to >= total) continue;
+                if (lastCiv != civ) {
+                    lastCiv = civ;
+                    visible = suppressesLegacyMoveArrow(civ);
+                }
+                if (!visible) continue;
+                float p = (float) routes.interpolatedProgress(i, sub);
+                if (p < 0f) continue;
+                int b = bucket(routes, civ, from, to);
+                int slot = buckets[b] - 1;
+                if (slot < 0) {
+                    slot = n++;
+                    buckets[b] = slot + 1;
+                    rows[slot] = i;
+                    fractions[slot] = p;
+                } else if (fractions[slot] >= 0f) {
+                    fractions[slot] = Math.max(fractions[slot], p);
+                }
+                if (civ == selected) {
+                    hasSelectedCiv = true;
+                    // A selected division wins regardless of iteration order.
+                    if (FieldTouch.units.contains(routes.selectionKeys[i])) fractions[slot] = -1f;
+                }
+            }
+            if (hasSelectedCiv) hideOrders(routes, selected);
+            return n;
+        }
+    }
+
     public static void drawLinearMarchOverlay(SpriteBatch batch) {
         Routes routes = published;
         if (batch == null || routes == null || !mapReady() || CFG.map.getMapScale() == null) return;
@@ -595,7 +697,7 @@ public final class Hoi4HourlyMarch506 {
         float oy = CFG.map.getMapCoordinates().getPosY();
         double sub = Clock399s43.hourFraction();
         if (!validNumber(sub) || !validNumber(ox) || !validNumber(oy)) return;
-        final float thickness = 4f;
+        final float thickness = 3f;
         int total = CFG.game.getProvincesSize();
         // Cull in map units and project visible copies into screen pixels.
         float unit = 1f / scale;
@@ -604,11 +706,15 @@ public final class Hoi4HourlyMarch506 {
         if (!validNumber(right) || !validNumber(bottom) || !validNumber(pad)) return;
         savedColor.set(batch.getColor());
         try {
-            for (int i = 0; i < routes.size; i++) {
-                if (routes.ended[i] || routes.done[i] >= 1f || routes.from[i] >= total || routes.to[i] >= total) continue;
-                if (routes.from[i] < 0 || routes.to[i] < 0) continue;
+            OverlayScratch edges = overlay;
+            int size = edges.collect(routes, total, sub);
+            for (int slot = 0; slot < size; slot++) {
+                float p = edges.fractions[slot];
+                if (p < 0f) continue;
+                int i = edges.rows[slot];
                 Province from = CFG.game.getProvince(routes.from[i]);
                 if (from == null || !routes.cacheSegment(i, from, worldW)) continue;
+                if (routes.segLen[i] > 240f || routes.segLen[i] * scale > 360f) continue;
                 float fx = from.getCenterX(), fy = from.getCenterY();
                 float y = -(fy + oy), dy = routes.segDy[i], dx = routes.segDx[i];
                 if (Math.max(y, y + dy) < -bottom - pad || Math.min(y, y + dy) > pad) continue;
@@ -616,14 +722,12 @@ public final class Hoi4HourlyMarch506 {
                 x -= (float) Math.floor((x + Math.max(dx, 0f) + pad) / worldW) * worldW;
                 float limit = right + pad - Math.min(dx, 0f);
                 if (x > limit) continue;
-                float p = (float) routes.interpolatedProgress(i, sub);
-                if (p < 0f) continue;
                 float sy = y * scale;
                 float my = (y + dy * p) * scale;
                 float ey = (y + dy) * scale;
                 float length = routes.segLen[i] * scale;
                 if (!validNumber(length) || !validNumber(sy) || !validNumber(my) || !validNumber(ey)) continue;
-                float wing = Math.min(11f, length * 0.5f);
+                float wing = Math.min(9f, length * 0.5f);
                 float angle = routes.segAngleDeg[i];
                 if (white == null) white = createWhite();
                 for (; x <= limit; x += worldW) {
@@ -636,7 +740,7 @@ public final class Hoi4HourlyMarch506 {
                     stroke(batch, ex, ey, wing + 0.9f, thickness + 1.8f, angle - 140f);
                     stroke(batch, ex, ey, wing + 0.9f, thickness + 1.8f, angle + 140f);
                     if (p < 1f) {
-                        batch.setColor(0.32f, 0.38f, 0.44f, 0.78f);
+                        batch.setColor(0.34f, 0.42f, 0.50f, 0.72f);
                         stroke(batch, mx, my, length * (1f - p), thickness, angle);
                     }
                     batch.setColor(0.36f, 0.84f, 0.42f, 0.94f);
