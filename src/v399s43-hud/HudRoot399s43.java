@@ -14,6 +14,7 @@ public final class HudRoot399s43 {
     private static final Color hudColor = new Color(1f, 1f, 1f, 1f);
     private static final int TACTICAL = Integer.MIN_VALUE;
     private static final int COMBAT_CARD = Integer.MIN_VALUE + 1;
+    private static final int STATE_CARD = Integer.MIN_VALUE + 2;
     static boolean drawingTactical;
     private static int pressed;
 
@@ -243,8 +244,12 @@ public final class HudRoot399s43 {
                 && !CommanderLedger399s15.isLedgerOpen();
     }
 
+    private static boolean stateCardPanelsClear() {
+        return mapPanelsClear() && !Hoi4Hud.panelBlocking();
+    }
+
     private static boolean tacticalVisible() {
-        return mapPanelsClear() && !Hoi4Hud.panelBlocking() && Hoi4MobileCmd517.canShowTacticalHud();
+        return stateCardPanelsClear() && Hoi4MobileCmd517.canShowTacticalHud();
     }
 
     private static void drawHud(SpriteBatch sb) {
@@ -254,6 +259,8 @@ public final class HudRoot399s43 {
         } else {
             pressed = 0; // Keep primaryConsumed until release.
         }
+        if (stateCardPanelsClear()) Hoi4StateCard539.draw(sb);
+        else if (pressed == STATE_CARD) pressed = 0;
         if (tacticalVisible()) {
             // Suppress the nested legacy card call. The root draws it once below.
             drawingTactical = true;
@@ -361,6 +368,7 @@ public final class HudRoot399s43 {
             if (down ? Hoi4TacticalHud517.touchDown(x, y) : Hoi4TacticalHud517.hit(x, y))
                 return TACTICAL;
         } else Hoi4TacticalHud517.hide();
+        if (down && stateCardPanelsClear() && Hoi4StateCard539.onTouchDown(x, y)) return STATE_CARD;
         int w = modeW(), h = modeH();
         if (w > 4 && h > 4) {
             for (int i = 0; i < MODES.length; i++) {
@@ -426,6 +434,11 @@ public final class HudRoot399s43 {
                 update(MODES.length, -1);
                 Hoi4TacticalHud517.touchUp(x, y);
             } else Hoi4TacticalHud517.hide();
+            return true;
+        }
+        if (id == STATE_CARD) {
+            if (Clock399s43.hudVisible() && stateCardPanelsClear())
+                Hoi4StateCard539.onTouchUp(x, y);
             return true;
         }
         if (target(x, y, false) != id) return true;
@@ -736,12 +749,23 @@ public final class HudRoot399s43 {
     }
 
     public static int topHudSafeBottom() {
-        if (suppressLegacyResourceBox() && reportedTopHudBottom > 0
-                && System.currentTimeMillis() - reportedTopHudMs <= 400L) {
-            return Math.min(CFG.GAME_HEIGHT / 2, Math.max(AdaptiveUi.bottom, reportedTopHudBottom));
+        int halfHeight = CFG.GAME_HEIGHT / 2;
+        if (halfHeight <= 0) return 0;
+        int bottom = AdaptiveUi.bottom;
+        if (suppressLegacyResourceBox()) {
+            bottom = Math.max(bottom, HudLayout399s43.alertsY + HudLayout399s43.alertsH);
+            bottom = Math.max(bottom, HudLayout399s43.clockY + HudLayout399s43.clockH);
+            if (reportedTopHudBottom > 0 && System.currentTimeMillis() - reportedTopHudMs <= 400L) {
+                bottom = Math.max(bottom, reportedTopHudBottom);
+            } else {
+                clearTopHudReport();
+            }
         }
-        clearTopHudReport();
-        return Math.min(CFG.GAME_HEIGHT / 2, AdaptiveUi.bottom);
+        return Math.max(0, Math.min(halfHeight, bottom));
+    }
+
+    public static boolean isAboveTopHud(float topY) {
+        return !Float.isNaN(topY) && topY < topHudSafeBottom();
     }
 
     private static final Color ARMY_MEMBER_MINT = new Color(0.55f, 0.88f, 0.80f, 1f);
@@ -963,6 +987,7 @@ public final class HudRoot399s43 {
     public static void reset() {
         clearTopHudReport();
         Hoi4MobileCmd517.resetAll();
+        Hoi4StateCard539.resetSession();
         for (int i = 0; i < hiddenDate.length; i++)
             syncLegacyDate(hiddenDate[i], i == 3 ? 8 : i == 4 ? 0 : i + 10, false);
         pressed = 0;

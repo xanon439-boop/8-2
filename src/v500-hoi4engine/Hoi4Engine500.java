@@ -18,6 +18,12 @@ public final class Hoi4Engine500 {
 
     private static void resetCursors(int generation) {
         Hoi4CombatTick500.resetSession();
+        try {
+            Hoi4State539.resetSession();
+        } catch (Throwable ignored) {}
+        try {
+            Hoi4Waypoint539.resetSession();
+        } catch (Throwable ignored) {}
         lastSessionGen = generation;
         lastTurnId = -1;
         lastHour = -1;
@@ -44,6 +50,12 @@ public final class Hoi4Engine500 {
             HourlyWarfare399s60.onHourTick(turnId, hour);
             if (generation != Hoi4TickEngine400.sessionGeneration()) return;
             Hoi4CombatTick500.onHour(turnId, hour);
+            try {
+                Hoi4State539.syncIncrementalFromGame(CFG.game);
+            } catch (Throwable ignored) {}
+            try {
+                Hoi4Waypoint539.advanceHourly();
+            } catch (Throwable ignored) {}
 
             lastTurnId = turnId;
             lastHour = hour;

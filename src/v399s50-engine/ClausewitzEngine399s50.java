@@ -10,6 +10,9 @@ import java.util.concurrent.RejectedExecutionException;
 public final class ClausewitzEngine399s50 {
     private static int[] ownerSnapshot;
     private static long ownerRevision;
+    private static boolean ownerScanValid;
+    private static int ownerScanTurn;
+    private static long ownerScanRevision;
     private static long lastStabilityRevision = -1;
     private static long lastMinimapRevision = -1;
     private static int stabilityRevision;
@@ -22,8 +25,12 @@ public final class ClausewitzEngine399s50 {
     private static int lastHumanCivId = -1;
     private static final Object AI_LOCK = new Object();
     private static Game aiLastGame;
+    private static int aiLastTurn;
     private static boolean[] aiWasAtWar;
     private static long[] aiLastTerrHash;
+    private static int[] aiHashTurn;
+    private static int[] aiHashCount;
+    private static long[] aiHashRevision;
     private static boolean[] aiSeen;
     private static int lastTurnSeen = -1;
     private static boolean macroDirty = true;
@@ -179,8 +186,12 @@ public final class ClausewitzEngine399s50 {
 
     private static void resetAiCache(Game game) {
         aiLastGame = game;
+        aiLastTurn = Game_Calendar.TURN_ID;
         aiWasAtWar = null;
         aiLastTerrHash = null;
+        aiHashTurn = null;
+        aiHashCount = null;
+        aiHashRevision = null;
         aiSeen = null;
     }
 
@@ -200,14 +211,21 @@ public final class ClausewitzEngine399s50 {
 
         boolean run;
         synchronized (AI_LOCK) {
-            if (game != aiLastGame) resetAiCache(game);
+            if (game != aiLastGame || turn < aiLastTurn) resetAiCache(game);
+            aiLastTurn = turn;
             if (aiSeen == null) {
                 aiWasAtWar = new boolean[size];
                 aiLastTerrHash = new long[size];
+                aiHashTurn = new int[size];
+                aiHashCount = new int[size];
+                aiHashRevision = new long[size];
                 aiSeen = new boolean[size];
             } else if (aiSeen.length < size) {
                 aiWasAtWar = java.util.Arrays.copyOf(aiWasAtWar, size);
                 aiLastTerrHash = java.util.Arrays.copyOf(aiLastTerrHash, size);
+                aiHashTurn = java.util.Arrays.copyOf(aiHashTurn, size);
+                aiHashCount = java.util.Arrays.copyOf(aiHashCount, size);
+                aiHashRevision = java.util.Arrays.copyOf(aiHashRevision, size);
                 aiSeen = java.util.Arrays.copyOf(aiSeen, size);
             }
             if (civ.isAtWar()) {
@@ -216,14 +234,28 @@ public final class ClausewitzEngine399s50 {
             }
             boolean scheduled = turn <= 3 || (civId + turn) % 7 == 0;
             // Even scheduled peace turns need a baseline for same-count swaps next turn.
+            boolean tracked = Hoi4State539.stateCount() > 0;
+            long revision = tracked ? Hoi4State539.civTerritoryRevision(civId) : 0L;
             int count = civ.getNumOfProvinces();
-            long hash = splitMix64(~(long) count);
-            try {
-                for (int i = 0; i < count; i++) hash += splitMix64(civ.getProvinceID(i));
-            } catch (IndexOutOfBoundsException changed) {
-                // Native territory writers may not share AI_LOCK.
-                aiSeen[civId] = false;
-                return true;
+            long hash = aiLastTerrHash[civId];
+            if (!tracked || !aiSeen[civId] || aiHashTurn[civId] != turn
+                    || aiHashCount[civId] != count || aiHashRevision[civId] != revision) {
+                hash = splitMix64(~(long) count);
+                try {
+                    for (int i = 0; i < count; i++) hash += splitMix64(civ.getProvinceID(i));
+                } catch (IndexOutOfBoundsException changed) {
+                    // Native territory writers may not share AI_LOCK.
+                    aiSeen[civId] = false;
+                    return true;
+                }
+                if (tracked && (Hoi4State539.civTerritoryRevision(civId) != revision
+                        || civ.getNumOfProvinces() != count)) {
+                    aiSeen[civId] = false;
+                    return true;
+                }
+                aiHashTurn[civId] = turn;
+                aiHashCount[civId] = tracked ? count : -1;
+                aiHashRevision[civId] = revision;
             }
             run = scheduled || !aiSeen[civId] || aiWasAtWar[civId] || aiLastTerrHash[civId] != hash;
             aiWasAtWar[civId] = false;
@@ -413,17 +445,34 @@ public final class ClausewitzEngine399s50 {
     // Ownership can change between the two hooks even within one turn.
     private static void refreshOwnerRevision() {
         int size = ownerCount();
-        boolean changed = ownerSnapshot == null || ownerSnapshot.length != size;
-        if (changed) ownerSnapshot = new int[size];
+        boolean tracked = lastGameRef != null && Hoi4State539.stateCount() > 0;
+        long revision = tracked ? Hoi4State539.ownerRevision() : 0L;
+        boolean baseline = ownerSnapshot != null && ownerSnapshot.length == size;
+        if (tracked && baseline && ownerScanValid && ownerScanTurn == lastTurnSeen
+                && ownerScanRevision == revision) return;
+
+        long expectedRevision = revision;
+        ownerScanValid = false;
+        boolean changed = !baseline;
+        if (!baseline) ownerSnapshot = new int[size];
         for (int i = 0; i < size; i++) {
             Province prov = lastGameRef.getProvince(i);
             int owner = prov == null ? Integer.MIN_VALUE : prov.getCivID();
+            // A notified and a silent transfer can involve the same pair of civs.
+            if (tracked && prov != null && Hoi4State539.reconcileControl(i, owner)) {
+                expectedRevision++;
+            }
             if (owner != ownerSnapshot[i]) {
                 ownerSnapshot[i] = owner;
                 changed = true;
             }
         }
         if (changed) ownerRevision++;
+        if (!tracked) return;
+        // Any extra revision change during the scan requires a fresh baseline.
+        ownerScanTurn = lastTurnSeen;
+        ownerScanRevision = expectedRevision;
+        ownerScanValid = Hoi4State539.ownerRevision() == expectedRevision;
     }
 
     private static boolean regularMacroTick() {
@@ -484,8 +533,12 @@ public final class ClausewitzEngine399s50 {
         synchronized (AI_LOCK) {
             resetAiCache(CFG.game);
         }
+        TurnPerf399s15.resetIdleGarrisonCache();
         ownerSnapshot = null;
         ownerRevision = 0;
+        ownerScanValid = false;
+        ownerScanTurn = -1;
+        ownerScanRevision = 0L;
         lastStabilityRevision = lastMinimapRevision = -1;
         stabilityRevision = minimapRevision = 0;
         minimapDirty = true;

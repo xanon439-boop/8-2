@@ -58,7 +58,21 @@ final class Logistics399s36 {
         if(net==null)return 100;
         int hub=country>0?net.stationFor(country,id):net.nodes[id];
         if(hub<0 || hub>=net.coverage.length)return 100;
+        return coverageGap(net.coverage[hub]);
+    }
+
+    /** A missing sample is distinct from a valid delivery of zero percent. */
+    public static int supplyPercent(int provId, int civId) {
+        SupplyNetwork net=snapshot(provId);
+        if(net==null || civId<0 || (civId>0 && civId>=CFG.game.getCivsSize()))return -1;
+        int hub=civId>0?net.stationFor(civId,provId):net.nodes[provId];
+        if(hub<0 || hub>=net.coverage.length)return -1;
         float coverage=net.coverage[hub];
+        if(Float.isNaN(coverage) || Float.isInfinite(coverage))return -1;
+        return Math.max(0,Math.min(100,100-coverageGap(coverage)));
+    }
+
+    private static int coverageGap(float coverage) {
         if(coverage>=1.0f)return 0;
         if(!(coverage>0f))return 100;
         return Math.min(99,Math.max(1,100-Math.round(100f*coverage)));

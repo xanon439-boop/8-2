@@ -219,6 +219,47 @@ public final class Hoi4ArmyQuick517 {
         return dx * dx + dy * dy;
     }
 
+    public static boolean focusArmyOnMap(long armySlot) {
+        if (armySlot <= 0 || CFG.game == null || CFG.map == null
+                || CFG.map.getMapCoordinates() == null || CFG.map.getMapBG() == null) return false;
+        DivisionModel$State s = existingState(currentCiv());
+        if (!valid(s, armySlot) || s.divisions == null || s.armyMembers == null) return false;
+
+        // Each division contributes once, even when several share a province across the map seam.
+        List<Integer> provinces = new ArrayList<Integer>();
+        double width = CFG.map.getMapBG().getWidth();
+        double angle = width > 0 ? 2.0 * Math.PI / width : 0;
+        double sin = 0, cos = 0, x = 0, y = 0;
+        for (Object obj : s.divisions) {
+            DivisionModel$Division d = (DivisionModel$Division) obj;
+            if (d == null || d.men <= 0 || member(s, d.id) != armySlot
+                    || d.province <= 0 || d.province >= CFG.game.getProvincesSize()) continue;
+            Province p = CFG.game.getProvince(d.province);
+            if (p == null) continue;
+            provinces.add(d.province);
+            x += p.getCenterX();
+            y += p.getCenterY();
+            sin += Math.sin(p.getCenterX() * angle);
+            cos += Math.cos(p.getCenterX() * angle);
+        }
+        if (provinces.isEmpty()) return false;
+        // A circular mean keeps troops near opposite edges together. Antipodal ties use the ordinary mean.
+        x = width > 0 && sin * sin + cos * cos > 1e-12
+                ? Math.atan2(sin, cos) / angle : x / provinces.size();
+        y /= provinces.size();
+        int bestProvId = provinces.get(0);
+        double best = Double.MAX_VALUE;
+        for (int id : provinces) {
+            double dist = distance(CFG.game.getProvince(id), x, y);
+            if (dist < best) {
+                best = dist;
+                bestProvId = id;
+            }
+        }
+        CFG.map.getMapCoordinates().centerToProvinceID(bestProvId);
+        return true;
+    }
+
     static void playReject() {
         Hoi4Sound515.tryPlay(CFG.soundsManager, SoundsManager.SOUND_CLICK3, .55f);
     }
@@ -376,6 +417,88 @@ public final class Hoi4ArmyQuick517 {
         return true;
     }
 
+    private static Set<Long> collectEligibleSelected(DivisionModel$State s, int civ, long targetSlot) {
+        Set<Long> ids = new HashSet<Long>();
+        for (Object obj : s.divisions) {
+            DivisionModel$Division d = (DivisionModel$Division) obj;
+            if (d == null || d.men <= 0 || !FieldTouch.units.contains(d.id)
+                    || (targetSlot > 0 && member(s, d.id) == targetSlot)
+                    || d.province <= 0 || d.province >= CFG.game.getProvincesSize()
+                    || isLockedLanding(d) || d.retreatRoute162 > 0 || !Army378Ops.fieldUnit(d, civ, civ)) continue;
+            ids.add(d.id);
+        }
+        if (s.orders != null) for (Object obj : s.orders) {
+            DivisionModel$Order order = (DivisionModel$Order) obj;
+            if (order != null && order.divisions != null && (order.combatSuspended || order.battleDays397k > 0))
+                ids.removeAll(order.divisions);
+        }
+        for (Object obj : s.battlePlans) {
+            BattlePlans$Plan p = (BattlePlans$Plan) obj;
+            if (p == null || p.units == null) continue;
+            boolean executingFront = p.enabled && p.armySlot > 0 && p.armySlot != targetSlot && !p.marine && !p.fallback
+                    && p.marshalGroup389 == 0 && p.front != null && LandPlanTouch273.landFront(p);
+            if (p.marine || (!executingFront && Assignments.locked(p))) ids.removeAll(p.units);
+        }
+        return ids;
+    }
+
+    public static boolean canTransferSelection(long targetSlot) {
+        int civ = currentCiv();
+        if (civ <= 0 || FieldTouch.civ != civ || FieldTouch.units == null || FieldTouch.units.isEmpty()) return false;
+        DivisionModel$State s = existingState(civ);
+        if (!valid(s, targetSlot) || s.armyMembers == null || s.divisions == null || s.battlePlans == null) return false;
+        Set<Long> ids = collectEligibleSelected(s, civ, targetSlot);
+        return !ids.isEmpty() && ids.size() <= ARMY_LIMIT - count(s, targetSlot);
+    }
+
+    public static boolean transferSelection(long targetSlot) {
+        int civ = currentCiv();
+        if (civ <= 0 || FieldTouch.civ != civ || FieldTouch.units == null || FieldTouch.units.isEmpty()) return false;
+        DivisionModel$State s = existingState(civ);
+        if (!valid(s, targetSlot) || s.armyMembers == null || s.divisions == null || s.battlePlans == null) return false;
+        Set<Long> ids = collectEligibleSelected(s, civ, targetSlot);
+        if (ids.isEmpty() || ids.size() > ARMY_LIMIT - count(s, targetSlot)) return false;
+        for (Object obj : s.battlePlans) {
+            BattlePlans$Plan p = (BattlePlans$Plan) obj;
+            if (p != null && p.armySlot != targetSlot && p.units != null) p.units.removeAll(ids);
+        }
+        for (Long id : ids) s.armyMembers.put(id, targetSlot);
+        resetClearArm();
+        ArmySlots.changed(s);
+        Unassigned391.dirty();
+        Hoi4Hud.invalidateAlerts();
+        FieldTouch.refreshSelection();
+        setSuccessFeedback("已调入 " + ids.size() + " 师");
+        click();
+        return true;
+    }
+
+    public static boolean createFromSelectedDivisions() {
+        int civ = currentCiv();
+        if (civ <= 0 || FieldTouch.civ != civ || FieldTouch.units == null || FieldTouch.units.isEmpty()) return false;
+        DivisionModel$State s = existingState(civ);
+        if (s == null || s.divisions == null || s.battlePlans == null) return false;
+        Set<Long> ids = collectEligibleSelected(s, civ, 0L);
+        if (ids.isEmpty() || ids.size() > ARMY_LIMIT || !bindArmyDesk(s) || s.armyMembers == null) return false;
+        long targetSlot = ArmySlots.add(s);
+        if (targetSlot <= 0) return false;
+        for (Object obj : s.battlePlans) {
+            BattlePlans$Plan p = (BattlePlans$Plan) obj;
+            if (p != null && p.armySlot != targetSlot && p.units != null) p.units.removeAll(ids);
+        }
+        for (Long id : ids) s.armyMembers.put(id, targetSlot);
+        resetClearArm();
+        ArmyDesk.pickArmy(targetSlot);
+        ArmySlots.changed(s);
+        Unassigned391.dirty();
+        Hoi4Hud.invalidateAlerts();
+        clearRailDeployIfActive();
+        FieldTouch.refreshSelection();
+        setSuccessFeedback("已新建集团军并编入 " + ids.size() + " 师");
+        click();
+        return true;
+    }
+
     public static boolean canCreateArmyFromSelection() {
         int civ = currentCiv();
         if (civ <= 0 || FieldTouch.civ != civ || FieldTouch.units == null || FieldTouch.units.isEmpty()) return false;
@@ -438,34 +561,47 @@ public final class Hoi4ArmyQuick517 {
         return added;
     }
 
+    private static int frontLandOwner(int id) {
+        if (id <= 0 || id >= CFG.game.getProvincesSize()) return 0;
+        Province province = CFG.game.getProvince(id);
+        if (province == null || province.getSeaProvince() || province.getWasteland() >= 0) return 0;
+        return ArmySlots.owner(id);
+    }
+
+    private static boolean eligibleFrontNeighbor(int civ, int other) {
+        return civ > 0 && other > 0 && other != civ && !CFG.game.isAlly(civ, other)
+                && CFG.game.getCiv(civ).getPuppetOfCivID() != other
+                && CFG.game.getCiv(other).getPuppetOfCivID() != civ
+                && CFG.game.getMilitaryAccess(civ, other) <= 0
+                && CFG.game.getMilitaryAccess(other, civ) <= 0;
+    }
+
     public static boolean buildQuickBorderFront(long slot, int tappedProv) {
         DivisionModel$State s = currentState();
         if (!bindArmyDesk(s) || !valid(s, slot)) {
             setFeedback("请先选择集团军");
             return false;
         }
-        if (tappedProv <= 0 || tappedProv >= CFG.game.getProvincesSize()) {
+        int civ = currentCiv(), foe = frontLandOwner(tappedProv), start = 0;
+        if (civ <= 0 || foe <= 0) {
             setFeedback("该国无陆地接壤，无法建陆地前线");
             return false;
         }
-        int civ = currentCiv(), foe = ArmySlots.owner(tappedProv), start = 0;
         if (foe == civ) {
             for (Object obj : ArmySlots.neighbors(tappedProv)) {
-                int neighbor = ArmySlots.owner((Integer) obj);
-                if (neighbor <= 0 || neighbor == civ || !ArmySlots.border(tappedProv, civ, neighbor)) continue;
+                int neighbor = frontLandOwner((Integer) obj);
+                if (!eligibleFrontNeighbor(civ, neighbor) || !ArmySlots.border(tappedProv, civ, neighbor)) continue;
                 boolean enemy = CFG.game.getCivsAtWar(civ, neighbor);
-                if (!enemy && (start != 0 || CFG.game.isAlly(civ, neighbor)
-                        || CFG.game.getMilitaryAccess(civ, neighbor) > 0
-                        || CFG.game.getMilitaryAccess(neighbor, civ) > 0)) continue;
+                if (!enemy && start != 0) continue;
                 foe = neighbor;
                 start = tappedProv;
                 if (enemy) break;
             }
-        } else if (foe > 0) {
+        } else if (eligibleFrontNeighbor(civ, foe)) {
             Province tap = CFG.game.getProvince(tappedProv);
             double best = Double.MAX_VALUE;
             for (int i = 1, end = CFG.game.getProvincesSize(); i < end; i++) {
-                if (ArmySlots.owner(i) != civ || !ArmySlots.border(i, civ, foe)) continue;
+                if (frontLandOwner(i) != civ || !ArmySlots.border(i, civ, foe)) continue;
                 double dist = distance(CFG.game.getProvince(i), tap.getCenterX(), tap.getCenterY());
                 if (dist < best) { start = i; best = dist; }
             }
@@ -526,6 +662,105 @@ public final class Hoi4ArmyQuick517 {
         else setSuccessFeedback("前线已建立，暂无可派遣的部队");
         click();
         return true;
+    }
+
+    public static boolean submitPartialFrontline(int[] borderProvinces, int count) {
+        if (borderProvinces == null || count <= 0 || count > borderProvinces.length) return false;
+        long slot = ArmyDesk.slot;
+        DivisionModel$State s = currentState();
+        if (!valid(s, slot)) return false;
+        int civ = currentCiv();
+        if (civ <= 0) return false;
+        ArrayList<Integer> front = new ArrayList<Integer>();
+        Set<Integer> visited = new HashSet<Integer>();
+        for (int i = 0; i < count; i++) {
+            int id = borderProvinces[i];
+            if (frontLandOwner(id) != civ) return false;
+            if (!front.isEmpty()) {
+                int last = front.get(front.size() - 1);
+                if (last == id) continue;
+                if (!BattlePlans.adjacent(last, id)) return false;
+            }
+            if (visited.add(id)) front.add(id);
+            else {
+                // Erase the loop so the next segment starts at the revisited province.
+                while (front.get(front.size() - 1) != id) visited.remove(front.remove(front.size() - 1));
+            }
+        }
+
+        // At a junction, prefer an enemy only if it borders the entire stroke.
+        int start = front.get(0), foe = 0;
+        for (Object obj : ArmySlots.neighbors(start)) {
+            int candidate = frontLandOwner((Integer) obj);
+            if (candidate == foe || !eligibleFrontNeighbor(civ, candidate)) continue;
+            boolean enemy = CFG.game.getCivsAtWar(civ, candidate);
+            if (!enemy && foe != 0) continue;
+            boolean common = true;
+            for (int id : front) {
+                if (!ArmySlots.border(id, civ, candidate)) {
+                    common = false;
+                    break;
+                }
+            }
+            if (!common) continue;
+            foe = candidate;
+            if (enemy) break;
+        }
+        if (foe == 0 || !bindArmyDesk(s) || !valid(s, slot)) return false;
+
+        Set<BattlePlans$Plan> old = java.util.Collections.newSetFromMap(
+                new java.util.IdentityHashMap<BattlePlans$Plan, Boolean>());
+        old.addAll(s.battlePlans);
+        ArmyDesk.clearMode();
+        ArmyDesk.pickArmy(slot);
+        ArmyDesk.slot = slot;
+        ArmyDesk.mode = 1;
+        ArmyDesk.foe = foe;
+        ArmyDesk.draft.clear();
+        ArmyDesk.draft.addAll(front);
+        ArmyDesk.draftTurn = Game_Calendar.TURN_ID;
+        ArmyDesk.commit();
+        BattlePlans$Plan added = null;
+        for (Object obj : s.battlePlans) {
+            BattlePlans$Plan p = (BattlePlans$Plan) obj;
+            if (!editableFront(p, slot) || p.fallback || p.enemy != foe || !p.front.contains(start)) continue;
+            if (!old.contains(p)) {
+                added = p;
+                break;
+            }
+            if (ArmyDesk.mode == 0 && p == ArmyDesk.line && p.front.containsAll(front)) added = p;
+        }
+        if (added == null) {
+            if (ArmyDesk.mode == 1) ArmyDesk.clearMode();
+            return false;
+        }
+        if (!front.equals(added.front)) {
+            added.front.clear();
+            added.front.addAll(front);
+        }
+        resetClearArm();
+        ArmyDesk.autoAssign(s, added);
+        ArmySlots.followFront(civ, added, s);
+        if (ArmyDesk.line != added || ArmyDesk.slot != slot) ArmyDesk.select(slot, added);
+        ArmySlots.changed(s);
+        Hoi4Hud.invalidateAlerts();
+        setSuccessFeedback("已沿所划边境建立前线");
+        click();
+        return true;
+    }
+
+    public static boolean openFallbackTool() {
+        long slot = ArmyDesk.slot;
+        if (FieldTouch.civ == currentCiv() && FieldTouch.units != null && !FieldTouch.units.isEmpty()) {
+            Object id = FieldTouch.units.iterator().next();
+            if (!(id instanceof Long)) return false;
+            slot = member(currentState(), (Long) id);
+            if (slot <= 0 || !selectionBelongsTo(slot)) {
+                setFeedback("请先选择同一集团军的部队");
+                return false;
+            }
+        }
+        return startFallbackLine(slot);
     }
 
     public static boolean canStartQuickAttack(long slot) {
@@ -730,6 +965,99 @@ public final class Hoi4ArmyQuick517 {
         return true;
     }
 
+    public static boolean deletePlanAtProvince(int provId) {
+        int civ = currentCiv();
+        if (civ <= 0 || provId <= 0 || provId >= CFG.game.getProvincesSize()) return false;
+        DivisionModel$State s = currentState();
+        if (!bindArmyDesk(s)) return false;
+        long slot = ArmyDesk.slot;
+        BattlePlans$Plan match = null;
+        boolean offensive = false;
+        int best = -1;
+        Set<Integer> nearby = new HashSet<Integer>();
+        for (Object id : ArmySlots.neighbors(provId)) {
+            if (id instanceof Integer && (Integer) id > 0) nearby.add((Integer) id);
+        }
+        for (Object obj : s.battlePlans) {
+            BattlePlans$Plan p = (BattlePlans$Plan) obj;
+            if (p == null || (slot > 0 && p.armySlot != slot) || p.marine || p.marshalGroup389 != 0 || Assignments.locked(p)
+                    || (!p.fallback && (p.front == null || !LandPlanTouch273.landFront(p)))) continue;
+            // Direct hits outrank neighbors, then prefer the attack arrow.
+            for (int path = 0; path < 2; path++) {
+                java.util.Collection points = path == 0 ? p.goals : p.front;
+                if (points == null || points.isEmpty()) continue;
+                boolean attack = path == 0 && !p.fallback;
+                int rank = attack ? 1 : 0;
+                if (points.contains(provId)) rank += 4;
+                else if (rank <= best || java.util.Collections.disjoint(nearby, points)) continue;
+                if (rank <= best) continue;
+                match = p;
+                offensive = attack;
+                best = rank;
+            }
+        }
+        if (match == null) return false;
+        if (!offensive) {
+            if (!s.battlePlans.remove(match)) return false;
+            PlanOrders.cancelPlan(s, match);
+        }
+        resetClearArm();
+        match.enabled = false;
+        match.holdUntilWar = false;
+        match.launched = false;
+        if (match.goals != null) match.goals.clear();
+        if (offensive) {
+            PlanOrders.cancelPlan(s, match);
+            PlanOrders.defend(civ, match, s);
+            setSuccessFeedback("已清除进攻线，部队保留前线驻守");
+        } else {
+            if (match.units != null) match.units.clear();
+            ArmyDesk.undoTurn = 0;
+            ArmyDesk.undoState = null;
+            if (ArmyDesk.undoArmies != null) ArmyDesk.undoArmies.clear();
+            if (ArmyDesk.undoSources != null) ArmyDesk.undoSources.clear();
+            if (ArmyDesk.line == match) ArmyDesk.select(slot, null);
+            setSuccessFeedback("已删除当前计划");
+        }
+        ArmySlots.changed(s);
+        Hoi4Hud.invalidateAlerts();
+        Unassigned391.dirty();
+        return true;
+    }
+
+    public static boolean clearSelectedArmyPlans() {
+        long slot = ArmyDesk.slot;
+        DivisionModel$State s = currentState();
+        if (!valid(s, slot) || !bindArmyDesk(s) || !valid(s, slot)) return false;
+        boolean removed = false, deselect = false;
+        for (int i = s.battlePlans.size() - 1; i >= 0; i--) {
+            BattlePlans$Plan p = (BattlePlans$Plan) s.battlePlans.get(i);
+            if (p == null || p.armySlot != slot || p.marine || p.marshalGroup389 != 0
+                    || Assignments.locked(p) || (!p.fallback && (p.front == null || !LandPlanTouch273.landFront(p)))) continue;
+            s.battlePlans.remove(i);
+            PlanOrders.cancelPlan(s, p);
+            p.enabled = false;
+            p.holdUntilWar = false;
+            p.launched = false;
+            if (p.goals != null) p.goals.clear();
+            if (p.units != null) p.units.clear();
+            if (p == ArmyDesk.line) deselect = true;
+            removed = true;
+        }
+        if (!removed) return false;
+        resetClearArm();
+        ArmyDesk.undoTurn = 0;
+        ArmyDesk.undoState = null;
+        if (ArmyDesk.undoArmies != null) ArmyDesk.undoArmies.clear();
+        if (ArmyDesk.undoSources != null) ArmyDesk.undoSources.clear();
+        if (deselect) ArmyDesk.select(slot, null);
+        ArmySlots.changed(s);
+        Hoi4Hud.invalidateAlerts();
+        Unassigned391.dirty();
+        setSuccessFeedback("已删除所选集团军的全部可编辑计划");
+        return true;
+    }
+
     public static void clearArmyOrders(long slot) {
         tryClearArmyOrders(slot);
     }
@@ -929,6 +1257,58 @@ public final class Hoi4ArmyQuick517 {
             return false;
         }
         clearSuccessFeedback();
+        return true;
+    }
+
+    private static boolean rejectRailSelection() {
+        if (Rail398t.mapRail()) clearRailDeployIfActive();
+        return false;
+    }
+
+    public static boolean railRedeploySelection(int targetProvince) {
+        if (CFG.game == null || targetProvince < 0 || targetProvince >= CFG.game.getProvincesSize())
+            return rejectRailSelection();
+        int civ = currentCiv();
+        if (civ <= 0 || FieldTouch.civ != civ || FieldTouch.units == null || FieldTouch.units.isEmpty())
+            return rejectRailSelection();
+        if (!Rail398t.own(civ, targetProvince)) {
+            setFeedback("请选择己方可通行的陆地");
+            return rejectRailSelection();
+        }
+        DivisionModel$State s = existingState(civ);
+        if (s == null || s.divisions == null) return rejectRailSelection();
+        boolean alive = false;
+        for (Object obj : s.divisions) {
+            DivisionModel$Division d = (DivisionModel$Division) obj;
+            if (d != null && d.men > 0 && FieldTouch.units.contains(d.id)) {
+                alive = true;
+                break;
+            }
+        }
+        if (!alive) {
+            setFeedback("请先选中有兵部队");
+            return rejectRailSelection();
+        }
+
+        // Snapshot the current selection as modeButton(13) does, without toggling targeting off.
+        boolean previousNonRailTarget = FieldTouch.armyTarget && !isRailDeployActive();
+        boolean accepted = false;
+        try {
+            Rail398t.choose(true, civ, FieldTouch.units);
+            FieldTouch.armyTarget = true;
+            accepted = isRailDeployActive() && Rail398t.map(targetProvince);
+        } finally {
+            if (!accepted) {
+                FieldTouch.armyTarget = previousNonRailTarget;
+                Rail398t.forget();
+            }
+        }
+        if (!accepted) {
+            setFeedback("铁路调动未受理");
+            return false;
+        }
+        setSuccessFeedback("已提交铁路调动预览");
+        click();
         return true;
     }
 

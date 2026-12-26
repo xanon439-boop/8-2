@@ -6,11 +6,16 @@ public final class TurnPerf399s15 {
     private TurnPerf399s15() {}
 
     private static int[] queue = new int[0];
+    private static final Object IDLE_LOCK = new Object();
     private static Game idleGame;
     private static int idleTurn;
-    private static int[] provinceCounts = new int[0];
-    private static int[] provinceHashes = new int[0];
-    private static int[] forceRefreshTurn = new int[0];
+    private static int[] provinceCounts;
+    private static int[] provinceHashes;
+    private static int[][] provinceIds;
+    private static int[] hashTurns;
+    private static long[] hashRevisions;
+    private static boolean[] hashValid;
+    private static int[] forceRefreshTurn;
     private static boolean bfsInUse;
 
     public static AiGarrisons$Paths fastPaths(int civId, int startProv, int maxProvinces) {
@@ -55,6 +60,17 @@ public final class TurnPerf399s15 {
         return p != null && !p.getSeaProvince() && p.getWasteland() < 0 && p.getCivID() == civId;
     }
 
+    public static void resetIdleGarrisonCache() {
+        synchronized (IDLE_LOCK) {
+            idleGame = null;
+            idleTurn = -1;
+            provinceCounts = provinceHashes = hashTurns = forceRefreshTurn = null;
+            provinceIds = null;
+            hashRevisions = null;
+            hashValid = null;
+        }
+    }
+
     public static boolean shouldSkipIdleGarrison(int civId) {
         CompleteConfig399s15.ensureLoaded();
         Game game = CFG.game;
@@ -64,33 +80,78 @@ public final class TurnPerf399s15 {
         Civilization civ = game.getCiv(civId);
         if (civ == null || civ.getControlledByPlayer() || civ.isAtWar()) return false;
 
+        synchronized (IDLE_LOCK) {
+            return skipIdleGarrison(game, civ, civId, interval);
+        }
+    }
+
+    private static boolean skipIdleGarrison(Game game, Civilization civ, int civId, int interval) {
         int turn = Game_Calendar.TURN_ID;
         int size = game.getCivsSize();
         if (game != idleGame || turn < idleTurn) {
             idleGame = game;
             provinceCounts = new int[size];
             provinceHashes = new int[size];
+            provinceIds = new int[size][];
+            hashTurns = new int[size];
+            hashRevisions = new long[size];
+            hashValid = new boolean[size];
             forceRefreshTurn = new int[size];
             Arrays.fill(provinceCounts, -1);
         } else if (size > provinceCounts.length) {
             int oldSize = provinceCounts.length;
             provinceCounts = Arrays.copyOf(provinceCounts, size);
             provinceHashes = Arrays.copyOf(provinceHashes, size);
+            provinceIds = Arrays.copyOf(provinceIds, size);
+            hashTurns = Arrays.copyOf(hashTurns, size);
+            hashRevisions = Arrays.copyOf(hashRevisions, size);
+            hashValid = Arrays.copyOf(hashValid, size);
             forceRefreshTurn = Arrays.copyOf(forceRefreshTurn, size);
             Arrays.fill(provinceCounts, oldSize, size, -1);
         }
         idleTurn = turn;
+        boolean tracked = Hoi4State539.stateCount() > 0;
+        long revision = tracked ? Hoi4State539.civTerritoryRevision(civId) : 0L;
         int count = civ.getNumOfProvinces();
-        int provinceHash = 0;
-        for (int i = 0; i < count; i++) {
-            int mixed = civ.getProvinceID(i) * 0x9e3779b9;
-            provinceHash += mixed ^ (mixed >>> 16);
-        }
-        if (provinceCounts[civId] != count || provinceHashes[civId] != provinceHash) {
+        if (!tracked || !hashValid[civId] || hashTurns[civId] != turn
+                || hashRevisions[civId] != revision || provinceCounts[civId] != count) {
+            hashValid[civId] = false;
+            boolean idsChanged = provinceCounts[civId] != count;
+            int[] ids = provinceIds[civId];
+            if (ids == null || ids.length < count) {
+                ids = provinceIds[civId] = new int[count];
+            }
+            // Keep a partial scan invalid until the count and revision checks pass.
+            provinceCounts[civId] = -1;
+            int provinceHash = 0;
+            try {
+                for (int i = 0; i < count; i++) {
+                    int id = civ.getProvinceID(i);
+                    if (ids[i] != id) {
+                        idsChanged = true;
+                        ids[i] = id;
+                    }
+                    int mixed = id * 0x9e3779b9;
+                    provinceHash += mixed ^ (mixed >>> 16);
+                }
+            } catch (IndexOutOfBoundsException changed) {
+                forceRefreshTurn[civId] = turn;
+                return false;
+            }
+            if (tracked && (Hoi4State539.civTerritoryRevision(civId) != revision
+                    || civ.getNumOfProvinces() != count)) {
+                forceRefreshTurn[civId] = turn;
+                return false;
+            }
             provinceCounts[civId] = count;
-            provinceHashes[civId] = provinceHash;
-            // BattlePlans may call assign again after the first check.
-            forceRefreshTurn[civId] = turn;
+            if (idsChanged || provinceHashes[civId] != provinceHash) {
+                provinceHashes[civId] = provinceHash;
+                // BattlePlans may call assign again after the first check.
+                forceRefreshTurn[civId] = turn;
+            }
+            hashTurns[civId] = turn;
+            hashRevisions[civId] = revision;
+            hashValid[civId] = tracked;
         }
         return forceRefreshTurn[civId] != turn && (turn + civId) % interval != 0;
     }

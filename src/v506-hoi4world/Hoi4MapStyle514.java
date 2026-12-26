@@ -64,6 +64,7 @@ public final class Hoi4MapStyle514 {
             + "varying LOWP vec4 v_color;\nvarying LOWP float v_distance;\nvoid main(){\n"
             + " float limitPx = a_shape.w > 1.5 ? 0.75 : 8.0;\n"
             + " float ratio = min(1.0, limitPx / max(length(a_shape.xy) * u_scale, 0.001));\n"
+            + " if (a_shape.w > 2.5) ratio = 1.0 / u_scale;\n"
             + " vec2 pos = a_position + a_shape.xy * ratio + u_mapOffset;\n"
             + " pos.y = -pos.y;\n"
             + " gl_Position = u_projTrans * vec4(pos,0.0,1.0);\n"
@@ -78,33 +79,60 @@ public final class Hoi4MapStyle514 {
     private static final IntBuffer GL_INT = ByteBuffer.allocateDirect(4)
             .order(ByteOrder.nativeOrder()).asIntBuffer();
     private static final Matrix4 matrix = new Matrix4();
-    private static final ArrayList<Mesh> meshes = new ArrayList<Mesh>();
     private static final int STRIDE = 10;
-    private static final float LAND = 0f, COAST = 1f, HAIRLINE = 2f;
+    private static final float LAND = 0f, COAST = 1f, HAIRLINE = 2f, OUTLINE = 3f;
+    private static final MeshLayer borderMesh = new MeshLayer(0f);
+    private static final MeshLayer selectedStateMesh = new MeshLayer(0.90f);
+    private static final MeshLayer selectedProvinceMesh = new MeshLayer(1.30f);
+    private static int[] scratchMembers = new int[32];
+    private static boolean bordersReady;
     private static final float[] vertices = new float[4096 * 6 * STRIDE];
-    private static Object app, context, lastGame, lastMap;
+    private static Object app, context, lastGame, lastMap, lastMapBG;
+    private static long lastOwnerRevision;
+    private static boolean hadOwnerRevision;
     private static ShaderProgram shader;
-    private static int cursor, lastSize, lastTurn, lastFactor, frames;
+    private static int cursor, lastSize, lastTurn, lastFactor;
     private static float lastWidth, lastHeight, lastRealWidth;
-    private static float minBorderX, maxBorderX;
     private static int[] owners = new int[0], colors = new int[0];
 
-    private static void flush() {
+    // Layers share only the staging buffer. Each owns its chunks and wrap bounds.
+    private static final class MeshLayer {
+        final ArrayList<Mesh> chunks = new ArrayList<Mesh>();
+        final float halfWidthPx;
+        float minX = Float.MAX_VALUE, maxX = -Float.MAX_VALUE;
+        int selectedId = -1;
+
+        MeshLayer(float halfWidthPx) {
+            this.halfWidthPx = halfWidthPx;
+        }
+
+        void clear(boolean release) {
+            if (release) {
+                for (int i = 0; i < chunks.size(); i++) chunks.get(i).dispose();
+            }
+            chunks.clear();
+            minX = Float.MAX_VALUE;
+            maxX = -Float.MAX_VALUE;
+            selectedId = -1;
+        }
+    }
+
+    private static void flush(MeshLayer layer) {
         if (cursor == 0) return;
         VertexAttributes layout = new VertexAttributes(new VertexAttribute[] {
                 new VertexAttribute(1, 2, "a_position"), VertexAttribute.ColorUnpacked(),
                 new VertexAttribute(32, 4, "a_shape")});
         Mesh mesh = new Mesh(true, cursor / STRIDE, 0, layout);
+        layer.chunks.add(mesh);
         mesh.setVertices(vertices, 0, cursor);
-        meshes.add(mesh);
         cursor = 0;
     }
 
-    private static void vertex(float x, float y, float r, float g, float b, float a,
+    private static void vertex(MeshLayer layer, float x, float y, float r, float g, float b, float a,
                                float dx, float dy, float distance, float kind) {
         // The shader may shorten the offset at any zoom. Include the whole sweep.
-        minBorderX = Math.min(minBorderX, x + Math.min(0f, dx));
-        maxBorderX = Math.max(maxBorderX, x + Math.max(0f, dx));
+        layer.minX = Math.min(layer.minX, x + Math.min(0f, dx));
+        layer.maxX = Math.max(layer.maxX, x + Math.max(0f, dx));
         vertices[cursor++] = x;
         vertices[cursor++] = y;
         vertices[cursor++] = r;
@@ -183,14 +211,17 @@ public final class Hoi4MapStyle514 {
         Join start, end;
     }
 
-    private static void strip(Segment s, float r, float g, float b, float a, float kind, int side) {
-        if (cursor == vertices.length) flush();
+    private static void strip(MeshLayer layer, Segment s, float r, float g, float b, float a,
+                              float kind, int side) {
+        if (cursor == vertices.length) flush(layer);
         // At branches there is no unique continuation, so keep the segment normal.
         Join j = s.start.count == 2 ? s.start : s.normal;
         Join k = s.end.count == 2 ? s.end : s.normal;
-        float outer = kind == HAIRLINE ? -0.75f : 0f;
-        float start = kind == HAIRLINE ? 0.75f : (side > 0 ? j.left : -j.right);
-        float end = kind == HAIRLINE ? 0.75f : (side > 0 ? k.left : -k.right);
+        boolean centered = kind == HAIRLINE || kind == OUTLINE;
+        float half = kind == OUTLINE ? layer.halfWidthPx : 0.75f;
+        float outer = centered ? -half : 0f;
+        float start = centered ? half : (side > 0 ? j.left : -j.right);
+        float end = centered ? half : (side > 0 ? k.left : -k.right);
         float dx = s.u - s.x, dy = s.v - s.y;
         float len = (float) Math.sqrt(dx * dx + dy * dy);
         float jt = (j.nx * dx + j.ny * dy) / len;
@@ -205,15 +236,15 @@ public final class Hoi4MapStyle514 {
                 || jn <= 0f || kn <= 0f || len * kn <= outer * cross || len * jn <= end * cross
                 || start == 0f || end == 0f) {
             j = k = s.normal;
-            if (kind != HAIRLINE) start = end = side > 0 ? j.left : -j.right;
+            if (!centered) start = end = side > 0 ? j.left : -j.right;
         }
-        float d = kind == HAIRLINE ? 0f : 1f;
-        vertex(s.x, s.y, r, g, b, a, j.nx * outer, j.ny * outer, 0f, kind);
-        vertex(s.u, s.v, r, g, b, a, k.nx * outer, k.ny * outer, 0f, kind);
-        vertex(s.u, s.v, r, g, b, a, k.nx * end, k.ny * end, d, kind);
-        vertex(s.x, s.y, r, g, b, a, j.nx * outer, j.ny * outer, 0f, kind);
-        vertex(s.u, s.v, r, g, b, a, k.nx * end, k.ny * end, d, kind);
-        vertex(s.x, s.y, r, g, b, a, j.nx * start, j.ny * start, d, kind);
+        float d = centered ? 0f : 1f;
+        vertex(layer, s.x, s.y, r, g, b, a, j.nx * outer, j.ny * outer, 0f, kind);
+        vertex(layer, s.u, s.v, r, g, b, a, k.nx * outer, k.ny * outer, 0f, kind);
+        vertex(layer, s.u, s.v, r, g, b, a, k.nx * end, k.ny * end, d, kind);
+        vertex(layer, s.x, s.y, r, g, b, a, j.nx * outer, j.ny * outer, 0f, kind);
+        vertex(layer, s.u, s.v, r, g, b, a, k.nx * end, k.ny * end, d, kind);
+        vertex(layer, s.x, s.y, r, g, b, a, j.nx * start, j.ny * start, d, kind);
     }
 
     // Intersect an inward normal with the nearest opposing polygon edge.
@@ -259,7 +290,7 @@ public final class Hoi4MapStyle514 {
         r = channel(r, l, brightness);
         g = channel(g, l, brightness);
         b = channel(b, l, brightness);
-        strip(s, r, g, b, s.coast ? 0.42f : 1f, s.coast ? COAST : LAND, side);
+        strip(borderMesh, s, r, g, b, s.coast ? 0.42f : 1f, s.coast ? COAST : LAND, side);
     }
 
     private static float nearX(float x, float origin, float worldW) {
@@ -288,9 +319,16 @@ public final class Hoi4MapStyle514 {
     }
 
     private static final class Geometry {
+        final boolean outline;
+        final int stateFilter;
         final HashSet<Key> seen = new HashSet<Key>();
         final HashMap<Key, Join> joins = new HashMap<Key, Join>();
         final ArrayList<Segment> segments = new ArrayList<Segment>();
+
+        Geometry(boolean outline, int stateFilter) {
+            this.outline = outline;
+            this.stateFilter = stateFilter;
+        }
 
         Join join(int first, int second, long point, Join normal) {
             Key key = new Key(first, second, point, point);
@@ -321,14 +359,19 @@ public final class Hoi4MapStyle514 {
             int n = borderPointCount(edge);
             if (n < 2) continue;
             Province q = null;
-            int id = -1;
-            if (!coast) {
-                id = edge.getWithProvinceID();
+            int id = coast ? -1 : edge.getWithProvinceID();
+            if (geometry.outline) {
+                // State boundaries follow membership even under split occupation.
+                if (!coast && geometry.stateFilter >= 0 && id >= 0 && id < size
+                        && Hoi4State539.stateOf(id) == geometry.stateFilter) continue;
+            } else if (!coast) {
                 if (id < 0 || id >= size) continue;
                 q = CFG.game.getProvince(id);
                 if (q == null || q.getCivID() == p.getCivID()) continue;
             }
-            int owner = p.getCivID(), neighbor = coast ? -1 : Math.max(0, q.getCivID());
+            // Join the entire outline, including coastlines, with a single key pair.
+            int owner = geometry.outline ? 0 : p.getCivID();
+            int neighbor = q == null ? -1 : Math.max(0, q.getCivID());
             // Use a consistent inward side across province boundaries.
             boolean swap = neighbor > 0 && neighbor < owner;
             int first = swap ? neighbor : owner, second = swap ? owner : neighbor;
@@ -375,8 +418,10 @@ public final class Hoi4MapStyle514 {
                 s.u = u;
                 s.v = v;
                 s.coast = coast;
-                s.first = civ(first);
-                s.second = second > 0 ? civ(second) : null;
+                if (!geometry.outline) {
+                    s.first = civ(first);
+                    s.second = second > 0 ? civ(second) : null;
+                }
                 if (dirP == 0f) {
                     // Keep only the hairline when neither polygon gives a reliable side.
                     s.normal.add(nx, ny, 0f, 0f);
@@ -384,7 +429,7 @@ public final class Hoi4MapStyle514 {
                 } else {
                     nx *= dirP;
                     ny *= dirP;
-                    float a = width(p, x, y, u, v, nx, ny, coast, worldW);
+                    float a = geometry.outline ? 0f : width(p, x, y, u, v, nx, ny, coast, worldW);
                     float b = neighbor > 0 ? width(q, x, y, u, v, -nx, -ny, false, worldW) : 0f;
                     if (swap) s.normal.add(-nx, -ny, b, a);
                     else s.normal.add(nx, ny, a, b);
@@ -398,37 +443,56 @@ public final class Hoi4MapStyle514 {
         }
     }
 
-    private static void clearMeshes(boolean release) {
-        if (release) {
-            for (int i = 0; i < meshes.size(); i++) meshes.get(i).dispose();
-        }
-        meshes.clear();
-        minBorderX = Float.MAX_VALUE;
-        maxBorderX = -Float.MAX_VALUE;
+    private static void clearSession(boolean release) {
+        borderMesh.clear(release);
+        selectedStateMesh.clear(release);
+        selectedProvinceMesh.clear(release);
+        lastGame = lastMap = lastMapBG = null;
         cursor = 0;
-        lastGame = lastMap = null;
+        bordersReady = false;
+        hadOwnerRevision = false;
+    }
+
+    public static void resetSession() {
+        clearSession(app != null && context != null && app == Gdx.app && context == Gdx.gl);
     }
 
     public static void dispose() {
         boolean release = app != null && context != null && app == Gdx.app && context == Gdx.gl;
-        clearMeshes(release);
+        clearSession(release);
         if (release && shader != null) shader.dispose();
         shader = null;
         app = null;
         context = null;
     }
 
-    private static void refresh(float worldW) {
-        int size = CFG.game.getProvincesSize(), turn = Game_Calendar.TURN_ID;
+    // Check topology in every view, even when the national borders are hidden.
+    private static void syncMap(float worldW) {
+        int size = CFG.game.getProvincesSize();
         int factor = CFG.map.getMapBG().getMapScale();
         float height = CFG.map.getMapBG().getHeight(), realWidth = CFG.map.getMapBG().getWidth_Real();
+        if (CFG.game == lastGame && CFG.map == lastMap && CFG.map.getMapBG() == lastMapBG
+                && size == lastSize && factor == lastFactor && worldW == lastWidth
+                && height == lastHeight && realWidth == lastRealWidth) return;
+        clearSession(true);
+        if (size > 0) Hoi4State539.ensureBuilt(CFG.game);
+        lastGame = CFG.game;
+        lastSize = size;
+        lastMap = CFG.map;
+        lastMapBG = CFG.map.getMapBG();
+        lastWidth = worldW;
+        lastHeight = height;
+        lastRealWidth = realWidth;
+        lastFactor = factor;
+    }
+
+    private static void refresh(float worldW) {
+        int size = lastSize, factor = lastFactor, turn = Game_Calendar.TURN_ID;
         int civCount = CFG.game.getCivsSize();
-        boolean changed = CFG.game != lastGame || CFG.map != lastMap || size != lastSize
-                || factor != lastFactor || worldW != lastWidth || height != lastHeight
-                || realWidth != lastRealWidth || colors.length != civCount;
-        if (!changed && turn == lastTurn && ++frames < 12) return;
-        frames = 0;
-        lastTurn = turn;
+        boolean changed = !bordersReady || colors.length != civCount;
+        boolean hasRevision = Hoi4State539.stateCount() > 0;
+        long revision = hasRevision ? Hoi4State539.ownerRevision() : 0L;
+        boolean sameRevision = hasRevision && hadOwnerRevision && revision == lastOwnerRevision && turn == lastTurn;
         if (colors.length != civCount) colors = new int[civCount];
         for (int i = 0; i < civCount; i++) {
             Civilization c = CFG.game.getCiv(i);
@@ -436,16 +500,24 @@ public final class Hoi4MapStyle514 {
             if (colors[i] != rgb) changed = true;
             colors[i] = rgb;
         }
-        if (owners.length != size) owners = new int[size];
-        for (int i = 0; i < size; i++) {
-            Province p = CFG.game.getProvince(i);
-            int owner = p == null || p.getSeaProvince() ? Integer.MIN_VALUE : p.getCivID();
-            if (owners[i] != owner) changed = true;
-            owners[i] = owner;
+        // Colors can change independently. Without a state index, keep polling owners too.
+        if (changed || !sameRevision) {
+            if (owners.length != size) owners = new int[size];
+            for (int i = 0; i < size; i++) {
+                Province p = CFG.game.getProvince(i);
+                int owner = p == null || p.getSeaProvince() ? Integer.MIN_VALUE : p.getCivID();
+                if (owners[i] != owner) changed = true;
+                owners[i] = owner;
+            }
+            lastOwnerRevision = revision;
+            lastTurn = turn;
+            hadOwnerRevision = hasRevision;
         }
         if (!changed) return;
-        clearMeshes(true);
-        Geometry geometry = new Geometry();
+        bordersReady = false;
+        borderMesh.clear(true);
+        cursor = 0;
+        Geometry geometry = new Geometry(false, -1);
         for (int i = 0; i < size; i++) {
             Province p = CFG.game.getProvince(i);
             if (!canRenderBorders(p)) continue;
@@ -457,16 +529,56 @@ public final class Hoi4MapStyle514 {
             glow(s, s.second, -1);
         }
         for (Segment s : geometry.segments) {
-            if (!s.coast) strip(s, 0.07f, 0.08f, 0.10f, 0.78f, HAIRLINE, 0);
+            if (!s.coast) strip(borderMesh, s, 0.07f, 0.08f, 0.10f, 0.78f, HAIRLINE, 0);
         }
-        flush();
-        lastGame = CFG.game;
-        lastSize = size;
-        lastMap = CFG.map;
-        lastWidth = worldW;
-        lastHeight = height;
-        lastRealWidth = realWidth;
-        lastFactor = factor;
+        flush(borderMesh);
+        bordersReady = true;
+    }
+
+    private static Province landProvince(int id) {
+        if (id < 0 || id >= lastSize) return null;
+        Province p = CFG.game.getProvince(id);
+        return p == null || p.getSeaProvince() ? null : p;
+    }
+
+    private static void refreshOutline(MeshLayer layer, int id) {
+        if (id == layer.selectedId) return;
+        layer.clear(true);
+        if (id < 0) return;
+        cursor = 0;
+        boolean state = layer == selectedStateMesh;
+        int count = 1;
+        if (state) {
+            int need = Hoi4State539.stateMemberCount(id);
+            if (need > scratchMembers.length) scratchMembers = new int[need];
+            count = Hoi4State539.readStateMembers(id, scratchMembers);
+        }
+        Geometry geometry = new Geometry(true, state ? id : -1);
+        for (int i = 0; i < count; i++) {
+            int member = state ? scratchMembers[i] : id;
+            Province p = landProvince(member);
+            if (p == null) continue;
+            borders(geometry, member, p, p.lProvinceBordersLandByLand, false,
+                    lastSize, lastFactor, lastWidth);
+            borders(geometry, member, p, p.getProvinceBordersLandBySea(), true,
+                    lastSize, lastFactor, lastWidth);
+        }
+        for (int i = 0; i < geometry.segments.size(); i++) {
+            Segment s = geometry.segments.get(i);
+            if (state) strip(layer, s, 0.72f, 0.92f, 1f, 0.88f, OUTLINE, 0);
+            else strip(layer, s, 1f, 0.86f, 0.28f, 0.95f, OUTLINE, 0);
+        }
+        flush(layer);
+        layer.selectedId = id;
+    }
+
+    private static void refreshSelection() {
+        int selProv = CFG.game.getActiveProvinceID();
+        if (landProvince(selProv) == null) selProv = -1;
+        int selState = selProv >= 0 && Hoi4State539.stateCount() > 0
+                ? Hoi4State539.stateOf(selProv) : -1;
+        refreshOutline(selectedStateMesh, selState);
+        refreshOutline(selectedProvinceMesh, selProv);
     }
 
     private static int glValue(GL20 gl, int name) {
@@ -480,6 +592,27 @@ public final class Hoi4MapStyle514 {
         else gl.glDisable(flag);
     }
 
+    private static void drawWrapped(MeshLayer layer, float baseOffset, float oy, float scale) {
+        if (layer == null || layer.chunks.isEmpty()) return;
+        float viewRight = CFG.GAME_WIDTH / scale;
+        // At low zoom a screen-space miter can extend beyond the stored map-space bounds.
+        float pad = 1.5f * layer.halfWidthPx * Math.max(0f, 1f / scale - 1f);
+        float minX = layer.minX - pad, maxX = layer.maxX + pad;
+        float maxOffset = viewRight - Math.min(0f, minX);
+        for (float offset = baseOffset; offset <= maxOffset; offset += lastWidth) {
+            if (offset + maxX < 0f || offset + minX > viewRight) continue;
+            shader.setUniformf("u_mapOffset", offset, oy);
+            for (int i = 0; i < layer.chunks.size(); i++) {
+                layer.chunks.get(i).render(shader, GL20.GL_TRIANGLES);
+            }
+        }
+    }
+
+    private static void drawSelectionOutlines(float baseOffset, float oy, float scale) {
+        drawWrapped(selectedStateMesh, baseOffset, oy, scale);
+        drawWrapped(selectedProvinceMesh, baseOffset, oy, scale);
+    }
+
     public static void drawGradientBorders(SpriteBatch batch) {
         GL20 gl = Gdx.gl;
         if (app != Gdx.app || context != gl) {
@@ -490,17 +623,21 @@ public final class Hoi4MapStyle514 {
         if (app == null || gl == null || batch == null || !batch.isDrawing()
                 || CFG.game == null || CFG.map == null || CFG.map.getMapBG() == null
                 || CFG.map.getMapCoordinates() == null) return;
-        int view = CFG.viewsManager == null ? -1 : CFG.viewsManager.getActiveViewID();
-        if (view >= 0 && view != ViewsManager.VIEW_DIPLOMACY_MODE) return;
         float width = CFG.map.getMapBG().getWidth(), scale = scale();
         if (!(width > 0f && scale > 0f)) return;
+        syncMap(width);
+        refreshSelection();
+        boolean drawSelection = !selectedStateMesh.chunks.isEmpty()
+                || !selectedProvinceMesh.chunks.isEmpty();
+        int view = CFG.viewsManager == null ? -1 : CFG.viewsManager.getActiveViewID();
+        boolean drawBorders = view < 0 || view == ViewsManager.VIEW_DIPLOMACY_MODE;
+        if (drawBorders) refresh(width);
+        if (!drawSelection && (!drawBorders || borderMesh.chunks.isEmpty())) return;
         if (shader == null) {
             shader = new ShaderProgram(VERTEX, FRAGMENT);
             if (!shader.isCompiled()) Gdx.app.error("Hoi4MapStyle514", shader.getLog());
         }
         if (!shader.isCompiled()) return;
-        refresh(width);
-        if (meshes.isEmpty()) return;
         float ox = CFG.map.getMapCoordinates().getPosX();
         float oy = CFG.map.getMapCoordinates().getPosY();
         boolean blend = gl.glIsEnabled(GL20.GL_BLEND);
@@ -525,16 +662,8 @@ public final class Hoi4MapStyle514 {
             double w = width;
             double normOx = ox - Math.floor((double) ox / w) * w;
             float baseOffset = (float) (normOx - 2.0 * w);
-            // Unwrapped seam vertices and glow may extend past either world edge.
-            float viewRight = CFG.GAME_WIDTH / scale;
-            float maxOffset = viewRight - Math.min(0f, minBorderX);
-            for (float offset = baseOffset; offset <= maxOffset; offset += width) {
-                if (offset + maxBorderX < 0f || offset + minBorderX > viewRight) continue;
-                shader.setUniformf("u_mapOffset", offset, oy);
-                for (int i = 0; i < meshes.size(); i++) {
-                    meshes.get(i).render(shader, GL20.GL_TRIANGLES);
-                }
-            }
+            if (drawBorders) drawWrapped(borderMesh, baseOffset, oy, scale);
+            if (drawSelection) drawSelectionOutlines(baseOffset, oy, scale);
         } finally {
             try {
                 batch.begin();

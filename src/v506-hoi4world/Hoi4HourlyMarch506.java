@@ -586,6 +586,14 @@ public final class Hoi4HourlyMarch506 {
         lastGlideDy = (float) (routes.segDy[best] * t * 0.90f);
     }
 
+    public static boolean suppressLegacyArrows() {
+        if (published == null || !mapReady() || CFG.SPECTATOR_MODE || !RTS.isEnabled()
+                || CFG.map.getMapScale() == null || Gdx.app == null || Gdx.gl == null) return false;
+        float scale = CFG.map.getMapScale().getCurrentScale();
+        float worldW = CFG.map.getMapBG().getWidth();
+        return validNumber(scale) && scale > 0f && validNumber(worldW) && worldW > 0f;
+    }
+
     public static boolean suppressesLegacyMoveArrow(int civ) {
         if (civ <= 0) return false;
         try {

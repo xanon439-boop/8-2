@@ -208,6 +208,8 @@ public final class HudClock399s43 {
                 if (width > 0 && x >= left && x < left + width) return 4 + i;
             }
         }
+        if (x >= clockX && x < clockX + clockW
+                && y >= clockY && y < clockY + clockH) return 2;
         return 0;
     }
 
