@@ -599,17 +599,66 @@ public final class HudRoot399s43 {
         if (size > 3) {
             MenuElement save = menu.getMenuElement(3);
             if (save != null) {
-                save.setVisible(false);
-                save.setClickable(false);
+                MenuElement flag = menu.getMenuElement(0);
+                int minX = Math.max(0, (flag != null && flag.getVisible())
+                        ? flag.getPosX() + flag.getWidth() + CFG.PADDING : CFG.PADDING);
+                MenuElement opts = menu.getMenuElement(2);
+                if (opts != null && opts.getVisible()) {
+                    int maxRight = opts.getPosX() - CFG.PADDING;
+                    int avail = maxRight - minX;
+                    if (avail >= save.getWidth()) {
+                        save.setPosX(Math.max(minX, maxRight - save.getWidth()));
+                        save.setVisible(true);
+                        save.setClickable(true);
+                    } else if (avail >= 24) {
+                        save.setWidth(avail);
+                        save.setPosX(minX);
+                        save.setVisible(true);
+                        save.setClickable(true);
+                    } else {
+                        save.setPosX(minX);
+                        save.setVisible(false);
+                        save.setClickable(false);
+                    }
+                } else {
+                    save.setPosX(Math.max(minX, save.getPosX()));
+                    save.setVisible(true);
+                    save.setClickable(true);
+                }
             }
         }
         if (size > 4) {
-            MenuElement opts = menu.getMenuElement(2);
             MenuElement stats = menu.getMenuElement(4);
-            if (opts != null && stats != null && opts.getVisible() && stats.getVisible()) {
-                stats.setPosX(opts.getPosX() - stats.getWidth() - CFG.PADDING);
+            if (stats != null) {
+                stats.setVisible(false);
+                stats.setClickable(false);
             }
         }
+    }
+
+    public static boolean isLegacyDecisionElement(MenuElement el) {
+        if (el == null) return false;
+        String name = el.getClass().getName();
+        return name.equals("age.of.civilizations2.jakowski.lukasz.Menu_InGame_CivInfo_Stats_Decisions$2")
+                || name.equals("age.of.civilizations2.jakowski.lukasz.Menu_InGame_CivInfo_Stats_Decisions$5")
+                || name.equals("age.of.civilizations2.jakowski.lukasz.Menu_InGame_CivInfo_Stats_Decisions$6")
+                || name.equals("age.of.civilizations2.jakowski.lukasz.Menu_InGame_CivInfo_Stats_Decisions$9")
+                || name.equals("age.of.civilizations2.jakowski.lukasz.Menu_InGame_CivInfo_Stats_Decisions$11")
+                || name.equals("age.of.civilizations2.jakowski.lukasz.Menu_InGame_CivInfo_Stats_Decisions$12");
+    }
+
+    public static void pruneLegacyDecisionsList(java.util.List elements) {
+        if (elements == null) return;
+        for (int i = elements.size() - 1; i >= 0; i--) {
+            Object el = elements.get(i);
+            if (el instanceof MenuElement && isLegacyDecisionElement((MenuElement) el)) {
+                elements.remove(i);
+            }
+        }
+    }
+
+    public static boolean shouldBlockDecisionClick(MenuElement el) {
+        return el == null || !el.getVisible() || isLegacyDecisionElement(el);
     }
 
     public static void recompactProvinceActionBar(SliderMenu menu) {
